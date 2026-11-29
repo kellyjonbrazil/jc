@@ -20,6 +20,7 @@ Use a parser by piping text into it (`COMMAND | jc --FLAG`) or, for the commands
 - [--authorized-keys](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/authorized_keys.md): `~/.ssh/authorized_keys` file parser
 - [--blkid](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/blkid.md): `blkid` command parser (magic: `blkid`; platforms: linux)
 - [--bluetoothctl](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/bluetoothctl.md): `bluetoothctl` command parser (magic: `bluetoothctl`; platforms: linux)
+- [--brew-search](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/brew_search.md): `brew search` command parser (magic: `brew search`; platforms: darwin, linux)
 - [--cbt](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/cbt.md): `cbt` (Google Bigtable) command parser (magic: `cbt`)
 - [--cef](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/cef.md): CEF string parser
 - [--certbot](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/certbot.md): `certbot` command parser (magic: `certbot`)

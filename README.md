@@ -143,6 +143,7 @@ Output is compact JSON by default. Use `-p` to pretty-print it.
 | `--authorized-keys` | `~/.ssh/authorized_keys` file parser                    | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/authorized_keys) |
 |         `--blkid` | `blkid` command parser                                  | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/blkid)          |
 |  `--bluetoothctl` | `bluetoothctl` command parser                           | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/bluetoothctl)   |
+|   `--brew-search` | `brew search` command parser                            | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/brew_search)    |
 |           `--cbt` | `cbt` (Google Bigtable) command parser                  | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/cbt)            |
 |           `--cef` | CEF string parser                                       | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/cef)            |
 |         `--cef-s` | CEF string streaming parser                             | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/cef_s)          |

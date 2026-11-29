@@ -38,6 +38,7 @@ Examples:
         "name": "bash-git-prompt",
         "type": "formula"
       }
+      ...
     ]
 """
 import jc.utils
