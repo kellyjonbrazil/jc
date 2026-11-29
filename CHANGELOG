@@ -1,6 +1,6 @@
 jc changelog
 
-20261127 v1.26.3
+20261128 v1.26.3
 - Enhance CLI startup time. Commands now start about 33 ms (43%) faster, and
   magic syntax commands (e.g. `jc ls -l`) about 130 ms (74%) faster, since the
   CLI no longer imports every parser to find the one for a magic command, and
@@ -41,6 +41,8 @@ jc changelog
   that is missing its header line
 - Fix `netstat` parser to not crash on Windows `netstat` output that was cut
   short
+- Fix `netstat` parser to keep counters in the right fields on macOS
+  `netstat -ib` rows that have no address
 - Fix number conversion utilities (`jc.utils.convert_to_float()`,
   `convert_to_int()`, and `convert_to_bool()`) to keep the exponent of
   numbers in scientific notation (e.g. `1.5e+3` was converted to `1.53`)
