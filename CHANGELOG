@@ -13,6 +13,7 @@ jc changelog
 - Enhance CLI to report unrecognized long options (e.g. a misspelled
   `--slurp`) as an error instead of ignoring them
 - Add `ansible-list-tags` command parser
+- Add `brew-search` command parser for `brew search` output
 - Add `php-fpm` command parser for `php-fpm -tt` output
 - Add `proc-net-wireless` parser for `/proc/net/wireless` (also used by
   `jc --proc`)
