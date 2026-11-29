@@ -1,0 +1,20 @@
+From bounce@example.org Tue Jan  2 12:00:00 UTC 2024
+From: First Author <author@example.org>
+To: list@example.org
+Subject: =?utf-8?Q?Daily_report?=
+Subject: later subject
+Date: Tue, 2 Jan 2024 13:00:00 +0100 (CET)
+Message-ID: <first@example.org>
+Received: from relay-b
+ by destination
+Received: from relay-a
+X-Empty:
+
+Report
+From inside the body
+>From a quoted line
+
+From - unknown
+Subject:
+
+Second message
