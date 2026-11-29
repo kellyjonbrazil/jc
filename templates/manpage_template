@@ -430,8 +430,10 @@ separator, stay part of that line. Parsers for file formats that can use CR-only
 lone CR as a line ending.
 
 Streaming parsers split \fBSTDIN\fP lines the same way (LF and CRLF only).
-Bytes in \fBSTDIN\fP that are not valid UTF-8 are shown as backslash escapes
-(e.g. \fB\\xff\fP) instead of stopping the parser.
+Bytes in \fBSTDIN\fP or in "magic" command output that are not valid UTF-8 are
+shown as backslash escapes (e.g. \fB\\xff\fP) instead of stopping the parser.
+Parsers that read binary data (e.g. \fBx509-cert\fP and \fBplist\fP) get the
+bytes unchanged.
 
 .SH EXAMPLES
 Standard Syntax:

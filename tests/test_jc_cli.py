@@ -30,6 +30,8 @@ import jc.parsers.url as url_parser
 import jc.parsers.proc as proc_parser
 import jc.parsers.ls_s as ls_s_parser
 
+THIS_DIR = os.path.dirname(os.path.abspath(__file__))
+
 
 class StdinWithBuffer(io.StringIO):
     """
@@ -1059,9 +1061,9 @@ power management:
         self.assertEqual(0, cm.exception.code)
         self.assertNotIn('Unrecognized', err.getvalue())
 
-    def test_slurp_non_utf8_exit_code(self):
+    def test_slurp_non_utf8(self):
         """
-        Test that --slurp exits with an error and no output for input that is not valid UTF-8
+        Test that --slurp shows input bytes that are not valid UTF-8 as escapes
         """
         stdin = io.TextIOWrapper(io.BytesIO(b'a\n\xff\n'), encoding='utf-8')
         out = io.StringIO()
@@ -1072,9 +1074,8 @@ power management:
              contextlib.redirect_stderr(err):
             with self.assertRaises(SystemExit) as cm:
                 JcCli().run()
-        self.assertEqual(100, cm.exception.code)
-        self.assertEqual('', out.getvalue())
-        self.assertIn('path parser could not parse the input data', err.getvalue())
+        self.assertEqual(0, cm.exception.code)
+        self.assertEqual(['a', '\\xff'], [x['path'] for x in json.loads(out.getvalue())])
 
     def test_streaming_error_message_qq(self):
         """
@@ -1337,6 +1338,54 @@ power management:
         records = self._streaming_ls_records(data)
         self.assertEqual(['aaa', 'mmm\\xff', 'zzz'], [x['filename'] for x in records])
         self.assertTrue(all(x['_jc_meta']['success'] for x in records))
+
+    def test_standard_non_utf8(self):
+        """
+        Test that standard parsers show input bytes that are not valid UTF-8 as escapes
+        """
+        data = (b'[29-Nov-2026 15:47:20] NOTICE: [www]\n'
+                b'[29-Nov-2026 15:47:20] NOTICE: \tchdir = /var/www/caf\xe9\n'
+                b'[29-Nov-2026 15:47:20] NOTICE: \tuser = www-data\n')
+        out = self._run_jc_with_file_stdin(['--php-fpm'], data)
+        self.assertEqual(
+            [{'type': 'www', 'chdir': '/var/www/caf\\xe9', 'user': 'www-data'}],
+            json.loads(out)
+        )
+
+    def test_standard_utf8_unchanged(self):
+        """
+        Test that valid UTF-8 input, including non-ASCII text, is not escaped
+        """
+        out = self._run_jc_with_file_stdin(['--kv'], 'key=café\n'.encode('utf-8'))
+        self.assertEqual({'key': 'café'}, json.loads(out))
+
+    def test_binary_parser_keeps_bytes(self):
+        """
+        Test that parsers tagged 'binary' still get input that is not valid UTF-8 as bytes
+        """
+        der_file = os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-ca-cert.der')
+        with open(der_file, 'rb') as f:
+            der = f.read()
+
+        with self.assertRaises(UnicodeDecodeError):
+            der.decode('utf-8')
+
+        out = self._run_jc_with_file_stdin(['--x509-cert'], der)
+        self.assertEqual(jc.parse('x509_cert', der, quiet=True), json.loads(out))
+
+    def test_magic_non_utf8(self):
+        """
+        Test that magic command output that is not valid UTF-8 is shown as escapes
+        """
+        cli = JcCli()
+        cli.magic_run_command = [
+            sys.executable, '-c',
+            "import sys; sys.stdout.buffer.write(b'a\\xff\\n'); sys.stderr.buffer.write(b'e\\xfe')"
+        ]
+        cli.run_user_command()
+        self.assertEqual('a\\xff\n', cli.magic_stdout)
+        self.assertEqual('e\\xfe', cli.magic_stderr)
+        self.assertEqual(0, cli.magic_returncode)
 
     def _run_jc_with_file_stdin(self, args, data):
         fd, path = tempfile.mkstemp()
