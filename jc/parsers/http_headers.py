@@ -35,7 +35,7 @@ Schema:
         "_request_version":                     string,
         "_response_version":                    string,
         "_response_status":                     integer,
-        "_response_reason":                     string or null,
+        "_response_reason":                     string/null,
         "<header>":                             string,
 
         # well-known headers:
@@ -235,9 +235,7 @@ Examples:
         "_type": "response",
         "_response_version": "HTTP/1.1",
         "_response_status": 200,
-        "_response_reason": [
-          "OK"
-        ],
+        "_response_reason": "OK",
         "accept-ranges": [
           "bytes"
         ],
@@ -278,9 +276,7 @@ Examples:
         "_type": "response",
         "_response_version": "HTTP/1.1",
         "_response_status": 200,
-        "_response_reason": [
-          "OK"
-        ],
+        "_response_reason": "OK",
         "accept-ranges": [
           "bytes"
         ],
@@ -308,7 +304,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.2'
+    version = '1.3'
     description = 'HTTP headers parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -525,13 +521,13 @@ def parse(
                     if output_object:
                         raw_output.append(output_object)
 
-                    reason = None
+                    # the reason phrase is optional (e.g. `HTTP/2 200`)
                     version, status, *reason = line.split(maxsplit=2)
                     output_object = {}
                     output_object['_type'] = 'response'
                     output_object['_response_version'] = version
                     output_object['_response_status'] = int(status)
-                    output_object['_response_reason'] = reason or None
+                    output_object['_response_reason'] = reason[0] if reason else None
                     continue
 
             # headers: the name ends at the first ':'

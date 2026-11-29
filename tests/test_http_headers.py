@@ -69,7 +69,7 @@ class MyTests(unittest.TestCase):
             '_type': 'response',
             '_response_version': 'HTTP/1.1',
             '_response_status': 200,
-            '_response_reason': ['OK'],
+            '_response_reason': 'OK',
             'content-type': 'text/html',
             'server': ['nginx'],
         }]
@@ -120,6 +120,16 @@ class MyTests(unittest.TestCase):
         Test 'http_headers' with headers named like a method or HTTP version and headers with no space after the colon
         """
         self.assertEqual(jc.parsers.http_headers.parse(self.header_names_in, quiet=True), self.header_names_json)
+
+    def test_http_headers_response_reason(self):
+        """
+        Test 'http_headers' returns the reason phrase as a string, and null when there is none
+        """
+        data = 'HTTP/1.1 404 Not Found\r\nserver: nginx\r\n\r\nHTTP/2 200\r\nserver: nginx\r\n'
+        for raw in (False, True):
+            result = jc.parsers.http_headers.parse(data, raw=raw, quiet=True)
+            self.assertEqual(['Not Found', None], [x['_response_reason'] for x in result])
+            self.assertEqual(['nginx', 'nginx'], [x['server'][0] for x in result])
 
 
 if __name__ == '__main__':
