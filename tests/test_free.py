@@ -52,6 +52,53 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/free--repeated-samples.json'), 'r', encoding='utf-8') as f:
         generic_free_repeated_samples_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/free--h-procps-4.out'), 'r', encoding='utf-8') as f:
+        generic_free_h_procps_4 = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/free--hw-procps-4.out'), 'r', encoding='utf-8') as f:
+        generic_free_hw_procps_4 = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/free--h-procps-4.json'), 'r', encoding='utf-8') as f:
+        generic_free_h_procps_4_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/free--hw-procps-4.json'), 'r', encoding='utf-8') as f:
+        generic_free_hw_procps_4_json = json.loads(f.read())
+
+    def test_free_h_procps_4(self):
+        """
+        Test 'free -h' and 'free -h -w' from procps-ng 4, which writes binary units as 'Gi'
+        """
+        self.assertEqual(jc.parsers.free.parse(self.generic_free_h_procps_4, quiet=True), self.generic_free_h_procps_4_json)
+        self.assertEqual(jc.parsers.free.parse(self.generic_free_hw_procps_4, quiet=True), self.generic_free_hw_procps_4_json)
+
+    def test_free_h_units(self):
+        """
+        Test that 'free -h' sizes are in KiB like plain 'free', with the size in bytes in '_bytes' fields
+        """
+        data = ('               total        used        free\n'
+                'Mem:           7.7Gi       1.5Mi         0B\n')
+        result = jc.parsers.free.parse(data, quiet=True)
+        self.assertEqual([{
+            'type': 'Mem',
+            'total': 8074035, 'used': 1536, 'free': 0,
+            'total_bytes': 8267812044, 'used_bytes': 1572864, 'free_bytes': 0
+        }], result)
+
+        # older procps-ng writes binary units without the 'i'
+        old = data.replace('Gi', 'G').replace('Mi', 'M')
+        self.assertEqual(result, jc.parsers.free.parse(old, quiet=True))
+
+        # raw output keeps the sizes as written, without '_bytes' fields
+        self.assertEqual([{'type': 'Mem', 'total': '7.7Gi', 'used': '1.5Mi', 'free': '0B'}],
+                         jc.parsers.free.parse(data, raw=True, quiet=True))
+
+    def test_free_no_bytes_fields_without_units(self):
+        """
+        Test that plain 'free' output (no units) has no '_bytes' fields
+        """
+        for entry in jc.parsers.free.parse(self.centos_7_7_free, quiet=True):
+            self.assertFalse([key for key in entry if key.endswith('_bytes')])
+
     def test_free_nodata(self):
         """
         Test 'free' with no data
