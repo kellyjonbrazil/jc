@@ -239,6 +239,7 @@ jc_parsers = {
     '--lspci': '`lspci -mmv` command parser',
     '--lsusb': '`lsusb` command parser',
     '--m3u': 'M3U and M3U8 file parser',
+    '--mbox': '`mbox` file parser',
     '--mdadm': '`mdadm` command parser',
     '--mount': '`mount` command parser',
     '--mpstat': '`mpstat` command parser',

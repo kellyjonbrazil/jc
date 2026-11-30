@@ -35,7 +35,7 @@ Schema:
         "_request_version":                     string,
         "_response_version":                    string,
         "_response_status":                     integer,
-        "_response_reason":                     string or null,
+        "_response_reason":                     string/null,
         "<header>":                             string,
 
         # well-known headers:
@@ -224,9 +224,7 @@ Examples:
         "_type": "response",
         "_response_version": "HTTP/1.1",
         "_response_status": 200,
-        "_response_reason": [
-          "OK"
-        ],
+        "_response_reason": "OK",
         "accept-ranges": [
           "bytes"
         ],
@@ -256,9 +254,7 @@ Examples:
         "_type": "response",
         "_response_version": "HTTP/1.1",
         "_response_status": 200,
-        "_response_reason": [
-          "OK"
-        ],
+        "_response_reason": "OK",
         "accept-ranges": [
           "bytes"
         ],
@@ -306,4 +302,4 @@ Compatibility:  linux, darwin, cygwin, win32, aix, freebsd
 
 Source: [`jc/parsers/curl_head.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/curl_head.py)
 
-Version 1.1 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.2 by Kelly Brazil (kellyjonbrazil@gmail.com)

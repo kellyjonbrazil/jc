@@ -1,4 +1,4 @@
-.TH jc 1 2026-11-28 1.26.3 "JSON Convert"
+.TH jc 1 2026-11-29 1.26.4 "JSON Convert"
 .SH NAME
 \fBjc\fP \- JSON Convert JSONifies the output of many CLI tools, file-types,
 and strings
@@ -514,6 +514,11 @@ Key/Value with duplicate key file and string parser
 .B
 \fB--m3u\fP
 M3U and M3U8 file parser
+
+.TP
+.B
+\fB--mbox\fP
+`mbox` file parser
 
 .TP
 .B
@@ -1681,8 +1686,11 @@ $ export LANG=C
 $ export LC_NUMERIC=C
 .RE
 
-On some older systems UTF-8 output will be downgraded to ASCII with \fB\\u\fP
-escape sequences if the \fBC\fP locale does not support UTF-8 encoding.
+When \fBSTDOUT\fP does not use UTF-8 encoding (e.g. a \fBC\fP locale without
+UTF-8 support on some older systems, a Latin-1 locale, or a pipe on Windows
+with Python 3.14 and earlier), non-ASCII characters in JSON and YAML output are
+written as escape sequences (e.g. \fB\\u00e9\fP), so the output is still valid
+UTF-8. Set \fBPYTHONIOENCODING=utf-8\fP to write UTF-8 characters instead.
 
 \fBTimezones\fP
 
@@ -1705,8 +1713,10 @@ separator, stay part of that line. Parsers for file formats that can use CR-only
 lone CR as a line ending.
 
 Streaming parsers split \fBSTDIN\fP lines the same way (LF and CRLF only).
-Bytes in \fBSTDIN\fP that are not valid UTF-8 are shown as backslash escapes
-(e.g. \fB\\xff\fP) instead of stopping the parser.
+Bytes in \fBSTDIN\fP or in "magic" command output that are not valid UTF-8 are
+shown as backslash escapes (e.g. \fB\\xff\fP) instead of stopping the parser.
+Parsers that read binary data (e.g. \fBx509-cert\fP and \fBplist\fP) get the
+bytes unchanged.
 
 .SH EXAMPLES
 Standard Syntax:

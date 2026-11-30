@@ -82,7 +82,7 @@ Examples:
 ### parse
 
 ```python
-def parse(data: str | bytes,
+def parse(data: str,
           raw: bool = False,
           quiet: bool = False,
           implicit_header: bool = False,

@@ -225,6 +225,7 @@ Output is compact JSON by default. Use `-p` to pretty-print it.
 |         `--lspci` | `lspci -mmv` command parser                             | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/lspci)          |
 |         `--lsusb` | `lsusb` command parser                                  | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/lsusb)          |
 |           `--m3u` | M3U and M3U8 file parser                                | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/m3u)            |
+|          `--mbox` | `mbox` file parser                                      | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/mbox)           |
 |         `--mdadm` | `mdadm` command parser                                  | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/mdadm)          |
 |         `--mount` | `mount` command parser                                  | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/mount)          |
 |        `--mpstat` | `mpstat` command parser                                 | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/mpstat)         |
@@ -581,8 +582,11 @@ $ export LANG=C
 $ export LC_NUMERIC=C
 ```
 
-On some older systems UTF-8 output will be downgraded to ASCII with `\u`
-escape sequences if the `C` locale does not support UTF-8 encoding.
+When `STDOUT` does not use UTF-8 encoding (e.g. a `C` locale without UTF-8
+support on some older systems, a Latin-1 locale, or a pipe on Windows with
+Python 3.14 and earlier), non-ASCII characters in JSON and YAML output are
+written as escape sequences (e.g. `é`), so the output is still valid
+UTF-8. Set `PYTHONIOENCODING=utf-8` to write UTF-8 characters instead.
 
 #### Timezones
 
@@ -604,8 +608,9 @@ part of that line. Parsers for file formats that can use CR-only line endings (`
 `hosts`, `jar-manifest`, and `m3u`) also accept a lone CR as a line ending.
 
 Streaming parsers split `STDIN` lines the same way (LF and CRLF only). Bytes
-in `STDIN` that are not valid UTF-8 are shown as backslash escapes (e.g.
-`\xff`) instead of stopping the parser.
+in `STDIN` or in "magic" command output that are not valid UTF-8 are shown as
+backslash escapes (e.g. `\xff`) instead of stopping the parser. Parsers that
+read binary data (e.g. `x509-cert` and `plist`) get the bytes unchanged.
 
 ## Use In Other Shells
 `jc` works in most shells, and some modern shells can load JSON directly. For
