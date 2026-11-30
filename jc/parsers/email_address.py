@@ -120,6 +120,12 @@ def parse(
         if bracketed:
             display_name = _unquote(data[:bracketed.start()].strip()) or None
             data = bracketed.group(1).strip()
+        elif '<' in data and '>' not in data[data.rindex('<'):]:
+            # the closing `>` is missing: `Joe User <joe.user@example.com`
+            start = data.rindex('<')
+            display_name = _unquote(data[:start].strip()) or None
+            data = data[start + 1:].strip()
+
         if '@' in data:
             domain = data.rsplit('@', maxsplit=1)[1]
             local = data.rsplit('@', maxsplit=1)[0]
