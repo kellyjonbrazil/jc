@@ -55,6 +55,16 @@ class MyTests(unittest.TestCase):
         self.assertIn('\nFrom the data team.\n', result[0]['body'])
         self.assertEqual(['Data export', 'Follow-up'], [x['subject'] for x in result])
 
+    def test_space_before_header_colon(self):
+        """
+        Test that whitespace before a header's colon (obsolete RFC 5322 syntax) is not part of the name
+        """
+        data = 'From a Mon Jan  1 00:00:00 2024\nSubject : old style\nX-Tab\t: tab\n\nbody\n'
+        record, = jc.parse('mbox', data, quiet=True)
+        self.assertEqual('old style', record['subject'])
+        self.assertEqual([{'name': 'subject', 'value': 'old style'}, {'name': 'x-tab', 'value': 'tab'}],
+                         record['headers'])
+
     def test_envelope_lines(self):
         """
         Test which 'From ' lines start a message after an empty line

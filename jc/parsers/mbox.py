@@ -240,7 +240,9 @@ def _parse_message(lines: List[str]) -> Dict:
         if headers and line.startswith((' ', '\t')):
             headers[-1]['value'] += line
         else:
+            # obsolete syntax allows whitespace before the colon (`Subject : x`)
             name, sep, text = line.partition(':')
+            name = name.rstrip(' \t')
             if sep and name:
                 headers.append({'name': name.lower(), 'value': text.lstrip(' \t')})
 
