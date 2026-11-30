@@ -88,12 +88,17 @@ class MyTests(unittest.TestCase):
 
     def test_header_value_on_continuation_line(self):
         """
-        Test that a header value that starts on a continuation line has no leading whitespace
+        Test that a header value that starts on a continuation line has no leading whitespace,
+        except in raw output
         """
         data = 'From a Mon Jan  1 00:00:00 2024\nMessage-ID:\n <id@example.com>\nX-Report:\n\tA:1;\n B:2\n\nbody\n'
         record, = jc.parse('mbox', data, quiet=True)
         self.assertEqual('<id@example.com>', record['message_id'])
         self.assertEqual('A:1; B:2', record['headers'][1]['value'])
+
+        raw, = jc.parse('mbox', data, raw=True, quiet=True)
+        self.assertEqual(' <id@example.com>', raw['message_id'])
+        self.assertEqual('\tA:1; B:2', raw['headers'][1]['value'])
 
     def test_envelope_lines(self):
         """
