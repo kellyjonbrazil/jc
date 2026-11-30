@@ -202,6 +202,7 @@ These process input line by line and output JSON Lines instead of a single JSON 
 - [--git-log-s](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/git_log_s.md): `git log` command streaming parser
 - [--iostat-s](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/iostat_s.md): `iostat` command streaming parser (platforms: linux)
 - [--ls-s](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/ls_s.md): `ls` command streaming parser (platforms: linux, darwin, cygwin, aix, freebsd)
+- [--mbox-s](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/mbox_s.md): `mbox` file streaming parser
 - [--mpstat-s](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/mpstat_s.md): `mpstat` command streaming parser (platforms: linux)
 - [--nfsiostat-s](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/nfsiostat_s.md): `nfsiostat` command streaming parser (platforms: linux)
 - [--pidstat-s](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/pidstat_s.md): `pidstat -H` command streaming parser (platforms: linux)

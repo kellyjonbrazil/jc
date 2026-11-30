@@ -226,6 +226,7 @@ Output is compact JSON by default. Use `-p` to pretty-print it.
 |         `--lsusb` | `lsusb` command parser                                  | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/lsusb)          |
 |           `--m3u` | M3U and M3U8 file parser                                | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/m3u)            |
 |          `--mbox` | `mbox` file parser                                      | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/mbox)           |
+|        `--mbox-s` | `mbox` file streaming parser                            | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/mbox_s)         |
 |         `--mdadm` | `mdadm` command parser                                  | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/mdadm)          |
 |         `--mount` | `mount` command parser                                  | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/mount)          |
 |        `--mpstat` | `mpstat` command parser                                 | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/mpstat)         |
@@ -607,7 +608,9 @@ can appear inside a value, such as a lone CR, form feed, or Unicode line separat
 part of that line. Parsers for file formats that can use CR-only line endings (`csv`,
 `hosts`, `jar-manifest`, and `m3u`) also accept a lone CR as a line ending.
 
-Streaming parsers split `STDIN` lines the same way (LF and CRLF only). Bytes
+Streaming parsers split `STDIN` lines the same way (LF and CRLF only). Their
+output can differ slightly from the matching standard parser (e.g. in line
+endings), and any differences are noted in the parser's documentation. Bytes
 in `STDIN` or in "magic" command output that are not valid UTF-8 are shown as
 backslash escapes (e.g. `\xff`) instead of stopping the parser. Parsers that
 read binary data (e.g. `x509-cert` and `plist`) get the bytes unchanged.

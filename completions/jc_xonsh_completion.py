@@ -240,6 +240,7 @@ jc_parsers = {
     '--lsusb': '`lsusb` command parser',
     '--m3u': 'M3U and M3U8 file parser',
     '--mbox': '`mbox` file parser',
+    '--mbox-s': '`mbox` file streaming parser',
     '--mdadm': '`mdadm` command parser',
     '--mount': '`mount` command parser',
     '--mpstat': '`mpstat` command parser',
