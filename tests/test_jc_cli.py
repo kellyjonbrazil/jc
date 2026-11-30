@@ -1352,13 +1352,17 @@ power management:
         return result.stdout.decode()
 
     def _run_jc_bytes(self, args, data, encoding):
-        """Run jc with STDOUT written in the given encoding and return the raw bytes"""
+        """
+        Run jc with STDOUT written in the given encoding and return the raw
+        bytes. Line endings are returned as LF: STDOUT on Windows is in text
+        mode and writes CRLF.
+        """
         env = dict(os.environ, PYTHONIOENCODING=encoding)
         env.pop('PYTHONUTF8', None)
         result = subprocess.run([sys.executable, '-m', 'jc', *args], input=data,
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                 env=env, check=True)
-        return result.stdout
+        return result.stdout.replace(b'\r\n', b'\n')
 
     def test_non_utf8_stdout_json_ascii(self):
         """
