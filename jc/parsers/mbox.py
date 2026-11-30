@@ -36,48 +36,93 @@ Schema:
 
 Examples:
 
-    $ cat report.mbox | jc --mbox -p
+    $ cat sent.mbox | jc --mbox -p
     [
       {
-        "envelope_from_line": "From - Tue Jan  2 12:00:00 UTC 2024",
-        "envelope_sender": null,
-        "envelope_date": "Tue Jan  2 12:00:00 UTC 2024",
-        "subject": "Report",
-        "from": null,
-        "to": null,
-        "date": null,
-        "message_id": null,
+        "envelope_from_line": "From author@example.invalid Sun Nov 29 23:40:16 2026",
+        "envelope_sender": "author@example.invalid",
+        "envelope_date": "Sun Nov 29 23:40:16 2026",
+        "subject": "Parser fixture",
+        "from": "Example Author <author@example.invalid>",
+        "to": "list@example.invalid",
+        "date": "Sun, 29 Nov 2026 23:40:16 +0000",
+        "message_id": "<awy34C8WY3lu6CD_@example.invalid>",
         "headers": [
           {
+            "name": "date",
+            "value": "Sun, 29 Nov 2026 23:40:16 +0000"
+          },
+          {
+            "name": "from",
+            "value": "Example Author <author@example.invalid>"
+          },
+          {
+            "name": "to",
+            "value": "list@example.invalid"
+          },
+          {
             "name": "subject",
-            "value": "Report"
+            "value": "Parser fixture"
+          },
+          {
+            "name": "message-id",
+            "value": "<awy34C8WY3lu6CD_@example.invalid>"
+          },
+          {
+            "name": "mime-version",
+            "value": "1.0"
+          },
+          {
+            "name": "content-type",
+            "value": "text/plain; charset=us-ascii"
+          },
+          {
+            "name": "content-disposition",
+            "value": "inline"
+          },
+          {
+            "name": "status",
+            "value": "RO"
+          },
+          {
+            "name": "content-length",
+            "value": "34"
+          },
+          {
+            "name": "lines",
+            "value": "2"
           }
         ],
-        "body": ">From the archive\n",
-        "envelope_date_epoch": null,
-        "envelope_date_epoch_utc": 1704196800,
-        "date_epoch_utc": null
+        "body": "Body line\nFrom a quoted body line\n",
+        "envelope_date_epoch": 1796024416,
+        "envelope_date_epoch_utc": null,
+        "date_epoch_utc": 1795995616
       }
     ]
 
-    $ cat report.mbox | jc --mbox -p -r
+    $ cat sent.mbox | jc --mbox -p -r
     [
       {
-        "envelope_from_line": "From - Tue Jan  2 12:00:00 UTC 2024",
-        "envelope_sender": null,
-        "envelope_date": "Tue Jan  2 12:00:00 UTC 2024",
-        "subject": "Report",
-        "from": null,
-        "to": null,
-        "date": null,
-        "message_id": null,
+        "envelope_from_line": "From author@example.invalid Sun Nov 29 23:40:16 2026",
+        "envelope_sender": "author@example.invalid",
+        "envelope_date": "Sun Nov 29 23:40:16 2026",
+        "subject": "Parser fixture",
+        "from": "Example Author <author@example.invalid>",
+        "to": "list@example.invalid",
+        "date": "Sun, 29 Nov 2026 23:40:16 +0000",
+        "message_id": "<awy34C8WY3lu6CD_@example.invalid>",
         "headers": [
           {
-            "name": "subject",
-            "value": "Report"
-          }
+            "name": "date",
+            "value": "Sun, 29 Nov 2026 23:40:16 +0000"
+          },
+          {
+            "name": "from",
+            "value": "Example Author <author@example.invalid>"
+          },
+          ...
         ],
-        "body": ">From the archive\n"
+        "body": "Body line\nFrom a quoted body line\n"
       }
     ]
 """
@@ -89,7 +134,7 @@ import jc.utils
 
 
 class info():
-    """Provides parser metadata."""
+    """Provides parser metadata (version, author, etc.)"""
     version = '1.0'
     description = '`mbox` file parser'
     author = 'nk-batman21'
@@ -217,8 +262,7 @@ def parse(data: str, raw: bool = False, quiet: bool = False) -> List[Dict]:
 
     Parameters:
 
-        data:        (string)  mbox text; bodies retain their line endings,
-                               MIME encodings and >From quoting
+        data:        (string)  text data to parse
         raw:         (boolean) unprocessed output if True
         quiet:       (boolean) suppress warning messages if True
 
