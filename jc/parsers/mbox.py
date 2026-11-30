@@ -1,0 +1,233 @@
+r"""jc - JSON Convert `mbox` file parser
+
+Usage (cli):
+
+    $ cat messages.mbox | jc --mbox
+
+Usage (module):
+
+    import jc
+    result = jc.parse('mbox', mailbox_text)
+
+Schema:
+
+    [
+      {
+        "envelope_from_line":      string,
+        "envelope_sender":         string/null,
+        "envelope_date":           string/null,
+        "envelope_date_epoch":     integer/null,
+        "envelope_date_epoch_utc": integer/null,
+        "subject":                 string/null,
+        "from":                    string/null,
+        "to":                      string/null,
+        "date":                    string/null,
+        "date_epoch_utc":          integer/null,
+        "message_id":              string/null,
+        "headers": [
+          {
+            "name":                string,
+            "value":               string
+          }
+        ],
+        "body":                    string
+      }
+    ]
+
+Examples:
+
+    $ cat report.mbox | jc --mbox -p
+    [
+      {
+        "envelope_from_line": "From - Tue Jan  2 12:00:00 UTC 2024",
+        "envelope_sender": null,
+        "envelope_date": "Tue Jan  2 12:00:00 UTC 2024",
+        "subject": "Report",
+        "from": null,
+        "to": null,
+        "date": null,
+        "message_id": null,
+        "headers": [
+          {
+            "name": "subject",
+            "value": "Report"
+          }
+        ],
+        "body": ">From the archive\n",
+        "envelope_date_epoch": null,
+        "envelope_date_epoch_utc": 1704196800,
+        "date_epoch_utc": null
+      }
+    ]
+
+    $ cat report.mbox | jc --mbox -p -r
+    [
+      {
+        "envelope_from_line": "From - Tue Jan  2 12:00:00 UTC 2024",
+        "envelope_sender": null,
+        "envelope_date": "Tue Jan  2 12:00:00 UTC 2024",
+        "subject": "Report",
+        "from": null,
+        "to": null,
+        "date": null,
+        "message_id": null,
+        "headers": [
+          {
+            "name": "subject",
+            "value": "Report"
+          }
+        ],
+        "body": ">From the archive\n"
+      }
+    ]
+"""
+import re
+from datetime import datetime
+from typing import Dict, Iterable, Iterator, List, Optional, Tuple
+
+import jc.utils
+
+
+class info():
+    """Provides parser metadata."""
+    version = '1.0'
+    description = '`mbox` file parser'
+    author = 'nk-batman21'
+    author_email = 'viet_vip_kute@yahoo.com'
+    compatible = ['linux', 'darwin', 'cygwin', 'win32', 'aix', 'freebsd']
+    tags = ['file']
+
+
+__version__ = info.version
+
+# Limit date conversion only; the original field value remains in the record.
+_MAX_DATE_LENGTH = 128
+
+
+def _messages(lines: Iterable[str]) -> Iterator[List[str]]:
+    message: List[str] = []
+    after_blank = True
+    for line in lines:
+        if after_blank and line.startswith('From '):
+            if message:
+                message.pop()  # The blank line before the next envelope.
+                yield message
+            message = [line]
+        elif message:
+            message.append(line)
+        after_blank = line in ('\n', '\r\n')
+    if message:
+        if after_blank:
+            message.pop()
+        yield message
+
+
+def _offset_epoch(date: str, formats: Iterable[str]) -> Optional[int]:
+    for fmt in formats:
+        try:
+            return int(datetime.strptime(date, fmt).timestamp())
+        except (ValueError, OverflowError, OSError):
+            continue
+    return None
+
+
+def _header_epoch(value: Optional[str]) -> Optional[int]:
+    if not value or len(value) > _MAX_DATE_LENGTH:
+        return None
+    # Common RFC 5322 dates have an optional weekday and trailing zone comment.
+    date = re.sub(r'^\w{3},[ \t]*', '', value.rstrip(' \t'))
+    date = re.sub(r'\([^()]*\)$', '', date).rstrip(' \t')
+    if date.upper().endswith((' UT', ' UTC', ' GMT', '\tUT', '\tUTC', '\tGMT')):
+        date = date.rsplit(None, 1)[0] + ' +0000'
+    return _offset_epoch(date, ('%d %b %Y %H:%M:%S %z', '%d %b %Y %H:%M %z'))
+
+
+def _envelope_epochs(date: Optional[str]) -> Tuple[Optional[int], Optional[int]]:
+    if not date or len(date) > _MAX_DATE_LENGTH:
+        return None, None
+    if re.search(r'[+-][0-9]{4}\b', date):
+        utc = _offset_epoch(date, ('%a %b %d %H:%M:%S %Y %z', '%a %b %d %H:%M:%S %z %Y'))
+        return None, utc
+    stamp = jc.utils.timestamp(date, format_hint=(1000, 7000))
+    if stamp.utc is not None:
+        return None, stamp.utc
+    # Only an unzoned ctime envelope can be interpreted in local time.
+    if len(date.split()) == 5:
+        return stamp.naive, None
+    return None, None
+
+
+def _parse_message(lines: List[str]) -> Dict:
+    envelope = lines[0].rstrip('\r\n')
+    parts = re.split(r'[ \t]+', envelope, maxsplit=2)
+    record: Dict = {
+        'envelope_from_line': envelope,
+        'envelope_sender': parts[1] if len(parts) > 1 and parts[1] not in ('', '-') else None,
+        'envelope_date': parts[2] if len(parts) > 2 else None,
+    }
+    headers: List[Dict[str, str]] = []
+    body = ''
+    for i in range(1, len(lines)):
+        line = lines[i]
+        if line in ('\n', '\r\n'):
+            body = ''.join(lines[i + 1:])
+            break
+        if line.endswith('\n'):
+            line = line[:-2] if line.endswith('\r\n') else line[:-1]
+        if headers and line.startswith((' ', '\t')):
+            headers[-1]['value'] += line
+        else:
+            name, sep, text = line.partition(':')
+            if sep and name:
+                headers.append({'name': name.lower(), 'value': text.lstrip(' \t')})
+
+    first: Dict[str, str] = {}
+    for header in headers:
+        first.setdefault(header['name'], header['value'])
+    for key in ('subject', 'from', 'to', 'date', 'message-id'):
+        record[key.replace('-', '_')] = first.get(key)
+    record['headers'] = headers
+    record['body'] = body
+    return record
+
+
+def _process(proc_data: List[Dict]) -> List[Dict]:
+    """
+    Final processing to conform to the schema.
+
+    Parameters:
+
+        proc_data:   (List of Dictionaries) raw structured data to process
+
+    Returns:
+
+        List of Dictionaries. Structured to conform to the schema.
+    """
+    for record in proc_data:
+        naive, utc = _envelope_epochs(record['envelope_date'])
+        record['envelope_date_epoch'] = naive
+        record['envelope_date_epoch_utc'] = utc
+        record['date_epoch_utc'] = _header_epoch(record['date'])
+    return proc_data
+
+
+def parse(data: str, raw: bool = False, quiet: bool = False) -> List[Dict]:
+    """
+    Main text parsing function
+
+    Parameters:
+
+        data:        (string)  mbox text; bodies retain their line endings,
+                               MIME encodings and >From quoting
+        raw:         (boolean) unprocessed output if True
+        quiet:       (boolean) suppress warning messages if True
+
+    Returns:
+
+        List of Dictionaries. Raw or processed structured data.
+    """
+    jc.utils.compatibility(__name__, info.compatible, quiet)
+    jc.utils.input_type_check(data)
+    messages = _messages(jc.utils.splitlines(data, keepends=True))
+    raw_output = [_parse_message(lines) for lines in messages]
+    return raw_output if raw else _process(raw_output)

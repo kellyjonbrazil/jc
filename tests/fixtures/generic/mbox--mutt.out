@@ -1,0 +1,16 @@
+From author@example.invalid Sun Nov 29 23:40:16 2026
+Date: Sun, 29 Nov 2026 23:40:16 +0000
+From: Example Author <author@example.invalid>
+To: list@example.invalid
+Subject: Parser fixture
+Message-ID: <awy34C8WY3lu6CD_@example.invalid>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=us-ascii
+Content-Disposition: inline
+Status: RO
+Content-Length: 34
+Lines: 2
+
+Body line
+From a quoted body line
+

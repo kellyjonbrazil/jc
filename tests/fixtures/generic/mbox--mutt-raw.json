@@ -1,0 +1,59 @@
+[
+  {
+    "envelope_from_line": "From author@example.invalid Sun Nov 29 23:40:16 2026",
+    "envelope_sender": "author@example.invalid",
+    "envelope_date": "Sun Nov 29 23:40:16 2026",
+    "subject": "Parser fixture",
+    "date": "Sun, 29 Nov 2026 23:40:16 +0000",
+    "message_id": "<awy34C8WY3lu6CD_@example.invalid>",
+    "headers": [
+      {
+        "name": "date",
+        "value": "Sun, 29 Nov 2026 23:40:16 +0000"
+      },
+      {
+        "name": "from",
+        "value": "Example Author <author@example.invalid>"
+      },
+      {
+        "name": "to",
+        "value": "list@example.invalid"
+      },
+      {
+        "name": "subject",
+        "value": "Parser fixture"
+      },
+      {
+        "name": "message-id",
+        "value": "<awy34C8WY3lu6CD_@example.invalid>"
+      },
+      {
+        "name": "mime-version",
+        "value": "1.0"
+      },
+      {
+        "name": "content-type",
+        "value": "text/plain; charset=us-ascii"
+      },
+      {
+        "name": "content-disposition",
+        "value": "inline"
+      },
+      {
+        "name": "status",
+        "value": "RO"
+      },
+      {
+        "name": "content-length",
+        "value": "34"
+      },
+      {
+        "name": "lines",
+        "value": "2"
+      }
+    ],
+    "body": "Body line\nFrom a quoted body line\n",
+    "from": "Example Author <author@example.invalid>",
+    "to": "list@example.invalid"
+  }
+]
