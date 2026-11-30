@@ -65,6 +65,36 @@ class MyTests(unittest.TestCase):
         self.assertEqual([{'name': 'subject', 'value': 'old style'}, {'name': 'x-tab', 'value': 'tab'}],
                          record['headers'])
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/mbox--apple-mail.out'), 'r', encoding='utf-8') as f:
+        apple_mail = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/mbox--apple-mail.json'), 'r', encoding='utf-8') as f:
+        apple_mail_json = json.loads(f.read())
+
+    def test_apple_mail(self):
+        """
+        Test an Apple Mail export: a display name in the envelope sender, header values that start on a
+        continuation line, forged Content-Length headers, malformed Date headers, and a body line
+        that starts with 'From ' after an empty line
+        """
+        result = jc.parse('mbox', self.apple_mail, quiet=True)
+        self.assertEqual(self.apple_mail_json, result)
+        self.assertEqual(4, len(result))
+        self.assertEqual('<MSGID0001@mail.example.org>', result[0]['message_id'])
+        self.assertTrue(result[1]['envelope_sender'].endswith(' <news@mail.example.net>'))
+        self.assertEqual('Mon Nov 16 18:16:36 2026', result[1]['envelope_date'])
+        self.assertIn('\nFrom the example service team.\n', result[2]['body'])
+        self.assertEqual([None, None], [result[1]['date_epoch_utc'], result[3]['date_epoch_utc']])
+
+    def test_header_value_on_continuation_line(self):
+        """
+        Test that a header value that starts on a continuation line has no leading whitespace
+        """
+        data = 'From a Mon Jan  1 00:00:00 2024\nMessage-ID:\n <id@example.com>\nX-Report:\n\tA:1;\n B:2\n\nbody\n'
+        record, = jc.parse('mbox', data, quiet=True)
+        self.assertEqual('<id@example.com>', record['message_id'])
+        self.assertEqual('A:1; B:2', record['headers'][1]['value'])
+
     def test_envelope_lines(self):
         """
         Test which 'From ' lines start a message after an empty line
@@ -77,12 +107,14 @@ class MyTests(unittest.TestCase):
             'From sender Tue Jan  2 13:00:00 +0100 2024',
             'From sender Tue Jan  2 13:00:00 2024 +0100',
             'From user Tue Jan  2 12:00 2024 remote from host',
+            'From """  \u039e Example \u039e """  <news@example.net> Mon Nov 16 18:16:36 2026',
         )
         not_envelopes = (
             'From the data team.',
             'From now on the meeting is at 10.',
             'From - unknown',
             'From x Tue Jan  2 12:00:00 20245',
+            'From the meeting on Mon Nov 16 18:16:36 2026 we learned a lot',
         )
         for line in envelopes + not_envelopes:
             with self.subTest(line=line):

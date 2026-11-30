@@ -12,7 +12,7 @@ class MyTests(unittest.TestCase):
     # input
     fixtures = {}
     for name in ('two-messages', 'mutt', 'git-format-patch', 'python-mailbox', 'formail',
-                 'mutt-attachment', 'dovecot'):
+                 'mutt-attachment', 'dovecot', 'apple-mail'):
         with open(os.path.join(THIS_DIR, os.pardir, f'tests/fixtures/generic/mbox--{name}.out'), 'r', encoding='utf-8') as f:
             fixtures[name] = f.read()
 
