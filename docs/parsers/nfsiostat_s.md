@@ -151,15 +151,15 @@ Schema:
 Examples:
 
     $ nfsiostat 1 | jc --nfsiostat-s
-    {"filesystem":"192.168.1.10:/export/home","mount":"/home","ops_sec":2.11,...}
-    {"filesystem":"nas01.example.com:/volume1/archive","mount":"/mnt/archive",...}
-    {"filesystem":"192.168.1.10:/export/home","mount":"/home","ops_sec":1450.0,...}
+    {"filesystem":"192.168.1.10:/export/home",...,"ops_sec":2.11,...}
+    {"filesystem":"nas01.example.com:/volume1/archive","mount":"/mnt/a...}
+    {"filesystem":"192.168.1.10:/export/home",...,"ops_sec":1450.0,...}
     ...
 
     $ nfsiostat 1 | jc --nfsiostat-s -r
-    {"filesystem":"192.168.1.10:/export/home","mount":"/home","ops_sec":"2.110",...}
-    {"filesystem":"nas01.example.com:/volume1/archive","mount":"/mnt/archive",...}
-    {"filesystem":"192.168.1.10:/export/home","mount":"/home","ops_sec":"1450.000",...}
+    {"filesystem":"192.168.1.10:/export/home",...,"ops_sec":"2.110",...}
+    {"filesystem":"nas01.example.com:/volume1/archive","mount":"/mnt/a...}
+    {"filesystem":"192.168.1.10:/export/home",...,"ops_sec":"1450.000",...}
     ...
 
 <a id="jc.parsers.nfsiostat_s.parse"></a>

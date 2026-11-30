@@ -56,13 +56,13 @@ Schema:
 Examples:
 
     $ cat inbox.mbox | jc --mbox-s
-    {"envelope_from_line":"From billing@example.com  Mon Nov 30 00:49:11 2026","envelope_sender":"billing@example.com",...,"body":"Invoice 42 is attached.\n>From the billing team.\n","envelope_date_epoch":1796028551,"envelope_date_epoch_utc":null,"date_epoch_utc":1709798400}
-    {"envelope_from_line":"From news@example.net  Mon Nov 30 00:49:11 2026","envelope_sender":"news@example.net",...,"body":"No news.\n","envelope_date_epoch":1796028551,"envelope_date_epoch_utc":null,"date_epoch_utc":1709895600}
+    {"envelope_from_line":"From billing@ex..."date_epoch_utc":1709798400}
+    {"envelope_from_line":"From news@examp..."date_epoch_utc":1709895600}
     ...
 
     $ cat inbox.mbox | jc --mbox-s -r
-    {"envelope_from_line":"From billing@example.com  Mon Nov 30 00:49:11 2026","envelope_sender":"billing@example.com",...,"body":"Invoice 42 is attached.\n>From the billing team.\n"}
-    {"envelope_from_line":"From news@example.net  Mon Nov 30 00:49:11 2026","envelope_sender":"news@example.net",...,"body":"No news.\n"}
+    {"envelope_from_line":"From billing@ex..."body":"Invoice 42 is attac...}
+    {"envelope_from_line":"From news@examp..."body":"No news.\n"}
     ...
 
 <a id="jc.parsers.mbox_s.parse"></a>
