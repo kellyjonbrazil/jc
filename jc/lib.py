@@ -110,6 +110,7 @@ parsers: List[str] = [
     'lsusb',
     'm3u',
     'mbox',
+    'mbox-s',
     'mdadm',
     'mount',
     'mpstat',
