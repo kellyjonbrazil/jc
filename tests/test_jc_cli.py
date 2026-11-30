@@ -1061,6 +1061,52 @@ power management:
         self.assertEqual(0, cm.exception.code)
         self.assertNotIn('Unrecognized', err.getvalue())
 
+    def test_unknown_short_option_is_an_error(self):
+        """
+        Test that an unrecognized short option is reported instead of being ignored
+        """
+        err = io.StringIO()
+        with mock.patch('sys.argv', ['jc', '--ls', '-x']), \
+             mock.patch('sys.stdin', StdinWithBuffer('a.txt\n')), \
+             contextlib.redirect_stdout(io.StringIO()), \
+             contextlib.redirect_stderr(err):
+            with self.assertRaises(SystemExit) as cm:
+                JcCli().run()
+
+        self.assertEqual(100, cm.exception.code)
+        self.assertIn('Unrecognized option(s): -x.', err.getvalue())
+        self.assertIn('"jc -h"', err.getvalue())
+
+    def test_unknown_short_option_in_a_group_is_an_error(self):
+        """
+        Test that the unknown character in a group of short options is reported
+        """
+        err = io.StringIO()
+        with mock.patch('sys.argv', ['jc', '--ls', '-px']), \
+             mock.patch('sys.stdin', StdinWithBuffer('a.txt\n')), \
+             contextlib.redirect_stdout(io.StringIO()), \
+             contextlib.redirect_stderr(err):
+            with self.assertRaises(SystemExit) as cm:
+                JcCli().run()
+
+        self.assertEqual(100, cm.exception.code)
+        self.assertIn('Unrecognized option(s): -x.', err.getvalue())
+
+    def test_known_short_options_are_accepted(self):
+        """
+        Test that grouped known short options are still accepted
+        """
+        err = io.StringIO()
+        with mock.patch('sys.argv', ['jc', '-pm', '--ls']), \
+             mock.patch('sys.stdin', StdinWithBuffer('a.txt\n')), \
+             contextlib.redirect_stdout(io.StringIO()), \
+             contextlib.redirect_stderr(err):
+            with self.assertRaises(SystemExit) as cm:
+                JcCli().run()
+
+        self.assertEqual(0, cm.exception.code)
+        self.assertNotIn('Unrecognized', err.getvalue())
+
     def test_slurp_non_utf8(self):
         """
         Test that --slurp shows input bytes that are not valid UTF-8 as escapes

@@ -41,6 +41,8 @@ try:
 except Exception:
     pass
 
+# every short option character that has a long option in long_options_map
+SHORT_OPTIONS: set[str] = {option[0] for option in long_options_map.values()}
 JC_CLEAN_EXIT: int = 0
 JC_ERROR_EXIT: int = 100
 MAX_EXIT: int = 255
@@ -1064,6 +1066,15 @@ class JcCli():
                 if opt.startswith('-') and not opt.startswith('--'):
                     self.options.extend(opt[1:])
 
+                    # parser names can be written with a single dash (e.g.
+                    # -ls), so only inspect options that are not parser names
+                    if self.parser_shortname(opt) not in parsers:
+                        unknown_options.extend(
+                            f'-{short_opt}'
+                            for short_opt in opt[1:]
+                            if short_opt not in SHORT_OPTIONS
+                        )
+
                 if (
                     opt.startswith('--')
                     and opt != '--'
@@ -1071,6 +1082,9 @@ class JcCli():
                     and self.parser_shortname(opt) not in parsers
                 ):
                     unknown_options.append(opt)
+
+            # report each option once, even if it was given more than once
+            unknown_options = list(dict.fromkeys(unknown_options))
 
             if unknown_options:
                 utils.error_message(
