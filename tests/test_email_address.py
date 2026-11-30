@@ -20,6 +20,19 @@ class MyTests(unittest.TestCase):
         self.assertEqual(jc.parsers.email_address.parse(data, quiet=True), expected)
 
 
+    def test_display_name_email(self):
+        """
+        Test email address with a display name, including a quoted name with an '@'
+        """
+        expected = {"username": "fred", "domain": "example.com", "local": "fred+spam", "local_plus_suffix": "spam"}
+        for data in ('Fred Example <fred+spam@example.com>',
+                     '"fred@home" <fred+spam@example.com>',
+                     '<fred+spam@example.com>',
+                     '  Fred   <  fred+spam@example.com >  '):
+            with self.subTest(data=data):
+                self.assertEqual(jc.parsers.email_address.parse(data, quiet=True), expected)
+
+
     def test_plus_email(self):
         """
         Test email address with plus syntax

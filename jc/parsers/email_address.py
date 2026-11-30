@@ -15,7 +15,7 @@ Schema:
       "username":             string,
       "domain":               string,
       "local":                string,
-      "local_plus_suffix":    string or null
+      "local_plus_suffix":    string/null
     }
 
 Examples:
@@ -35,14 +35,23 @@ Examples:
       "local": "joe.user+spam",
       "local_plus_suffix": "spam"
     }
+
+    $ echo 'Joe User <joe.user@gmail.com>' | jc --email-address -p
+    {
+      "username": "joe.user",
+      "domain": "gmail.com",
+      "local": "joe.user",
+      "local_plus_suffix": null
+    }
 """
+import re
 from typing import Dict
 import jc.utils
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.2'
+    version = '1.3'
     description = 'Email Address string parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -93,6 +102,11 @@ def parse(
 
     if jc.utils.has_data(data):
         data = data.strip()
+
+        # an address with a display name: `Joe User <joe.user@example.com>`
+        bracketed = re.search(r'<([^<>]*)>$', data)
+        if bracketed:
+            data = bracketed.group(1).strip()
         if '@' in data:
             domain = data.rsplit('@', maxsplit=1)[1]
             local = data.rsplit('@', maxsplit=1)[0]
