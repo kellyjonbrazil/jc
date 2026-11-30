@@ -1,6 +1,6 @@
 [
   {
-    "envelope_from_line": "From bounce@example.org Tue Jan  2 12:00:00 UTC 2024",
+    "envelope": "From bounce@example.org Tue Jan  2 12:00:00 UTC 2024",
     "envelope_sender": "bounce@example.org",
     "envelope_date": "Tue Jan  2 12:00:00 UTC 2024",
     "envelope_date_epoch": null,
@@ -25,7 +25,7 @@
     "body": "Report\nFrom inside the body\n>From a quoted line\n"
   },
   {
-    "envelope_from_line": "From - Tue Jan  2 12:30:00 2024",
+    "envelope": "From - Tue Jan  2 12:30:00 2024",
     "envelope_sender": null,
     "envelope_date": "Tue Jan  2 12:30:00 2024",
     "envelope_date_epoch": 1704227400,

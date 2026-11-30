@@ -13,7 +13,7 @@ Schema:
 
     [
       {
-        "envelope_from_line":      string,
+        "envelope":                string,
         "envelope_sender":         string/null,
         "envelope_date":           string/null,
         "envelope_date_epoch":     integer/null,
@@ -39,7 +39,7 @@ Examples:
     $ cat sent.mbox | jc --mbox -p
     [
       {
-        "envelope_from_line": "From author@example.invalid Sun Nov 29 23:40:16 2026",
+        "envelope": "From author@example.invalid Sun Nov 29 23:40:16 2026",
         "envelope_sender": "author@example.invalid",
         "envelope_date": "Sun Nov 29 23:40:16 2026",
         "subject": "Parser fixture",
@@ -103,7 +103,7 @@ Examples:
     $ cat sent.mbox | jc --mbox -p -r
     [
       {
-        "envelope_from_line": "From author@example.invalid Sun Nov 29 23:40:16 2026",
+        "envelope": "From author@example.invalid Sun Nov 29 23:40:16 2026",
         "envelope_sender": "author@example.invalid",
         "envelope_date": "Sun Nov 29 23:40:16 2026",
         "subject": "Parser fixture",
@@ -249,7 +249,7 @@ def _parse_message(lines: List[str]) -> Dict:
     envelope = lines[0].rstrip('\r\n')
     parts = re.split(r'[ \t]+', envelope, maxsplit=2)
     record: Dict = {
-        'envelope_from_line': envelope,
+        'envelope': envelope,
         'envelope_sender': parts[1] if len(parts) > 1 and parts[1] not in ('', '-') else None,
         'envelope_date': parts[2] if len(parts) > 2 else None,
     }

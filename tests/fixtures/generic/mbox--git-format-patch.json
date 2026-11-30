@@ -1,6 +1,6 @@
 [
   {
-    "envelope_from_line": "From aeb6e324cb1201e0947c0a7c8f7b119fe5c36691 Mon Sep 17 00:00:00 2001",
+    "envelope": "From aeb6e324cb1201e0947c0a7c8f7b119fe5c36691 Mon Sep 17 00:00:00 2001",
     "envelope_sender": "aeb6e324cb1201e0947c0a7c8f7b119fe5c36691",
     "envelope_date": "Mon Sep 17 00:00:00 2001",
     "subject": "[PATCH 1/2] Initial commit",
@@ -28,7 +28,7 @@
     "date_epoch_utc": 1709626500
   },
   {
-    "envelope_from_line": "From 21856a78d1f8263f84075f66065691ed8cde074b Mon Sep 17 00:00:00 2001",
+    "envelope": "From 21856a78d1f8263f84075f66065691ed8cde074b Mon Sep 17 00:00:00 2001",
     "envelope_sender": "21856a78d1f8263f84075f66065691ed8cde074b",
     "envelope_date": "Mon Sep 17 00:00:00 2001",
     "subject": "[PATCH 2/2] Add a second line to the greeting file so that this subject is long enough to be folded",

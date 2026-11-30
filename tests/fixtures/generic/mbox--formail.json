@@ -1,6 +1,6 @@
 [
   {
-    "envelope_from_line": "From billing@example.com  Mon Nov 30 00:49:11 2026",
+    "envelope": "From billing@example.com  Mon Nov 30 00:49:11 2026",
     "envelope_sender": "billing@example.com",
     "envelope_date": "Mon Nov 30 00:49:11 2026",
     "subject": "Your invoice",
@@ -40,7 +40,7 @@
     "date_epoch_utc": 1709798400
   },
   {
-    "envelope_from_line": "From news@example.net  Mon Nov 30 00:49:11 2026",
+    "envelope": "From news@example.net  Mon Nov 30 00:49:11 2026",
     "envelope_sender": "news@example.net",
     "envelope_date": "Mon Nov 30 00:49:11 2026",
     "subject": "Newsletter",

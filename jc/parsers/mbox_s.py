@@ -21,7 +21,7 @@ Usage (module):
 Schema:
 
     {
-      "envelope_from_line":      string,
+      "envelope":                string,
       "envelope_sender":         string/null,
       "envelope_date":           string/null,
       "envelope_date_epoch":     integer/null,
@@ -51,13 +51,13 @@ Schema:
 Examples:
 
     $ cat inbox.mbox | jc --mbox-s
-    {"envelope_from_line":"From billing@ex..."date_epoch_utc":1709798400}
-    {"envelope_from_line":"From news@examp..."date_epoch_utc":1709895600}
+    {"envelope":"From billing@example.com ..."date_epoch_utc":1709798400}
+    {"envelope":"From news@example.net  Mo..."date_epoch_utc":1709895600}
     ...
 
     $ cat inbox.mbox | jc --mbox-s -r
-    {"envelope_from_line":"From billing@ex..."body":"Invoice 42 is attac...}
-    {"envelope_from_line":"From news@examp..."body":"No news.\n"}
+    {"envelope":"From billing@example.com ..."body":"Invoice 42 is attac...}
+    {"envelope":"From news@example.net  Mo..."body":"No news.\n"}
     ...
 """
 from typing import Dict, Iterable, List, Optional, Tuple, Union
