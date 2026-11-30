@@ -522,8 +522,30 @@ class JcCli():
 
         return j_string
 
+    @staticmethod
+    def stdout_is_utf8() -> bool:
+        """
+        True if STDOUT writes UTF-8, or has no encoding (e.g. a StringIO).
+        Other encodings, such as cp1252 for a pipe on Windows or a Latin-1
+        locale, can write some non-ASCII characters, but not as UTF-8.
+        """
+        encoding = getattr(sys.stdout, 'encoding', None)
+        if not encoding:
+            return True
+
+        import codecs
+        try:
+            return codecs.lookup(encoding).name == 'utf-8'
+        except LookupError:
+            return False
+
     def safe_print_out(self) -> None:
         """Safely prints JSON or YAML output in both UTF-8 and ASCII systems"""
+        # JSON and YAML readers expect UTF-8, so use ASCII escapes instead of
+        # writing non-ASCII characters in another encoding
+        if not self.stdout_is_utf8():
+            self.ascii_only = True
+
         if self.yaml_output:
             try:
                 print(self.yaml_out(), flush=self.unbuffer)

@@ -1404,6 +1404,60 @@ power management:
             os.remove(path)
         return result.stdout.decode('utf-8')
 
+    def _run_jc_bytes(self, args, data, encoding):
+        """
+        Run jc with STDOUT written in the given encoding and return the raw
+        bytes. Line endings are returned as LF: STDOUT on Windows is in text
+        mode and writes CRLF.
+        """
+        env = dict(os.environ, PYTHONIOENCODING=encoding)
+        env.pop('PYTHONUTF8', None)
+        result = subprocess.run([sys.executable, '-m', 'jc', *args], input=data,
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                env=env, check=True)
+        return result.stdout.replace(b'\r\n', b'\n')
+
+    def test_non_utf8_stdout_json_ascii(self):
+        """
+        Test that JSON output uses ASCII escapes when STDOUT is not UTF-8 (e.g. cp1252 on Windows)
+        """
+        data = 'key=caf\u00e9 \u20ac\n'.encode('utf-8')
+        for encoding in ('cp1252', 'latin-1'):
+            with self.subTest(encoding=encoding):
+                out = self._run_jc_bytes(['--kv'], data, encoding)
+                self.assertEqual(b'{"key":"caf\\u00e9 \\u20ac"}\n', out)
+
+    def test_utf8_stdout_json_unescaped(self):
+        """
+        Test that JSON output keeps non-ASCII characters when STDOUT is UTF-8
+        """
+        out = self._run_jc_bytes(['--kv'], 'key=caf\u00e9\n'.encode('utf-8'), 'utf-8')
+        self.assertEqual('{"key":"caf\u00e9"}\n'.encode('utf-8'), out)
+
+    @unittest.skipIf(not RUAMELYAML_INSTALLED, 'ruamel.yaml library not installed')
+    def test_non_utf8_stdout_yaml_ascii(self):
+        """
+        Test that YAML output uses ASCII escapes when STDOUT is not UTF-8
+        """
+        out = self._run_jc_bytes(['--kv', '-y'], 'key=caf\u00e9\n'.encode('utf-8'), 'cp1252')
+        yaml = ruamel.yaml.YAML(typ='safe')
+        self.assertEqual([{'key': 'caf\u00e9'}], list(yaml.load_all(out.decode('ascii'))))
+
+    def test_stdout_is_utf8(self):
+        """
+        Test detecting whether STDOUT writes UTF-8
+        """
+        cases = (('utf-8', True), ('UTF8', True), ('cp1252', False), ('latin-1', False), ('ascii', False))
+        for encoding, expected in cases:
+            with self.subTest(encoding=encoding):
+                stdout = io.TextIOWrapper(io.BytesIO(), encoding=encoding)
+                with mock.patch('sys.stdout', stdout):
+                    self.assertEqual(expected, JcCli.stdout_is_utf8())
+
+        # a StringIO has no encoding: it can hold any text
+        with mock.patch('sys.stdout', io.StringIO()):
+            self.assertTrue(JcCli.stdout_is_utf8())
+
     def test_stdin_redirected_from_file(self):
         """
         Test that STDIN redirected from a file is read
