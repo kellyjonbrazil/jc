@@ -20,7 +20,8 @@ Schema:
       "username":             string,
       "domain":               string,
       "local":                string,
-      "local_plus_suffix":    string or null
+      "local_plus_suffix":    string/null,
+      "display_name":         string/null
     }
 
 Examples:
@@ -30,7 +31,8 @@ Examples:
       "username": "joe.user",
       "domain": "gmail.com",
       "local": "joe.user",
-      "local_plus_suffix": null
+      "local_plus_suffix": null,
+      "display_name": null
     }
 
     $ echo 'joe.user+spam@gmail.com' | jc --email-address -p
@@ -38,7 +40,17 @@ Examples:
       "username": "joe.user",
       "domain": "gmail.com",
       "local": "joe.user+spam",
-      "local_plus_suffix": "spam"
+      "local_plus_suffix": "spam",
+      "display_name": null
+    }
+
+    $ echo 'Joe User <joe.user@gmail.com>' | jc --email-address -p
+    {
+      "username": "joe.user",
+      "domain": "gmail.com",
+      "local": "joe.user",
+      "local_plus_suffix": null,
+      "display_name": "Joe User"
     }
 
 <a id="jc.parsers.email_address.parse"></a>
@@ -68,4 +80,4 @@ Source: [`jc/parsers/email_address.py`](https://github.com/kellyjonbrazil/jc/blo
 
 This parser can be used with the `--slurp` command-line option.
 
-Version 1.2 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.3 by Kelly Brazil (kellyjonbrazil@gmail.com)
