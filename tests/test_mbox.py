@@ -124,7 +124,8 @@ class MyTests(unittest.TestCase):
 
     def test_header_value_whitespace(self):
         """
-        Test that leading and trailing whitespace is removed from header values and decoded fields
+        Test that leading and trailing whitespace is removed from header values and decoded fields,
+        but kept in raw output
         """
         data = ('From a Mon Jan  1 00:00:00 2024\nSubject: padded \t \nTo:  user@example.com  \n'
                 'X-Keywords:                    \nFrom: =?UTF-8?Q?Jos=C3=A9_?= <jose@example.com>\n\nbody\n')
@@ -137,14 +138,25 @@ class MyTests(unittest.TestCase):
         encoded_space, = jc.parse('mbox', 'From a Mon Jan  1 00:00:00 2024\nSubject: =?UTF-8?Q?trailing_?=\n\nb\n', quiet=True)
         self.assertEqual('trailing', encoded_space['subject_decoded'])
 
+        # raw output keeps the value as written after the separator
+        raw, = jc.parse('mbox', data, raw=True, quiet=True)
+        self.assertEqual('padded \t ', raw['subject'])
+        self.assertEqual('user@example.com  ', raw['to'])
+        self.assertEqual('padded \t ', raw['headers'][0]['value'])
+
     def test_header_value_on_continuation_line(self):
         """
-        Test that a header value that starts on a continuation line has no leading whitespace
+        Test that a header value that starts on a continuation line has no leading whitespace,
+        except in raw output
         """
         data = 'From a Mon Jan  1 00:00:00 2024\nMessage-ID:\n <id@example.com>\nX-Report:\n\tA:1;\n B:2\n\nbody\n'
         record, = jc.parse('mbox', data, quiet=True)
         self.assertEqual('<id@example.com>', record['message_id'])
         self.assertEqual('A:1; B:2', record['headers'][1]['value'])
+
+        raw, = jc.parse('mbox', data, raw=True, quiet=True)
+        self.assertEqual(' <id@example.com>', raw['message_id'])
+        self.assertEqual('\tA:1; B:2', raw['headers'][1]['value'])
 
     def test_envelope_lines(self):
         """

@@ -295,12 +295,6 @@ def _parse_message(lines: List[str]) -> Dict:
             if sep and name:
                 headers.append({'name': name.lower(), 'value': text.lstrip(' \t')})
 
-    # a value can start on a continuation line (e.g. `Message-ID:` followed by
-    # ` <id>`), so remove the leading whitespace after unfolding. Trailing
-    # whitespace has no meaning either.
-    for header in headers:
-        header['value'] = header['value'].strip(' \t')
-
     first: Dict[str, str] = {}
     for header in headers:
         first.setdefault(header['name'], header['value'])
@@ -369,6 +363,15 @@ def _process(proc_data: List[Dict]) -> List[Dict]:
         List of Dictionaries. Structured to conform to the schema.
     """
     for record in proc_data:
+        # a value can start on a continuation line (e.g. `Message-ID:` followed
+        # by ` <id>`), so remove the leading whitespace after unfolding.
+        # Trailing whitespace has no meaning either.
+        for header in record['headers']:
+            header['value'] = header['value'].strip(' \t')
+        for key in ('subject', 'from', 'to', 'date', 'message_id'):
+            if record[key] is not None:
+                record[key] = record[key].strip(' \t')
+
         naive, utc = _envelope_epochs(record['envelope_date'])
         record['envelope_date_epoch'] = naive
         record['envelope_date_epoch_utc'] = utc
