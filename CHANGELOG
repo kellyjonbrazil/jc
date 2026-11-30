@@ -11,6 +11,8 @@ jc changelog
   `PYTHONIOENCODING=utf-8` to write UTF-8 characters instead
 - Add `mbox` file parser for mailbox files
 - Add `mbox-s` streaming file parser for mailbox files
+- Fix `email-address` parser to handle an address with a display name (e.g.
+  `Joe User <joe@example.com>`), and add a `display_name` field
 - Fix `free` parser so `free -h` sizes are in KiB like the default `free`
   output, with new `_bytes` fields for the size in bytes, and so older `free -h`
   output (e.g. `3.7G`) is read as binary units. Note: `free -h` sizes were
