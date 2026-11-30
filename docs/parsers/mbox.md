@@ -18,7 +18,7 @@ Schema:
 
     [
       {
-        "envelope_from_line":      string,
+        "envelope":                string,
         "envelope_sender":         string/null,
         "envelope_date":           string/null,
         "envelope_date_epoch":     integer/null,
@@ -44,7 +44,7 @@ Examples:
     $ cat sent.mbox | jc --mbox -p
     [
       {
-        "envelope_from_line": "From author@example.invalid Sun Nov 29 23:40:16 2026",
+        "envelope": "From author@example.invalid Sun Nov 29 23:40:16 2026",
         "envelope_sender": "author@example.invalid",
         "envelope_date": "Sun Nov 29 23:40:16 2026",
         "subject": "Parser fixture",
@@ -108,7 +108,7 @@ Examples:
     $ cat sent.mbox | jc --mbox -p -r
     [
       {
-        "envelope_from_line": "From author@example.invalid Sun Nov 29 23:40:16 2026",
+        "envelope": "From author@example.invalid Sun Nov 29 23:40:16 2026",
         "envelope_sender": "author@example.invalid",
         "envelope_date": "Sun Nov 29 23:40:16 2026",
         "subject": "Parser fixture",
