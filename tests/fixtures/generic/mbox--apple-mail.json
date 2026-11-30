@@ -15,11 +15,11 @@
       },
       {
         "name": "received",
-        "value": "by 2001:db8::1 with SMTP id h11csp388520imi;        Mon, 16 Nov 2026 11:09:50 -0800 (PST)"
+        "value": "by 2001:db8::1 with SMTP id h11csp388520imi; Mon, 16 Nov 2026 11:09:50 -0800 (PST)"
       },
       {
         "name": "arc-seal",
-        "value": "i=1; a=rsa-sha256; t=1794856190; cv=none;        d=example.com; s=arc-20260327;        b=QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVphYmNkZWZnaGlqa2xtbm9wcXJz         dHV2d3h5ejAxMjM0NTY3ODk="
+        "value": "i=1; a=rsa-sha256; t=1794856190; cv=none; d=example.com; s=arc-20260327; b=QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVphYmNkZWZnaGlqa2xtbm9wcXJz dHV2d3h5ejAxMjM0NTY3ODk="
       },
       {
         "name": "return-path",
@@ -31,7 +31,7 @@
       },
       {
         "name": "authentication-results",
-        "value": "mx.example.com;       spf=pass smtp.mailfrom=sender@mail.example.org;       dmarc=pass (p=NONE sp=NONE dis=NONE) header.from=mail.example.org"
+        "value": "mx.example.com; spf=pass smtp.mailfrom=sender@mail.example.org; dmarc=pass (p=NONE sp=NONE dis=NONE) header.from=mail.example.org"
       },
       {
         "name": "from",
@@ -95,7 +95,7 @@
       },
       {
         "name": "received",
-        "value": "from mail.example.net (mail.example.net. [192.0.2.20])        by mx.example.com with ESMTPS id abc123        for <user@example.com>;        Mon, 16 Nov 2026 10:16:36 -0800 (PST)"
+        "value": "from mail.example.net (mail.example.net. [192.0.2.20]) by mx.example.com with ESMTPS id abc123 for <user@example.com>; Mon, 16 Nov 2026 10:16:36 -0800 (PST)"
       },
       {
         "name": "from",
@@ -147,7 +147,7 @@
       },
       {
         "name": "received",
-        "value": "from mailer.example.com (mailer.example.com. [192.0.2.30])        by mx.example.com with ESMTPS id def456        for <user@example.com>;        Tue, 10 Nov 2026 10:21:52 -0800 (PST)"
+        "value": "from mailer.example.com (mailer.example.com. [192.0.2.30]) by mx.example.com with ESMTPS id def456 for <user@example.com>; Tue, 10 Nov 2026 10:21:52 -0800 (PST)"
       },
       {
         "name": "subject",

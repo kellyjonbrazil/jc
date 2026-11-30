@@ -278,7 +278,8 @@ def _parse_message(lines: List[str]) -> Dict:
         if line.endswith('\n'):
             line = line[:-2] if line.endswith('\r\n') else line[:-1]
         if headers and line.startswith((' ', '\t')):
-            headers[-1]['value'] += line
+            # raw output keeps the folded value as written
+            headers[-1]['value'] += '\n' + line
         else:
             # obsolete syntax allows whitespace before the colon (`Subject : x`)
             name, sep, text = line.partition(':')
@@ -296,6 +297,18 @@ def _parse_message(lines: List[str]) -> Dict:
     return record
 
 
+_FOLD_RE = re.compile(r'\n[ \t]*')
+
+
+def _unfold(value: str) -> str:
+    """
+    Replace each line break and the indentation after it with one space. A
+    value can start on a continuation line (e.g. `Message-ID:` followed by
+    ` <id>`), so remove the leading whitespace after unfolding.
+    """
+    return _FOLD_RE.sub(' ', value).lstrip(' \t')
+
+
 def _process(proc_data: List[Dict]) -> List[Dict]:
     """
     Final processing to conform to the schema.
@@ -309,13 +322,11 @@ def _process(proc_data: List[Dict]) -> List[Dict]:
         List of Dictionaries. Structured to conform to the schema.
     """
     for record in proc_data:
-        # a value can start on a continuation line (e.g. `Message-ID:` followed
-        # by ` <id>`), so remove the leading whitespace after unfolding
         for header in record['headers']:
-            header['value'] = header['value'].lstrip(' \t')
+            header['value'] = _unfold(header['value'])
         for key in ('subject', 'from', 'to', 'date', 'message_id'):
             if record[key] is not None:
-                record[key] = record[key].lstrip(' \t')
+                record[key] = _unfold(record[key])
 
         naive, utc = _envelope_epochs(record['envelope_date'])
         record['envelope_date_epoch'] = naive
