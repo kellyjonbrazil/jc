@@ -406,8 +406,11 @@ $ export LANG=C
 $ export LC_NUMERIC=C
 .RE
 
-On some older systems UTF-8 output will be downgraded to ASCII with \fB\\u\fP
-escape sequences if the \fBC\fP locale does not support UTF-8 encoding.
+When \fBSTDOUT\fP does not use UTF-8 encoding (e.g. a \fBC\fP locale without
+UTF-8 support on some older systems, a Latin-1 locale, or a pipe on Windows
+with Python 3.14 and earlier), non-ASCII characters in JSON and YAML output are
+written as escape sequences (e.g. \fB\\u00e9\fP), so the output is still valid
+UTF-8. Set \fBPYTHONIOENCODING=utf-8\fP to write UTF-8 characters instead.
 
 \fBTimezones\fP
 

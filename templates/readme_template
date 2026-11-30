@@ -379,8 +379,11 @@ $ export LANG=C
 $ export LC_NUMERIC=C
 ```
 
-On some older systems UTF-8 output will be downgraded to ASCII with `\u`
-escape sequences if the `C` locale does not support UTF-8 encoding.
+When `STDOUT` does not use UTF-8 encoding (e.g. a `C` locale without UTF-8
+support on some older systems, a Latin-1 locale, or a pipe on Windows with
+Python 3.14 and earlier), non-ASCII characters in JSON and YAML output are
+written as escape sequences (e.g. `é`), so the output is still valid
+UTF-8. Set `PYTHONIOENCODING=utf-8` to write UTF-8 characters instead.
 
 #### Timezones
 
