@@ -77,7 +77,10 @@
     "body": "PHA+VGhpcyBpcyBhIHRlc3QgbWVzc2FnZSB3aXRoIGEgd2Vla2x5IHN1bW1hcnkuPC9wPg==\n",
     "envelope_date_epoch": 1794884990,
     "envelope_date_epoch_utc": null,
-    "date_epoch_utc": 1794856188
+    "date_epoch_utc": 1794856188,
+    "subject_decoded": "Your weekly summary ✓",
+    "from_decoded": "Example Sender <sender@mail.example.org>",
+    "to_decoded": "user@example.com"
   },
   {
     "envelope": "From \"\"\"\"\"  Ξ Ξ Ξ CARD∺OF∺EXAMPLE Ξ Ξ Ξ\"\"\"\"\"\"  <news@mail.example.net> Mon Nov 16 18:16:36 2026",
@@ -129,7 +132,10 @@
     "body": "Hello,\n\nThis month's newsletter is ready.\n",
     "envelope_date_epoch": 1794881796,
     "envelope_date_epoch_utc": null,
-    "date_epoch_utc": null
+    "date_epoch_utc": null,
+    "subject_decoded": "Your monthly newsletter",
+    "from_decoded": "\"\"\"\"\"  Ξ Ξ Ξ CARD∺OF∺EXAMPLE Ξ Ξ Ξ\"\"\"\"\"\" <news@mail.example.net>",
+    "to_decoded": "user@example.com"
   },
   {
     "envelope": "From bounce@mailer.example.com Tue Nov 10 18:21:52 2026",
@@ -197,7 +203,10 @@
     "body": "--b1_example\nContent-Type: text/plain; charset=us-ascii\n\nThis is a notice about your account.\n\nFrom the example service team.\n--b1_example\nContent-Type: text/html; charset=us-ascii\n\n<p>This is a notice about your account.</p>\n--b1_example--\n",
     "envelope_date_epoch": 1794363712,
     "envelope_date_epoch_utc": null,
-    "date_epoch_utc": 1794334910
+    "date_epoch_utc": 1794334910,
+    "subject_decoded": "Account notice",
+    "from_decoded": "Example Service <service@example.com>",
+    "to_decoded": "user@example.com"
   },
   {
     "envelope": "From noreply@example.org Mon Nov 30 02:42:56 2026",
@@ -245,6 +254,9 @@
     "body": "Your order has shipped.\n",
     "envelope_date_epoch": 1796035376,
     "envelope_date_epoch_utc": null,
-    "date_epoch_utc": null
+    "date_epoch_utc": null,
+    "subject_decoded": "Order update",
+    "from_decoded": "Example Store <noreply@example.org>",
+    "to_decoded": null
   }
 ]

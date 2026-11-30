@@ -86,6 +86,42 @@ class MyTests(unittest.TestCase):
         self.assertIn('\nFrom the example service team.\n', result[2]['body'])
         self.assertEqual([None, None], [result[1]['date_epoch_utc'], result[3]['date_epoch_utc']])
 
+    def test_decoded_headers(self):
+        """
+        Test that RFC 2047 encoded words in Subject, From and To are decoded in the _decoded fields
+        """
+        cases = (
+            ('=?UTF-8?B?WW91ciB3ZWVrbHkgc3VtbWFyeSDinJM=?=', 'Your weekly summary \u2713'),
+            ('=?ISO-8859-1?Q?Caf=E9?= menu', 'Caf\u00e9 menu'),
+            ('=?utf-8?q?caf=C3=A9?= =?utf-8?q?_au_lait?=', 'caf\u00e9 au lait'),
+            ('Re: =?UTF-8?B?w6l0w6k=?= plans', 'Re: \u00e9t\u00e9 plans'),
+            ('=?UTF-8?B?w6k?=', '\u00e9'),
+            ('=?UTF-8*en?Q?hello?=', 'hello'),
+            ('"=?UTF-8?B?Sm9zw6k=?=" <jose@example.com>', '"Jos\u00e9" <jose@example.com>'),
+            ('=?UTF-8?Q?bad=FF?=', 'bad\ufffd'),
+            # left as written: unknown charset, a codec that is not a text encoding, invalid base64
+            ('=?unknown-8bit?Q?x=FF?=', '=?unknown-8bit?Q?x=FF?='),
+            ('=?zip?B?eJzLSM3JyQcABiwCFQ==?=', '=?zip?B?eJzLSM3JyQcABiwCFQ==?='),
+            ('=?UTF-8?B?!!!?=', '=?UTF-8?B?!!!?='),
+            ('plain text', 'plain text'),
+        )
+        for value, expected in cases:
+            with self.subTest(value=value):
+                data = 'From a Mon Jan  1 00:00:00 2024\nSubject: ' + value + '\n\nbody\n'
+                record, = jc.parse('mbox', data, quiet=True)
+                self.assertEqual(value, record['subject'])
+                self.assertEqual(expected, record['subject_decoded'])
+
+        record, = jc.parse('mbox', 'From a Mon Jan  1 00:00:00 2024\n\nbody\n', quiet=True)
+        self.assertEqual([None, None, None], [record['subject_decoded'], record['from_decoded'], record['to_decoded']])
+
+        raw, = jc.parse('mbox', 'From a Mon Jan  1 00:00:00 2024\nSubject: x\n\nbody\n', raw=True, quiet=True)
+        self.assertNotIn('subject_decoded', raw)
+
+        apple = jc.parse('mbox', self.apple_mail, quiet=True)
+        self.assertEqual(['Your weekly summary \u2713', 'Your monthly newsletter', 'Account notice', 'Order update'],
+                         [x['subject_decoded'] for x in apple])
+
     def test_header_value_on_continuation_line(self):
         """
         Test that a header value that starts on a continuation line has no leading whitespace
