@@ -148,12 +148,30 @@ __version__ = info.version
 # Limit date conversion only; the original field value remains in the record.
 _MAX_DATE_LENGTH = 128
 
+# An envelope line is `From `, the sender, and a ctime date, e.g.
+# `From user@example.com Mon Sep 17 00:00:00 2001`. Some writers add a zone
+# after the time or the year. Writers such as git and Mutt do not quote body
+# lines that start with `From `, so a line without a date does not start a
+# message.
+_ENVELOPE_RE = re.compile(
+    r'From [^ \t\r\n]*[ \t]+'
+    r'(?:[A-Za-z]{3}[ \t]+)?'                       # weekday
+    r'[A-Za-z]{3}[ \t]+[0-9]{1,2}[ \t]+'            # month and day
+    r'[0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?[ \t]+'      # time
+    r'(?:(?:[A-Za-z]{1,5}|[+-][0-9]{4})[ \t]+)?'    # zone before the year
+    r'[0-9]{4}(?![0-9])'                            # year
+)
+
+
+def _is_envelope(line: str) -> bool:
+    return line.startswith('From ') and _ENVELOPE_RE.match(line) is not None
+
 
 def _messages(lines: Iterable[str]) -> Iterator[List[str]]:
     message: List[str] = []
     after_blank = True
     for line in lines:
-        if after_blank and line.startswith('From '):
+        if after_blank and _is_envelope(line):
             if message:
                 message.pop()  # The blank line before the next envelope.
                 yield message

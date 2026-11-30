@@ -25,10 +25,10 @@
     "body": "Report\nFrom inside the body\n>From a quoted line\n"
   },
   {
-    "envelope_from_line": "From - unknown",
+    "envelope_from_line": "From - Tue Jan  2 12:30:00 2024",
     "envelope_sender": null,
-    "envelope_date": "unknown",
-    "envelope_date_epoch": null,
+    "envelope_date": "Tue Jan  2 12:30:00 2024",
+    "envelope_date_epoch": 1704227400,
     "envelope_date_epoch_utc": null,
     "subject": "",
     "from": null,
