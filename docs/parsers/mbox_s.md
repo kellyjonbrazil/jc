@@ -32,8 +32,11 @@ Schema:
       "envelope_date_epoch":     integer/null,
       "envelope_date_epoch_utc": integer/null,
       "subject":                 string/null,
+      "subject_decoded":         string/null,
       "from":                    string/null,
+      "from_decoded":            string/null,
       "to":                      string/null,
+      "to_decoded":              string/null,
       "date":                    string/null,
       "date_epoch_utc":          integer/null,
       "message_id":              string/null,
@@ -56,8 +59,8 @@ Schema:
 Examples:
 
     $ cat inbox.mbox | jc --mbox-s
-    {"envelope":"From billing@example.com ..."date_epoch_utc":1709798400}
-    {"envelope":"From news@example.net  Mo..."date_epoch_utc":1709895600}
+    {"envelope":"From billing@example.com ..."date_epoch_utc":1709798400,...}
+    {"envelope":"From news@example.net  Mo..."date_epoch_utc":1709895600,...}
     ...
 
     $ cat inbox.mbox | jc --mbox-s -r

@@ -10,6 +10,11 @@ jc changelog
   and earlier), so JSON and YAML output stays valid UTF-8. Set
   `PYTHONIOENCODING=utf-8` to write UTF-8 characters instead
 - Add `mbox` file parser for mailbox files
+- Add `mbox-s` streaming file parser for mailbox files
+- Fix `free` parser so `free -h` sizes are in KiB like the default `free`
+  output, with new `_bytes` fields for the size in bytes, and so older `free -h`
+  output (e.g. `3.7G`) is read as binary units. Note: `free -h` sizes were
+  previously in bytes
 - Fix `http-headers` and `curl-head` parsers to return `_response_reason` as a
   string (e.g. `"OK"`) instead of a one-item list, as the schema documents
 

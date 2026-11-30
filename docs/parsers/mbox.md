@@ -24,8 +24,11 @@ Schema:
         "envelope_date_epoch":     integer/null,
         "envelope_date_epoch_utc": integer/null,
         "subject":                 string/null,
+        "subject_decoded":         string/null,
         "from":                    string/null,
+        "from_decoded":            string/null,
         "to":                      string/null,
+        "to_decoded":              string/null,
         "date":                    string/null,
         "date_epoch_utc":          integer/null,
         "message_id":              string/null,
@@ -101,7 +104,10 @@ Examples:
         "body": "Body line\nFrom a quoted body line\n",
         "envelope_date_epoch": 1796024416,
         "envelope_date_epoch_utc": null,
-        "date_epoch_utc": 1795995616
+        "date_epoch_utc": 1795995616,
+        "subject_decoded": "Parser fixture",
+        "from_decoded": "Example Author <author@example.invalid>",
+        "to_decoded": "list@example.invalid"
       }
     ]
 
