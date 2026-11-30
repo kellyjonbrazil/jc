@@ -1,19 +1,27 @@
+import os
 import json
 import unittest
 from datetime import datetime
-from pathlib import Path
-
 import jc
 
-
-FIXTURES = Path(__file__).parent / 'fixtures' / 'generic'
+THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
 class MyTests(unittest.TestCase):
-    two_messages = (FIXTURES / 'mbox--two-messages.out').read_text(encoding='utf-8')
-    expected = json.loads((FIXTURES / 'mbox--two-messages.json').read_text(encoding='utf-8'))
-    mutt = (FIXTURES / 'mbox--mutt.out').read_text(encoding='utf-8')
-    mutt_raw = json.loads((FIXTURES / 'mbox--mutt-raw.json').read_text(encoding='utf-8'))
+
+    # input
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/mbox--two-messages.out'), 'r', encoding='utf-8') as f:
+        two_messages = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/mbox--mutt.out'), 'r', encoding='utf-8') as f:
+        mutt = f.read()
+
+    # output
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/mbox--two-messages.json'), 'r', encoding='utf-8') as f:
+        expected = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/mbox--mutt-raw.json'), 'r', encoding='utf-8') as f:
+        mutt_raw = json.loads(f.read())
 
     def test_empty(self):
         """An empty mailbox contains no messages."""
