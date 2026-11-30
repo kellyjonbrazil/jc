@@ -57,7 +57,10 @@
     "body": "\n--20ynWC2Lpq+RpwUf\nContent-Type: text/plain; charset=us-ascii\nContent-Disposition: inline\n\nReport attached.\n\nFrom the data team.\n\n--20ynWC2Lpq+RpwUf\nContent-Type: text/csv; charset=us-ascii\nContent-Disposition: attachment; filename=\"data.csv\"\n\ncol1,col2\n1,2\n\n--20ynWC2Lpq+RpwUf--\n",
     "envelope_date_epoch": 1796028551,
     "envelope_date_epoch_utc": null,
-    "date_epoch_utc": 1795999751
+    "date_epoch_utc": 1795999751,
+    "subject_decoded": "Data export",
+    "from_decoded": "Pat Example <pat@example.com>",
+    "to_decoded": "team@example.org"
   },
   {
     "envelope": "From pat@example.com Mon Nov 30 00:49:11 2026",
@@ -117,6 +120,9 @@
     "body": "Second message, no attachment.\n",
     "envelope_date_epoch": 1796028551,
     "envelope_date_epoch_utc": null,
-    "date_epoch_utc": 1795999751
+    "date_epoch_utc": 1795999751,
+    "subject_decoded": "Follow-up",
+    "from_decoded": "Pat Example <pat@example.com>",
+    "to_decoded": "team@example.org"
   }
 ]

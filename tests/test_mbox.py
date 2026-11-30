@@ -88,6 +88,64 @@ class MyTests(unittest.TestCase):
         self.assertIn('\nFrom the example service team.\n', result[2]['body'])
         self.assertEqual([None, None], [result[1]['date_epoch_utc'], result[3]['date_epoch_utc']])
 
+    def test_decoded_headers(self):
+        """
+        Test that RFC 2047 encoded words in Subject, From and To are decoded in the _decoded fields
+        """
+        cases = (
+            ('=?UTF-8?B?WW91ciB3ZWVrbHkgc3VtbWFyeSDinJM=?=', 'Your weekly summary \u2713'),
+            ('=?ISO-8859-1?Q?Caf=E9?= menu', 'Caf\u00e9 menu'),
+            ('=?utf-8?q?caf=C3=A9?= =?utf-8?q?_au_lait?=', 'caf\u00e9 au lait'),
+            ('Re: =?UTF-8?B?w6l0w6k=?= plans', 'Re: \u00e9t\u00e9 plans'),
+            ('=?UTF-8?B?w6k?=', '\u00e9'),
+            ('=?UTF-8*en?Q?hello?=', 'hello'),
+            ('"=?UTF-8?B?Sm9zw6k=?=" <jose@example.com>', '"Jos\u00e9" <jose@example.com>'),
+            ('=?UTF-8?Q?bad=FF?=', 'bad\ufffd'),
+            # left as written: unknown charset, a codec that is not a text encoding, invalid base64
+            ('=?unknown-8bit?Q?x=FF?=', '=?unknown-8bit?Q?x=FF?='),
+            ('=?zip?B?eJzLSM3JyQcABiwCFQ==?=', '=?zip?B?eJzLSM3JyQcABiwCFQ==?='),
+            ('=?UTF-8?B?!!!?=', '=?UTF-8?B?!!!?='),
+            ('plain text', 'plain text'),
+        )
+        for value, expected in cases:
+            with self.subTest(value=value):
+                data = 'From a Mon Jan  1 00:00:00 2024\nSubject: ' + value + '\n\nbody\n'
+                record, = jc.parse('mbox', data, quiet=True)
+                self.assertEqual(value, record['subject'])
+                self.assertEqual(expected, record['subject_decoded'])
+
+        record, = jc.parse('mbox', 'From a Mon Jan  1 00:00:00 2024\n\nbody\n', quiet=True)
+        self.assertEqual([None, None, None], [record['subject_decoded'], record['from_decoded'], record['to_decoded']])
+
+        raw, = jc.parse('mbox', 'From a Mon Jan  1 00:00:00 2024\nSubject: x\n\nbody\n', raw=True, quiet=True)
+        self.assertNotIn('subject_decoded', raw)
+
+        apple = jc.parse('mbox', self.apple_mail, quiet=True)
+        self.assertEqual(['Your weekly summary \u2713', 'Your monthly newsletter', 'Account notice', 'Order update'],
+                         [x['subject_decoded'] for x in apple])
+
+    def test_header_value_whitespace(self):
+        """
+        Test that leading and trailing whitespace is removed from header values and decoded fields,
+        but kept in raw output
+        """
+        data = ('From a Mon Jan  1 00:00:00 2024\nSubject: padded \t \nTo:  user@example.com  \n'
+                'X-Keywords:                    \nFrom: =?UTF-8?Q?Jos=C3=A9_?= <jose@example.com>\n\nbody\n')
+        record, = jc.parse('mbox', data, quiet=True)
+        self.assertEqual('padded', record['subject'])
+        self.assertEqual('user@example.com', record['to'])
+        self.assertEqual('', record['headers'][2]['value'])
+        self.assertEqual('Jos\u00e9  <jose@example.com>', record['from_decoded'])
+
+        encoded_space, = jc.parse('mbox', 'From a Mon Jan  1 00:00:00 2024\nSubject: =?UTF-8?Q?trailing_?=\n\nb\n', quiet=True)
+        self.assertEqual('trailing', encoded_space['subject_decoded'])
+
+        # raw output keeps the value as written after the separator
+        raw, = jc.parse('mbox', data, raw=True, quiet=True)
+        self.assertEqual('padded \t ', raw['subject'])
+        self.assertEqual('user@example.com  ', raw['to'])
+        self.assertEqual('padded \t ', raw['headers'][0]['value'])
+
     def test_header_value_on_continuation_line(self):
         """
         Test that a header value that starts on a continuation line has no leading whitespace,
@@ -196,7 +254,7 @@ class MyTests(unittest.TestCase):
 
     def test_long_dates(self):
         """Preserve oversized dates verbatim and skip the derived timestamps."""
-        date = 'unrecognized date ' * 20
+        date = ' '.join(['unrecognized date'] * 20)
         envelope_date = 'Tue Jan  2 13:00:00 2024 remote from ' + 'x' * 128
         record, = jc.parse('mbox', 'From sender ' + envelope_date + '\nDate: ' + date + '\n\n')
         self.assertEqual(record['date'], date)

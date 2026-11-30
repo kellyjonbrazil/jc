@@ -19,8 +19,11 @@ Schema:
         "envelope_date_epoch":     integer/null,
         "envelope_date_epoch_utc": integer/null,
         "subject":                 string/null,
+        "subject_decoded":         string/null,
         "from":                    string/null,
+        "from_decoded":            string/null,
         "to":                      string/null,
+        "to_decoded":              string/null,
         "date":                    string/null,
         "date_epoch_utc":          integer/null,
         "message_id":              string/null,
@@ -96,7 +99,10 @@ Examples:
         "body": "Body line\nFrom a quoted body line\n",
         "envelope_date_epoch": 1796024416,
         "envelope_date_epoch_utc": null,
-        "date_epoch_utc": 1795995616
+        "date_epoch_utc": 1795995616,
+        "subject_decoded": "Parser fixture",
+        "from_decoded": "Example Author <author@example.invalid>",
+        "to_decoded": "list@example.invalid"
       }
     ]
 
@@ -126,6 +132,9 @@ Examples:
       }
     ]
 """
+import base64
+import binascii
+import codecs
 import re
 from datetime import datetime
 from typing import Dict, Iterable, Iterator, List, Optional, Tuple
@@ -297,6 +306,51 @@ def _parse_message(lines: List[str]) -> Dict:
     return record
 
 
+# RFC 2047 encoded word: =?charset?encoding?text?= (charset can have *language)
+_ENCODED_WORD_RE = re.compile(r'=\?([^?\s*]+)(?:\*[^?\s]*)?\?([BbQq])\?([^?\s]*)\?=')
+_Q_HEX_RE = re.compile(r'=([0-9A-Fa-f]{2})')
+
+
+def _decode_word(match: 're.Match') -> Optional[str]:
+    """Decode one encoded word, or return None if it can not be decoded."""
+    charset, encoding, text = match.groups()
+    try:
+        codecs.lookup(charset)
+        if encoding in 'Bb':
+            data = base64.b64decode(text + '=' * (-len(text) % 4), validate=True)
+        else:
+            data = _Q_HEX_RE.sub(lambda m: chr(int(m.group(1), 16)),
+                                 text.replace('_', ' ')).encode('latin-1')
+        return data.decode(charset, errors='replace')
+    except (LookupError, binascii.Error, ValueError, UnicodeEncodeError):
+        return None
+
+
+def _decode_header(value: Optional[str]) -> Optional[str]:
+    """Decode the RFC 2047 encoded words in a header value."""
+    if value is None or '=?' not in value:
+        return value
+
+    result: List[str] = []
+    position = 0
+    after_word = False
+    for match in _ENCODED_WORD_RE.finditer(value):
+        between = value[position:match.start()]
+        decoded = _decode_word(match)
+        if decoded is None:
+            result.append(between + match.group())
+            after_word = False
+        else:
+            # whitespace between two encoded words is not part of the text
+            if not (after_word and between.strip(' \t') == ''):
+                result.append(between)
+            result.append(decoded)
+            after_word = True
+        position = match.end()
+    result.append(value[position:])
+    return ''.join(result)
+
+
 _FOLD_RE = re.compile(r'\n[ \t]*')
 
 
@@ -304,9 +358,10 @@ def _unfold(value: str) -> str:
     """
     Replace each line break and the indentation after it with one space. A
     value can start on a continuation line (e.g. `Message-ID:` followed by
-    ` <id>`), so remove the leading whitespace after unfolding.
+    ` <id>`), so remove the leading whitespace after unfolding. Trailing
+    whitespace has no meaning either.
     """
-    return _FOLD_RE.sub(' ', value).lstrip(' \t')
+    return _FOLD_RE.sub(' ', value).strip(' \t')
 
 
 def _process(proc_data: List[Dict]) -> List[Dict]:
@@ -332,6 +387,9 @@ def _process(proc_data: List[Dict]) -> List[Dict]:
         record['envelope_date_epoch'] = naive
         record['envelope_date_epoch_utc'] = utc
         record['date_epoch_utc'] = _header_epoch(record['date'])
+        for key in ('subject', 'from', 'to'):
+            decoded = _decode_header(record[key])
+            record[key + '_decoded'] = None if decoded is None else decoded.strip(' \t')
     return proc_data
 
 

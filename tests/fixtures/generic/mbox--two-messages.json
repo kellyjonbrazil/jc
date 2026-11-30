@@ -3,40 +3,78 @@
     "envelope": "From bounce@example.org Tue Jan  2 12:00:00 UTC 2024",
     "envelope_sender": "bounce@example.org",
     "envelope_date": "Tue Jan  2 12:00:00 UTC 2024",
-    "envelope_date_epoch": null,
-    "envelope_date_epoch_utc": 1704196800,
     "subject": "=?utf-8?Q?Daily_report?=",
     "from": "First Author <author@example.org>",
     "to": "list@example.org",
     "date": "Tue, 2 Jan 2024 13:00:00 +0100 (CET)",
-    "date_epoch_utc": 1704196800,
     "message_id": "<first@example.org>",
     "headers": [
-      {"name": "from", "value": "First Author <author@example.org>"},
-      {"name": "to", "value": "list@example.org"},
-      {"name": "subject", "value": "=?utf-8?Q?Daily_report?="},
-      {"name": "subject", "value": "later subject"},
-      {"name": "date", "value": "Tue, 2 Jan 2024 13:00:00 +0100 (CET)"},
-      {"name": "message-id", "value": "<first@example.org>"},
-      {"name": "received", "value": "from relay-b by destination"},
-      {"name": "received", "value": "from relay-a"},
-      {"name": "x-empty", "value": ""}
+      {
+        "name": "from",
+        "value": "First Author <author@example.org>"
+      },
+      {
+        "name": "to",
+        "value": "list@example.org"
+      },
+      {
+        "name": "subject",
+        "value": "=?utf-8?Q?Daily_report?="
+      },
+      {
+        "name": "subject",
+        "value": "later subject"
+      },
+      {
+        "name": "date",
+        "value": "Tue, 2 Jan 2024 13:00:00 +0100 (CET)"
+      },
+      {
+        "name": "message-id",
+        "value": "<first@example.org>"
+      },
+      {
+        "name": "received",
+        "value": "from relay-b by destination"
+      },
+      {
+        "name": "received",
+        "value": "from relay-a"
+      },
+      {
+        "name": "x-empty",
+        "value": ""
+      }
     ],
-    "body": "Report\nFrom inside the body\n>From a quoted line\n"
+    "body": "Report\nFrom inside the body\n>From a quoted line\n",
+    "envelope_date_epoch": null,
+    "envelope_date_epoch_utc": 1704196800,
+    "date_epoch_utc": 1704196800,
+    "subject_decoded": "Daily report",
+    "from_decoded": "First Author <author@example.org>",
+    "to_decoded": "list@example.org"
   },
   {
     "envelope": "From - Tue Jan  2 12:30:00 2024",
     "envelope_sender": null,
     "envelope_date": "Tue Jan  2 12:30:00 2024",
-    "envelope_date_epoch": 1704227400,
-    "envelope_date_epoch_utc": null,
     "subject": "",
     "from": null,
     "to": null,
     "date": null,
-    "date_epoch_utc": null,
     "message_id": null,
-    "headers": [{"name": "subject", "value": ""}],
-    "body": "Second message\n"
+    "headers": [
+      {
+        "name": "subject",
+        "value": ""
+      }
+    ],
+    "body": "Second message\n",
+    "envelope_date_epoch": 1704227400,
+    "envelope_date_epoch_utc": null,
+    "date_epoch_utc": null,
+    "subject_decoded": "",
+    "from_decoded": null,
+    "to_decoded": null
   }
 ]

@@ -37,7 +37,10 @@
     "body": "Invoice 42 is attached.\n>From the billing team.\n",
     "envelope_date_epoch": 1796028551,
     "envelope_date_epoch_utc": null,
-    "date_epoch_utc": 1709798400
+    "date_epoch_utc": 1709798400,
+    "subject_decoded": "Your invoice",
+    "from_decoded": "Billing <billing@example.com>",
+    "to_decoded": "user@example.org"
   },
   {
     "envelope": "From news@example.net  Mon Nov 30 00:49:11 2026",
@@ -69,6 +72,9 @@
     "body": "No news.\n",
     "envelope_date_epoch": 1796028551,
     "envelope_date_epoch_utc": null,
-    "date_epoch_utc": 1709895600
+    "date_epoch_utc": 1709895600,
+    "subject_decoded": "Newsletter",
+    "from_decoded": "news@example.net",
+    "to_decoded": "user@example.org"
   }
 ]

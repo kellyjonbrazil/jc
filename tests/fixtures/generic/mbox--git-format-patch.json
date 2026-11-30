@@ -25,7 +25,10 @@
     "body": "---\n a.txt | 1 +\n 1 file changed, 1 insertion(+)\n create mode 100644 a.txt\n\ndiff --git a/a.txt b/a.txt\nnew file mode 100644\nindex 0000000..ce01362\n--- /dev/null\n+++ b/a.txt\n@@ -0,0 +1 @@\n+hello\n-- \n2.39.5\n\n",
     "envelope_date_epoch": 1000710000,
     "envelope_date_epoch_utc": null,
-    "date_epoch_utc": 1709626500
+    "date_epoch_utc": 1709626500,
+    "subject_decoded": "[PATCH 1/2] Initial commit",
+    "from_decoded": "Zoë Example <zoe@example.com>",
+    "to_decoded": null
   },
   {
     "envelope": "From 21856a78d1f8263f84075f66065691ed8cde074b Mon Sep 17 00:00:00 2001",
@@ -53,6 +56,9 @@
     "body": "From the body: this line starts with From.\n---\n a.txt | 1 +\n 1 file changed, 1 insertion(+)\n\ndiff --git a/a.txt b/a.txt\nindex ce01362..94954ab 100644\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1,2 @@\n hello\n+world\n-- \n2.39.5\n",
     "envelope_date_epoch": 1000710000,
     "envelope_date_epoch_utc": null,
-    "date_epoch_utc": 1709775930
+    "date_epoch_utc": 1709775930,
+    "subject_decoded": "[PATCH 2/2] Add a second line to the greeting file so that this subject is long enough to be folded",
+    "from_decoded": "Zoë Example <zoe@example.com>",
+    "to_decoded": null
   }
 ]

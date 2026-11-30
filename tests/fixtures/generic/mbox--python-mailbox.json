@@ -45,7 +45,10 @@
     "body": "Hi all,\n\n>From now on the meeting is at 10.\n>From the archive: nothing new.\n",
     "envelope_date_epoch": 1796028551,
     "envelope_date_epoch_utc": null,
-    "date_epoch_utc": 1709737200
+    "date_epoch_utc": 1709737200,
+    "subject_decoded": "Weekly notes",
+    "from_decoded": "Alex Example <alex@example.com>",
+    "to_decoded": "list@example.org"
   },
   {
     "envelope": "From MAILER-DAEMON Mon Nov 30 00:49:11 2026",
@@ -93,6 +96,9 @@
     "body": "Sounds good.\n",
     "envelope_date_epoch": 1796028551,
     "envelope_date_epoch_utc": null,
-    "date_epoch_utc": 1709742600
+    "date_epoch_utc": 1709742600,
+    "subject_decoded": "Re: Weekly notes",
+    "from_decoded": "Sam Example <sam@example.net>",
+    "to_decoded": "list@example.org"
   }
 ]
