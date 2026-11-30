@@ -167,21 +167,46 @@ def _is_envelope(line: str) -> bool:
     return line.startswith('From ') and _ENVELOPE_RE.match(line) is not None
 
 
+class _Framer():
+    """
+    Collect lines (with their line endings) into messages. Shared with the
+    mbox-s streaming parser.
+    """
+    def __init__(self) -> None:
+        self.message: List[str] = []
+        self.after_blank = True
+
+    def feed(self, line: str) -> Optional[List[str]]:
+        """Add a line. Returns the previous message when this line starts a new one."""
+        finished = None
+        if self.after_blank and _is_envelope(line):
+            if self.message:
+                self.message.pop()  # The blank line before the next envelope.
+                finished = self.message
+            self.message = [line]
+        elif self.message:
+            self.message.append(line)
+        self.after_blank = line in ('\n', '\r\n')
+        return finished
+
+    def finish(self) -> Optional[List[str]]:
+        """Return the last message, without the empty line that ends the mailbox."""
+        if not self.message:
+            return None
+        if self.after_blank:
+            self.message.pop()
+        finished, self.message = self.message, []
+        return finished
+
+
 def _messages(lines: Iterable[str]) -> Iterator[List[str]]:
-    message: List[str] = []
-    after_blank = True
+    framer = _Framer()
     for line in lines:
-        if after_blank and _is_envelope(line):
-            if message:
-                message.pop()  # The blank line before the next envelope.
-                yield message
-            message = [line]
-        elif message:
-            message.append(line)
-        after_blank = line in ('\n', '\r\n')
+        message = framer.feed(line)
+        if message:
+            yield message
+    message = framer.finish()
     if message:
-        if after_blank:
-            message.pop()
         yield message
 
 
@@ -240,7 +265,9 @@ def _parse_message(lines: List[str]) -> Dict:
         if headers and line.startswith((' ', '\t')):
             headers[-1]['value'] += line
         else:
+            # obsolete syntax allows whitespace before the colon (`Subject : x`)
             name, sep, text = line.partition(':')
+            name = name.rstrip(' \t')
             if sep and name:
                 headers.append({'name': name.lower(), 'value': text.lstrip(' \t')})
 
