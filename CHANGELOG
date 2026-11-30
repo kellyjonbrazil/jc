@@ -1,5 +1,18 @@
 jc changelog
 
+20261129 v1.26.4
+- Enhance CLI to show input bytes that are not valid UTF-8 as backslash
+  escapes (e.g. `\xff`) for all parsers and "magic" commands, instead of
+  failing with a parse error. Parsers that read binary data (`x509-cert`,
+  `x509-csr`, `x509-crl`, and `plist`) still get the bytes unchanged
+- Enhance CLI to write non-ASCII characters as escape sequences (e.g.
+  `\u00e9`) when STDOUT is not UTF-8 (e.g. a pipe on Windows with Python 3.14
+  and earlier), so JSON and YAML output stays valid UTF-8. Set
+  `PYTHONIOENCODING=utf-8` to write UTF-8 characters instead
+- Add `mbox` file parser for mailbox files
+- Fix `http-headers` and `curl-head` parsers to return `_response_reason` as a
+  string (e.g. `"OK"`) instead of a one-item list, as the schema documents
+
 20261128 v1.26.3
 - Enhance CLI startup time. Commands now start about 33 ms (43%) faster, and
   magic syntax commands (e.g. `jc ls -l`) about 130 ms (74%) faster, since the
