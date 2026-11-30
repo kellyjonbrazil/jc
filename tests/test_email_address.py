@@ -39,6 +39,22 @@ class MyTests(unittest.TestCase):
                                  dict(expected, display_name=display_name))
 
 
+    def test_display_name_unclosed_bracket(self):
+        """
+        Test email address with a display name and a missing closing '>'
+        """
+        expected = {"username": "fred", "domain": "example.com", "local": "fred+spam", "local_plus_suffix": "spam"}
+        cases = (
+            ('Fred Example <fred+spam@example.com', 'Fred Example'),
+            ('"Example, Fred" <fred+spam@example.com', 'Example, Fred'),
+            ('<fred+spam@example.com', None),
+        )
+        for data, display_name in cases:
+            with self.subTest(data=data):
+                self.assertEqual(jc.parsers.email_address.parse(data, quiet=True),
+                                 dict(expected, display_name=display_name))
+
+
     def test_plus_email(self):
         """
         Test email address with plus syntax
