@@ -122,6 +122,21 @@ class MyTests(unittest.TestCase):
         self.assertEqual(['Your weekly summary \u2713', 'Your monthly newsletter', 'Account notice', 'Order update'],
                          [x['subject_decoded'] for x in apple])
 
+    def test_header_value_whitespace(self):
+        """
+        Test that leading and trailing whitespace is removed from header values and decoded fields
+        """
+        data = ('From a Mon Jan  1 00:00:00 2024\nSubject: padded \t \nTo:  user@example.com  \n'
+                'X-Keywords:                    \nFrom: =?UTF-8?Q?Jos=C3=A9_?= <jose@example.com>\n\nbody\n')
+        record, = jc.parse('mbox', data, quiet=True)
+        self.assertEqual('padded', record['subject'])
+        self.assertEqual('user@example.com', record['to'])
+        self.assertEqual('', record['headers'][2]['value'])
+        self.assertEqual('Jos\u00e9  <jose@example.com>', record['from_decoded'])
+
+        encoded_space, = jc.parse('mbox', 'From a Mon Jan  1 00:00:00 2024\nSubject: =?UTF-8?Q?trailing_?=\n\nb\n', quiet=True)
+        self.assertEqual('trailing', encoded_space['subject_decoded'])
+
     def test_header_value_on_continuation_line(self):
         """
         Test that a header value that starts on a continuation line has no leading whitespace
@@ -224,7 +239,7 @@ class MyTests(unittest.TestCase):
 
     def test_long_dates(self):
         """Preserve oversized dates verbatim and skip the derived timestamps."""
-        date = 'unrecognized date ' * 20
+        date = ' '.join(['unrecognized date'] * 20)
         envelope_date = 'Tue Jan  2 13:00:00 2024 remote from ' + 'x' * 128
         record, = jc.parse('mbox', 'From sender ' + envelope_date + '\nDate: ' + date + '\n\n')
         self.assertEqual(record['date'], date)

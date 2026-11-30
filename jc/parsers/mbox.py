@@ -296,9 +296,10 @@ def _parse_message(lines: List[str]) -> Dict:
                 headers.append({'name': name.lower(), 'value': text.lstrip(' \t')})
 
     # a value can start on a continuation line (e.g. `Message-ID:` followed by
-    # ` <id>`), so remove the leading whitespace after unfolding
+    # ` <id>`), so remove the leading whitespace after unfolding. Trailing
+    # whitespace has no meaning either.
     for header in headers:
-        header['value'] = header['value'].lstrip(' \t')
+        header['value'] = header['value'].strip(' \t')
 
     first: Dict[str, str] = {}
     for header in headers:
@@ -373,7 +374,8 @@ def _process(proc_data: List[Dict]) -> List[Dict]:
         record['envelope_date_epoch_utc'] = utc
         record['date_epoch_utc'] = _header_epoch(record['date'])
         for key in ('subject', 'from', 'to'):
-            record[key + '_decoded'] = _decode_header(record[key])
+            decoded = _decode_header(record[key])
+            record[key + '_decoded'] = None if decoded is None else decoded.strip(' \t')
     return proc_data
 
 
