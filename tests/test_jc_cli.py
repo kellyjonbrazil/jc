@@ -1392,13 +1392,17 @@ power management:
         try:
             with os.fdopen(fd, 'wb') as f:
                 f.write(data)
+            # Python writes to a pipe in the locale encoding (e.g. cp1252 on
+            # Windows), so ask for UTF-8 to read non-ASCII output the same way
+            # on every platform
+            env = dict(os.environ, PYTHONIOENCODING='utf-8')
             with open(path, 'rb') as stdin:
                 result = subprocess.run([sys.executable, '-m', 'jc', *args], stdin=stdin,
                                         stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                        check=True)
+                                        env=env, check=True)
         finally:
             os.remove(path)
-        return result.stdout.decode()
+        return result.stdout.decode('utf-8')
 
     def test_stdin_redirected_from_file(self):
         """
