@@ -1,0 +1,98 @@
+[
+  {
+    "envelope_from_line": "From MAILER-DAEMON Mon Nov 30 00:49:11 2026",
+    "envelope_sender": "MAILER-DAEMON",
+    "envelope_date": "Mon Nov 30 00:49:11 2026",
+    "subject": "Weekly notes",
+    "from": "Alex Example <alex@example.com>",
+    "to": "list@example.org",
+    "date": "Wed, 06 Mar 2024 10:00:00 -0500",
+    "message_id": "<notes-1@example.com>",
+    "headers": [
+      {
+        "name": "from",
+        "value": "Alex Example <alex@example.com>"
+      },
+      {
+        "name": "to",
+        "value": "list@example.org"
+      },
+      {
+        "name": "subject",
+        "value": "Weekly notes"
+      },
+      {
+        "name": "date",
+        "value": "Wed, 06 Mar 2024 10:00:00 -0500"
+      },
+      {
+        "name": "message-id",
+        "value": "<notes-1@example.com>"
+      },
+      {
+        "name": "content-type",
+        "value": "text/plain; charset=\"utf-8\""
+      },
+      {
+        "name": "content-transfer-encoding",
+        "value": "7bit"
+      },
+      {
+        "name": "mime-version",
+        "value": "1.0"
+      }
+    ],
+    "body": "Hi all,\n\n>From now on the meeting is at 10.\n>From the archive: nothing new.\n",
+    "envelope_date_epoch": 1796028551,
+    "envelope_date_epoch_utc": null,
+    "date_epoch_utc": 1709737200
+  },
+  {
+    "envelope_from_line": "From MAILER-DAEMON Mon Nov 30 00:49:11 2026",
+    "envelope_sender": "MAILER-DAEMON",
+    "envelope_date": "Mon Nov 30 00:49:11 2026",
+    "subject": "Re: Weekly notes",
+    "from": "Sam Example <sam@example.net>",
+    "to": "list@example.org",
+    "date": "Wed, 06 Mar 2024 16:30:00 +0000",
+    "message_id": null,
+    "headers": [
+      {
+        "name": "from",
+        "value": "Sam Example <sam@example.net>"
+      },
+      {
+        "name": "to",
+        "value": "list@example.org"
+      },
+      {
+        "name": "subject",
+        "value": "Re: Weekly notes"
+      },
+      {
+        "name": "date",
+        "value": "Wed, 06 Mar 2024 16:30:00 +0000"
+      },
+      {
+        "name": "in-reply-to",
+        "value": "<notes-1@example.com>"
+      },
+      {
+        "name": "content-type",
+        "value": "text/plain; charset=\"utf-8\""
+      },
+      {
+        "name": "content-transfer-encoding",
+        "value": "7bit"
+      },
+      {
+        "name": "mime-version",
+        "value": "1.0"
+      }
+    ],
+    "body": "Sounds good.\n",
+    "envelope_date_epoch": 1796028551,
+    "envelope_date_epoch_utc": null,
+    "date_epoch_utc": 1709742600
+  }
+]

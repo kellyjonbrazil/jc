@@ -23,6 +23,63 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/mbox--mutt-raw.json'), 'r', encoding='utf-8') as f:
         mutt_raw = json.loads(f.read())
 
+    # real files written by mail tools: (input, expected output) by fixture name
+    real_fixtures = {}
+    for name in ('git-format-patch', 'python-mailbox', 'formail', 'mutt-attachment', 'dovecot'):
+        with open(os.path.join(THIS_DIR, os.pardir, f'tests/fixtures/generic/mbox--{name}.out'), 'r', encoding='utf-8') as f:
+            fixture_in = f.read()
+        with open(os.path.join(THIS_DIR, os.pardir, f'tests/fixtures/generic/mbox--{name}.json'), 'r', encoding='utf-8') as f:
+            real_fixtures[name] = (fixture_in, json.loads(f.read()))
+
+    def test_real_mailboxes(self):
+        """
+        Test mailboxes written by git format-patch, Python's mailbox module, formail, Mutt and Dovecot
+        """
+        for name, (data, expected) in self.real_fixtures.items():
+            with self.subTest(fixture=name):
+                result = jc.parse('mbox', data, quiet=True)
+                self.assertEqual(2, len(result))
+                self.assertEqual(expected, result)
+
+    def test_unquoted_from_lines_in_body(self):
+        """
+        Test that body lines starting with 'From ' without a date do not start a message,
+        as git format-patch and Mutt do not quote them
+        """
+        git_data = self.real_fixtures['git-format-patch'][0]
+        result = jc.parse('mbox', git_data, quiet=True)
+        self.assertTrue(result[1]['body'].startswith('From the body: this line starts with From.\n'))
+
+        mutt_data = self.real_fixtures['mutt-attachment'][0]
+        result = jc.parse('mbox', mutt_data, quiet=True)
+        self.assertIn('\nFrom the data team.\n', result[0]['body'])
+        self.assertEqual(['Data export', 'Follow-up'], [x['subject'] for x in result])
+
+    def test_envelope_lines(self):
+        """
+        Test which 'From ' lines start a message after an empty line
+        """
+        envelopes = (
+            'From MAILER-DAEMON Mon Nov 30 00:49:11 2026',
+            'From sender@example.com  Mon Nov 30 00:49:11 2026',
+            'From aeb6e324cb1201e0947c0a7c8f7b119fe5c36691 Mon Sep 17 00:00:00 2001',
+            'From - Tue Jan  2 12:00:00 UTC 2024',
+            'From sender Tue Jan  2 13:00:00 +0100 2024',
+            'From sender Tue Jan  2 13:00:00 2024 +0100',
+            'From user Tue Jan  2 12:00 2024 remote from host',
+        )
+        not_envelopes = (
+            'From the data team.',
+            'From now on the meeting is at 10.',
+            'From - unknown',
+            'From x Tue Jan  2 12:00:00 20245',
+        )
+        for line in envelopes + not_envelopes:
+            with self.subTest(line=line):
+                data = 'From a Mon Jan  1 00:00:00 2024\n\nbody\n\n' + line + '\n\nmore\n'
+                expected = 2 if line in envelopes else 1
+                self.assertEqual(expected, len(jc.parse('mbox', data, quiet=True)))
+
     def test_empty(self):
         """An empty mailbox contains no messages."""
         self.assertEqual(jc.parse('mbox', ''), [])
@@ -44,7 +101,7 @@ class MyTests(unittest.TestCase):
         text = ('From - Thu Jan  1 00:00:00 1970\r\n'
                 'Subject: one\r\n\ttwo\r\n\r\n'
                 'line\u2028separator\r\n\r\n\r\n'
-                'From - unknown\r\n\r\n>From last')
+                'From - Fri Jan  2 00:00:00 1970\r\n\r\n>From last')
         first, last = jc.parse('mbox', text, raw=True)
         self.assertEqual(first['subject'], 'one\ttwo')
         self.assertEqual(first['body'], 'line\u2028separator\r\n\r\n')
@@ -58,7 +115,7 @@ class MyTests(unittest.TestCase):
         """Drop exactly one terminating empty line for either mailbox line ending."""
         for newline in ('\n', '\r\n'):
             with self.subTest(newline=newline):
-                text = newline.join(['From - unknown', '', 'body', '', '', ''])
+                text = newline.join(['From - Thu Jan  1 00:00:00 1970', '', 'body', '', '', ''])
                 record, = jc.parse('mbox', text)
                 self.assertEqual(record['body'], 'body' + newline * 2)
 
@@ -84,14 +141,15 @@ class MyTests(unittest.TestCase):
         """Recognize a named UTC zone with a trailing comment or whitespace."""
         for suffix in ('UT', 'gmt (mail server)  ', 'UTC\t'):
             with self.subTest(suffix=suffix):
-                record, = jc.parse('mbox', 'From - unknown\nDate: 1 Jan 1970 00:00 ' + suffix)
+                record, = jc.parse('mbox', 'From - Thu Jan  1 00:00:00 1970\nDate: 1 Jan 1970 00:00 ' + suffix)
                 self.assertEqual(record['date_epoch_utc'], 0)
 
     def test_long_dates(self):
         """Preserve oversized dates verbatim and skip the derived timestamps."""
         date = 'unrecognized date ' * 20
-        record, = jc.parse('mbox', 'From sender ' + date + '\nDate: ' + date + '\n\n')
+        envelope_date = 'Tue Jan  2 13:00:00 2024 remote from ' + 'x' * 128
+        record, = jc.parse('mbox', 'From sender ' + envelope_date + '\nDate: ' + date + '\n\n')
         self.assertEqual(record['date'], date)
-        self.assertEqual(record['envelope_date'], date)
+        self.assertEqual(record['envelope_date'], envelope_date)
         for key in ('date_epoch_utc', 'envelope_date_epoch', 'envelope_date_epoch_utc'):
             self.assertIsNone(record[key])

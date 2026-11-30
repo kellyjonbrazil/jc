@@ -1,0 +1,58 @@
+[
+  {
+    "envelope_from_line": "From aeb6e324cb1201e0947c0a7c8f7b119fe5c36691 Mon Sep 17 00:00:00 2001",
+    "envelope_sender": "aeb6e324cb1201e0947c0a7c8f7b119fe5c36691",
+    "envelope_date": "Mon Sep 17 00:00:00 2001",
+    "subject": "[PATCH 1/2] Initial commit",
+    "from": "=?UTF-8?q?Zo=C3=AB=20Example?= <zoe@example.com>",
+    "to": null,
+    "date": "Tue, 5 Mar 2024 09:15:00 +0100",
+    "message_id": null,
+    "headers": [
+      {
+        "name": "from",
+        "value": "=?UTF-8?q?Zo=C3=AB=20Example?= <zoe@example.com>"
+      },
+      {
+        "name": "date",
+        "value": "Tue, 5 Mar 2024 09:15:00 +0100"
+      },
+      {
+        "name": "subject",
+        "value": "[PATCH 1/2] Initial commit"
+      }
+    ],
+    "body": "---\n a.txt | 1 +\n 1 file changed, 1 insertion(+)\n create mode 100644 a.txt\n\ndiff --git a/a.txt b/a.txt\nnew file mode 100644\nindex 0000000..ce01362\n--- /dev/null\n+++ b/a.txt\n@@ -0,0 +1 @@\n+hello\n-- \n2.39.5\n\n",
+    "envelope_date_epoch": 1000710000,
+    "envelope_date_epoch_utc": null,
+    "date_epoch_utc": 1709626500
+  },
+  {
+    "envelope_from_line": "From 21856a78d1f8263f84075f66065691ed8cde074b Mon Sep 17 00:00:00 2001",
+    "envelope_sender": "21856a78d1f8263f84075f66065691ed8cde074b",
+    "envelope_date": "Mon Sep 17 00:00:00 2001",
+    "subject": "[PATCH 2/2] Add a second line to the greeting file so that this subject is long enough to be folded",
+    "from": "=?UTF-8?q?Zo=C3=AB=20Example?= <zoe@example.com>",
+    "to": null,
+    "date": "Wed, 6 Mar 2024 17:45:30 -0800",
+    "message_id": null,
+    "headers": [
+      {
+        "name": "from",
+        "value": "=?UTF-8?q?Zo=C3=AB=20Example?= <zoe@example.com>"
+      },
+      {
+        "name": "date",
+        "value": "Wed, 6 Mar 2024 17:45:30 -0800"
+      },
+      {
+        "name": "subject",
+        "value": "[PATCH 2/2] Add a second line to the greeting file so that this subject is long enough to be folded"
+      }
+    ],
+    "body": "From the body: this line starts with From.\n---\n a.txt | 1 +\n 1 file changed, 1 insertion(+)\n\ndiff --git a/a.txt b/a.txt\nindex ce01362..94954ab 100644\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1,2 @@\n hello\n+world\n-- \n2.39.5\n",
+    "envelope_date_epoch": 1000710000,
+    "envelope_date_epoch_utc": null,
+    "date_epoch_utc": 1709775930
+  }
+]

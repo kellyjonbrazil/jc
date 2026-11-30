@@ -1,0 +1,74 @@
+[
+  {
+    "envelope_from_line": "From billing@example.com  Mon Nov 30 00:49:11 2026",
+    "envelope_sender": "billing@example.com",
+    "envelope_date": "Mon Nov 30 00:49:11 2026",
+    "subject": "Your invoice",
+    "from": "Billing <billing@example.com>",
+    "to": "user@example.org",
+    "date": "Thu, 7 Mar 2024 08:00:00 +0000",
+    "message_id": "<inv-42@example.com>",
+    "headers": [
+      {
+        "name": "return-path",
+        "value": "<billing@example.com>"
+      },
+      {
+        "name": "from",
+        "value": "Billing <billing@example.com>"
+      },
+      {
+        "name": "to",
+        "value": "user@example.org"
+      },
+      {
+        "name": "subject",
+        "value": "Your invoice"
+      },
+      {
+        "name": "date",
+        "value": "Thu, 7 Mar 2024 08:00:00 +0000"
+      },
+      {
+        "name": "message-id",
+        "value": "<inv-42@example.com>"
+      }
+    ],
+    "body": "Invoice 42 is attached.\n>From the billing team.\n",
+    "envelope_date_epoch": 1796028551,
+    "envelope_date_epoch_utc": null,
+    "date_epoch_utc": 1709798400
+  },
+  {
+    "envelope_from_line": "From news@example.net  Mon Nov 30 00:49:11 2026",
+    "envelope_sender": "news@example.net",
+    "envelope_date": "Mon Nov 30 00:49:11 2026",
+    "subject": "Newsletter",
+    "from": "news@example.net",
+    "to": "user@example.org",
+    "date": "Fri, 8 Mar 2024 12:00:00 +0100",
+    "message_id": null,
+    "headers": [
+      {
+        "name": "from",
+        "value": "news@example.net"
+      },
+      {
+        "name": "to",
+        "value": "user@example.org"
+      },
+      {
+        "name": "subject",
+        "value": "Newsletter"
+      },
+      {
+        "name": "date",
+        "value": "Fri, 8 Mar 2024 12:00:00 +0100"
+      }
+    ],
+    "body": "No news.\n",
+    "envelope_date_epoch": 1796028551,
+    "envelope_date_epoch_utc": null,
+    "date_epoch_utc": 1709895600
+  }
+]
