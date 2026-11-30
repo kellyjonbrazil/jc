@@ -30,7 +30,7 @@ Schema:
         "_request_version":                     string,
         "_response_version":                    string,
         "_response_status":                     integer,
-        "_response_reason":                     string or null,
+        "_response_reason":                     string/null,
         "<header>":                             string,
 
         # well-known headers:
@@ -219,9 +219,7 @@ Examples:
         "_type": "response",
         "_response_version": "HTTP/1.1",
         "_response_status": 200,
-        "_response_reason": [
-          "OK"
-        ],
+        "_response_reason": "OK",
         "accept-ranges": [
           "bytes"
         ],
@@ -251,9 +249,7 @@ Examples:
         "_type": "response",
         "_response_version": "HTTP/1.1",
         "_response_status": 200,
-        "_response_reason": [
-          "OK"
-        ],
+        "_response_reason": "OK",
         "accept-ranges": [
           "bytes"
         ],
@@ -282,7 +278,7 @@ import jc.parsers.http_headers as headers_parser
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.1'
+    version = '1.2'
     description = '`curl --head` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
