@@ -3,6 +3,9 @@ r"""jc - JSON Convert `mbox` file streaming parser
 > This streaming parser outputs JSON Lines (cli) or returns an Iterable of
 > Dictionaries (module)
 
+> Note: When used with the CLI, CRLF line endings in the message body are
+> converted to LF.
+
 Usage (cli):
 
     $ cat messages.mbox | jc --mbox-s
