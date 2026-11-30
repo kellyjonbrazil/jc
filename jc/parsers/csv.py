@@ -136,7 +136,7 @@ def _sniff(data: str) -> Type[csv.Dialect]:
 
 
 def parse(
-    data: Union[str, bytes],
+    data: str,
     raw: bool = False,
     quiet: bool = False,
     implicit_header: bool = False,

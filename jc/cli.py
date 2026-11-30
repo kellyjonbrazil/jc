@@ -640,8 +640,8 @@ class JcCli():
             )
 
             stdout_bytes, stderr_bytes = proc.communicate()
-            self.magic_stdout = stdout_bytes.decode('utf-8')
-            self.magic_stderr = stderr_bytes.decode('utf-8')
+            self.magic_stdout = stdout_bytes.decode('utf-8', errors='backslashreplace')
+            self.magic_stderr = stderr_bytes.decode('utf-8', errors='backslashreplace')
             self.magic_stdout = self.magic_stdout or '\n'
             self.magic_returncode = proc.returncode
 
@@ -964,6 +964,11 @@ class JcCli():
 
                 self.safe_print_out()
 
+    def parser_accepts_binary(self) -> bool:
+        """True if the selected parser is tagged to accept binary data"""
+        parser_info = getattr(self.parser_module, 'info', None)
+        return 'binary' in getattr(parser_info, 'tags', [])
+
     def standard_parse_and_print(self) -> None:
         """supports binary and UTF-8 string data"""
         # magic output can be an empty string (e.g. an empty /proc file), so
@@ -973,12 +978,15 @@ class JcCli():
         else:
             self.data_in = self.magic_stdout
 
-        # convert to UTF-8, if possible. Otherwise, leave as bytes
-        try:
-            if isinstance(self.data_in, bytes):
+        # convert to UTF-8, if possible. Otherwise, leave as bytes for parsers
+        # that accept binary data, or show the bytes that cannot be decoded as
+        # backslash escapes, like the streaming parsers do.
+        if isinstance(self.data_in, bytes):
+            try:
                 self.data_in = self.data_in.decode('utf-8')
-        except UnicodeDecodeError:
-            pass
+            except UnicodeDecodeError:
+                if not self.parser_accepts_binary():
+                    self.data_in = self.data_in.decode('utf-8', errors='backslashreplace')
 
         self.slicer()
 

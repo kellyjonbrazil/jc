@@ -402,8 +402,9 @@ part of that line. Parsers for file formats that can use CR-only line endings (`
 `hosts`, `jar-manifest`, and `m3u`) also accept a lone CR as a line ending.
 
 Streaming parsers split `STDIN` lines the same way (LF and CRLF only). Bytes
-in `STDIN` that are not valid UTF-8 are shown as backslash escapes (e.g.
-`\xff`) instead of stopping the parser.
+in `STDIN` or in "magic" command output that are not valid UTF-8 are shown as
+backslash escapes (e.g. `\xff`) instead of stopping the parser. Parsers that
+read binary data (e.g. `x509-cert` and `plist`) get the bytes unchanged.
 
 ## Use In Other Shells
 `jc` works in most shells, and some modern shells can load JSON directly. For

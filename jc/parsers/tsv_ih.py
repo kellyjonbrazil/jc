@@ -71,7 +71,7 @@ Examples:
       ...
     ]
 """
-from typing import List, Union
+from typing import List
 from jc.jc_types import JSONDictType
 import jc.parsers.csv as jc_csv
 import jc.utils
@@ -91,7 +91,7 @@ class info():
 __version__ = info.version
 
 def parse(
-    data: Union[str, bytes],
+    data: str,
     raw: bool = False,
     quiet: bool = False
 ) -> List[JSONDictType]:
