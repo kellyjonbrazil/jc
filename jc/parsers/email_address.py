@@ -15,7 +15,8 @@ Schema:
       "username":             string,
       "domain":               string,
       "local":                string,
-      "local_plus_suffix":    string/null
+      "local_plus_suffix":    string/null,
+      "display_name":         string/null
     }
 
 Examples:
@@ -25,7 +26,8 @@ Examples:
       "username": "joe.user",
       "domain": "gmail.com",
       "local": "joe.user",
-      "local_plus_suffix": null
+      "local_plus_suffix": null,
+      "display_name": null
     }
 
     $ echo 'joe.user+spam@gmail.com' | jc --email-address -p
@@ -33,7 +35,8 @@ Examples:
       "username": "joe.user",
       "domain": "gmail.com",
       "local": "joe.user+spam",
-      "local_plus_suffix": "spam"
+      "local_plus_suffix": "spam",
+      "display_name": null
     }
 
     $ echo 'Joe User <joe.user@gmail.com>' | jc --email-address -p
@@ -41,7 +44,8 @@ Examples:
       "username": "joe.user",
       "domain": "gmail.com",
       "local": "joe.user",
-      "local_plus_suffix": null
+      "local_plus_suffix": null,
+      "display_name": "Joe User"
     }
 """
 import re
@@ -60,6 +64,13 @@ class info():
 
 
 __version__ = info.version
+
+
+def _unquote(name: str) -> str:
+    """Remove the quotes around a display name and its backslash escapes"""
+    if len(name) >= 2 and name[0] == name[-1] == '"':
+        return re.sub(r'\\(.)', r'\1', name[1:-1])
+    return name
 
 
 def _process(proc_data: Dict) -> Dict:
@@ -104,8 +115,10 @@ def parse(
         data = data.strip()
 
         # an address with a display name: `Joe User <joe.user@example.com>`
+        display_name = None
         bracketed = re.search(r'<([^<>]*)>$', data)
         if bracketed:
+            display_name = _unquote(data[:bracketed.start()].strip()) or None
             data = bracketed.group(1).strip()
         if '@' in data:
             domain = data.rsplit('@', maxsplit=1)[1]
@@ -123,7 +136,8 @@ def parse(
                 'username': local_plus_prefix or local,
                 'domain': domain,
                 'local': local,
-                'local_plus_suffix': local_plus_suffix
+                'local_plus_suffix': local_plus_suffix,
+                'display_name': display_name
             }
 
     return raw_output if raw else _process(raw_output)
