@@ -148,23 +148,37 @@ __version__ = info.version
 # Limit date conversion only; the original field value remains in the record.
 _MAX_DATE_LENGTH = 128
 
-# An envelope line is `From `, the sender, and a ctime date, e.g.
-# `From user@example.com Mon Sep 17 00:00:00 2001`. Some writers add a zone
-# after the time or the year. Writers such as git and Mutt do not quote body
-# lines that start with `From `, so a line without a date does not start a
-# message.
+# An envelope line is `From `, the sender, and a ctime date at the end of the
+# line, e.g. `From user@example.com Mon Sep 17 00:00:00 2001`. Some writers add
+# a zone after the time or the year, or `remote from <host>` (UUCP). The sender
+# can contain spaces: Apple Mail writes a display name before the address.
+# Writers such as git and Mutt do not quote body lines that start with
+# `From `, so a line without a date does not start a message.
 _ENVELOPE_RE = re.compile(
-    r'From [^ \t\r\n]*[ \t]+'
+    r'From (?P<sender>.*?)[ \t]'
+    r'(?P<date>'
     r'(?:[A-Za-z]{3}[ \t]+)?'                       # weekday
     r'[A-Za-z]{3}[ \t]+[0-9]{1,2}[ \t]+'            # month and day
     r'[0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?[ \t]+'      # time
     r'(?:(?:[A-Za-z]{1,5}|[+-][0-9]{4})[ \t]+)?'    # zone before the year
-    r'[0-9]{4}(?![0-9])'                            # year
+    r'[0-9]{4}'                                     # year
+    r'(?:[ \t]+[+-][0-9]{4})?'                      # zone after the year
+    r'(?:[ \t]+remote from [^\r\n]*)?'              # UUCP
+    r')[ \t]*(?:\r?\n)?\Z'
 )
+
+# real envelope lines are short: skip the date search on longer lines
+_MAX_ENVELOPE_LENGTH = 1000
+
+
+def _envelope_match(line: str) -> Optional['re.Match']:
+    if not line.startswith('From ') or len(line) > _MAX_ENVELOPE_LENGTH:
+        return None
+    return _ENVELOPE_RE.match(line)
 
 
 def _is_envelope(line: str) -> bool:
-    return line.startswith('From ') and _ENVELOPE_RE.match(line) is not None
+    return _envelope_match(line) is not None
 
 
 class _Framer():
@@ -247,11 +261,12 @@ def _envelope_epochs(date: Optional[str]) -> Tuple[Optional[int], Optional[int]]
 
 def _parse_message(lines: List[str]) -> Dict:
     envelope = lines[0].rstrip('\r\n')
-    parts = re.split(r'[ \t]+', envelope, maxsplit=2)
+    match = _envelope_match(lines[0])
+    sender = match.group('sender').strip(' \t') if match else None
     record: Dict = {
         'envelope': envelope,
-        'envelope_sender': parts[1] if len(parts) > 1 and parts[1] not in ('', '-') else None,
-        'envelope_date': parts[2] if len(parts) > 2 else None,
+        'envelope_sender': sender if sender not in (None, '', '-') else None,
+        'envelope_date': match.group('date') if match else None,
     }
     headers: List[Dict[str, str]] = []
     body = ''
@@ -263,7 +278,8 @@ def _parse_message(lines: List[str]) -> Dict:
         if line.endswith('\n'):
             line = line[:-2] if line.endswith('\r\n') else line[:-1]
         if headers and line.startswith((' ', '\t')):
-            headers[-1]['value'] += line
+            # raw output keeps the folded value as written
+            headers[-1]['value'] += '\n' + line
         else:
             # obsolete syntax allows whitespace before the colon (`Subject : x`)
             name, sep, text = line.partition(':')
@@ -281,6 +297,18 @@ def _parse_message(lines: List[str]) -> Dict:
     return record
 
 
+_FOLD_RE = re.compile(r'\n[ \t]*')
+
+
+def _unfold(value: str) -> str:
+    """
+    Replace each line break and the indentation after it with one space. A
+    value can start on a continuation line (e.g. `Message-ID:` followed by
+    ` <id>`), so remove the leading whitespace after unfolding.
+    """
+    return _FOLD_RE.sub(' ', value).lstrip(' \t')
+
+
 def _process(proc_data: List[Dict]) -> List[Dict]:
     """
     Final processing to conform to the schema.
@@ -294,6 +322,12 @@ def _process(proc_data: List[Dict]) -> List[Dict]:
         List of Dictionaries. Structured to conform to the schema.
     """
     for record in proc_data:
+        for header in record['headers']:
+            header['value'] = _unfold(header['value'])
+        for key in ('subject', 'from', 'to', 'date', 'message_id'):
+            if record[key] is not None:
+                record[key] = _unfold(record[key])
+
         naive, utc = _envelope_epochs(record['envelope_date'])
         record['envelope_date_epoch'] = naive
         record['envelope_date_epoch_utc'] = utc

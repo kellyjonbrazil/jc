@@ -1,0 +1,250 @@
+[
+  {
+    "envelope": "From sender@mail.example.org Mon Nov 16 19:09:50 2026",
+    "envelope_sender": "sender@mail.example.org",
+    "envelope_date": "Mon Nov 16 19:09:50 2026",
+    "subject": "=?UTF-8?B?WW91ciB3ZWVrbHkgc3VtbWFyeSDinJM=?=",
+    "from": "Example Sender <sender@mail.example.org>",
+    "to": "user@example.com",
+    "date": "Mon, 16 Nov 2026 19:09:48 +0000",
+    "message_id": "<MSGID0001@mail.example.org>",
+    "headers": [
+      {
+        "name": "delivered-to",
+        "value": "user@example.com"
+      },
+      {
+        "name": "received",
+        "value": "by 2001:db8::1 with SMTP id h11csp388520imi; Mon, 16 Nov 2026 11:09:50 -0800 (PST)"
+      },
+      {
+        "name": "arc-seal",
+        "value": "i=1; a=rsa-sha256; t=1794856190; cv=none; d=example.com; s=arc-20260327; b=QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVphYmNkZWZnaGlqa2xtbm9wcXJz dHV2d3h5ejAxMjM0NTY3ODk="
+      },
+      {
+        "name": "return-path",
+        "value": "<sender@mail.example.org>"
+      },
+      {
+        "name": "received-spf",
+        "value": "pass (example.com: domain of sender@mail.example.org designates 192.0.2.10 as permitted sender) client-ip=192.0.2.10;"
+      },
+      {
+        "name": "authentication-results",
+        "value": "mx.example.com; spf=pass smtp.mailfrom=sender@mail.example.org; dmarc=pass (p=NONE sp=NONE dis=NONE) header.from=mail.example.org"
+      },
+      {
+        "name": "from",
+        "value": "Example Sender <sender@mail.example.org>"
+      },
+      {
+        "name": "to",
+        "value": "user@example.com"
+      },
+      {
+        "name": "subject",
+        "value": "=?UTF-8?B?WW91ciB3ZWVrbHkgc3VtbWFyeSDinJM=?="
+      },
+      {
+        "name": "date",
+        "value": "Mon, 16 Nov 2026 19:09:48 +0000"
+      },
+      {
+        "name": "content-type",
+        "value": "text/html"
+      },
+      {
+        "name": "content-transfer-encoding",
+        "value": "base64"
+      },
+      {
+        "name": "message-id",
+        "value": "<MSGID0001@mail.example.org>"
+      },
+      {
+        "name": "mime-version",
+        "value": "1.0"
+      },
+      {
+        "name": "x-microsoft-antispam",
+        "value": "BCL:0;ARA:13230040|376014"
+      },
+      {
+        "name": "x-ms-exchange-crosstenant-originalarrivaltime",
+        "value": "16 Nov 2026 19:09:48.9861 (UTC)"
+      }
+    ],
+    "body": "PHA+VGhpcyBpcyBhIHRlc3QgbWVzc2FnZSB3aXRoIGEgd2Vla2x5IHN1bW1hcnkuPC9wPg==\n",
+    "envelope_date_epoch": 1794884990,
+    "envelope_date_epoch_utc": null,
+    "date_epoch_utc": 1794856188
+  },
+  {
+    "envelope": "From \"\"\"\"\"  Ξ Ξ Ξ CARD∺OF∺EXAMPLE Ξ Ξ Ξ\"\"\"\"\"\"  <news@mail.example.net> Mon Nov 16 18:16:36 2026",
+    "envelope_sender": "\"\"\"\"\"  Ξ Ξ Ξ CARD∺OF∺EXAMPLE Ξ Ξ Ξ\"\"\"\"\"\"  <news@mail.example.net>",
+    "envelope_date": "Mon Nov 16 18:16:36 2026",
+    "subject": "=?UTF-8?Q?Your_monthly_newsletter?=",
+    "from": "\"\"\"\"\"  Ξ Ξ Ξ CARD∺OF∺EXAMPLE Ξ Ξ Ξ\"\"\"\"\"\" <news@mail.example.net>",
+    "to": "user@example.com",
+    "date": "Mon, 16 Nov 2026 13:16:36 -0500.",
+    "message_id": "<MSGID0002@mail.example.net>",
+    "headers": [
+      {
+        "name": "delivered-to",
+        "value": "user@example.com"
+      },
+      {
+        "name": "received",
+        "value": "from mail.example.net (mail.example.net. [192.0.2.20]) by mx.example.com with ESMTPS id abc123 for <user@example.com>; Mon, 16 Nov 2026 10:16:36 -0800 (PST)"
+      },
+      {
+        "name": "from",
+        "value": "\"\"\"\"\"  Ξ Ξ Ξ CARD∺OF∺EXAMPLE Ξ Ξ Ξ\"\"\"\"\"\" <news@mail.example.net>"
+      },
+      {
+        "name": "to",
+        "value": "user@example.com"
+      },
+      {
+        "name": "subject",
+        "value": "=?UTF-8?Q?Your_monthly_newsletter?="
+      },
+      {
+        "name": "date",
+        "value": "Mon, 16 Nov 2026 13:16:36 -0500."
+      },
+      {
+        "name": "message-id",
+        "value": "<MSGID0002@mail.example.net>"
+      },
+      {
+        "name": "mime-version",
+        "value": "1.0"
+      },
+      {
+        "name": "content-type",
+        "value": "text/plain; charset=utf-8"
+      }
+    ],
+    "body": "Hello,\n\nThis month's newsletter is ready.\n",
+    "envelope_date_epoch": 1794881796,
+    "envelope_date_epoch_utc": null,
+    "date_epoch_utc": null
+  },
+  {
+    "envelope": "From bounce@mailer.example.com Tue Nov 10 18:21:52 2026",
+    "envelope_sender": "bounce@mailer.example.com",
+    "envelope_date": "Tue Nov 10 18:21:52 2026",
+    "subject": "Account notice",
+    "from": "Example Service <service@example.com>",
+    "to": "user@example.com",
+    "date": "Tue, 10 Nov 2026 18:21:50 +0000",
+    "message_id": "<MSGID0003@example.com>",
+    "headers": [
+      {
+        "name": "delivered-to",
+        "value": "user@example.com"
+      },
+      {
+        "name": "received",
+        "value": "from mailer.example.com (mailer.example.com. [192.0.2.30]) by mx.example.com with ESMTPS id def456 for <user@example.com>; Tue, 10 Nov 2026 10:21:52 -0800 (PST)"
+      },
+      {
+        "name": "subject",
+        "value": "Account notice"
+      },
+      {
+        "name": "from",
+        "value": "Example Service <service@example.com>"
+      },
+      {
+        "name": "to",
+        "value": "user@example.com"
+      },
+      {
+        "name": "mime-version",
+        "value": "1.0"
+      },
+      {
+        "name": "precedence",
+        "value": "bulk"
+      },
+      {
+        "name": "content-length",
+        "value": "45"
+      },
+      {
+        "name": "content-length",
+        "value": "45"
+      },
+      {
+        "name": "message-id",
+        "value": "<MSGID0003@example.com>"
+      },
+      {
+        "name": "content-type",
+        "value": "multipart/alternative; boundary=\"b1_example\""
+      },
+      {
+        "name": "content-transfer-encoding",
+        "value": "7bit"
+      },
+      {
+        "name": "date",
+        "value": "Tue, 10 Nov 2026 18:21:50 +0000"
+      }
+    ],
+    "body": "--b1_example\nContent-Type: text/plain; charset=us-ascii\n\nThis is a notice about your account.\n\nFrom the example service team.\n--b1_example\nContent-Type: text/html; charset=us-ascii\n\n<p>This is a notice about your account.</p>\n--b1_example--\n",
+    "envelope_date_epoch": 1794363712,
+    "envelope_date_epoch_utc": null,
+    "date_epoch_utc": 1794334910
+  },
+  {
+    "envelope": "From noreply@example.org Mon Nov 30 02:42:56 2026",
+    "envelope_sender": "noreply@example.org",
+    "envelope_date": "Mon Nov 30 02:42:56 2026",
+    "subject": "=?UTF-8?B?T3JkZXIgdXBkYXRl?=",
+    "from": "Example Store <noreply@example.org>",
+    "to": null,
+    "date": "11-30-2026",
+    "message_id": "<MSGID0004@example.org>",
+    "headers": [
+      {
+        "name": "delivered-to",
+        "value": "user@example.com"
+      },
+      {
+        "name": "date",
+        "value": "11-30-2026"
+      },
+      {
+        "name": "from",
+        "value": "Example Store <noreply@example.org>"
+      },
+      {
+        "name": "subject",
+        "value": "=?UTF-8?B?T3JkZXIgdXBkYXRl?="
+      },
+      {
+        "name": "list-unsubscribe",
+        "value": "<mailto:unsubscribe@example.org>"
+      },
+      {
+        "name": "message-id",
+        "value": "<MSGID0004@example.org>"
+      },
+      {
+        "name": "mime-version",
+        "value": "1.0"
+      },
+      {
+        "name": "content-type",
+        "value": "text/plain; charset=utf-8"
+      }
+    ],
+    "body": "Your order has shipped.\n",
+    "envelope_date_epoch": 1796035376,
+    "envelope_date_epoch_utc": null,
+    "date_epoch_utc": null
+  }
+]
