@@ -5,8 +5,6 @@
 
 jc - JSON Convert `free` command output parser
 
-Values are normalized to bytes when using `free -h`.
-
 Usage (cli):
 
     $ free | jc --free
@@ -30,9 +28,18 @@ Schema:
         "free":                 integer,
         "shared":               integer,
         "buff_cache":           integer,
-        "available":            integer
+        "available":            integer,
+        "total_bytes":          integer,      # [0]
+        "used_bytes":           integer,      # [0]
+        "free_bytes":           integer,      # [0]
+        "shared_bytes":         integer,      # [0]
+        "buff_cache_bytes":     integer,      # [0]
+        "available_bytes":      integer       # [0]
       }
     ]
+
+    [0] only with `free -h`. The other size fields are converted to KiB
+        to match the default `free` output.
 
 Examples:
 
@@ -52,6 +59,34 @@ Examples:
         "total": 2097148,
         "used": 0,
         "free": 2097148
+      }
+    ]
+
+    $ free -h | jc --free -p
+    [
+      {
+        "type": "Mem",
+        "total": 8074035,
+        "used": 1677722,
+        "free": 1363149,
+        "shared": 8397,
+        "buff_cache": 5242880,
+        "available": 6396314,
+        "total_bytes": 8267812044,
+        "used_bytes": 1717986918,
+        "free_bytes": 1395864371,
+        "shared_bytes": 8598323,
+        "buff_cache_bytes": 5368709120,
+        "available_bytes": 6549825126
+      },
+      {
+        "type": "Swap",
+        "total": 8074035,
+        "used": 0,
+        "free": 8074035,
+        "total_bytes": 8267812044,
+        "used_bytes": 0,
+        "free_bytes": 8267812044
       }
     ]
 
@@ -99,4 +134,4 @@ Compatibility:  linux
 
 Source: [`jc/parsers/free.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/free.py)
 
-Version 1.10 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.11 by Kelly Brazil (kellyjonbrazil@gmail.com)
