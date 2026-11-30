@@ -1,6 +1,6 @@
 [
   {
-    "envelope_from_line": "From author@example.invalid Sun Nov 29 23:40:16 2026",
+    "envelope": "From author@example.invalid Sun Nov 29 23:40:16 2026",
     "envelope_sender": "author@example.invalid",
     "envelope_date": "Sun Nov 29 23:40:16 2026",
     "subject": "Parser fixture",

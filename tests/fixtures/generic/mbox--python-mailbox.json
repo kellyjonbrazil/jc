@@ -1,6 +1,6 @@
 [
   {
-    "envelope_from_line": "From MAILER-DAEMON Mon Nov 30 00:49:11 2026",
+    "envelope": "From MAILER-DAEMON Mon Nov 30 00:49:11 2026",
     "envelope_sender": "MAILER-DAEMON",
     "envelope_date": "Mon Nov 30 00:49:11 2026",
     "subject": "Weekly notes",
@@ -48,7 +48,7 @@
     "date_epoch_utc": 1709737200
   },
   {
-    "envelope_from_line": "From MAILER-DAEMON Mon Nov 30 00:49:11 2026",
+    "envelope": "From MAILER-DAEMON Mon Nov 30 00:49:11 2026",
     "envelope_sender": "MAILER-DAEMON",
     "envelope_date": "Mon Nov 30 00:49:11 2026",
     "subject": "Re: Weekly notes",
