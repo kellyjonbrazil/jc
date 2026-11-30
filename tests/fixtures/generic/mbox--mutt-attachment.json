@@ -1,0 +1,122 @@
+[
+  {
+    "envelope_from_line": "From pat@example.com Mon Nov 30 00:49:11 2026",
+    "envelope_sender": "pat@example.com",
+    "envelope_date": "Mon Nov 30 00:49:11 2026",
+    "subject": "Data export",
+    "from": "Pat Example <pat@example.com>",
+    "to": "team@example.org",
+    "date": "Mon, 30 Nov 2026 00:49:11 +0000",
+    "message_id": "<awzIB7siG6a2VPIK@845373bcc249>",
+    "headers": [
+      {
+        "name": "date",
+        "value": "Mon, 30 Nov 2026 00:49:11 +0000"
+      },
+      {
+        "name": "from",
+        "value": "Pat Example <pat@example.com>"
+      },
+      {
+        "name": "to",
+        "value": "team@example.org"
+      },
+      {
+        "name": "subject",
+        "value": "Data export"
+      },
+      {
+        "name": "message-id",
+        "value": "<awzIB7siG6a2VPIK@845373bcc249>"
+      },
+      {
+        "name": "mime-version",
+        "value": "1.0"
+      },
+      {
+        "name": "content-type",
+        "value": "multipart/mixed; boundary=\"20ynWC2Lpq+RpwUf\""
+      },
+      {
+        "name": "content-disposition",
+        "value": "inline"
+      },
+      {
+        "name": "status",
+        "value": "RO"
+      },
+      {
+        "name": "content-length",
+        "value": "281"
+      },
+      {
+        "name": "lines",
+        "value": "17"
+      }
+    ],
+    "body": "\n--20ynWC2Lpq+RpwUf\nContent-Type: text/plain; charset=us-ascii\nContent-Disposition: inline\n\nReport attached.\n\nFrom the data team.\n\n--20ynWC2Lpq+RpwUf\nContent-Type: text/csv; charset=us-ascii\nContent-Disposition: attachment; filename=\"data.csv\"\n\ncol1,col2\n1,2\n\n--20ynWC2Lpq+RpwUf--\n",
+    "envelope_date_epoch": 1796028551,
+    "envelope_date_epoch_utc": null,
+    "date_epoch_utc": 1795999751
+  },
+  {
+    "envelope_from_line": "From pat@example.com Mon Nov 30 00:49:11 2026",
+    "envelope_sender": "pat@example.com",
+    "envelope_date": "Mon Nov 30 00:49:11 2026",
+    "subject": "Follow-up",
+    "from": "Pat Example <pat@example.com>",
+    "to": "team@example.org",
+    "date": "Mon, 30 Nov 2026 00:49:11 +0000",
+    "message_id": "<awzIB_WEn_kQK2UH@845373bcc249>",
+    "headers": [
+      {
+        "name": "date",
+        "value": "Mon, 30 Nov 2026 00:49:11 +0000"
+      },
+      {
+        "name": "from",
+        "value": "Pat Example <pat@example.com>"
+      },
+      {
+        "name": "to",
+        "value": "team@example.org"
+      },
+      {
+        "name": "subject",
+        "value": "Follow-up"
+      },
+      {
+        "name": "message-id",
+        "value": "<awzIB_WEn_kQK2UH@845373bcc249>"
+      },
+      {
+        "name": "mime-version",
+        "value": "1.0"
+      },
+      {
+        "name": "content-type",
+        "value": "text/plain; charset=us-ascii"
+      },
+      {
+        "name": "content-disposition",
+        "value": "inline"
+      },
+      {
+        "name": "status",
+        "value": "RO"
+      },
+      {
+        "name": "content-length",
+        "value": "31"
+      },
+      {
+        "name": "lines",
+        "value": "1"
+      }
+    ],
+    "body": "Second message, no attachment.\n",
+    "envelope_date_epoch": 1796028551,
+    "envelope_date_epoch_utc": null,
+    "date_epoch_utc": 1795999751
+  }
+]

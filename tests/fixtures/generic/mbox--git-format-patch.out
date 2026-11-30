@@ -1,0 +1,42 @@
+From aeb6e324cb1201e0947c0a7c8f7b119fe5c36691 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Zo=C3=AB=20Example?= <zoe@example.com>
+Date: Tue, 5 Mar 2024 09:15:00 +0100
+Subject: [PATCH 1/2] Initial commit
+
+---
+ a.txt | 1 +
+ 1 file changed, 1 insertion(+)
+ create mode 100644 a.txt
+
+diff --git a/a.txt b/a.txt
+new file mode 100644
+index 0000000..ce01362
+--- /dev/null
++++ b/a.txt
+@@ -0,0 +1 @@
++hello
+-- 
+2.39.5
+
+
+From 21856a78d1f8263f84075f66065691ed8cde074b Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Zo=C3=AB=20Example?= <zoe@example.com>
+Date: Wed, 6 Mar 2024 17:45:30 -0800
+Subject: [PATCH 2/2] Add a second line to the greeting file so that this
+ subject is long enough to be folded
+
+From the body: this line starts with From.
+---
+ a.txt | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/a.txt b/a.txt
+index ce01362..94954ab 100644
+--- a/a.txt
++++ b/a.txt
+@@ -1 +1,2 @@
+ hello
++world
+-- 
+2.39.5
+
