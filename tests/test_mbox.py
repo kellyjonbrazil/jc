@@ -81,6 +81,8 @@ class MyTests(unittest.TestCase):
         self.assertEqual(self.apple_mail_json, result)
         self.assertEqual(4, len(result))
         self.assertEqual('<MSGID0001@mail.example.org>', result[0]['message_id'])
+        self.assertEqual('by 2001:db8::1 with SMTP id h11csp388520imi; Mon, 16 Nov 2026 11:09:50 -0800 (PST)',
+                         result[0]['headers'][1]['value'])
         self.assertTrue(result[1]['envelope_sender'].endswith(' <news@mail.example.net>'))
         self.assertEqual('Mon Nov 16 18:16:36 2026', result[1]['envelope_date'])
         self.assertIn('\nFrom the example service team.\n', result[2]['body'])
@@ -155,8 +157,8 @@ class MyTests(unittest.TestCase):
         self.assertEqual('A:1; B:2', record['headers'][1]['value'])
 
         raw, = jc.parse('mbox', data, raw=True, quiet=True)
-        self.assertEqual(' <id@example.com>', raw['message_id'])
-        self.assertEqual('\tA:1; B:2', raw['headers'][1]['value'])
+        self.assertEqual('\n <id@example.com>', raw['message_id'])
+        self.assertEqual('\n\tA:1;\n B:2', raw['headers'][1]['value'])
 
     def test_envelope_lines(self):
         """
@@ -208,7 +210,8 @@ class MyTests(unittest.TestCase):
                 'line\u2028separator\r\n\r\n\r\n'
                 'From - Fri Jan  2 00:00:00 1970\r\n\r\n>From last')
         first, last = jc.parse('mbox', text, raw=True)
-        self.assertEqual(first['subject'], 'one\ttwo')
+        self.assertEqual(first['subject'], 'one\n\ttwo')
+        self.assertEqual(jc.parse('mbox', text)[0]['subject'], 'one two')
         self.assertEqual(first['body'], 'line\u2028separator\r\n\r\n')
         self.assertEqual(last['body'], '>From last')
         self.assertNotIn('date_epoch_utc', first)
