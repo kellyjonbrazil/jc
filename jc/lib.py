@@ -106,6 +106,7 @@ parsers: List[str] = [
     'lsblk',
     'lsmod',
     'lsof',
+    'lpstat',
     'lspci',
     'lsusb',
     'm3u',
