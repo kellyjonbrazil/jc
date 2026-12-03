@@ -69,7 +69,7 @@ import jc.parsers.universal
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.6'
+    version = '1.7'
     description = '`file` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -131,7 +131,9 @@ def parse(data, raw=False, quiet=False):
                 linedata = line.rsplit(': ', maxsplit=1)
 
             try:
-                filename = linedata[0].strip()
+                # `file` pads after the colon, so keep any whitespace that
+                # is part of the filename itself
+                filename = linedata[0]
                 filetype = linedata[1].strip()
 
                 raw_output.append(

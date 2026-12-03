@@ -50,6 +50,15 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result[1]['filename'], 'a\rb\x0bc\x0cd\x1ce\x1df\x1eg\x85h\u2028i\u2029j')
         self.assertEqual(result[1]['type'], 'ASCII text')
 
+    def test_file_filename_whitespace(self):
+        """
+        Test 'file' with leading and trailing whitespace in file names
+        """
+        data = ' lead:       empty\ntrail :      empty\n a b :       empty\n'
+        result = jc.parsers.file.parse(data, quiet=True)
+        self.assertEqual([x['filename'] for x in result], [' lead', 'trail ', ' a b '])
+        self.assertEqual([x['type'] for x in result], ['empty', 'empty', 'empty'])
+
     def test_file_nodata(self):
         """
         Test 'file' with no data
