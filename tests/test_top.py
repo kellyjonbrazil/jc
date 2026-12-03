@@ -125,5 +125,23 @@ class MyTests(unittest.TestCase):
         self.assertNotIn('processes', parsed[0])
 
 
+    def test_top_process_memory_without_unit_is_kib(self):
+        """
+        Test that top's task memory without a unit is read as KiB, next to a
+        value that top scaled itself
+        """
+        data = (
+            'top - 14:31:24 up 4:54,  1 user,  load average: 0.00, 0.01, 0.05\n'
+            'Tasks:   1 total,   0 running,   1 sleeping,   0 stopped,   0 zombie\n'
+            '\n'
+            '    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND\n'
+            ' 957874 po        20   0   10.3g 840768  90776 S 100.0   5.4   0:37.08 rustc\n'
+        )
+        proc = jc.parsers.top.parse(data, quiet=True)[0]['processes'][0]
+        self.assertEqual(proc['virtual_mem_unit'], 'g')
+        self.assertEqual(proc['resident_mem_unit'], 'k')
+        self.assertEqual(proc['resident_mem_bytes'], 840768 * 1024)
+        self.assertEqual(proc['shared_mem_bytes'], 90776 * 1024)
+
 if __name__ == '__main__':
     unittest.main()

@@ -175,7 +175,7 @@ from jc.parsers.universal import sparse_table_parse as parse_table
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.5'
+    version = '1.6'
     description = '`top -b` command streaming parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -366,9 +366,12 @@ def _process(proc_data: Dict, idx=0, quiet=False) -> Dict:
                 if key in bytes_list:
                     if proc[key][-1] not in ('0', '1', '2', '3', '4', '5', '6', '7', '8', '9'):
                         proc[key + '_unit'] = proc[key][-1]
+                        size = proc[key]
                     else:
-                        proc[key + '_unit'] = 'b'
-                    proc[key + '_bytes'] = jc.utils.convert_size_to_int(proc[key], posix_mode=True)
+                        # top shows task memory in KiB unless it adds a unit
+                        proc[key + '_unit'] = 'k'
+                        size = proc[key] + 'k'
+                    proc[key + '_bytes'] = jc.utils.convert_size_to_int(size, posix_mode=True)
 
                 if key in int_list:
                     proc[key] = jc.utils.convert_to_int(proc[key])
