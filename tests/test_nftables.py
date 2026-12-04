@@ -54,12 +54,13 @@ class MyTests(unittest.TestCase):
 
     def test_nftables_skipped_input_warns(self):
         """
-        Test 'nftables' warns for plain text, a chain outside any table, and an
-        unclosed block
+        Test 'nftables' warns for plain text, a chain outside any table, an
+        unbalanced statement, and an unclosed block
         """
         empty_cases = {
             'plain text': 'not nft output at all\n',
-            'chain outside a table': 'chain orphan {\n\ttcp dport 80 accept\n}\n'
+            'chain outside a table': 'chain orphan {\n\ttcp dport 80 accept\n}\n',
+            'unbalanced statement': 'elements = { 1, 2\n'
         }
 
         for name, data in empty_cases.items():
@@ -220,6 +221,29 @@ class MyTests(unittest.TestCase):
         chains = jc.parse('nftables', data, quiet=True)[0]['chains']
         self.assertEqual([(x['name'], x['devices']) for x in chains], [('c1', ['a}b', 'eth0']), ('c2', ['a}b'])])
         self.assertEqual([(x['priority'], x['policy']) for x in chains], [('filter', 'accept'), ('filter', 'accept')])
+
+    def test_nftables_table_owner(self):
+        """
+        Test 'nftables' with tables that have an owner. `nft` prints the
+        owner's process name, which can be any text, after the table's `{`
+        """
+        body = ('\tflags owner\n\n\tchain c {\n\t\ttype filter hook input priority filter; policy accept;\n'
+                '\t\ttcp dport 22 accept\n\t}\n}\n')
+        other = 'table ip other {\n\tchain c {\n\t\tdrop\n\t}\n}\n'
+        expected = jc.parse('nftables', 'table inet t {\n' + body + other, quiet=True)
+        self.assertEqual([(t['name'], t['flags'], len(t['chains'][0]['rules'])) for t in expected],
+                         [('t', ['owner'], 1), ('other', [], 1)])
+
+        for owner in ('firewalld', 'a{', 'a}', 'a}}', 'a"', 'a b', 'a # handle 9', 'progname', ''):
+            for handle in (None, 5):
+                with self.subTest(owner=owner, handle=handle):
+                    comment = '#' + (f' handle {handle}' if handle else '') + ' progname ' + owner
+                    stderr = io.StringIO()
+                    with contextlib.redirect_stderr(stderr):
+                        result = jc.parse('nftables', 'table inet t { ' + comment + '\n' + body + other)
+
+                    self.assertEqual(result, [dict(expected[0], handle=handle), expected[1]])
+                    self.assertEqual(stderr.getvalue(), '')
 
 
 if __name__ == '__main__':

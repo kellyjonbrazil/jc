@@ -182,6 +182,12 @@ __version__ = info.version
 _handle_pattern = re.compile(r'#\s*handle\s+(?P<handle>\d+)\s*$')
 
 _table_pattern = re.compile(r'^table\s+(?P<family>\S+)\s+(?P<name>\S+)\s*\{?$')
+# the table line of a table with the `owner` flag also names the process that
+# owns it: `table inet t { # progname NAME`, or `{ # handle N progname NAME`
+# with `-a`. `nft` prints the name as is, so it can contain braces and quotes.
+_table_owner_pattern = re.compile(
+    r'^(?P<table>table\s+\S+\s+\S+\s*\{)(?:(?P<handle>\s*#\s*handle\s+\d+)|\s*#)\s+progname(?:\s|$)'
+)
 _named_block_pattern = re.compile(r'^(?P<kind>chain|set|map|counter|quota|flowtable)\s+(?P<name>\S+)\s*\{$')
 _ct_block_pattern = re.compile(r'^ct\s+(?:helper|timeout|expectation)\s+\S+\s*\{$')
 
@@ -257,7 +263,7 @@ def _statements(data: str) -> Iterator[Tuple[Optional[str], Optional[str]]]:
     a long `elements = { ... }` list, are joined into a single statement.
     A line break inside a quoted string (e.g. a multi-line comment) is part
     of the string and does not end the statement. Yields `(None, None)` when
-    the input ends inside a quoted string.
+    the input ends inside a quoted string or an unbalanced statement.
     """
     pending: List[str] = []
     pending_lines = 0
@@ -274,6 +280,14 @@ def _statements(data: str) -> Iterator[Tuple[Optional[str], Optional[str]]]:
 
             if not line:
                 continue
+
+            # the owner name is not nft syntax: drop it before its braces and
+            # quotes are counted, and keep the handle
+            if not pending:
+                owner_match = _table_owner_pattern.match(line)
+
+                if owner_match:
+                    line = owner_match.group('table') + (owner_match.group('handle') or '')
 
         depth, in_quotes = _scan_braces(line, depth, in_quotes)
 
@@ -311,7 +325,7 @@ def _statements(data: str) -> Iterator[Tuple[Optional[str], Optional[str]]]:
             pending = []
             pending_lines = 0
 
-    if in_quotes:
+    if pending:
         yield None, None
 
 
