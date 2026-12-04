@@ -7,12 +7,36 @@ from typing import Iterable, List, Dict
 
 _NON_ASCII = re.compile('[^\x00-\x7f]')
 
+# format characters (category Cf) that fill one cell: the soft hyphen and
+# the prepended concatenation marks (Arabic number signs and the like)
+_SPACING_FORMAT_CHARS = frozenset(
+    '\u00ad\u0600\u0601\u0602\u0603\u0604\u0605\u06dd\u070f\u0890\u0891\u08e2'
+    '\U000110bd\U000110cd'
+)
+
 
 @lru_cache(maxsize=4096)
 def _char_width(char: str) -> int:
-    """Number of terminal cells a character fills."""
-    if unicodedata.combining(char) or unicodedata.category(char) == 'Cf':
+    """Number of terminal cells a character fills, as wcwidth() counts them."""
+    category = unicodedata.category(char)
+
+    # nonspacing and enclosing marks. The canonical combining class is 0 for
+    # many of them (variation selectors, Thai and Devanagari vowel signs), so
+    # unicodedata.combining() can't be used to find them.
+    if category in ('Mn', 'Me'):
         return 0
+
+    if category == 'Cf' and char not in _SPACING_FORMAT_CHARS:
+        return 0
+
+    # Hangul Jamo medial vowels and final consonants
+    if '\u1160' <= char <= '\u11ff' or '\ud7b0' <= char <= '\ud7ff':
+        return 0
+
+    # circled numbers on black squares and Yijing hexagram symbols, which
+    # glibc counts as wide
+    if '\u3248' <= char <= '\u324f' or '\u4dc0' <= char <= '\u4dff':
+        return 2
 
     if unicodedata.east_asian_width(char) in ('W', 'F'):
         return 2
