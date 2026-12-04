@@ -184,6 +184,30 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result['encoded']['path_list'], ['text', 'html,x'])
         self.assertEqual(result['decoded']['path_list'], ['text', 'html,x'])
 
+    def test_url_encoded_slash_in_path_segment(self):
+        """
+        Test that an encoded '/' (%2F) stays inside its segment in decoded path_list
+        """
+        result = jc.parsers.url.parse(r'/api/queues/%2F/orders/2026%2Fq1', quiet=True)
+        self.assertEqual(result['path_list'], ['api', 'queues', '%2F', 'orders', '2026%2Fq1'])
+        self.assertEqual(result['encoded']['path_list'], ['api', 'queues', '%252F', 'orders', '2026%252Fq1'])
+        self.assertEqual(result['decoded']['path_list'], ['api', 'queues', '/', 'orders', '2026/q1'])
+
+    def test_url_encoded_at_sign_in_port(self):
+        """
+        Test that an encoded '@' in the port does not make the text after it the port
+        """
+        result = jc.parsers.url.parse(r'http://trusted.example:80%40other.example:22/', quiet=True)
+        self.assertEqual(result['hostname'], 'trusted.example')
+        self.assertEqual(result['port'], None)
+        self.assertEqual(result['encoded']['port'], None)
+        self.assertEqual(result['decoded']['port'], None)
+
+        result = jc.parsers.url.parse(r'http://u@[::1]:%38%30/', quiet=True)
+        self.assertEqual(result['port'], 80)
+        self.assertEqual(result['encoded']['port'], 80)
+        self.assertEqual(result['decoded']['port'], 80)
+
 
 if __name__ == '__main__':
     unittest.main()

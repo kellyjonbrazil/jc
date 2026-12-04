@@ -286,6 +286,21 @@ def _urlsplit(url: str):
         return urlsplit(url.replace(netloc, host, 1))._replace(netloc=netloc)
 
 
+def _port_text(netloc: str) -> str:
+    """
+    Return the port text of a netloc, the same part urlsplit() reads the
+    port from. Returns an empty string if there is no port.
+    """
+    hostinfo = netloc.rpartition('@')[2]
+    _, have_open_br, bracketed = hostinfo.partition('[')
+    if have_open_br:
+        _, _, port = bracketed.partition(']')
+        _, _, port = port.partition(':')
+    else:
+        _, _, port = hostinfo.partition(':')
+    return port
+
+
 def parse(
     data: str,
     raw: bool = False,
@@ -406,7 +421,6 @@ def parse(
             # remove the leading '/', if there is one, and split
             path_list = my_path.lstrip('/').split('/')
             encoded_path_list = encoded_path.lstrip('/').split('/')
-            decoded_path_list = decoded_path.lstrip('/').split('/')
 
             if path_list[-1] == '':
                 path_list.pop()
@@ -414,8 +428,9 @@ def parse(
             if encoded_path_list[-1] == '':
                 encoded_path_list.pop()
 
-            if decoded_path_list[-1] == '':
-                decoded_path_list.pop()
+            # decode each segment of the split path, so a decoded `/` (%2F)
+            # stays part of its segment and is not a separator
+            decoded_path_list = [unquote(x) for x in path_list]
 
         if normalized.query:
             query_obj = parse_qs(normalized.query)
@@ -440,13 +455,20 @@ def parse(
                 decoded_port = int(unquote(str(normalized.port)))
 
         except ValueError:
-            # Non-integer decoded port values can also cause a ValueError
-            # try unquoting, otherwise set to None if it can't be converted
+            # The port may be percent-encoded: decode the port text taken
+            # from the original netloc, otherwise set to None if it can't be
+            # converted. The decoded netloc is not split again, since a
+            # decoded `@` or `:` would move a different part of it into the
+            # port.
             try:
-                if unquoted_parts.port:
-                    normalized_port = int(unquote(str(unquoted_parts.port)))
-                    encoded_port = int(quote(str(unquoted_parts.port), safe=NETLOC_SAFE))
-                    decoded_port = int(unquote(str(unquoted_parts.port)))
+                port_text = unquote(_port_text(normalized.netloc))
+                if port_text:
+                    if not re.fullmatch(r'[0-9]+', port_text) or int(port_text) > 65535:
+                        raise ValueError('invalid port')
+
+                    normalized_port = int(port_text)
+                    encoded_port = normalized_port
+                    decoded_port = normalized_port
 
             except ValueError:
                 if not quiet:
