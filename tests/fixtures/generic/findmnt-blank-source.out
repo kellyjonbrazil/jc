@@ -1,0 +1,3 @@
+TARGET     SOURCE FSTYPE OPTIONS
+/mnt/a            tmpfs  rw,nosuid
+/mnt/b     /dev/a ext4   rw,relatime
