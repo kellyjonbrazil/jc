@@ -24,6 +24,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-osx-peer-host-udp.json'), 'r', encoding='utf-8') as f:
         generic_netstat_osx_peer_host_udp_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-osx-dotted-service-name.out'), 'r', encoding='utf-8') as f:
+        generic_netstat_osx_dotted_service_name = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-osx-dotted-service-name.json'), 'r', encoding='utf-8') as f:
+        generic_netstat_osx_dotted_service_name_json = json.loads(f.read())
+
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-freebsd-route-host-names.out'), 'r', encoding='utf-8') as f:
         generic_netstat_freebsd_route_host_names = f.read()
 
@@ -997,6 +1003,47 @@ class MyTests(unittest.TestCase):
         result = jc.parsers.netstat.parse(self.generic_netstat_linux_raw_connected, quiet=True)
         self.assertEqual([r['state'] for r in result], ['LISTEN', None, None, '7', '1', '7', '1'])
         self.assertEqual([r['pid'] for r in result], [600, 700, 701, 4242, 4242, 865, 4243])
+
+    def test_netstat_osx_dotted_service_name(self):
+        """
+        Test OSX 'netstat -a' with the service name z39.50 (port 210), which contains a dot
+        """
+        self.assertEqual(jc.parsers.netstat.parse(self.generic_netstat_osx_dotted_service_name, quiet=True), self.generic_netstat_osx_dotted_service_name_json)
+
+    def test_netstat_freebsd_dotted_service_name_fields(self):
+        """
+        Test FreeBSD 'netstat' keeps the address and the service name z39.50 whole and still splits a port number 50
+        """
+        data = (
+            'Active Internet connections (including servers)\n'
+            'Proto Recv-Q Send-Q Local Address          Foreign Address        (state)\n'
+            'tcp4       0      0 10.0.0.5.ssh           203.0.113.9.z39.50     ESTABLISHED\n'
+            'tcp4       0      0 *.z39.50               *.*                    LISTEN\n'
+            'tcp6       0      0 fe80::1%lo0.z39.50     *.*                    LISTEN\n'
+            'tcp4       0      0 10.0.0.5.ssh           host.example.com.z39.5 ESTABLISHED\n'
+            'tcp4       0      0 10.0.0.5.50            203.0.113.9.https      ESTABLISHED\n'
+        )
+        result = jc.parsers.netstat.parse(data, quiet=True)
+        self.assertEqual(result[0]['local_address'], '10.0.0.5')
+        self.assertEqual(result[0]['local_port'], 'ssh')
+        self.assertEqual(result[0]['foreign_address'], '203.0.113.9')
+        self.assertEqual(result[0]['foreign_port'], 'z39.50')
+        self.assertNotIn('foreign_port_num', result[0])
+        self.assertEqual(result[1]['local_address'], '*')
+        self.assertEqual(result[1]['local_port'], 'z39.50')
+        self.assertNotIn('local_port_num', result[1])
+        self.assertEqual(result[1]['foreign_address'], '*')
+        self.assertEqual(result[1]['foreign_port'], '*')
+        self.assertEqual(result[2]['local_address'], 'fe80::1%lo0')
+        self.assertEqual(result[2]['local_port'], 'z39.50')
+        self.assertEqual(result[3]['foreign_address'], 'host.example.com')
+        self.assertEqual(result[3]['foreign_port'], 'z39.5')
+        self.assertNotIn('foreign_port_num', result[3])
+        self.assertEqual(result[4]['local_address'], '10.0.0.5')
+        self.assertEqual(result[4]['local_port'], '50')
+        self.assertEqual(result[4]['local_port_num'], 50)
+        self.assertEqual(result[4]['foreign_address'], '203.0.113.9')
+        self.assertEqual(result[4]['foreign_port'], 'https')
 
 
 if __name__ == '__main__':
