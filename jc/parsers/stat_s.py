@@ -13,6 +13,11 @@ Only symbolic links (`type` is `symbolic link`) have a `link_to` field. The
 `File:` line is split at the first ` -> `, so a link whose name contains
 ` -> ` reports the rest of its name as part of `link_to`.
 
+Older versions of `stat` print names inside curly quotes (U+2018 and
+U+2019), and that pair is removed. With versions that print names without
+quotes, a name that starts with U+2018 and ends with U+2019 loses those two
+characters.
+
 Usage (cli):
 
     $ stat * | jc --stat-s

@@ -34,7 +34,7 @@ Schema:
 
     [
       {
-        "nameserver":   string,
+        "nameserver":   string,         # [0]
         "zone":         string,
         "mname":        string,
         "rname":        string,
@@ -45,6 +45,9 @@ Schema:
         "minimum":      integer
       }
     ]
+
+    [0] with `host -C`, a nameserver that did not answer with an SOA
+        record (e.g. `not found: 5(REFUSED)`) has only this field
 
 Examples:
 
