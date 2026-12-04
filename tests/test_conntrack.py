@@ -136,6 +136,63 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result[0]['orig_src'], '10.0.0.1')
         self.assertEqual(result[0]['reply_src'], '10.0.0.2')
 
+    def test_conntrack_summary_inside_line_fixture(self):
+        """
+        Test 'conntrack -L 2>&1' with a listing longer than one stdout block,
+        where the summary lands in the middle of a tuple's line: no tuple is
+        lost and nothing is warned about
+        """
+        base_dir = os.path.dirname(os.path.abspath(__file__))
+        with open(os.path.join(base_dir, 'fixtures/generic/conntrack--list-stderr-merged.out'),
+                  encoding='utf-8') as f:
+            data = f.read()
+
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr):
+            result = jc.parse('conntrack', data)
+
+        self.assertEqual(len(result), 30)
+        self.assertEqual(result[28]['state'], 'ESTABLISHED')
+        self.assertEqual(result[28]['orig_src'], '192.168.1.108')
+        self.assertEqual(stderr.getvalue(), '')
+
+    def test_conntrack_summary_inside_line(self):
+        """
+        Test 'conntrack -L 2>&1' where the summary lands before, inside, or
+        after a tuple's line, because stdout is buffered and stderr is not
+        """
+        flow = ('tcp      6 431998 ESTABLISHED src=10.0.0.1 dst=10.0.0.2 sport=1 dport=22 '
+                'src=10.0.0.2 dst=10.0.0.1 sport=22 dport=1 [ASSURED] mark=0 use=1\n')
+        stdout = flow.replace('dport=22', 'dport=21') + flow + flow.replace('dport=22', 'dport=23')
+        expected = jc.parse('conntrack', stdout, quiet=True)
+        self.assertEqual([r['orig_dport'] for r in expected], [21, 22, 23])
+
+        summary = 'conntrack v1.4.9 (conntrack-tools): 3 flow entries have been shown.\n'
+
+        for position in range(len(flow), 2 * len(flow) + 1):
+            with self.subTest(position=position):
+                stderr = io.StringIO()
+                with contextlib.redirect_stderr(stderr):
+                    result = jc.parse('conntrack', stdout[:position] + summary + stdout[position:])
+
+                self.assertEqual(result, expected)
+                self.assertEqual(stderr.getvalue(), '')
+
+    def test_conntrack_summary_text_in_line_warns(self):
+        """
+        Test 'conntrack' doesn't drop a line without a warning only because
+        the words of the summary are in it
+        """
+        data = ('tcp      6 100 ESTABLISHED src=10.0.0.1 dst=10.0.0.2 sport=1 dport=2 '
+                'src=10.0.0.2 dst=10.0.0.1 sport=2 dport=1 mark=0 use=1 '
+                '2 flow entries have been shown\n')
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr):
+            result = jc.parse('conntrack', data)
+
+        self.assertEqual(result, [])
+        self.assertIn('Unparsable line found: tcp ', stderr.getvalue())
+
 
 if __name__ == '__main__':
     unittest.main()
