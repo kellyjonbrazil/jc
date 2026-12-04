@@ -245,6 +245,43 @@ class MyTests(unittest.TestCase):
                     self.assertEqual(result, [dict(expected[0], handle=handle), expected[1]])
                     self.assertEqual(stderr.getvalue(), '')
 
+    def test_nftables_stateless_anonymous_chain(self):
+        """
+        Test 'nftables' keeps a rule that `nft -s` prints as `counter jump {`
+        or `counter goto {` together with its anonymous chain, without a
+        warning, and still skips a named counter block in the table
+        """
+        base_dir = os.path.dirname(os.path.abspath(__file__))
+        with open(os.path.join(base_dir, 'fixtures/generic/nftables--stateless-anonymous-chain.out'), encoding='utf-8') as f:
+            data = f.read()
+        with open(os.path.join(base_dir, 'fixtures/generic/nftables--stateless-anonymous-chain.json'), encoding='utf-8') as f:
+            expected = json.loads(f.read())
+
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr):
+            result = jc.parse('nftables', data)
+
+        self.assertEqual(result, expected)
+        self.assertEqual(stderr.getvalue(), '')
+
+    def test_nftables_stateless_anonymous_chain_handles(self):
+        """
+        Test 'nftables' with a `counter jump {` or `counter goto {` rule that
+        has a comment and a handle, and a named counter called `jump`
+        """
+        for verdict in ('jump', 'goto'):
+            with self.subTest(verdict):
+                data = ('table inet filter { # handle 1\n\tcounter jump { # handle 7\n\t\tpackets 0 bytes 0\n\t}\n'
+                        '\tchain input { # handle 2\n'
+                        '\t\tcounter ' + verdict + ' {\n\t\t\ttcp dport 23 accept\n\t\t} comment "telnet" # handle 4\n'
+                        '\t\ttcp dport 443 accept # handle 5\n\t}\n'
+                        '\tchain forward { # handle 3\n\t\tdrop # handle 6\n\t}\n}\n')
+                chains = jc.parse('nftables', data, quiet=True)[0]['chains']
+                self.assertEqual([(c['name'], c['handle']) for c in chains], [('input', 2), ('forward', 3)])
+                self.assertEqual([(r['rule'], r['handle']) for r in chains[0]['rules']],
+                                 [('counter ' + verdict + ' { tcp dport 23 accept } comment "telnet"', 4), ('tcp dport 443 accept', 5)])
+                self.assertEqual([(r['rule'], r['handle']) for r in chains[1]['rules']], [('drop', 6)])
+
 
 if __name__ == '__main__':
     unittest.main()
