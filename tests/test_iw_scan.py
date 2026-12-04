@@ -17,6 +17,15 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/centos-7.7/iw-scan2.out'), 'r', encoding='utf-8') as f:
         centos_7_7_iw_scan2 = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/iw-scan-repeated-ssid.out'), 'r', encoding='utf-8') as f:
+        generic_iw_scan_repeated_ssid = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/iw-scan-blank-country.out'), 'r', encoding='utf-8') as f:
+        generic_iw_scan_blank_country = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/iw-scan-ssid-text.out'), 'r', encoding='utf-8') as f:
+        generic_iw_scan_ssid_text = f.read()
+
     # output
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/centos-7.7/iw-scan0.json'), 'r', encoding='utf-8') as f:
         centos_7_7_iw_scan0_json = json.loads(f.read())
@@ -26,6 +35,15 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/centos-7.7/iw-scan2.json'), 'r', encoding='utf-8') as f:
         centos_7_7_iw_scan2_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/iw-scan-repeated-ssid.json'), 'r', encoding='utf-8') as f:
+        generic_iw_scan_repeated_ssid_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/iw-scan-blank-country.json'), 'r', encoding='utf-8') as f:
+        generic_iw_scan_blank_country_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/iw-scan-ssid-text.json'), 'r', encoding='utf-8') as f:
+        generic_iw_scan_ssid_text_json = json.loads(f.read())
 
 
     def test_iw_scan_nodata(self):
@@ -110,6 +128,69 @@ class MyTests(unittest.TestCase):
             }
         ]
         self.assertEqual(jc.parsers.iw_scan.parse(data, quiet=True), expected)
+
+    def test_iw_scan_repeated_ssid(self):
+        """
+        Test 'iw dev wlan0 scan' where a BSS has more than one SSID element:
+        the first one is the name of the network, also when it is empty
+        (hidden network) or in the Probe Response section
+        """
+        result = jc.parsers.iw_scan.parse(self.generic_iw_scan_repeated_ssid, quiet=True)
+        self.assertEqual(result, self.generic_iw_scan_repeated_ssid_json)
+        self.assertEqual(result[0]['ssid'], 'corp-wifi')
+        self.assertNotIn('ssid', result[1])
+        self.assertEqual(result[2]['information_elements_from_probe_response_frame_ssid'], 'corp-wifi')
+
+        raw = jc.parsers.iw_scan.parse(self.generic_iw_scan_repeated_ssid, raw=True, quiet=True)
+        self.assertEqual(raw[0]['ssid'], 'corp-wifi')
+        self.assertEqual(raw[1]['ssid'], '')
+
+    def test_iw_scan_repeated_last_seen(self):
+        """
+        Test 'iw dev wlan0 scan' with both forms of the 'last seen' line:
+        last_seen_ms is still taken from the second one
+        """
+        data = (
+            'BSS 02:00:00:00:00:01(on wlan0)\n'
+            '\tlast seen: 4206.107s [boottime]\n'
+            '\tfreq: 2412\n'
+            '\tlast seen: 1410 ms ago\n'
+            '\tSSID: corp-wifi\n'
+        )
+        result = jc.parsers.iw_scan.parse(data, quiet=True)
+        self.assertEqual(result[0]['last_seen_ms'], 1410)
+        self.assertEqual(result[0]['ssid'], 'corp-wifi')
+
+    def test_iw_scan_blank_country(self):
+        """
+        Test 'iw dev wlan0 scan' where access points send a blank country
+        code: every BSS is listed and the environment stays in its own field
+        """
+        self.assertEqual(jc.parsers.iw_scan.parse(self.generic_iw_scan_blank_country, quiet=True), self.generic_iw_scan_blank_country_json)
+
+    def test_iw_scan_ssid_text(self):
+        """
+        Test 'iw dev wlan0 scan' where an SSID, mesh ID or WPS device name
+        starts with an asterisk or has the text of a skipped capability line
+        """
+        self.assertEqual(jc.parsers.iw_scan.parse(self.generic_iw_scan_ssid_text, quiet=True), self.generic_iw_scan_ssid_text_json)
+
+    def test_iw_scan_ssid_text_kept(self):
+        """
+        Test 'iw dev wlan0 scan' keeps the SSID as broadcast and still removes
+        the list bullet after a heading
+        """
+        result = jc.parsers.iw_scan.parse(self.generic_iw_scan_ssid_text, quiet=True)
+        self.assertEqual(result[0]['ssid'], 'CorpWifi')
+        self.assertEqual(result[0]['rsn'], 'Version: 1')
+        self.assertEqual(result[0]['wps'], 'Version: 1.0')
+        self.assertNotIn('ht_capabilities_maximum_rx_ampdu_length_65535_bytes_exponent', result[0])
+        self.assertEqual(result[1]['ssid'], 'Maximum RX AMPDU length')
+        self.assertEqual(result[2]['ssid'], '*CorpWifi')
+        self.assertEqual(result[3]['information_elements_from_probe_response_frame_ssid'], '*CorpWifi')
+        self.assertEqual(result[4]['ssid'], '* CorpWifi')
+        self.assertEqual(result[4]['device_name'], '* CorpWifi AP')
+        self.assertEqual(result[5]['mesh_id'], '*corp-mesh')
 
 
 if __name__ == '__main__':
