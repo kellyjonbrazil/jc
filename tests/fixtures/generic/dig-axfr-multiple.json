@@ -1,0 +1,79 @@
+[
+  {
+    "axfr": [
+      {
+        "name": "corp.example.",
+        "ttl": 3600,
+        "class": "IN",
+        "type": "SOA",
+        "data": "ns1.corp.example. hostmaster.corp.example. 2024030101 7200 900 1209600 3600"
+      },
+      {
+        "name": "corp.example.",
+        "ttl": 3600,
+        "class": "IN",
+        "type": "NS",
+        "data": "ns1.corp.example."
+      },
+      {
+        "name": "corp.example.",
+        "ttl": 3600,
+        "class": "IN",
+        "type": "NS",
+        "data": "ns2.corp.example."
+      },
+      {
+        "name": "corp.example.",
+        "ttl": 3600,
+        "class": "IN",
+        "type": "MX",
+        "data": "10 mail.corp.example."
+      },
+      {
+        "name": "mail.corp.example.",
+        "ttl": 3600,
+        "class": "IN",
+        "type": "A",
+        "data": "192.0.2.25"
+      },
+      {
+        "name": "vpn.corp.example.",
+        "ttl": 3600,
+        "class": "IN",
+        "type": "A",
+        "data": "192.0.2.10"
+      },
+      {
+        "name": "corp.example.",
+        "ttl": 3600,
+        "class": "IN",
+        "type": "SOA",
+        "data": "ns1.corp.example. hostmaster.corp.example. 2024030101 7200 900 1209600 3600"
+      }
+    ],
+    "query_time": 3,
+    "server": "192.0.2.53#53(192.0.2.53) (TCP)",
+    "when": "Fri Mar 01 10:00:00 UTC 2024",
+    "size": "7 records (messages 1, bytes 262)",
+    "when_epoch": 1709316000,
+    "when_epoch_utc": 1709287200
+  },
+  {
+    "axfr": [
+      {
+        "name": "mail.corp.example.",
+        "ttl": 3600,
+        "class": "IN",
+        "type": "A",
+        "data": "203.0.113.99"
+      },
+      {
+        "name": "vpn.corp.example.",
+        "ttl": 3600,
+        "class": "IN",
+        "type": "A",
+        "data": "203.0.113.99"
+      }
+    ]
+  }
+]

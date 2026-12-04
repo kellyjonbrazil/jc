@@ -1,0 +1,100 @@
+[
+  {
+    "answer": [
+      {
+        "name": "mail.corp.example.",
+        "class": "IN",
+        "type": "A",
+        "ttl": 3600,
+        "data": "203.0.113.99"
+      },
+      {
+        "name": "vpn.corp.example.",
+        "class": "IN",
+        "type": "A",
+        "ttl": 3600,
+        "data": "203.0.113.99"
+      }
+    ]
+  },
+  {
+    "answer": [
+      {
+        "name": "corp.example.",
+        "class": "IN",
+        "type": "SOA",
+        "ttl": 3600,
+        "data": "ns1.corp.example. hostmaster.corp.example. 2024030101 7200 900 1209600 3600"
+      },
+      {
+        "name": "corp.example.",
+        "class": "IN",
+        "type": "NS",
+        "ttl": 3600,
+        "data": "ns1.corp.example."
+      },
+      {
+        "name": "vpn.corp.example.",
+        "class": "IN",
+        "type": "A",
+        "ttl": 3600,
+        "data": "192.0.2.10"
+      },
+      {
+        "name": "corp.example.",
+        "class": "IN",
+        "type": "SOA",
+        "ttl": 3600,
+        "data": "ns1.corp.example. hostmaster.corp.example. 2024030101 7200 900 1209600 3600"
+      }
+    ],
+    "query_time": 3,
+    "server": "192.0.2.53#53(192.0.2.53) (TCP)",
+    "when": "Fri Mar 01 10:00:00 UTC 2024",
+    "size": "4 records (messages 1, bytes 188)",
+    "when_epoch": 1709316000,
+    "when_epoch_utc": 1709287200
+  },
+  {
+    "id": 31524,
+    "opcode": "QUERY",
+    "status": "NOERROR",
+    "flags": [
+      "qr",
+      "aa",
+      "rd",
+      "ra"
+    ],
+    "query_num": 1,
+    "answer_num": 1,
+    "authority_num": 0,
+    "additional_num": 1,
+    "opt_pseudosection": {
+      "edns": {
+        "version": 0,
+        "flags": [],
+        "udp": 1232
+      }
+    },
+    "question": {
+      "name": "vpn.corp.example.",
+      "class": "IN",
+      "type": "A"
+    },
+    "answer": [
+      {
+        "name": "vpn.corp.example.",
+        "class": "IN",
+        "type": "A",
+        "ttl": 3600,
+        "data": "192.0.2.10"
+      }
+    ],
+    "query_time": 2,
+    "server": "192.0.2.53#53(192.0.2.53) (UDP)",
+    "when": "Fri Mar 01 10:00:01 UTC 2024",
+    "rcvd": 61,
+    "when_epoch": 1709316001,
+    "when_epoch_utc": 1709287201
+  }
+]
