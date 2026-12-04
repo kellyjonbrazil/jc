@@ -801,6 +801,9 @@ line5
         self.assertIsNone(jc.utils.xml_defaults_check(doc.encode()))
         self.assertIsNone(jc.utils.xml_defaults_check('<a><b x="1"/></a>'))
         self.assertIsNone(jc.utils.xml_defaults_check('<!DOCTYPE a [<!ATTLIST b x CDATA "1">]><a><b>'))
+        # UTF-16 documents: bytes with a byte order mark, or a string that holds the UTF-16 bytes
+        self.assertIsNone(jc.utils.xml_defaults_check(doc.encode('utf-16')))
+        self.assertIsNone(jc.utils.xml_defaults_check(doc.encode('utf-16-le').decode('utf-8')))
 
     def test_utils_xml_defaults_check_limit(self):
         """
@@ -809,6 +812,11 @@ line5
         doc = '<!DOCTYPE a [<!ATTLIST b x CDATA "' + 'v' * 100000 + '">]><a>' + '<b/>' * 2000 + '</a>'
         self.assertRaises(ParseError, jc.utils.xml_defaults_check, doc)
         self.assertRaises(ParseError, jc.utils.xml_defaults_check, doc.encode())
+        # UTF-16 documents: bytes with a byte order mark, or a string that holds the UTF-16 bytes
+        doc = '<!DOCTYPE a [<!ATTLIST b x CDATA "' + 'v' * 100000 + '">]><a>' + '<b/>' * 4000 + '</a>'
+        for encoding in ('utf-16-le', 'utf-16-be'):
+            self.assertRaises(ParseError, jc.utils.xml_defaults_check, '\ufeff'.encode(encoding) + doc.encode(encoding))
+            self.assertRaises(ParseError, jc.utils.xml_defaults_check, doc.encode(encoding).decode('utf-8'))
         # attributes given in the document are not defaulted
         doc = '<!DOCTYPE a [<!ATTLIST b x CDATA "' + 'v' * 100000 + '">]><a>' + '<b x=""/>' * 2000 + '</a>'
         self.assertIsNone(jc.utils.xml_defaults_check(doc))
@@ -824,6 +832,20 @@ line5
         for default in ('\x7f' * 30000, '\x85' * 30000, '\\' * 30000):
             self.assertRaises(ParseError, jc.utils.xml_defaults_check, doc % default)
             self.assertRaises(ParseError, jc.utils.xml_defaults_check, (doc % default).encode())
+
+    def test_utils_xml_defaults_check_long_element_name(self):
+        """
+        Test that xml_defaults_check raises ParseError when the element names
+        passed with the attribute declarations exceed the limit
+        """
+        doc = '<!DOCTYPE a [<!ATTLIST ' + 'b' * 50000 + " c ID ''" * 6250 + '>]><a/>'
+        self.assertRaises(ParseError, jc.utils.xml_defaults_check, doc)
+        self.assertRaises(ParseError, jc.utils.xml_defaults_check, doc.encode())
+        # a long element name with few attributes and a short one with many are accepted
+        doc = '<!DOCTYPE a [<!ATTLIST ' + 'b' * 50000 + " c ID ''" * 100 + '>]><a/>'
+        self.assertIsNone(jc.utils.xml_defaults_check(doc))
+        doc = '<!DOCTYPE a [<!ATTLIST b' + " c ID ''" * 6250 + '>]><a/>'
+        self.assertIsNone(jc.utils.xml_defaults_check(doc))
 
     def _stderr_of(self, func, message_lines):
         f = io.StringIO()

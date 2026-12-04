@@ -189,6 +189,41 @@ class MyTests(unittest.TestCase):
         )
         self.assertRaises(ParseError, jc.parsers.plist.parse, data, quiet=True)
 
+    def test_plist_xml_dtd_defaults_utf16(self):
+        """
+        Test UTF-16 XML plist with attribute default values declared in its DTD
+        """
+        data = (
+            '\ufeff<?xml version="1.0" encoding="UTF-16"?>\n'
+            '<!DOCTYPE plist [<!ATTLIST plist version CDATA "1.0"><!ATTLIST string lang CDATA "en">]>\n'
+            '<plist><dict><key>Name</key><string>Example</string>'
+            '<key>Items</key><array><string>a</string><integer>3</integer><true/></array></dict></plist>\n'
+        )
+        expected = {'Name': 'Example', 'Items': ['a', 3, True]}
+        self.assertEqual(jc.parsers.plist.parse(data.encode('utf-16-le'), quiet=True), expected)
+        self.assertEqual(jc.parsers.plist.parse(data.encode('utf-16-be'), quiet=True), expected)
+
+    def test_plist_xml_dtd_defaults_expansion_limit_utf16(self):
+        """
+        Test UTF-16 XML plist with a long attribute default value applied to many elements
+        """
+        data = (
+            '\ufeff<?xml version="1.0"?><!DOCTYPE plist [<!ATTLIST true x CDATA "' + 'v' * 100000 + '">]>'
+            '<plist><array>' + '<true/>' * 4000 + '</array></plist>'
+        )
+        self.assertRaises(ParseError, jc.parsers.plist.parse, data.encode('utf-16-le'), quiet=True)
+        self.assertRaises(ParseError, jc.parsers.plist.parse, data.encode('utf-16-be'), quiet=True)
+
+    def test_plist_xml_dtd_long_element_name(self):
+        """
+        Test XML plist with many attributes declared for a long element name
+        """
+        data = (
+            '<?xml version="1.0"?><!DOCTYPE plist [<!ATTLIST ' + 'a' * 50000 + " b ID ''" * 6250 + '>]>'
+            '<plist><true/></plist>'
+        )
+        self.assertRaises(ParseError, jc.parsers.plist.parse, data, quiet=True)
+
 
     def test_plist_nextstep_temp_file_removed(self):
         """

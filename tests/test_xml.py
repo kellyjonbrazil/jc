@@ -151,6 +151,17 @@ class MyTests(unittest.TestCase):
         result = jc.parsers.xml.parse(data.replace('\x7f', 'v'), quiet=True)
         self.assertEqual(len(result['a']['b']), 1000)
 
+    def test_xml_dtd_defaults_expansion_limit_utf16(self):
+        """
+        Test UTF-16 xml file with a long attribute default value applied to many elements
+        """
+        data = '<!DOCTYPE a [<!ATTLIST b x CDATA "' + 'v' * 100000 + '">]><a>' + '<b/>' * 4000 + '</a>'
+        for encoding in ('utf-16-le', 'utf-16-be'):
+            # ASCII text in UTF-16 without a byte order mark is also valid UTF-8
+            utf16 = data.encode(encoding).decode('utf-8')
+            self.assertRaises(ParseError, jc.parsers.xml.parse, utf16, quiet=True)
+            self.assertRaises(ParseError, jc.parsers.xml.parse, utf16, raw=True, quiet=True)
+
     def test_xml_dtd_many_defaults_expansion_limit(self):
         """
         Test xml file with many attribute default values applied to many elements
@@ -158,6 +169,14 @@ class MyTests(unittest.TestCase):
         attrs = ''.join(' a%d CDATA ""' % i for i in range(2000))
         data = '<!DOCTYPE a [<!ATTLIST b' + attrs + '>]><a>' + '<b/>' * 6000 + '</a>'
         self.assertRaises(ParseError, jc.parsers.xml.parse, data, quiet=True)
+
+    def test_xml_dtd_long_element_name(self):
+        """
+        Test xml file with many attributes declared for a long element name
+        """
+        data = '<!DOCTYPE a [<!ATTLIST ' + '\u0436' * 25000 + " b ID ''" * 10000 + '>]><a/>'
+        self.assertRaises(ParseError, jc.parsers.xml.parse, data, quiet=True)
+        self.assertRaises(ParseError, jc.parsers.xml.parse, data, raw=True, quiet=True)
 
 
 if __name__ == '__main__':
