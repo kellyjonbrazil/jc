@@ -1026,6 +1026,113 @@ def _lazy_splitlines(text: str) -> Iterable[str]:
         yield text[start:]
 
 
+# shell words: runs of plain characters, quoted strings and escaped characters
+_SHELL_WORD_RE = re.compile(r"""(?:[^ \t\r\n'"\\]+|'[^']*'|"(?:[^"\\]|\\.)*"|\\.)+""", re.DOTALL)
+_SHELL_PART_RE = re.compile(r"""[^'"\\]+|'([^']*)'|"((?:[^"\\]|\\.)*)"|\\(.)""", re.DOTALL)
+_SHELL_DQ_TAIL_RE = re.compile(r'(?:[^"\\]|\\.)*\\', re.DOTALL)
+# inside double quotes shlex only treats a backslash before `\` and `"` as an
+# escape. bash also does before `$`, a backtick and a newline (which it removes)
+_SHELL_DQ_ESCAPE_RE = re.compile(r'\\([\\"])')
+_BASH_DQ_ESCAPE_RE = re.compile(r'\\([\\"$`\n])')
+
+
+def _bash_dq_unescape(match) -> str:
+    char = match.group(1)
+    return '' if char == '\n' else char
+
+
+def shell_unquote(word: str, bash_escapes: bool = False) -> str:
+    """
+    Remove the quotes and backslash escapes from one shell word, as
+    `shlex.split()` does in POSIX mode.
+
+    Parameters:
+
+        word:          (string)  a word as returned by
+                                 `shell_split(data, keep_quotes=True)`
+        bash_escapes:  (boolean) inside double quotes, also treat a
+                                 backslash before `$`, a backtick or a
+                                 newline as an escape, as bash does
+
+    Returns:
+
+        string
+    """
+    dq_escape = _BASH_DQ_ESCAPE_RE if bash_escapes else _SHELL_DQ_ESCAPE_RE
+    dq_unescape = _bash_dq_unescape if bash_escapes else (lambda m: m.group(1))
+    result = []
+
+    for part in _SHELL_PART_RE.finditer(word):
+        single, double, escaped = part.groups()
+        if single is not None:
+            result.append(single)
+        elif double is not None:
+            result.append(dq_escape.sub(dq_unescape, double))
+        elif escaped is not None:
+            result.append(escaped)
+        else:
+            result.append(part.group(0))
+
+    return ''.join(result)
+
+
+def shell_split(
+    data: str,
+    bash_escapes: bool = False,
+    keep_quotes: bool = False
+) -> List[str]:
+    """
+    Split a string into shell words with the same result as `shlex.split()`
+    (POSIX mode, no comments), in linear time. (`shlex` takes quadratic time
+    on a long word.)
+
+    Words are separated by spaces, tabs, CRs and LFs outside of quotes.
+    Raises `ValueError` for an unclosed quote or a trailing backslash, like
+    `shlex.split()`.
+
+    Parameters:
+
+        data:          (string)  text to split
+        bash_escapes:  (boolean) inside double quotes, also treat a
+                                 backslash before `$`, a backtick or a
+                                 newline as an escape, as bash does
+        keep_quotes:   (boolean) return the words as written, with their
+                                 quotes and escapes (see `shell_unquote()`)
+
+    Returns:
+
+        List of strings
+    """
+    words: List[str] = []
+    pos = 0
+    end = len(data)
+
+    while True:
+        while pos < end and data[pos] in ' \t\r\n':
+            pos += 1
+
+        if pos >= end:
+            break
+
+        match = _SHELL_WORD_RE.match(data, pos)
+        stop = match.end() if match else pos
+
+        if stop < end and data[stop] not in ' \t\r\n':
+            # the same errors as shlex: the input ends after a backslash
+            # (outside of single quotes) or inside quotes
+            if data[stop] == '\\' or (data[stop] == '"' and _SHELL_DQ_TAIL_RE.fullmatch(data, stop + 1)):
+                raise ValueError('No escaped character')
+            raise ValueError('No closing quotation')
+
+        words.append(data[pos:stop])
+        pos = stop
+
+    if keep_quotes:
+        return words
+
+    return [shell_unquote(word, bash_escapes=bash_escapes) for word in words]
+
+
 def line_slice(
         data: Union[str, Iterable[str], TextIO, bytes, None],
         slice_start: Optional[int] = None,

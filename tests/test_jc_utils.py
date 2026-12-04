@@ -1124,6 +1124,52 @@ line5
 
     #     self.assertEqual(f.getvalue(), expected + '\n')
 
+    def test_utils_shell_split_matches_shlex(self):
+        """
+        Test that shell_split() gives the same words and errors as
+        shlex.split() for strings of quotes, backslashes and blanks
+        """
+        import random
+        import shlex
+        rand = random.Random(4)
+        chars = ['a', 'b', ' ', '\t', '\n', '\r', '"', "'", '\\', '$', '`', '#', '=', '\xa0']
+
+        for _ in range(5000):
+            data = ''.join(rand.choice(chars) for _ in range(rand.randint(0, 14)))
+            try:
+                expected = shlex.split(data)
+            except ValueError as e:
+                with self.assertRaises(ValueError, msg=repr(data)) as cm:
+                    jc.utils.shell_split(data)
+                self.assertEqual(str(cm.exception), str(e), msg=repr(data))
+            else:
+                self.assertEqual(jc.utils.shell_split(data), expected, msg=repr(data))
+
+    def test_utils_shell_split_bash_escapes(self):
+        """
+        Test shell_split() with bash_escapes, where a backslash in double
+        quotes also escapes $, a backtick and a newline (which is removed)
+        """
+        data = 'a "x\\$y" "\\`z\\`" "l1\\\nl2" "\\q" \'\\$\''
+        self.assertEqual(jc.utils.shell_split(data), ['a', 'x\\$y', '\\`z\\`', 'l1\\\nl2', '\\q', '\\$'])
+        self.assertEqual(jc.utils.shell_split(data, bash_escapes=True), ['a', 'x$y', '`z`', 'l1l2', '\\q', '\\$'])
+
+    def test_utils_shell_split_keep_quotes(self):
+        """
+        Test shell_split() with keep_quotes, and shell_unquote() on its words
+        """
+        data = ' one "two words" th\'r\'ee \\  '
+        words = jc.utils.shell_split(data, keep_quotes=True)
+        self.assertEqual(words, ['one', '"two words"', "th'r'ee", '\\ '])
+        self.assertEqual([jc.utils.shell_unquote(w) for w in words], ['one', 'two words', 'three', ' '])
+
+    def test_utils_shell_split_long_word(self):
+        """
+        Test shell_split() on long words, which take shlex.split() quadratic time
+        """
+        word = 'a' * 200000
+        self.assertEqual(jc.utils.shell_split(f'{word} "{word}" \'{word}\''), [word] * 3)
+        self.assertEqual(jc.utils.shell_split('\\a' * 100000), ['a' * 100000])
 
 
 if __name__ == '__main__':

@@ -310,65 +310,26 @@ def _remove_ansi_c(line, shell_quote=False, raw=False):
     return _ANSI_C_PATTERN.sub(decode_ansi_c, line)
 
 
-# a word: runs of plain characters, quoted strings and escaped characters
-_SHELL_WORD = re.compile(r'''(?:[^ \t\r\n'"\\]+|'[^']*'|"(?:[^"\\]|\\.)*"|\\.)+''', re.DOTALL)
-_SHELL_PART = re.compile(r'''[^'"\\]+|'([^']*)'|"((?:[^"\\]|\\.)*)"|\\(.)''', re.DOTALL)
-# inside double quotes, bash only treats a backslash before these characters
-# as an escape (a backslash-newline is removed)
-_DQ_ESCAPE = re.compile(r'\\([\\"$`\n])')
-_DQ_TAIL = re.compile(r'(?:[^"\\]|\\.)*\\', re.DOTALL)
+# the parts of a shell word: plain text, a quoted string or an escaped
+# character. Used to find the `]=` of an array key outside of quotes.
+_WORD_PART = re.compile(r'''[^'"\\]+|'[^']*'|"(?:[^"\\]|\\.)*"|\\.''', re.DOTALL)
 
 
-def _shell_words(data):
-    """Split like shlex.split() (POSIX mode, no comments), keeping the quotes"""
-    words = []
-    pos = 0
-    end = len(data)
-    while True:
-        while pos < end and data[pos] in ' \t\r\n':
-            pos += 1
-        if pos >= end:
-            return words
-        match = _SHELL_WORD.match(data, pos)
-        stop = match.end() if match else pos
-        if stop < end and data[stop] not in ' \t\r\n':
-            # the same errors as shlex: the input ends after a backslash
-            # (outside of single quotes) or inside quotes
-            if data[stop] == '\\' or (data[stop] == '"' and _DQ_TAIL.fullmatch(data, stop + 1)):
-                raise ValueError('No escaped character')
-            raise ValueError('No closing quotation')
-        words.append(data[pos:stop])
-        pos = stop
+def _shell_split(data: str) -> List[str]:
+    """Split into words and remove the quotes, with bash's double-quote escapes"""
+    return jc.utils.shell_split(data, bash_escapes=True)
 
 
-def _dq_unescape(match):
-    char = match.group(1)
-    return '' if char == '\n' else char
+def _shell_unquote(word: str) -> str:
+    return jc.utils.shell_unquote(word, bash_escapes=True)
 
 
-def _shell_unquote(word):
-    """Remove the quotes and escapes from a word of _shell_words()"""
-    result = []
-    for part in _SHELL_PART.finditer(word):
-        single, double, escaped = part.groups()
-        if single is not None:
-            result.append(single)
-        elif double is not None:
-            result.append(_DQ_ESCAPE.sub(_dq_unescape, double))
-        elif escaped is not None:
-            result.append(escaped)
-        else:
-            result.append(part.group(0))
-    return ''.join(result)
-
-
-def _shell_split(data):
-    """
-    Same result as shlex.split(data), which takes quadratic time on a long
-    word, except that inside double quotes a backslash also escapes `$`,
-    `` ` ``, and a newline, as in bash
-    """
-    return [_shell_unquote(word) for word in _shell_words(data)]
+def _is_one_word(data: str) -> bool:
+    """True if `data` is exactly one shell word, without blanks around it"""
+    try:
+        return jc.utils.shell_split(data, keep_quotes=True) == [data]
+    except ValueError:
+        return False
 
 
 def _get_scalar_val(val: str, raw: bool = False) -> str:
@@ -377,7 +338,7 @@ def _get_scalar_val(val: str, raw: bool = False) -> str:
     its backslash escapes), `'...'`, or several of them next to each other
     """
     quoted = _remove_ansi_c(val, shell_quote=True, raw=raw)
-    if _SHELL_WORD.fullmatch(quoted):
+    if _is_one_word(quoted):
         return _shell_unquote(quoted)
 
     # not one shell word (e.g. an unclosed quote): only strip the quotes
@@ -405,7 +366,7 @@ def _split_key_value(word: str):
     if not word.startswith('['):
         return None
 
-    for part in _SHELL_PART.finditer(word, 1):
+    for part in _WORD_PART.finditer(word, 1):
         if part.group(0)[0] not in '\'"\\':
             idx = part.group(0).find(']=')
             if idx != -1:
@@ -419,7 +380,7 @@ def _get_associative_array_vals(body: str, raw: bool = False) -> Dict[str, str]:
     body = _remove_ansi_c(body, shell_quote=True, raw=raw)
     body = _remove_bookends(body)
     values: Dict = {}
-    for word in _shell_words(body):
+    for word in jc.utils.shell_split(body, keep_quotes=True):
         key_value = _split_key_value(word)
         if key_value:
             key, val = key_value

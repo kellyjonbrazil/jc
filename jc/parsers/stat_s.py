@@ -84,7 +84,6 @@ from jc.streaming import (
 from typing import Dict, Iterable, Set
 from jc.jc_types import JSONDictType, StreamingOutputType
 from jc.exceptions import ParseError
-from jc.parsers.typeset import _shell_split
 
 # The default FreeBSD/macOS `stat` format: device, inode, mode, links, user,
 # group, rdev, size, four quoted timestamps, block size, blocks, flags, then
@@ -337,7 +336,7 @@ def parse(
                 if match:
                     value = list(match.groups())
                 else:
-                    value = _shell_split(line)
+                    value = jc.utils.shell_split(line)
                     if not value[0].isdigit() or not value[1].isdigit():
                         raise ParseError('Not stat data')
 
