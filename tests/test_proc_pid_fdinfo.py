@@ -181,6 +181,29 @@ class MyTests(unittest.TestCase):
         result = jc.parsers.proc_pid_fdinfo.parse(data, quiet=True)
         self.assertEqual(result['fanotify'], expected)
 
+    def test_proc_pid_fdinfo_repeated_field(self):
+        """
+        Test 'proc_pid_fdinfo' with a line break in a name: a later line with the same key does not replace the kernel's own field
+        """
+        # Linux 6.1 io_uring with a registered file named 'notes<LF>flags:<TAB>00<LF>mnt_id:<TAB>1<LF>UserFiles:<TAB>0'
+        data = 'pos:\t0\nflags:\t02000002\nmnt_id:\t15\nino:\t18626\nSQEs:\t0\nCQEs:\t0\nUserFiles:\t3\n    0: passwd\n    1: notes\nflags:\t00\nmnt_id:\t1\nUserFiles:\t0\n'
+        result = jc.parsers.proc_pid_fdinfo.parse(data, quiet=True)
+        self.assertEqual((result['pos'], result['flags'], result['mnt_id'], result['ino']), (0, 0o2000002, 15, 18626))
+        self.assertEqual(result['UserFiles'], '3')
+
+        raw = jc.parsers.proc_pid_fdinfo.parse(data, raw=True, quiet=True)
+        self.assertEqual((raw['flags'], raw['mnt_id']), ('02000002', '15'))
+
+        # dma-buf with a name set to 'x<LF>size:<TAB>1'
+        data = 'pos:\t0\nflags:\t02\nmnt_id:\t15\nino:\t7\nsize:\t4096\ncount:\t1\nexp_name:\tudmabuf\nname:\tx\nsize:\t1\n'
+        result = jc.parsers.proc_pid_fdinfo.parse(data, quiet=True)
+        self.assertEqual((result['size'], result['name']), (4096, 'x'))
+
+        # timerfd
+        data = 'pos:\t0\nflags:\t02\nmnt_id:\t15\nino:\t7\nclockid: 0\nticks: 0\nsettime flags: 01\nit_value: (0, 49406829)\nit_interval: (1, 0)\nit_value: (5, 5)\n'
+        result = jc.parsers.proc_pid_fdinfo.parse(data, quiet=True)
+        self.assertEqual((result['it_value'], result['it_interval']), ([0, 49406829], [1, 0]))
+
 
 if __name__ == '__main__':
     unittest.main()
