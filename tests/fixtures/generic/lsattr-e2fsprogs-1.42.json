@@ -1,0 +1,1 @@
+[{"file": "/etc/passwd", "extents": true}, {"file": "/etc/ld.so.preload", "immutable": true, "extents": true}, {"file": "/var/log/audit/audit.log", "append_only": true, "extents": true}, {"file": "/etc/ssh", "indexed_directory": true, "extents": true}]
