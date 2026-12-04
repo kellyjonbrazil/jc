@@ -37,6 +37,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/typeset--long-array-like-value.json'), 'r', encoding='utf-8') as f:
         generic_long_array_like_value_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/typeset--plain-empty-value.out'), 'r', encoding='utf-8') as f:
+        generic_plain_empty_value = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/typeset--plain-empty-value.json'), 'r', encoding='utf-8') as f:
+        generic_plain_empty_value_json = json.loads(f.read())
+
     def test_typeset_nodata(self):
         """
         Test 'typeset' with no data
@@ -211,6 +217,24 @@ class MyTests(unittest.TestCase):
         result = jc.parsers.typeset.parse(data, quiet=True)
         self.assertEqual(result[0]['value'], {'s]=p': '3', 'q"x': '2', 'a=b': 'c', 'k': 'v=w', 't\tu': '4', 's]p': '1'})
         self.assertEqual(result[0]['type'], 'associative')
+
+    def test_typeset_plain_empty_value(self):
+        """
+        Test 'typeset' output without '-p', where bash prints a variable that
+        is set to the empty string as 'name='
+        """
+        self.assertEqual(jc.parsers.typeset.parse(self.generic_plain_empty_value, quiet=True), self.generic_plain_empty_value_json)
+
+    def test_typeset_empty_value_forms(self):
+        """
+        Test that a set but empty variable, an unset variable and an empty
+        array are told apart
+        """
+        data = 'allowed_hosts=\ndeclare -- empty=""\ndeclare -x unset_var\narr=()\n'
+        result = jc.parsers.typeset.parse(data, quiet=True)
+        self.assertEqual([x['name'] for x in result], ['allowed_hosts', 'empty', 'unset_var', 'arr'])
+        self.assertEqual([x['value'] for x in result], ['', '', None, []])
+        self.assertEqual([x['type'] for x in result], ['variable', 'variable', 'variable', 'array'])
 
 
 if __name__ == '__main__':

@@ -175,7 +175,8 @@ __version__ = info.version
 NAME_PATTERN = r'^[^=]*(?<![a-zA-Z0-9_])(?P<name>[a-zA-Z_][a-zA-Z0-9_]*)='
 # array definitions end the line with `)`; check that before matching the body
 ARRAY_NAME_PATTERN = NAME_PATTERN + r'(?=\(.*\)$)'
-VAR_DEF_PATTERN = re.compile(NAME_PATTERN + r'(?P<val>[^(].*)$')
+# the value can be empty: bash without `-p` prints a set but empty variable as `name=`
+VAR_DEF_PATTERN = re.compile(NAME_PATTERN + r'(?P<val>(?!\().*)$')
 SIMPLE_ARRAY_DEF_PATTERN = re.compile(ARRAY_NAME_PATTERN + r'(?P<body>\(\[\d+\]=.+\))$')
 # ksh/zsh print indexed arrays as bare values with no [index]= prefix
 BARE_ARRAY_DEF_PATTERN = re.compile(ARRAY_NAME_PATTERN + r'(?P<body>\(\s*[^[].*\))$')
