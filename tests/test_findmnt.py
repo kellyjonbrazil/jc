@@ -170,6 +170,22 @@ class MyTests(unittest.TestCase):
             {'target': '/', 'source': '/dev/sdb1', 'fstype': 'xfs'}
         ])
 
+    def test_findmnt_blank_source(self):
+        """
+        Test aligned and -r tables with a blank SOURCE
+        """
+        for name in ('findmnt-blank-source', 'findmnt-r-blank-source'):
+            with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/' + name + '.out'), 'r', encoding='utf-8') as f:
+                data = f.read()
+            with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/' + name + '.json'), 'r', encoding='utf-8') as f:
+                expected = json.loads(f.read())
+
+            result = parse(data, quiet=True)
+            self.assertEqual(result, expected, name)
+            self.assertIsNone(result[0]['source'], name)
+            self.assertEqual(result[0]['fstype'], 'tmpfs', name)
+            self.assertEqual(result[0]['options'], ['rw', 'nosuid'], name)
+
 
 if __name__ == '__main__':
     unittest.main()
