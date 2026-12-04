@@ -180,7 +180,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.2'
+    version = '1.3'
     description = '`pacman` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -190,6 +190,12 @@ class info():
 
 
 __version__ = info.version
+
+
+def _split_items(val: str) -> List[str]:
+    """Split a pacman list on two spaces, ignoring blank items."""
+    items = [x.strip(' \t') for x in val.split('  ')]
+    return [x for x in items if x]
 
 
 def _process(proc_data: List[JSONDictType]) -> List[JSONDictType]:
@@ -204,15 +210,12 @@ def _process(proc_data: List[JSONDictType]) -> List[JSONDictType]:
 
         List of Dictionaries. Structured to conform to the schema.
     """
+    # pacman separates the items of these fields with two spaces
     split_fields = {
         'licenses', 'groups', 'provides', 'depends_on', 'conflicts_with',
         'replaces', 'optional_for'
     }
-    space_split_fields = {
-        'required_by', 'groups', 'provides', 'depends_on',
-        'conflicts_with', 'replaces', 'validated_by'
-    }
-    two_space_fields = {'licenses', 'validated_by'}
+    two_space_fields = split_fields | {'required_by', 'validated_by'}
     name_description_fields = {'optional_deps'}
     size_fields = {'download_size', 'installed_size'}
     date_fields = {'build_date', 'install_date'}
@@ -220,19 +223,14 @@ def _process(proc_data: List[JSONDictType]) -> List[JSONDictType]:
     # initial split for field lists
     for item in proc_data:
         for key, val in item.copy().items():
-            if key in split_fields:
-                if val is None:
-                    item[key] = []
-                else:
-                    item[key] = val.split()
+            if key in split_fields and val is None:
+                item[key] = []
 
-            # fixup for specific lists
-            if key in space_split_fields and isinstance(val, List):
-                val_list = [x.split() for x in val]
-                item[key] = [x for xs in val_list for x in xs]  # flatten the list
-
-            if key in two_space_fields and isinstance(val, str):
-                item[key] = val.split('  ')
+            elif key in two_space_fields:
+                if isinstance(val, str):
+                    item[key] = _split_items(val)
+                elif isinstance(val, list):
+                    item[key] = [x for xs in val for x in _split_items(xs)]  # flatten the list
 
             if key in name_description_fields and isinstance(val, list):
                 new_list = []
@@ -297,6 +295,8 @@ def parse(
     multiline_list: List = []
     multiline_key = ''
     last_key = ''
+    wrap_key = ''
+    wrap_parts: List[str] = []
 
     if jc.utils.has_data(data):
 
@@ -307,10 +307,15 @@ def parse(
             # example, optional deps entries) continue the previous field.
             if len(splitline) == 2 and not line.startswith((' ', '\t')):
                 # this is a key/value pair
+                if wrap_parts:
+                    entry_obj[wrap_key] = ('  ' if wrap_key in list_fields else ' ').join(wrap_parts)
+                    wrap_parts = []
+                wrap_key = ''
+
                 key, val = splitline
-                key = key.strip()
+                key = key.strip(' \t')
                 key = jc.utils.normalize_key(key)
-                val = val.strip()
+                val = val.strip(' \t')
                 last_key = key
 
                 # new entries can start with "Repository" or "Name"
@@ -344,19 +349,21 @@ def parse(
 
             # multiline field continuation lines
             if multiline_key:
-                multiline_list.append(line.strip())
+                multiline_list.append(line.strip(' \t'))
                 continue
 
             # any other field can be wrapped to the terminal width: join the
-            # line to that field the way pacman prints it unwrapped
+            # line to that field the way pacman prints it unwrapped. The parts
+            # are collected and joined once when the field ends.
             if last_key in entry_obj:
-                prev_val = entry_obj[last_key]
-                if prev_val is None:
-                    entry_obj[last_key] = line.strip()
-                else:
-                    sep = '  ' if last_key in list_fields else ' '
-                    entry_obj[last_key] = prev_val + sep + line.strip()
+                if wrap_key != last_key:
+                    wrap_key = last_key
+                    wrap_parts = [] if entry_obj[last_key] is None else [entry_obj[last_key]]
+                wrap_parts.append(line.strip(' \t'))
             continue
+
+        if wrap_parts:
+            entry_obj[wrap_key] = ('  ' if wrap_key in list_fields else ' ').join(wrap_parts)
 
         # grab the last entry
         if entry_obj:

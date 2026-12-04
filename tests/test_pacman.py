@@ -63,6 +63,32 @@ class MyTests(unittest.TestCase):
         ]
         self.assertEqual(jc.parsers.pacman.parse(data, quiet=True), expected)
 
+    def test_pacman_two_space_lists(self):
+        """
+        Test list fields are split on two spaces
+        """
+        data = (
+            'Name            : foo\n'
+            'Version         : 1.0\n'
+            'Depends On      : glibc bash  zlib\n'
+            'Provides        : None\n'
+            'Required By     : a  b\n'
+            '                  c d\n'
+        )
+        result = jc.parsers.pacman.parse(data, quiet=True)
+        self.assertEqual(result[0]['depends_on'], ['glibc bash', 'zlib'])
+        self.assertEqual(result[0]['provides'], [])
+        self.assertEqual(result[0]['required_by'], ['a', 'b', 'c d'])
+
+    def test_pacman_many_wrapped_lines(self):
+        """
+        Test a field wrapped over many lines
+        """
+        data = 'Name            : foo\nLicenses        : \U0001F600  x\n' + '                  \U0001F600  y\n' * 40000
+        result = jc.parsers.pacman.parse(data, quiet=True)
+        self.assertEqual(len(result[0]['licenses']), 80002)
+        self.assertEqual(result[0]['licenses'][:3], ['\U0001F600', 'x', '\U0001F600'])
+
 
 if __name__ == '__main__':
     unittest.main()
