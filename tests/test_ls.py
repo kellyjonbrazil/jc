@@ -298,6 +298,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-linux-lR-newlines-headers.json'), 'r', encoding='utf-8') as f:
         ls_lR_newlines_headers_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-osx-l-entry-like-empty-dirnames.out'), 'r', encoding='utf-8') as f:
+        ls_l_entry_like_empty_dirnames = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-osx-l-entry-like-empty-dirnames.json'), 'r', encoding='utf-8') as f:
+        ls_l_entry_like_empty_dirnames_json = json.loads(f.read())
+
     def test_ls_line_separators(self):
         """
         Test 'ls' with line-break characters other than LF in a file name
@@ -729,6 +735,32 @@ class MyTests(unittest.TestCase):
         data = 'a:\n\nb:\n-rwsr-xr-x 1 root root 0 Nov 19 11:38 x\ny\n'
         expected = [{'filename': '-rwsr-xr-x 1 root root 0 Nov 19 11:38 x', 'parent': 'b'}, {'filename': 'y', 'parent': 'b'}]
         self.assertEqual(jc.parsers.ls.parse(data, quiet=True), expected)
+
+    def test_ls_l_entry_like_empty_dirnames(self):
+        """
+        Test 'ls -l -- *' in the macOS layout (no 'total' line for an
+        empty directory) where the names of empty directories look like
+        'ls -l' entry lines. Their headers are not entries of the
+        directory listed before them.
+        """
+        self.assertEqual(jc.parsers.ls.parse(self.ls_l_entry_like_empty_dirnames, quiet=True), self.ls_l_entry_like_empty_dirnames_json)
+
+    def test_ls_l_entry_like_empty_dirnames_names(self):
+        """
+        Test that the filename before an empty directory header that
+        looks like an 'ls -l' entry line is kept as printed
+        """
+        result = jc.parsers.ls.parse(self.ls_l_entry_like_empty_dirnames, raw=True, quiet=True)
+        self.assertEqual([(r['parent'], r['filename']) for r in result], [('alpha', 'readme.txt'), ('notes', 'notes.txt')])
+
+    def test_ls_l_entry_like_filename_first_line(self):
+        """
+        Test 'ls -l' on a file whose name ends in ':' followed by a
+        directory. The first line is an entry, not a directory header.
+        """
+        data = '-rw-r--r--  1 root  wheel  0 Oct 21 07:24 notes:\n\nalpha:\n\nzeta:\ntotal 0\n-rw-r--r--  1 root  wheel  0 Oct 21 07:24 notes.txt\n'
+        result = jc.parsers.ls.parse(data, raw=True, quiet=True)
+        self.assertEqual([(r.get('parent'), r['filename']) for r in result], [(None, 'notes:'), ('zeta', 'notes.txt')])
 
 
 if __name__ == '__main__':

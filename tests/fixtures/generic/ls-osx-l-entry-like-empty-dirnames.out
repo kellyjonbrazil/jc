@@ -1,0 +1,13 @@
+alpha:
+total 0
+-rw-r--r--  1 root  wheel  0 Oct 21 07:24 readme.txt
+
+drwsrwsrwx 2 root root 4096 Jan  1 00:00 bin:
+
+lrwxrwxrwx 1 root wheel 3 Jan  1 00:00 sudoers -> tmp:
+
+notes:
+total 0
+-rw-r--r--  1 root  wheel  0 Oct 21 07:24 notes.txt
+
+srwxrwxrwx 1 root wheel 0 Jan  1 00:00 agent.sock:
