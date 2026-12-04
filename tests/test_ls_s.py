@@ -141,6 +141,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-linux-l-arrows-streaming.json'), 'r', encoding='utf-8') as f:
         ls_l_arrows_streaming_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-linux-l-empty-first-dirs.out'), 'r', encoding='utf-8') as f:
+        ls_l_empty_first_dirs = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-linux-l-empty-first-dirs-streaming.json'), 'r', encoding='utf-8') as f:
+        ls_l_empty_first_dirs_streaming_json = json.loads(f.read())
+
     def test_ls_s_empty_dir(self):
         """
         Test plain 'ls' on an empty directory
@@ -372,6 +378,12 @@ class MyTests(unittest.TestCase):
         result = list(jc.parsers.ls_s.parse(self.ls_l_arrows.splitlines(), raw=True, quiet=True))
         self.assertEqual([(r['filename'], r.get('link_to')) for r in result], [('arrowtarget', 'a -> b'), ('deploy.key', None), ('deploy.key -> old', None), ('dir -> y', None), ('lnk', 'x -> target'), ('normallnk', 'tgt')])
         self.assertEqual(result[2]['flags'], '-rw-r--r--.')
+
+    def test_ls_s_l_empty_first_dirs(self):
+        """
+        Test 'ls -l dir1 dir2 ...' where the first directories are empty
+        """
+        self.assertEqual(list(jc.parsers.ls_s.parse(self.ls_l_empty_first_dirs.splitlines(), quiet=True)), self.ls_l_empty_first_dirs_streaming_json)
 
 
 if __name__ == '__main__':
