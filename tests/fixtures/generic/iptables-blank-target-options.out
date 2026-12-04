@@ -1,0 +1,7 @@
+Chain INPUT (policy DROP 0 packets, 0 bytes)
+ pkts bytes target     prot opt in     out     source               destination
+   10   840            tcp  --  *      *       10.0.0.0/8           0.0.0.0/0            tcp dpt:22 /* managed by netops */
+   10   840            tcp  --  *      *       10.0.0.0/8           0.0.0.0/0            tcp dpt:22 /* managed by  netops */
+   10   840 ACCEPT     tcp  --  *      *       10.0.0.0/8           0.0.0.0/0            tcp dpt:22 /* managed by  netops */
+    0     0            tcp  --  *      *       0.0.0.0/0            0.0.0.0/0            STRING match  "a  b" ALGO name bm TO 65535
+    0     0            all  --  *      *       0.0.0.0/0            0.0.0.0/0

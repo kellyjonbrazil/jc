@@ -120,6 +120,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/iptables-blank-target-mixed-headers.json'), 'r', encoding='utf-8') as f:
         generic_iptables_blank_target_mixed_headers_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/iptables-blank-target-options.out'), 'r', encoding='utf-8') as f:
+        generic_iptables_blank_target_options = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/iptables-blank-target-options.json'), 'r', encoding='utf-8') as f:
+        generic_iptables_blank_target_options_json = json.loads(f.read())
+
     def test_iptables_nodata(self):
         """
         Test 'sudo iptables' with no data
@@ -387,6 +393,45 @@ Chain DOCKER (2 references)'''
         result = jc.parsers.iptables.parse(data, quiet=True)
         self.assertEqual(len(result[0]['rules']), 40000)
         self.assertLess(time.process_time() - start, 5)
+
+    def test_iptables_blank_target_options(self):
+        """
+        Test 'iptables -nvL' with a blank target: the options text is kept as printed
+        """
+        self.assertEqual(jc.parsers.iptables.parse(self.generic_iptables_blank_target_options, quiet=True), self.generic_iptables_blank_target_options_json)
+
+    def test_iptables_blank_target_options_line_numbers(self):
+        """
+        Test 'iptables --line-numbers' with a blank target, with and without
+        -v: whitespace in the options text is kept as printed
+        """
+        options = 'STRING match  "a  b" ALGO name bm /* x\ty\u00a0z\u2028w  */'
+        data = (
+            'Chain INPUT (policy DROP)\n'
+            'num  target     prot opt source               destination\n'
+            '1               tcp  --  10.0.0.0/8           0.0.0.0/0            ' + options + '\n'
+            '2    ACCEPT     tcp  --  10.0.0.0/8           0.0.0.0/0            ' + options + '\n'
+        )
+        rules = jc.parsers.iptables.parse(data, quiet=True)[0]['rules']
+        self.assertEqual(rules[0]['num'], 1)
+        self.assertIsNone(rules[0]['target'])
+        self.assertEqual(rules[0]['prot'], 'tcp')
+        self.assertEqual(rules[0]['destination'], '0.0.0.0/0')
+        self.assertEqual(rules[0]['options'], options)
+        self.assertEqual(rules[1]['target'], 'ACCEPT')
+        self.assertEqual(rules[1]['options'], options)
+
+        data = (
+            'Chain INPUT (policy DROP 0 packets, 0 bytes)\n'
+            'num   pkts bytes target     prot opt in     out     source               destination\n'
+            '1       10   840            tcp  --  *      *       10.0.0.0/8           0.0.0.0/0            ' + options + '\n'
+        )
+        rules = jc.parsers.iptables.parse(data, quiet=True)[0]['rules']
+        self.assertEqual(rules[0]['num'], 1)
+        self.assertIsNone(rules[0]['target'])
+        self.assertEqual(rules[0]['in'], '*')
+        self.assertEqual(rules[0]['destination'], '0.0.0.0/0')
+        self.assertEqual(rules[0]['options'], options)
 
 
 if __name__ == '__main__':

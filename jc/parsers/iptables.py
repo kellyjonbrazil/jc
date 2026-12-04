@@ -331,9 +331,10 @@ def parse(data, raw=False, quiet=False):
 
                 elif t_idx > 0:                                   # verbose and/or line numbers
                     if len(line_split) > t_idx + 1 and line_split[t_idx + 1] in opt_values:
-                        first_section = line_split[:t_idx]
-                        second_section = line_split[t_idx:]
-                        line = ' '.join(first_section) + ' \u2063 ' + ' '.join(second_section)
+                        # only split off the columns before the target so the
+                        # rest of the line (incl. options text) is left as-is
+                        *first_section, second_section = line.split(maxsplit=t_idx)
+                        line = ' '.join(first_section) + ' \u2063 ' + second_section
                         blank_target = True
 
                 rule = line.split(maxsplit=len(headers) - 1)
