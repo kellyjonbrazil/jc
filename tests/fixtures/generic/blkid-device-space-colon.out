@@ -1,0 +1,3 @@
+/srv/A 1: x.img: UUID="0f55e7a1-3b2c-4d5e-8f90-1a2b3c4d5e6f" VERSION="1.0" BLOCK_SIZE="1024" TYPE="ext4" USAGE="filesystem"
+/srv/db.img: UUID="8aa2ba8c-1d2e-4f30-9a8b-7c6d5e4f3a2b" VERSION="1.0" BLOCK_SIZE="1024" TYPE="ext4" USAGE="filesystem"
+/srv/web.img: UUID="67a75076-8c5f-4a0e-9d0c-1bddf4436766" VERSION="1.0" BLOCK_SIZE="1024" TYPE="ext4" USAGE="filesystem"
