@@ -45,6 +45,9 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-crl-pem-in-der.der'), 'rb') as f:
         x509_crl_pem_in_der = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-crl-year-zero.pem'), 'r', encoding='utf-8') as f:
+        x509_crl_year_zero_pem = f.read()
+
     # output
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-crl-der.json'), 'r', encoding='utf-8') as f:
         x509_crl_der_json = json.loads(f.read())
@@ -63,6 +66,9 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-crl-pem-in-der.json'), 'r', encoding='utf-8') as f:
         x509_crl_pem_in_der_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-crl-year-zero.json'), 'r', encoding='utf-8') as f:
+        x509_crl_year_zero_json = json.loads(f.read())
 
 
     def test_x509_crl_nodata(self):
@@ -138,6 +144,21 @@ class MyTests(unittest.TestCase):
             self.assertEqual(tbs['next_update_iso'], '2040-01-02T00:00:00+00:00')
             self.assertEqual(tbs['revoked_certificates'][0]['revocation_date'], 1361182932)
             self.assertEqual(result, self.x509_crl_no_zone_json)
+
+    def test_x509_crl_year_zero(self):
+        """
+        Test 'cat x509-crl-year-zero.pem' (GeneralizedTime in year 0)
+        """
+        result = jc.parsers.x509_crl.parse(self.x509_crl_year_zero_pem, quiet=True)
+        tbs = result[0]['tbs_cert_list']
+        self.assertEqual(tbs['this_update'], -62167219200)
+        self.assertEqual(tbs['this_update_iso'], '0000-01-01T00:00:00+00:00')
+        self.assertEqual(tbs['next_update'], -62167132800)
+        self.assertEqual(tbs['next_update_iso'], '0000-01-02T00:00:00+00:00')
+        invalidity_date = tbs['revoked_certificates'][0]['crl_entry_extensions'][1]
+        self.assertEqual(invalidity_date['extn_value'], -62167219200)
+        self.assertEqual(invalidity_date['extn_value_iso'], '0000-01-01T00:00:00+00:00')
+        self.assertEqual(result, self.x509_crl_year_zero_json)
 
     def test_x509_crl_general_names(self):
         """
