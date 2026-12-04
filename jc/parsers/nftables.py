@@ -188,7 +188,12 @@ _table_pattern = re.compile(r'^table\s+(?P<family>\S+)\s+(?P<name>\S+)\s*\{?$')
 _table_owner_pattern = re.compile(
     r'^(?P<table>table\s+\S+\s+\S+\s*\{)(?:(?P<handle>\s*#\s*handle\s+\d+)|\s*#)\s+progname(?:\s|$)'
 )
-_named_block_pattern = re.compile(r'^(?P<kind>chain|set|map|counter|quota|flowtable)\s+(?P<name>\S+)\s*\{$')
+# `nft -s` prints a rule that counts and then enters an anonymous chain as
+# `counter jump {` or `counter goto {`. That is a rule and not a named counter.
+_named_block_pattern = re.compile(
+    r'^(?!counter\s+(?:jump|goto)\s*\{)'
+    r'(?P<kind>chain|set|map|counter|quota|flowtable)\s+(?P<name>\S+)\s*\{$'
+)
 _ct_block_pattern = re.compile(r'^ct\s+(?:helper|timeout|expectation)\s+\S+\s*\{$')
 
 _chain_type_pattern = re.compile(r'^type\s+(?P<type>\S+)')
