@@ -30,10 +30,10 @@ Schema:
           "state":              string,
           "pattern":            string,  # Additional
           "catalog-member-id":  string,  # Additional
-          "served-serial":      string,
-          "commit-serial":      string,
+          "served-serial":      string,  # Conditional
+          "commit-serial":      string,  # Conditional
           "notified-serial":    string,  # Conditional
-          "wait":               string,
+          "wait":               string,  # Conditional
           "transfer":           string	 # Conditional
         }
       }
@@ -69,7 +69,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.3'
+    version = '1.4'
     description = '`nsd-control` command parser'
     author = 'Pettai'
     author_email = 'pettai@sunet.se'
@@ -193,6 +193,8 @@ def parse(data: str, raw: bool = False, quiet: bool = False):
                 linedata = line.split(':\t', maxsplit=1)
                 zone = linedata[1]
                 zonename.update({'zone': zone})
+                zonename.update({'status': zstatus})
+                raw_output.append(zonename)
                 continue
 
             if line.startswith('pattern:'):
@@ -229,8 +231,6 @@ def parse(data: str, raw: bool = False, quiet: bool = False):
                 linedata = line.split(': ', maxsplit=1)
                 wait = linedata[1].strip('"').rstrip('"')
                 zstatus.update({'wait': wait})
-                zonename.update({'status': zstatus})
-                raw_output.append(zonename)
                 continue
 
             if line.startswith('notified-serial:'):
@@ -243,8 +243,6 @@ def parse(data: str, raw: bool = False, quiet: bool = False):
                 linedata = line.split(': ', maxsplit=1)
                 transfer = linedata[1].strip('"').rstrip('"')
                 zstatus.update({'transfer': transfer})
-                zonename.update({'status': zstatus})
-                raw_output.append(zonename)
                 continue
 
             # stats

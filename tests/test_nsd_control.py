@@ -23,6 +23,9 @@ class MyTests(unittest.TestCase):
             'zonestatus': (
                 'fixtures/generic/nsd_control-zonestatus.out',
                 'fixtures/generic/nsd_control-zonestatus.json'),
+            'zonestatus_primary': (
+                'fixtures/generic/nsd_control-zonestatus-primary.out',
+                'fixtures/generic/nsd_control-zonestatus-primary.json'),
             'print_cookie_secrets': (
                 'fixtures/generic/nsd_control-cookie_secrets.out',
                 'fixtures/generic/nsd_control-cookie_secrets.json'),
@@ -67,6 +70,16 @@ class MyTests(unittest.TestCase):
         self.assertEqual(
             parse(self.f_in['zonestatus'], quiet=True),
             self.f_json['zonestatus']
+        )
+
+    def test_nsd_control_zonestatus_primary(self):
+        """
+        Test 'nsd-control zonestatus' with primary zones, which have no
+        'wait' or 'transfer' line
+        """
+        self.assertEqual(
+            parse(self.f_in['zonestatus_primary'], quiet=True),
+            self.f_json['zonestatus_primary']
         )
 
     def test_nsd_control_cookie_secrets(self):
