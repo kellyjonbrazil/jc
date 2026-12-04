@@ -534,7 +534,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.1'
+    version = '1.2'
     description = '`ssh` config file and `ssh -G` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -558,15 +558,18 @@ def _process(proc_data: List[JSONDictType]) -> List[JSONDictType]:
 
         List of Dictionaries. Structured to conform to the schema.
     """
+    # canonicalizepermittedcnames and logverbose take space-separated
+    # arguments. The commas inside an argument separate the patterns of
+    # that argument's pattern-lists, so they are kept in the value.
     split_fields_space: Set[str] = {
-        'canonicaldomains', 'globalknownhostsfile', 'include', 'ipqos',
+        'canonicaldomains', 'canonicalizepermittedcnames',
+        'globalknownhostsfile', 'include', 'ipqos', 'logverbose',
         'permitremoteopen', 'sendenv', 'setenv', 'userknownhostsfile'
     }
 
     split_fields_comma: Set[str] = {
-        'canonicalizepermittedcnames', 'casignaturealgorithms', 'ciphers',
-        'hostbasedacceptedalgorithms', 'hostkeyalgorithms',
-        'kbdinteractivedevices', 'kexalgorithms', 'logverbose', 'macs',
+        'casignaturealgorithms', 'ciphers', 'hostbasedacceptedalgorithms',
+        'hostkeyalgorithms', 'kbdinteractivedevices', 'kexalgorithms', 'macs',
         'preferredauthentications', 'proxyjump', 'pubkeyacceptedalgorithms'
     }
 
