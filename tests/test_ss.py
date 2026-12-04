@@ -140,6 +140,18 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ss-linux-netlink-connected.json'), 'r', encoding='utf-8') as f:
         generic_ss_linux_netlink_connected_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ss-linux-address-port-netids.out'), 'r', encoding='utf-8') as f:
+        generic_ss_linux_address_port_netids = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ss-linux-address-port-netids.json'), 'r', encoding='utf-8') as f:
+        generic_ss_linux_address_port_netids_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ss-linux-nl-sctp-captured.out'), 'r', encoding='utf-8') as f:
+        generic_ss_linux_nl_sctp_captured = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ss-linux-nl-sctp-captured.json'), 'r', encoding='utf-8') as f:
+        generic_ss_linux_nl_sctp_captured_json = json.loads(f.read())
+
     def test_ss_nodata(self):
         """
         Test 'ss' with no data
@@ -538,6 +550,42 @@ class MyTests(unittest.TestCase):
         row = {'netid': 'x', 'path': 'y'}
         self.assertEqual(jc.parsers.ss.parse(header + 'x y\n' + ' \n' * 50000, quiet=True), [row])
         self.assertEqual(jc.parsers.ss.parse(header + 'x y\n' * 25000, quiet=True), [row] * 25000)
+
+    def test_ss_address_port_netids(self):
+        """
+        Test 'ss -lnp' with mptcp, sctp, dccp and v_dgr rows, which are printed as address:port like tcp rows
+        """
+        self.assertEqual(jc.parsers.ss.parse(self.generic_ss_linux_address_port_netids, quiet=True), self.generic_ss_linux_address_port_netids_json)
+
+    def test_ss_address_port_netids_match_tcp(self):
+        """
+        Test 'ss' gives a mptcp, sctp or dccp row the same fields as a tcp row of the same shape
+        """
+        header = 'Netid State  Recv-Q Send-Q  Local Address:Port  Peer Address:Port Process\n'
+        rows = ('{} LISTEN 0      128     10.0.0.5%eth0:36412      0.0.0.0:*    users:(("amfd",pid=4242,fd=7))\n',
+                '{} LISTEN 0      128              [::]:36412         [::]:*    users:(("my amfd",pid=4242,fd=7)) ino:31002 sk:1004 cgroup:/system.slice/amfd.service v6only:1 <->\n')
+        for row in rows:
+            expected = jc.parsers.ss.parse(header + row.format('tcp  '), quiet=True)[0]
+            self.assertEqual(expected['local_port_num'], 36412)
+            self.assertEqual(expected['peer_port'], '*')
+            self.assertEqual(expected['opts']['process_id']['4242']['file_descriptor'], '7')
+            self.assertNotIn('path', expected)
+
+            for netid in ('mptcp', 'sctp', 'dccp'):
+                result = jc.parsers.ss.parse(header + row.format(netid.ljust(5)), quiet=True)
+                self.assertEqual(result, [dict(expected, netid=netid)])
+
+    def test_ss_nl_sctp_captured(self):
+        """
+        Test captured 'ss -a -p -A netlink,sctp' output with a connected netlink socket and sctp sockets
+        """
+        self.assertEqual(jc.parsers.ss.parse(self.generic_ss_linux_nl_sctp_captured, quiet=True), self.generic_ss_linux_nl_sctp_captured_json)
+        rows = jc.parsers.ss.parse(self.generic_ss_linux_nl_sctp_captured, quiet=True)
+        self.assertEqual([(r.get('local_address'), r.get('local_port'), r['peer_address'], r['peer_port']) for r in rows[1:]], [
+            ('127.0.0.1', '40038', '0.0.0.0', '*'),
+            ('127.0.0.1', '43828', '127.0.0.1', '40038'),
+            ('127.0.0.1', '40038', '127.0.0.1', '43828')
+        ])
 
 
 if __name__ == '__main__':

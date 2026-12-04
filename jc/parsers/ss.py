@@ -592,7 +592,7 @@ def parse(data, raw=False, quiet=False):
     jc.utils.compatibility(__name__, info.compatible, quiet)
     jc.utils.input_type_check(data)
 
-    contains_colon = ['nl', 'p_raw', 'p_dgr', 'raw', 'udp', 'tcp', 'v_str', 'icmp6']
+    contains_colon = {'nl', 'v_str', 'v_dgr'} | _PACKET_NETIDS | _INTERFACE_NETIDS
     raw_output = []
     ONE_OR_MORE_SPACE_PATTERN = r'[ ]{1,}'
     TWO_OR_MORE_SPACES_PATTERN = r'[ ]{2,}'
@@ -712,7 +712,7 @@ def parse(data, raw=False, quiet=False):
                     entry_list[4] = l_address
                     entry_list.insert(5, l_port)
 
-                if entry_list[0] in contains_colon and ':' in entry_list[6]:
+                if entry_list[0] in contains_colon and len(entry_list) > 6 and ':' in entry_list[6]:
                     p_field = entry_list[6].rsplit(':', maxsplit=1)
                     p_address = p_field[0]
                     p_port = p_field[1]
