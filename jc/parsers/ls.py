@@ -420,6 +420,7 @@ def parse(data, raw=False, quiet=False):
             # extra lines of a filename with newlines are collected here and
             # joined onto the last entry once, when the entry is complete
             filename_extra = []
+            last_extra = None  # index of the last line added to filename_extra
 
             for i in range(start, line_count):
                 entry = linedata[i]
@@ -434,14 +435,12 @@ def parse(data, raw=False, quiet=False):
                     # the blank line before the header is not part of the
                     # previous filename. It is only in filename_extra if it
                     # was collected there (macOS prints no 'total' line for
-                    # an empty directory, so that blank line is skipped)
-                    if filename_extra and filename_extra[-1] == '' and prev_line == '':
+                    # an empty directory, so that blank line is skipped).
+                    # A header does not complete the last entry, so the other
+                    # collected lines are kept and joined later
+                    if prev_line == '' and last_extra == i - 1:
                         filename_extra.pop()
 
-                    if raw_output and filename_extra:
-                        raw_output[-1]['filename'] += '\n' + '\n'.join(filename_extra)
-
-                    filename_extra = []
                     continue
 
                 # 'total 1234' is only printed directly after a parent line
@@ -460,6 +459,7 @@ def parse(data, raw=False, quiet=False):
                     if not raw_output:
                         raise IndexError('list index out of range')
                     filename_extra.append(entry)
+                    last_extra = i
                     continue
 
                 new_section = False

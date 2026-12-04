@@ -292,6 +292,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-linux-l-empty-first-dirs.json'), 'r', encoding='utf-8') as f:
         ls_l_empty_first_dirs_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-linux-lR-newlines-headers.out'), 'r', encoding='utf-8') as f:
+        ls_lR_newlines_headers = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-linux-lR-newlines-headers.json'), 'r', encoding='utf-8') as f:
+        ls_lR_newlines_headers_json = json.loads(f.read())
+
     def test_ls_line_separators(self):
         """
         Test 'ls' with line-break characters other than LF in a file name
@@ -587,6 +593,30 @@ class MyTests(unittest.TestCase):
         result = jc.parsers.ls.parse(data, raw=True, quiet=True)
         self.assertEqual([r['filename'] for r in result], ['a\nb\nc', 'd', 'e\nf'])
         self.assertEqual([r['parent'] for r in result], ['/dir', '/dir', '/dir2'])
+
+    def test_ls_lR_newlines_headers(self):
+        """
+        Test 'ls -lR' with a directory name that has newlines and lines
+        that look like directory headers. The lines after such a header
+        still belong to the last entry's filename.
+        """
+        self.assertEqual(jc.parsers.ls.parse(self.ls_lR_newlines_headers, quiet=True), self.ls_lR_newlines_headers_json)
+
+    def test_ls_l_filename_with_newlines_across_headers(self):
+        """
+        Test 'ls -l' filename lines that continue after directory headers.
+        Only a blank line that was collected directly before a header is
+        dropped from the filename.
+        """
+        data = 'total 0\n-rw-r--r-- 1 u g 0 Jan  1 10:00 a\nb\n\n\n\n./x:\n\n./y:\n\nc\n\n./z:\ntotal 0\n-rw-r--r-- 1 u g 0 Jan  1 10:00 d\n'
+        result = jc.parsers.ls.parse(data, raw=True, quiet=True)
+        self.assertEqual([r['filename'] for r in result], ['a\nb\n\n\nc', 'd'])
+        self.assertEqual([r.get('parent') for r in result], [None, './z'])
+
+        # many headers: the lines are joined to the filename once
+        data = 'total 0\n-rw-r--r-- 1 u g 0 Jan  1 10:00 a\n\n' + ':\n\nb\n\n' * 5000
+        result = jc.parsers.ls.parse(data, raw=True, quiet=True)
+        self.assertEqual([r['filename'] for r in result], ['a' + '\nb' * 5000 + '\n'])
 
     def test_ls_lR_empty_folders_osx_layout(self):
         """
