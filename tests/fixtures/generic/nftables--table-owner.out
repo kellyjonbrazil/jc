@@ -1,0 +1,24 @@
+table inet vpn { # progname a{
+	flags owner
+
+	chain prerouting {
+		type filter hook prerouting priority filter; policy accept;
+		udp dport 51820 accept
+	}
+}
+table inet firewalld { # progname firewalld
+	flags owner,persist
+
+	chain filter_INPUT {
+		type filter hook input priority filter + 10; policy accept;
+		ct state { established, related } accept
+		tcp dport 22 accept
+		reject with icmpx admin-prohibited
+	}
+}
+table ip docker {
+	chain forward {
+		type filter hook forward priority filter; policy drop;
+		oifname "docker0" tcp dport 8080 accept
+	}
+}
