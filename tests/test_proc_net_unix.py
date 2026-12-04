@@ -1,6 +1,7 @@
 import os
 import unittest
 import json
+import time
 from typing import Dict
 import jc.parsers.proc_net_unix
 
@@ -16,7 +17,10 @@ class MyTests(unittest.TestCase):
         fixtures = {
             'proc_net_unix': (
                 'fixtures/linux-proc/net_unix',
-                'fixtures/linux-proc/net_unix.json')
+                'fixtures/linux-proc/net_unix.json'),
+            'proc_net_unix_multiline': (
+                'fixtures/linux-proc/net_unix_multiline',
+                'fixtures/linux-proc/net_unix_multiline.json')
         }
 
         for file, filepaths in fixtures.items():
@@ -76,6 +80,57 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result[0]['Path'], '@demo\na b c d e f xyz /not/a/row')
         self.assertEqual(result[1]['Path'], '/run/next.sock')
         self.assertEqual(result[1]['Inode'], 18097)
+
+    def test_proc_net_unix_multiline(self):
+        """
+        Test '/proc/net/unix' with socket paths that span several lines
+        """
+        self.assertEqual(jc.parsers.proc_net_unix.parse(self.f_in['proc_net_unix_multiline'], quiet=True),
+                                                         self.f_json['proc_net_unix_multiline'])
+
+    def test_proc_net_unix_extra_path_lines(self):
+        """
+        Test '/proc/net/unix' extra lines after rows with and without a path
+        """
+        data = (
+            'Num       RefCount Protocol Flags    Type St Inode Path\n'
+            'not a row\n'
+            '00000000c7cde439: 00000002 00000000 00000000 0001 01 18096 @a\n'
+            'b\n'
+            '\n'
+            'c\n'
+            '00000000c7cde43a: 00000003 00000000 00000000 0001 03 18097\n'
+            'dropped\n'
+            '00000000c7cde43b: 00000002 00000000 00000000 0001 01 18098 \n'
+            '00000000c7cde43c: 00000002 00000000 00000000 0001 01 18099 @d\n'
+            '\n'
+            'e\n'
+            '\n'
+            '\n'
+        )
+        result = jc.parsers.proc_net_unix.parse(data, raw=True, quiet=True)
+        self.assertEqual([r['Inode'] for r in result], ['18096', '18097', '18098', '18099'])
+        self.assertEqual([r.get('Path') for r in result], ['@a\nb\n\nc', None, '', '@d\n\ne\n\n'])
+
+    def test_proc_net_unix_many_path_lines(self):
+        """
+        Test '/proc/net/unix' with a socket path that spans very many lines.
+        The lines are joined once, so this takes a fraction of a second (it
+        took over ten seconds when each line was appended to the path).
+        """
+        data = (
+            'Num       RefCount Protocol Flags    Type St Inode Path\n'
+            '00000000c7cde439: 00000002 00000000 00000000 0001 01 18096 @\U0001F600'
+            + '\n' * 400000
+            + '00000000c7cde43a: 00000002 00000000 00000000 0001 01 18097 @next\n'
+        )
+        start = time.process_time()
+        result = jc.parsers.proc_net_unix.parse(data, quiet=True)
+        elapsed = time.process_time() - start
+        self.assertEqual(len(result), 2)
+        self.assertEqual(result[0]['Path'], '@\U0001F600' + '\n' * 399999)
+        self.assertEqual(result[1]['Path'], '@next')
+        self.assertLess(elapsed, 5)
 
 
 if __name__ == '__main__':

@@ -76,7 +76,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.1'
+    version = '1.2'
     description = '`/proc/net/unix` file parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -152,14 +152,25 @@ def parse(
 
         lines = jc.utils.splitlines(data)
 
+        # extra lines of a socket name with newlines are collected here and
+        # joined onto the last row once, when the row is complete
+        path_extra: List[str] = []
+
         for line in lines[1:]:
             row_match = row_re.match(line)
 
             if row_match:
+                if path_extra:
+                    raw_output[-1]['Path'] += '\n' + '\n'.join(path_extra)
+                    path_extra = []
+
                 row = {k: v for k, v in row_match.groupdict().items() if v is not None}
                 raw_output.append(row)
 
             elif raw_output and 'Path' in raw_output[-1]:
-                raw_output[-1]['Path'] += '\n' + line
+                path_extra.append(line)
+
+        if path_extra:
+            raw_output[-1]['Path'] += '\n' + '\n'.join(path_extra)
 
     return raw_output if raw else _process(raw_output)
