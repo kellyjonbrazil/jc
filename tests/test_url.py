@@ -159,6 +159,31 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result['decoded']['netloc'], 'a[b')
         self.assertEqual(result['decoded']['url'], 'http://a[b/')
 
+    def test_url_relative_path(self):
+        """
+        Test that the segments of a path with no leading '/' stay separate in path_list
+        """
+        result = jc.parsers.url.parse(r'../admin/delete', quiet=True)
+        self.assertEqual(result['path'], '../admin/delete')
+        self.assertEqual(result['path_list'], ['..', 'admin', 'delete'])
+        self.assertEqual(result['encoded']['path_list'], ['..', 'admin', 'delete'])
+        self.assertEqual(result['decoded']['path_list'], ['..', 'admin', 'delete'])
+
+        result = jc.parsers.url.parse(r'a b/c/', quiet=True)
+        self.assertEqual(result['path_list'], ['a b', 'c'])
+        self.assertEqual(result['encoded']['path_list'], ['a%20b', 'c'])
+        self.assertEqual(result['decoded']['path_list'], ['a b', 'c'])
+
+    def test_url_scheme_path_no_netloc(self):
+        """
+        Test that the path segments of a URL with a scheme and no netloc stay separate in path_list
+        """
+        result = jc.parsers.url.parse(r'data:text/html,x', quiet=True)
+        self.assertEqual(result['path'], 'text/html,x')
+        self.assertEqual(result['path_list'], ['text', 'html,x'])
+        self.assertEqual(result['encoded']['path_list'], ['text', 'html,x'])
+        self.assertEqual(result['decoded']['path_list'], ['text', 'html,x'])
+
 
 if __name__ == '__main__':
     unittest.main()
