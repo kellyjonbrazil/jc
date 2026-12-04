@@ -3,6 +3,7 @@ import io
 import os
 import contextlib
 import locale
+import threading
 import unittest
 from collections import abc
 from datetime import datetime
@@ -366,10 +367,52 @@ class MyTests(unittest.TestCase):
 
         self.assertEqual(jc.utils.timestamp._parse_dt.cache_info().currsize, before)
 
+    def test_utils_timestamp_non_date_strings_with_digit(self):
+        """
+        Test 'timestamp' with non-date strings that have a digit. The formats
+        that cannot match are skipped, so only the `%c` format is tried.
+        """
+        no_match = (None, None, None, None)
+
+        for input_string in ('1 aaa', '7 17', 'Feb 7 23:32', '10.0.0.1', '1a2b@3c', 'x' * 99 + '1'):
+            with mock.patch('jc.utils.datetime', wraps=datetime) as mock_datetime:
+                ts = jc.utils.timestamp(input_string, format_hint=(1500,))
+
+            self.assertEqual((ts.format, ts.naive, ts.utc, ts.iso), no_match)
+            self.assertLessEqual(mock_datetime.strptime.call_count, 1)
+
+    def test_utils_timestamp_format_shape(self):
+        """
+        Test that the shape of a format matches what `strptime` accepts:
+        no zero padding, any case and locale names with spaces and digits
+        """
+        io_map = {
+            'tue mar 3 4:02:01 2021': (1000, '2021-03-03T04:02:01'),
+            '2021-3-3 4:2': (1500, '2021-03-03T04:02:00'),
+            '3/2/2021, 1:05:01 pm': (1700, '2021-03-02T13:05:01'),
+            'THURSDAY, JUNE 22, 2023 10:39:04 AM': (1720, '2023-06-22T10:39:04'),
+            '10/oct/2000:13:55:36 -0700': (1800, '2000-10-10T13:55:36'),
+            'Wed Mar 24 11:11:30 utc 2021': (7000, '2021-03-24T11:11:30'),
+            '2019-08-13 18:13:43.5 -0400': (7200, '2019-08-13T18:13:43.500000')
+        }
+
+        for input_string, expected_output in io_map.items():
+            ts = jc.utils.timestamp(input_string)
+            self.assertEqual((ts.format, ts.iso), expected_output)
+
+        shape = jc.utils.timestamp._format_shape('%A %d %B %Y, %H:%M:%S')
+        self.assertTrue(shape.fullmatch('Thứ Sáu 26 tháng 3 2021, 13:26:46'))
+        self.assertTrue(shape.fullmatch('vendredi 26 mars 2021, 13:26:46'))
+        self.assertFalse(shape.fullmatch('vendredi 26 mars 2021 13:26:46'))
+        self.assertFalse(shape.fullmatch('1 aaa'))
+
     def test_utils_timestamp_long_strings_that_normalize_short(self):
         """
         Test 'timestamp' with long strings that are short after normalization
         """
+        # hits and misses are compared too, since the cache can be full
+        before = jc.utils.timestamp._parse_dt.cache_info()
+
         ts = jc.utils.timestamp('Wed Mar 24 11:11:30 ' + 'EST ' * 40 + '2021')
         self.assertEqual((ts.format, ts.iso), (1000, '2021-03-24T11:11:30'))
 
@@ -378,6 +421,24 @@ class MyTests(unittest.TestCase):
 
         ts = jc.utils.timestamp('2021-03-23' + ' ' * 200 + '00:14')
         self.assertEqual((ts.format, ts.iso), (1500, '2021-03-23T00:14:00'))
+
+        # the long strings are converted but are not kept in the cache
+        self.assertEqual(jc.utils.timestamp._parse_dt.cache_info(), before)
+
+    def test_utils_timestamp_cache_key_length(self):
+        """
+        Test that 'timestamp' only caches strings of up to 100 characters
+        """
+        date = 'Wed, 21 Oct 2015 07:28:00'
+        parse_dt = jc.utils.timestamp._parse_dt
+
+        for length, cached in ((100, True), (101, False)):
+            input_string = date + ' ' * (length - len(date) - 3) + 'GMT'
+            before = parse_dt.cache_info()
+            ts = jc.utils.timestamp(input_string, format_hint=(3500,))
+            self.assertEqual(len(input_string), length)
+            self.assertEqual((ts.format, ts.utc), (3500, 1445412480))
+            self.assertEqual(parse_dt.cache_info() != before, cached)
 
     def test_utils_timestamp_does_not_change_locale(self):
         """
@@ -415,6 +476,59 @@ class MyTests(unittest.TestCase):
 
         finally:
             locale.setlocale(locale.LC_TIME, original)
+
+
+    def test_utils_timestamp_locale_threads(self):
+        """
+        Test that concurrent timestamp conversions do not save the LC_TIME
+        locale that another thread has temporarily set
+        """
+        # simulated process-wide LC_TIME, so no extra locales are needed
+        lc_time = ['C']
+        switched = threading.Event()
+        queried = threading.Event()
+        first_done = threading.Event()
+        first = threading.current_thread()
+
+        def fake_setlocale(category, new_locale=None):
+            if threading.current_thread() is first:
+                if new_locale == '' and not switched.is_set():
+                    # the first thread is now in the environment locale. Give
+                    # the second thread the chance to save LC_TIME.
+                    lc_time[0] = 'environment'
+                    switched.set()
+                    queried.wait(0.5)
+                    return lc_time[0]
+            elif new_locale is None and not queried.is_set():
+                # the second thread saves LC_TIME and restores it after the
+                # first thread has restored its own.
+                original_lc_time = lc_time[0]
+                queried.set()
+                first_done.wait(5)
+                return original_lc_time
+
+            if new_locale is not None:
+                lc_time[0] = 'environment' if new_locale == '' else new_locale
+
+            return lc_time[0]
+
+        def second_thread():
+            switched.wait(5)
+            jc.utils.timestamp('second unparsable timestamp 1-1')
+
+        second = threading.Thread(target=second_thread)
+
+        # a cached conversion does not reach setlocale
+        jc.utils.timestamp._parse_dt.cache_clear()
+
+        with mock.patch('jc.utils.locale.setlocale', side_effect=fake_setlocale):
+            second.start()
+            jc.utils.timestamp('first unparsable timestamp 1-1')
+            first_done.set()
+            second.join()
+
+        self.assertTrue(switched.is_set())
+        self.assertEqual(lc_time[0], 'C')
 
 
     def test_utils_has_data_nodata(self):

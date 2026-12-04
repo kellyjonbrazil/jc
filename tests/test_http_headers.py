@@ -39,6 +39,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/http_headers--non-ascii-names.json'), 'r', encoding='utf-8') as f:
         non_ascii_names_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/http_headers--padded-dates.out'), 'r', encoding='utf-8') as f:
+        padded_dates_in = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/http_headers--padded-dates.json'), 'r', encoding='utf-8') as f:
+        padded_dates_json = json.loads(f.read())
+
     def test_http_headers_nodata(self):
         """
         Test 'http_headers' with no data
@@ -155,6 +161,14 @@ class MyTests(unittest.TestCase):
         result = jc.parsers.http_headers.parse(data, quiet=True)
         self.assertEqual(result[0]['cookie'], ['a=1'])
         self.assertEqual(result[0]['coo\u212aie'], 'b=2')
+
+    def test_http_headers_padded_dates(self):
+        """
+        Test 'http_headers' converts dates padded to more than 100 characters and does not keep them in the timestamp cache
+        """
+        before = jc.utils.timestamp._parse_dt.cache_info()
+        self.assertEqual(jc.parsers.http_headers.parse(self.padded_dates_in, quiet=True), self.padded_dates_json)
+        self.assertEqual(jc.utils.timestamp._parse_dt.cache_info(), before)
 
 
 if __name__ == '__main__':

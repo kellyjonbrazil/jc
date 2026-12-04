@@ -4,6 +4,7 @@ import re
 import math
 import locale
 import shutil
+import threading
 from itertools import chain, islice
 from collections import abc, namedtuple
 from numbers import Number
@@ -1092,6 +1093,9 @@ class timestamp:
     _MAX_LENGTH = 100
     _DIGIT = re.compile(r'\d')
 
+    # LC_TIME is process-wide, so only one thread at a time may change it
+    _LC_TIME_LOCK = threading.Lock()
+
     def __init__(self,
                  datetime_string: Optional[str],
                  format_hint: Optional[Iterable[int]] = None
@@ -1136,7 +1140,14 @@ class timestamp:
             format_hint = tuple(format_hint)
 
         if self._may_match(self.string):
-            dt = self._parse_dt(self.string, format_hint=format_hint)
+            parse_dt = self._parse_dt
+
+            # a long string can still be short after normalization. Convert
+            # it without the cache, which would keep the whole string as a key
+            if isinstance(self.string, str) and len(self.string) > self._MAX_LENGTH:
+                parse_dt = self._parse_dt.__wrapped__
+
+            dt = parse_dt(self.string, format_hint=format_hint)
         else:
             dt = {
                 'format': None,
@@ -1170,6 +1181,40 @@ class timestamp:
 
         normalized_datetime, _ = timestamp._normalize_dt_string(dt_string)
         return len(normalized_datetime) <= timestamp._MAX_LENGTH
+
+    @staticmethod
+    @lru_cache(maxsize=None)
+    def _format_shape(fmt: str) -> Any:
+        """
+        Return a compiled regex for the rough shape of a `strptime` format.
+        It matches every normalized string that `strptime` accepts for the
+        format (and more), so a format that cannot match a string is ruled
+        out without the cost of a `strptime` call.
+        """
+        # day, month and AM/PM names depend on the locale: they can be empty,
+        # have digits or be up to six words. Timezone names depend on the
+        # platform and the offset syntax on the python version, so both are
+        # left open.
+        name = r'(?:\S+(?: \S+){0,5})?'
+        number = r' ?\d{1,2}'
+        directives: Dict[str, str] = {
+            '%a': name, '%A': name, '%b': name, '%B': name, '%p': name,
+            '%Z': r'.*', '%z': r'\S*', '%Y': r'\d{4}', '%f': r'\d{1,6}',
+            '%d': number, '%m': number, '%H': number, '%I': number,
+            '%M': number, '%S': number
+        }
+        shape: str = ''
+
+        for token in re.findall(r'%.|\s+|[^%\s]+', fmt):
+            if token.startswith('%'):
+                # any other directive (e.g. `%c`) could be anything
+                shape += directives.get(token, '.+')
+            elif token.isspace():
+                shape += r'\s+'
+            else:
+                shape += re.escape(token)
+
+        return re.compile(shape, re.IGNORECASE)
 
     @staticmethod
     def _normalize_dt_string(dt_string: Optional[str]) -> Tuple[str, bool]:
@@ -1397,23 +1442,31 @@ class timestamp:
         remaining_formats = [fmt for fmt in formats if not fmt['id'] in format_hint]
         optimized_formats = hint_obj_list + remaining_formats
 
-        # save the original LC_TIME so it can be restored on every exit path.
-        # (setlocale with None is a query and does not restore anything)
-        original_lc_time = locale.setlocale(locale.LC_TIME)
+        # hold the lock from the query to the restore. Otherwise a concurrent
+        # thread can save the locale this thread has temporarily set and
+        # restore it last, or try the C locale formats while it is set.
+        with timestamp._LC_TIME_LOCK:
+            # save the original LC_TIME so it can be restored on every exit path.
+            # (setlocale with None is a query and does not restore anything)
+            original_lc_time = locale.setlocale(locale.LC_TIME)
 
-        try:
-            for fmt in optimized_formats:
-                try:
-                    locale.setlocale(locale.LC_TIME, fmt['locale'])
-                    dt = datetime.strptime(normalized_datetime, fmt['format'])
-                    timestamp_obj['format'] = fmt['id']
-                    timestamp_naive = int(dt.replace(tzinfo=None).timestamp())
-                    iso_string = dt.replace(tzinfo=None).isoformat()
-                    break
-                except Exception:
-                    continue
-        finally:
-            locale.setlocale(locale.LC_TIME, original_lc_time)
+            try:
+                for fmt in optimized_formats:
+                    # strptime is slow, so skip the formats that cannot match
+                    if not timestamp._format_shape(fmt['format']).fullmatch(normalized_datetime):
+                        continue
+
+                    try:
+                        locale.setlocale(locale.LC_TIME, fmt['locale'])
+                        dt = datetime.strptime(normalized_datetime, fmt['format'])
+                        timestamp_obj['format'] = fmt['id']
+                        timestamp_naive = int(dt.replace(tzinfo=None).timestamp())
+                        iso_string = dt.replace(tzinfo=None).isoformat()
+                        break
+                    except Exception:
+                        continue
+            finally:
+                locale.setlocale(locale.LC_TIME, original_lc_time)
 
         if dt and utc_tz:
             dt_utc = dt.replace(tzinfo=timezone.utc)
