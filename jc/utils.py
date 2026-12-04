@@ -676,6 +676,18 @@ def expansion_limit(input_size: int) -> int:
     return _EXPANSION_RATIO * input_size + _EXPANSION_ALLOWANCE
 
 
+# Characters that are escaped in JSON output. json.dumps() writes U+0000-
+# U+001F and the CLI writes DEL, the C1 controls and lone surrogates as a
+# six character \uXXXX escape. Only \b \t \n \f \r, the double quote and
+# the backslash are written as two characters.
+_JSON_ESCAPE_RE = re.compile('["\\\\\x00-\x1f\x7f-\x9f\ud800-\udfff]')
+_JSON_SHORT_ESCAPES = '"\\\b\t\n\f\r'
+
+# `expansion_check()` scans a string longer than this only once, however
+# many times it is referenced.
+_EXPANSION_SHORT_STR = 64
+
+
 def _scalar_json_size(obj: object) -> int:
     """Estimate the JSON size of a value that is not a container."""
     if obj is None or obj is True:
@@ -683,7 +695,12 @@ def _scalar_json_size(obj: object) -> int:
     if obj is False:
         return 5
     if isinstance(obj, str):
-        return len(obj) + 2
+        size = len(obj) + 2
+        if _JSON_ESCAPE_RE.search(obj) is None:
+            return size
+        for match in _JSON_ESCAPE_RE.finditer(obj):
+            size += 1 if match.group() in _JSON_SHORT_ESCAPES else 5
+        return size
     if isinstance(obj, int):
         if obj.bit_length() <= 64:
             return len(int.__repr__(obj))
@@ -691,8 +708,9 @@ def _scalar_json_size(obj: object) -> int:
     if isinstance(obj, float):
         return len(float.__repr__(obj))
     if isinstance(obj, (bytes, bytearray)):
-        return 4 * len(obj) + 3
-    return len(str(obj)) + 2
+        # written as str(obj): up to \xNN per byte, with the backslash escaped
+        return 5 * len(obj) + 5
+    return _scalar_json_size(str(obj))
 
 
 def expansion_check(data: object, input_size: int) -> None:
@@ -728,9 +746,24 @@ def expansion_check(data: object, input_size: int) -> None:
     sizes: Dict[int, Tuple[object, int]] = {}
     in_progress: Set[int] = set()
 
+    escape_search = _JSON_ESCAPE_RE.search
+
+    def str_size(obj: str) -> int:
+        """Return the size of a string. A long string is only scanned once."""
+        if len(obj) <= _EXPANSION_SHORT_STR:
+            if escape_search(obj) is None:
+                return len(obj) + 2
+            return _scalar_json_size(obj)
+        obj_id = id(obj)
+        if obj_id not in sizes:
+            sizes[obj_id] = (obj, _scalar_json_size(obj))
+        return sizes[obj_id][1]
+
     def known_size(obj: object) -> Optional[int]:
         """Return the size of a scalar or an already walked object, else None"""
-        if obj is None or isinstance(obj, (str, int, float, bytes)):
+        if isinstance(obj, str):
+            return str_size(obj)
+        if obj is None or isinstance(obj, (int, float, bytes)):
             return _scalar_json_size(obj)
         obj_id = id(obj)
         if obj_id in sizes:
@@ -844,7 +877,7 @@ def xml_defaults_check(data: Union[str, bytes]) -> None:
         attrs = declared.setdefault(elname, {})
         if attname not in attrs:
             # "@name":"value", plus a separator
-            attrs[attname] = 0 if default is None else len(attname) + len(default) + 7
+            attrs[attname] = 0 if default is None else len(attname) + _scalar_json_size(default) + 5
             element_size.pop(elname, None)
 
     def start_element(name, attrs):

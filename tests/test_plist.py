@@ -146,6 +146,17 @@ class MyTests(unittest.TestCase):
         data = plistlib.dumps(dict.fromkeys(map(str, range(4000)), b'\xaa' * 50000), fmt=plistlib.FMT_BINARY)
         self.assertRaises(ParseError, jc.parsers.plist.parse, data, quiet=True)
 
+    def test_plist_bin_shared_string_escapes_expansion_limit(self):
+        """
+        Test binary plist with a shared string that is longer in the output,
+        where each of its characters is written as an escape
+        """
+        data = plistlib.dumps({'k': [[['\x7f' * 200] * 100] * 100] * 24}, fmt=plistlib.FMT_BINARY)
+        self.assertRaises(ParseError, jc.parsers.plist.parse, data, quiet=True)
+        # the same plist with a string of letters is within the limit
+        data = plistlib.dumps({'k': [[['x' * 200] * 100] * 100] * 24}, fmt=plistlib.FMT_BINARY)
+        self.assertEqual(len(jc.parsers.plist.parse(data, quiet=True)['k']), 24)
+
     def test_plist_bin_circular_reference(self):
         """
         Test binary plist with an array that contains itself

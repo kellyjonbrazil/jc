@@ -139,6 +139,18 @@ class MyTests(unittest.TestCase):
         self.assertRaises(ParseError, jc.parsers.xml.parse, data, quiet=True)
         self.assertRaises(ParseError, jc.parsers.xml.parse, data, raw=True, quiet=True)
 
+    def test_xml_dtd_defaults_escapes_expansion_limit(self):
+        """
+        Test xml file with an attribute default value that is longer in the
+        output, where each of its characters is written as an escape
+        """
+        data = '<!DOCTYPE a [<!ATTLIST b x CDATA "' + '\x7f' * 20000 + '">]><a>' + '<b/>' * 1000 + '</a>'
+        self.assertRaises(ParseError, jc.parsers.xml.parse, data, quiet=True)
+        self.assertRaises(ParseError, jc.parsers.xml.parse, data, raw=True, quiet=True)
+        # the same file with a default value of letters is within the limit
+        result = jc.parsers.xml.parse(data.replace('\x7f', 'v'), quiet=True)
+        self.assertEqual(len(result['a']['b']), 1000)
+
     def test_xml_dtd_many_defaults_expansion_limit(self):
         """
         Test xml file with many attribute default values applied to many elements
