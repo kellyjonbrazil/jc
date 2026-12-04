@@ -251,6 +251,33 @@ class info():
 __version__ = info.version
 
 
+def _urlunsplit(parts) -> str:
+    """
+    Join the split URL parts like `urlunsplit()`, but keep an empty netloc in
+    front of a path that starts with `//`.
+
+    Depending on the python version, `urlunsplit()` drops it and the first
+    path segment is then read as the netloc when the URL is split again.
+    """
+    scheme, netloc, path, query, fragment = parts
+
+    if netloc or path[:2] != '//':
+        return urlunsplit(parts)
+
+    url = '//' + path
+
+    if scheme:
+        url = scheme + ':' + url
+
+    if query:
+        url = url + '?' + query
+
+    if fragment:
+        url = url + '#' + fragment
+
+    return url
+
+
 def _process(proc_data: Dict) -> Dict:
     """
     Final processing to conform to the schema.
@@ -347,7 +374,7 @@ def parse(
 
     if jc.utils.has_data(data):
         parts = _urlsplit(unwrap(data))
-        normalized = _urlsplit(urlunsplit(parts))
+        normalized = _urlsplit(_urlunsplit(parts))
 
         # Encode or decode each component of the already split URL. The
         # results are used as they are and are not joined and split again,
@@ -363,8 +390,8 @@ def parse(
                                              path=unquote(normalized.path),
                                              query=unquote_plus(normalized.query),
                                              fragment=unquote(normalized.fragment))
-        quoted = quoted_parts.geturl()
-        unquoted = unquoted_parts.geturl()
+        quoted = _urlunsplit(quoted_parts)
+        unquoted = _urlunsplit(unquoted_parts)
 
         my_path = None
         encoded_path = None
@@ -479,7 +506,7 @@ def parse(
                 decoded_port = None
 
         raw_output = {
-            'url': normalized.geturl() or None,
+            'url': _urlunsplit(normalized) or None,
             'scheme': normalized.scheme or None,
             'netloc': normalized.netloc or None,
             'path': my_path or None,
