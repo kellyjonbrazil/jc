@@ -347,6 +347,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-linux-unix-program-name-space.json'), 'r', encoding='utf-8') as f:
         generic_netstat_linux_unix_program_name_space_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-linux-unix-wide-columns.out'), 'r', encoding='utf-8') as f:
+        generic_netstat_linux_unix_wide_columns = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-linux-unix-wide-columns.json'), 'r', encoding='utf-8') as f:
+        generic_netstat_linux_unix_wide_columns_json = json.loads(f.read())
+
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-linux-unix-brackets.out'), 'r', encoding='utf-8') as f:
         generic_netstat_linux_unix_brackets = f.read()
 
@@ -839,6 +845,33 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result[0]['program_name'], 'aaaaaaaaaaa xx')
         self.assertEqual(result[0]['pid'], 1899)
         self.assertEqual(result[0]['path'], '/run/user/1000/systemd/notify')
+
+    def test_netstat_linux_unix_wide_columns(self):
+        """
+        Test Linux 'netstat -xp' with a refcnt or inode wider than its column and with multibyte program names
+        """
+        self.assertEqual(jc.parsers.netstat.parse(self.generic_netstat_linux_unix_wide_columns, quiet=True), self.generic_netstat_linux_unix_wide_columns_json)
+
+    def test_netstat_linux_unix_wide_columns_fields(self):
+        """
+        Test Linux 'netstat -xp' rows that a wide refcnt or inode moves to the right of the header
+        """
+        data = (
+            'Active UNIX domain sockets (only servers)\n'
+            'Proto RefCnt Flags       Type       State         I-Node   PID/Program name     Path\n'
+            'unix  2      [ ACC ]     STREAM     LISTENING     99999999 31337/example        1/systemd\n'
+            'unix  2      [ ACC ]     STREAM     LISTENING     100000000 31337/example        1/systemd\n'
+            'unix  1000000 [ ACC ]     STREAM     LISTENING     34696    31337/example        1/systemd\n'
+            'unix  1000000 [ ]         DGRAM                    4294967295 31337/example        1/systemd\n'
+        )
+        result = jc.parsers.netstat.parse(data, quiet=True)
+        self.assertEqual([row['refcnt'] for row in result], [2, 2, 1000000, 1000000])
+        self.assertEqual([row['state'] for row in result], ['LISTENING', 'LISTENING', 'LISTENING', None])
+        self.assertEqual([row['inode'] for row in result], [99999999, 100000000, 34696, 4294967295])
+        for row in result:
+            self.assertEqual(row['pid'], 31337)
+            self.assertEqual(row['program_name'], 'example')
+            self.assertEqual(row['path'], '1/systemd')
 
     def test_netstat_linux_unix_brackets(self):
         """
