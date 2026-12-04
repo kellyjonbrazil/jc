@@ -105,7 +105,7 @@ def parse_network(headers, entry, has_user):
     LIST_OF_STATES = [
         "ESTABLISHED", "SYN_SENT", "SYN_RECV", "FIN_WAIT1", "FIN_WAIT2",
         "TIME_WAIT", "CLOSED", "CLOSE_WAIT", "LAST_ACK", "LISTEN", "CLOSING",
-        "UNKNOWN", "7"
+        "UNKNOWN"
     ]
 
     # split entry based on presence of value in "State" column. The first five
@@ -113,6 +113,11 @@ def parse_network(headers, entry, has_user):
     # word. The PID/Program name column is free text and is not searched.
     words = entry.split(maxsplit=8)
     contains_state = len(words) > 5 and words[5] in LIST_OF_STATES
+
+    # raw sockets always have a state: netstat prints the number of the socket
+    # state (7, or 1 after connect()), so it is not looked up in the list
+    if len(words) > 5 and words[0] in ('raw', 'raw6'):
+        contains_state = True
 
     # with the "User" and "Inode" columns (-e) the sixth word of a row without a
     # state is the user, so also require the numeric inode in the eighth word
