@@ -39,7 +39,7 @@ SOCKET_OPTIONAL = ['program_name']
 ROUTE_HEADERS = ['destination', 'gateway', 'genmask', 'route_flags']
 ROUTE_OPTIONAL = ['metric', 'route_refs', 'use', 'mss', 'window', 'irtt', 'iface']
 INTERFACE_HEADERS = ['iface', 'mtu', 'rx_ok', 'rx_err', 'rx_drp', 'rx_ovr', 'tx_ok', 'tx_err', 'tx_drp', 'tx_ovr']
-INTERFACE_OPTIONAL = ['met', 'flg']
+INTERFACE_OPTIONAL = ['flg']
 
 
 def is_header(headers, required, optional, last=None):
@@ -73,6 +73,10 @@ def is_route_header(headers):
 
 
 def is_interface_header(headers):
+    # net-tools 1.60 prints a Met column between MTU and RX-OK
+    if headers[2:3] == ['met']:
+        headers = headers[:2] + headers[3:]
+
     return is_header(headers, INTERFACE_HEADERS, INTERFACE_OPTIONAL)
 
 
@@ -362,13 +366,15 @@ def parse(cleandata):
             interface_table = True
             continue
 
-        # get headers
-        if line.startswith('Proto'):
+        # get headers. Each section only takes its own header line: the first
+        # column of the routing and interface tables is a name, so a line that
+        # starts with a header word of another section is a row there.
+        if (network or socket) and line.startswith('Proto'):
             header_text = normalize_headers(line)
             new_headers = header_text.split()
 
             # only a full header line starts a new section header
-            if not (is_network_header(new_headers) or is_socket_header(new_headers)):
+            if not (is_network_header(new_headers) if network else is_socket_header(new_headers)):
                 continue
 
             headers = new_headers
@@ -376,29 +382,27 @@ def parse(cleandata):
             columns = socket_columns(header_text)
             continue
 
-        if line.startswith('Destination '):
+        if routing_table and line.startswith('Destination '):
             header_text = normalize_route_headers(line)
             new_headers = header_text.split()
 
-            if not is_route_header(new_headers):
+            # any other line is a row: a route to a host named Destination
+            if is_route_header(new_headers):
+                headers = new_headers
+                has_user = 'user' in headers
+                columns = socket_columns(header_text)
                 continue
 
-            headers = new_headers
-            has_user = 'user' in headers
-            columns = socket_columns(header_text)
-            continue
-
-        if line.startswith('Iface '):
+        if interface_table and line.startswith('Iface '):
             header_text = normalize_interface_headers(line)
             new_headers = header_text.split()
 
-            if not is_interface_header(new_headers):
+            # any other line is a row: an interface named Iface
+            if is_interface_header(new_headers):
+                headers = new_headers
+                has_user = 'user' in headers
+                columns = socket_columns(header_text)
                 continue
-
-            headers = new_headers
-            has_user = 'user' in headers
-            columns = socket_columns(header_text)
-            continue
 
         # rows before any full header line are skipped
         if headers is None:

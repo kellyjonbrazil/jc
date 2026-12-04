@@ -48,6 +48,24 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-linux-title-text-in-program-name.json'), 'r', encoding='utf-8') as f:
         generic_netstat_linux_title_text_in_program_name_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-linux-route-host-names.out'), 'r', encoding='utf-8') as f:
+        generic_netstat_linux_route_host_names = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-linux-route-host-names.json'), 'r', encoding='utf-8') as f:
+        generic_netstat_linux_route_host_names_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-linux-interface-met.out'), 'r', encoding='utf-8') as f:
+        generic_netstat_linux_interface_met = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-linux-interface-met.json'), 'r', encoding='utf-8') as f:
+        generic_netstat_linux_interface_met_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-linux-interface-names.out'), 'r', encoding='utf-8') as f:
+        generic_netstat_linux_interface_names = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-linux-interface-names.json'), 'r', encoding='utf-8') as f:
+        generic_netstat_linux_interface_names_json = json.loads(f.read())
+
     # netstat
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/centos-7.7/netstat.out'), 'r', encoding='utf-8') as f:
         centos_7_7_netstat = f.read()
@@ -764,6 +782,43 @@ class MyTests(unittest.TestCase):
         self.assertEqual([(r['kind'], r['inode'], r.get('path')) for r in result],
                          [('socket', 18438, '/run/lvm/lvmpolld.socket'), ('socket', 23569, None),
                           ('socket', 23584, '/run/gssproxy.sock'), ('socket', 18511, '/run/rpcbind.sock')])
+
+    def test_netstat_linux_route_host_names(self):
+        """
+        Test Linux 'netstat -r' with route rows for hosts named 'Proto.vpn.test' and 'Destination'
+        """
+        self.assertEqual(jc.parsers.netstat.parse(self.generic_netstat_linux_route_host_names, quiet=True), self.generic_netstat_linux_route_host_names_json)
+
+    def test_netstat_linux_interface_met(self):
+        """
+        Test Linux 'netstat -i' from net-tools 1.60, which has a Met column after MTU
+        """
+        self.assertEqual(jc.parsers.netstat.parse(self.generic_netstat_linux_interface_met, quiet=True), self.generic_netstat_linux_interface_met_json)
+
+    def test_netstat_linux_interface_names(self):
+        """
+        Test Linux 'netstat -i' with interfaces named 'Iface' and 'Proto0'
+        """
+        self.assertEqual(jc.parsers.netstat.parse(self.generic_netstat_linux_interface_names, quiet=True), self.generic_netstat_linux_interface_names_json)
+
+    def test_netstat_linux_header_of_other_section(self):
+        """
+        Test Linux 'netstat' where a full header line of another section
+        follows a row: it is skipped and the header in use is kept
+        """
+        data = (
+            'Active Internet connections (servers and established)\n'
+            'Proto Recv-Q Send-Q Local Address           Foreign Address         State       PID/Program name\n'
+            'tcp        0      0 127.0.0.1:631           0.0.0.0:*               LISTEN      1234/cupsd\n'
+            'Proto RefCnt Flags       Type       State         I-Node   PID/Program name     Path\n'
+            'tcp        0      0 0.0.0.0:80              0.0.0.0:*               LISTEN      3456/httpd\n'
+        )
+        result = jc.parsers.netstat.parse(data, quiet=True)
+        self.assertEqual(len(result), 2)
+        self.assertEqual(result[1]['local_address'], '0.0.0.0')
+        self.assertEqual(result[1]['local_port'], '80')
+        self.assertEqual(result[1]['state'], 'LISTEN')
+        self.assertEqual(result[1]['program_name'], 'httpd')
 
     def test_netstat_linux_unix_program_name_space(self):
         """
