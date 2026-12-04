@@ -66,6 +66,18 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-linux-interface-names.json'), 'r', encoding='utf-8') as f:
         generic_netstat_linux_interface_names_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-linux-raw-connected.out'), 'r', encoding='utf-8') as f:
+        generic_netstat_linux_raw_connected = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-linux-raw-connected.json'), 'r', encoding='utf-8') as f:
+        generic_netstat_linux_raw_connected_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-linux-raw-connected-e.out'), 'r', encoding='utf-8') as f:
+        generic_netstat_linux_raw_connected_e = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-linux-raw-connected-e.json'), 'r', encoding='utf-8') as f:
+        generic_netstat_linux_raw_connected_e_json = json.loads(f.read())
+
     # netstat
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/centos-7.7/netstat.out'), 'r', encoding='utf-8') as f:
         centos_7_7_netstat = f.read()
@@ -959,6 +971,32 @@ class MyTests(unittest.TestCase):
         self.assertEqual(len(result), 1)
         self.assertEqual(result[0]['proto'], 'TCP')
         self.assertEqual(result[0]['program_name'], '[svchost.exe]')
+
+    def test_netstat_linux_raw_connected(self):
+        """
+        Test Linux 'netstat -anp' with raw sockets before and after connect()
+        """
+        self.assertEqual(jc.parsers.netstat.parse(self.generic_netstat_linux_raw_connected, quiet=True), self.generic_netstat_linux_raw_connected_json)
+
+    def test_netstat_linux_raw_connected_e(self):
+        """
+        Test Linux 'netstat -aneep' with raw sockets before and after connect()
+        """
+        self.assertEqual(jc.parsers.netstat.parse(self.generic_netstat_linux_raw_connected_e, quiet=True), self.generic_netstat_linux_raw_connected_e_json)
+
+    def test_netstat_linux_raw_connected_fields(self):
+        """
+        Test Linux 'netstat' keeps the state, user, inode and pid of a connected raw socket
+        """
+        result = jc.parsers.netstat.parse(self.generic_netstat_linux_raw_connected_e, quiet=True)
+        self.assertEqual([r['state'] for r in result], ['LISTEN', None, None, '7', '1', '7', '1'])
+        self.assertEqual([r['user'] for r in result], ['0', '0', '1', '1000', '1000', '0', '1000'])
+        self.assertEqual([r['inode'] for r in result], [20817, 20818, 20823, 20819, 20820, 20821, 20822])
+        self.assertEqual([r['pid'] for r in result], [600, 700, 701, 4242, 4242, 865, 4243])
+
+        result = jc.parsers.netstat.parse(self.generic_netstat_linux_raw_connected, quiet=True)
+        self.assertEqual([r['state'] for r in result], ['LISTEN', None, None, '7', '1', '7', '1'])
+        self.assertEqual([r['pid'] for r in result], [600, 700, 701, 4242, 4242, 865, 4243])
 
 
 if __name__ == '__main__':
