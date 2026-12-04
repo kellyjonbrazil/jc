@@ -36,6 +36,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-freebsd-route-host-names.json'), 'r', encoding='utf-8') as f:
         generic_netstat_freebsd_route_host_names_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-freebsd-ia-multicast-groups.out'), 'r', encoding='utf-8') as f:
+        generic_netstat_freebsd_ia_multicast_groups = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-freebsd-ia-multicast-groups.json'), 'r', encoding='utf-8') as f:
+        generic_netstat_freebsd_ia_multicast_groups_json = json.loads(f.read())
+
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-linux-service-port-names.out'), 'r', encoding='utf-8') as f:
         generic_netstat_linux_service_port_names = f.read()
 
@@ -1044,6 +1050,37 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result[4]['local_port_num'], 50)
         self.assertEqual(result[4]['foreign_address'], '203.0.113.9')
         self.assertEqual(result[4]['foreign_port'], 'https')
+
+    def test_netstat_ia_freebsd_multicast_groups(self):
+        """
+        Test FreeBSD 'netstat -ia': the indented multicast group lines are not interface records
+        """
+        self.assertEqual(jc.parsers.netstat.parse(self.generic_netstat_freebsd_ia_multicast_groups, quiet=True), self.generic_netstat_freebsd_ia_multicast_groups_json)
+
+    def test_netstat_ia_freebsd_multicast_groups_fields(self):
+        """
+        Test FreeBSD 'netstat -ia' gives the same records as 'netstat -i' on the same host
+        """
+        result = jc.parsers.netstat.parse(self.generic_netstat_freebsd_ia_multicast_groups, quiet=True)
+        self.assertEqual([entry['iface'] for entry in result], ['em0', 'em0', 'em0', 'lo0', 'lo0', 'lo0', 'lo0'])
+        self.assertEqual(result, jc.parsers.netstat.parse(self.freebsd12_netstat_i, quiet=True))
+
+    def test_netstat_ia_osx_multicast_groups(self):
+        """
+        Test OSX 'netstat -ia': the indented multicast group lines are not interface records
+        """
+        data = (
+            'Name  Mtu   Network       Address            Ipkts Ierrs    Opkts Oerrs  Coll\n'
+            'lo0   16384 <Link#1>                       1580150     0  1580150     0     0\n'
+            'lo0   16384 127           localhost        1580150     -  1580150     -     -\n'
+            '                        224.0.0.251\n'
+            '                        224.0.0.1\n'
+            'en0   1500  <Link#10>   a4:83:e7:2d:62:8f 23300545     0 26448755   464     0\n'
+            '                        1:0:5e:0:0:fb\n'
+        )
+        result = jc.parsers.netstat.parse(data, quiet=True)
+        self.assertEqual([entry['iface'] for entry in result], ['lo0', 'lo0', 'en0'])
+        self.assertEqual(result[2]['address'], 'a4:83:e7:2d:62:8f')
 
 
 if __name__ == '__main__':

@@ -378,6 +378,12 @@ def parse(cleandata):
             continue
 
         if interface_table:
+            # with -a the multicast groups of each address are listed on
+            # indented lines below it. An interface row always starts with
+            # the interface name in the first column.
+            if line.startswith(' '):
+                continue
+
             raw_output.append(parse_item(headers, line, 'interface', flags))
             continue
 
