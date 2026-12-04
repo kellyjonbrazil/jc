@@ -160,7 +160,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.3'
+    version = '1.4'
     description = '`typeset` and `declare` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -183,8 +183,6 @@ BARE_ARRAY_DEF_PATTERN = re.compile(ARRAY_NAME_PATTERN + r'(?P<body>\(\s*[^[].*\
 ASSOCIATIVE_ARRAY_DEF_PATTERN = re.compile(ARRAY_NAME_PATTERN + r'(?P<body>\(\s*\[.+\]=.+\))$')
 EMPTY_ARRAY_DEF_PATTERN = re.compile(ARRAY_NAME_PATTERN + r'\(\s*\)$')
 EMPTY_VAR_DEF_PATTERN = re.compile(r'^\s*(?:declare|typeset)\s.+\s(?P<name>[a-zA-Z_][a-zA-Z0-9_]*)$')
-
-_raw = False
 
 def _process(proc_data: List[JSONDictType]) -> List[JSONDictType]:
     """
@@ -286,14 +284,14 @@ def _decode_ansi_c(data: str) -> str:
     return out.decode('utf-8', 'backslashreplace')
 
 
-def _remove_ansi_c(line, shell_quote=False):
+def _remove_ansi_c(line, shell_quote=False, raw=False):
     def decode_ansi_c(match):
         inner_content = match.group(1)
 
         if inner_content is None:
             return match.group(0)
 
-        if _raw:   # global variable because of laziness
+        if raw:
             decoded = inner_content
         else:
             decoded = _decode_ansi_c(inner_content)
@@ -372,21 +370,21 @@ def _shell_split(data):
     return [_shell_unquote(word) for word in _shell_words(data)]
 
 
-def _get_scalar_val(val: str) -> str:
+def _get_scalar_val(val: str, raw: bool = False) -> str:
     """
     Remove the quoting from a scalar value: `$'...'` (decoded), `"..."` (with
     its backslash escapes), `'...'`, or several of them next to each other
     """
-    quoted = _remove_ansi_c(val, shell_quote=True)
+    quoted = _remove_ansi_c(val, shell_quote=True, raw=raw)
     if _SHELL_WORD.fullmatch(quoted):
         return _shell_unquote(quoted)
 
     # not one shell word (e.g. an unclosed quote): only strip the quotes
-    return _remove_quotes(_remove_ansi_c(val))
+    return _remove_quotes(_remove_ansi_c(val, raw=raw))
 
 
-def _get_simple_array_vals(body: str) -> List[str]:
-    body = _remove_ansi_c(body, shell_quote=True)
+def _get_simple_array_vals(body: str, raw: bool = False) -> List[str]:
+    body = _remove_ansi_c(body, shell_quote=True, raw=raw)
     body = _remove_bookends(body)
     body_split = _shell_split(body)
     values = []
@@ -416,8 +414,8 @@ def _split_key_value(word: str):
     return None
 
 
-def _get_associative_array_vals(body: str) -> Dict[str, str]:
-    body = _remove_ansi_c(body, shell_quote=True)
+def _get_associative_array_vals(body: str, raw: bool = False) -> Dict[str, str]:
+    body = _remove_ansi_c(body, shell_quote=True, raw=raw)
     body = _remove_bookends(body)
     values: Dict = {}
     for word in _shell_words(body):
@@ -431,9 +429,9 @@ def _get_associative_array_vals(body: str) -> Dict[str, str]:
     return values
 
 
-def _get_bare_array_vals(body: str) -> List[str]:
+def _get_bare_array_vals(body: str, raw: bool = False) -> List[str]:
     # ksh/zsh indexed arrays are printed as bare values with no [index]=
-    body = _remove_ansi_c(body, shell_quote=True)
+    body = _remove_ansi_c(body, shell_quote=True, raw=raw)
     body = _remove_bookends(body)
     return _shell_split(body)
 
@@ -543,9 +541,6 @@ def parse(
     jc.utils.compatibility(__name__, info.compatible, quiet)
     jc.utils.input_type_check(data)
 
-    global _raw
-    _raw = raw
-
     raw_output: List[Dict] = []
 
     if jc.utils.has_data(data):
@@ -579,7 +574,7 @@ def parse(
             simple_arr_def_match = None if is_assoc else re.search(SIMPLE_ARRAY_DEF_PATTERN, line)
             if simple_arr_def_match:
                 item['name'] = simple_arr_def_match['name']
-                item['value'] = _get_simple_array_vals(simple_arr_def_match['body'])
+                item['value'] = _get_simple_array_vals(simple_arr_def_match['body'], raw)
                 item.update(_get_declare_options(line, 'array'))
                 raw_output.append(item)
                 continue
@@ -588,7 +583,7 @@ def parse(
             associative_arr_def_match = re.search(ASSOCIATIVE_ARRAY_DEF_PATTERN, line)
             if associative_arr_def_match:
                 item['name'] = associative_arr_def_match['name']
-                item['value'] = _get_associative_array_vals(associative_arr_def_match['body'])
+                item['value'] = _get_associative_array_vals(associative_arr_def_match['body'], raw)
                 item.update(_get_declare_options(line, 'associative'))
                 raw_output.append(item)
                 continue
@@ -597,7 +592,7 @@ def parse(
             bare_arr_def_match = re.search(BARE_ARRAY_DEF_PATTERN, line)
             if bare_arr_def_match:
                 item['name'] = bare_arr_def_match['name']
-                item['value'] = _get_bare_array_vals(bare_arr_def_match['body'])
+                item['value'] = _get_bare_array_vals(bare_arr_def_match['body'], raw)
                 item.update(_get_declare_options(line, 'array'))
                 raw_output.append(item)
                 continue
@@ -615,7 +610,7 @@ def parse(
             var_def_match = re.search(VAR_DEF_PATTERN, line)
             if var_def_match:
                 item['name'] = var_def_match['name']
-                item['value'] = _get_scalar_val(var_def_match['val'])
+                item['value'] = _get_scalar_val(var_def_match['val'], raw)
                 item.update(_get_declare_options(line, 'variable'))
                 raw_output.append(item)
                 continue

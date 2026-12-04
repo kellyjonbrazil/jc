@@ -3,6 +3,8 @@ import os
 import sys
 import json
 import shlex
+import threading
+from unittest import mock
 sys.path.append(os.getcwd())
 from tests import utils_for_test as test_utils
 sys.path.pop()
@@ -118,6 +120,25 @@ class MyTests(unittest.TestCase):
         data = "declare -a notes=([0]=\"a\" [1]=$'it\\'s\\n')"
         result = jc.parsers.typeset.parse(data, raw=True, quiet=True)
         self.assertEqual(result[0]['value'], ['a', "it\\'s\\n"])
+
+    def test_typeset_raw_in_other_thread(self):
+        """
+        Test that a raw=True call in another thread does not leave $'...' values of a running call undecoded
+        """
+        get_flags = jc.parsers.typeset._get_flags
+
+        def get_flags_after_raw_call(line):
+            # runs for each line, before its value is decoded
+            other = threading.Thread(target=jc.parsers.typeset.parse, args=('',), kwargs={'raw': True, 'quiet': True})
+            other.start()
+            other.join()
+            return get_flags(line)
+
+        data = "declare -- s=$'x\\ty'\ndeclare -a a=([0]=$'x\\ty')\ndeclare -A h=([k]=$'x\\ty' )\ntypeset -a b=( $'x\\ty' )"
+        with mock.patch.object(jc.parsers.typeset, '_get_flags', get_flags_after_raw_call):
+            result = jc.parsers.typeset.parse(data, quiet=True)
+
+        self.assertEqual([x['value'] for x in result], ['x\ty', ['x\ty'], {'k': 'x\ty'}, ['x\ty']])
 
     def test_typeset_ansi_c_bare_array(self):
         """
