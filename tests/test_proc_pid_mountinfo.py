@@ -25,7 +25,10 @@ class MyTests(unittest.TestCase):
                 'fixtures/generic/proc-pid-mountinfo-empty-source.json'),
             'proc_pid_mountinfo_long_octal_run': (
                 'fixtures/generic/proc-pid-mountinfo-long-octal-run.out',
-                'fixtures/generic/proc-pid-mountinfo-long-octal-run.json')
+                'fixtures/generic/proc-pid-mountinfo-long-octal-run.json'),
+            'proc_pid_mountinfo_selinux_context': (
+                'fixtures/generic/proc-pid-mountinfo-selinux-context.out',
+                'fixtures/generic/proc-pid-mountinfo-selinux-context.json')
         }
 
         for file, filepaths in fixtures.items():
@@ -115,6 +118,31 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result[1]['super_options'], ['ro'])
         self.assertEqual(result[1]['super_options_fields'],
                          {'lowerdir': '/x/l1:/x/l2', 'upperdir': '/x/u', 'opt': 'a=b', 'size': 4096, 'mode': 755})
+
+    def test_proc_pid_mountinfo_selinux_context(self):
+        """
+        Test '/proc/<pid>/mountinfo' with SELinux labels that have a comma and are in quotes
+        """
+        self.assertEqual(jc.parsers.proc_pid_mountinfo.parse(self.f_in['proc_pid_mountinfo_selinux_context'], quiet=True),
+                                                             self.f_json['proc_pid_mountinfo_selinux_context'])
+
+        data = (
+            '613 600 0:61 / /a rw - tmpfs shm rw,context="u:r:t:s0:c12,c34",size=64k\n'
+            '614 600 0:62 / /b rw - tmpfs shm rw,context="u:r:t:s0:c12,c99",size=64k\n'
+            '615 600 0:63 / /c rw - overlay o rw,upperdir=/a"b,ro,workdir=/c"d,xcontext="e,f"\n'
+        )
+        result = jc.parsers.proc_pid_mountinfo.parse(data, quiet=True)
+        self.assertEqual(result[0]['super_options'], ['rw'])
+        self.assertEqual(result[0]['super_options_fields'], {'context': 'u:r:t:s0:c12,c34', 'size': 64})
+        self.assertEqual(result[1]['super_options'], ['rw'])
+        self.assertEqual(result[1]['super_options_fields'], {'context': 'u:r:t:s0:c12,c99', 'size': 64})
+
+        # a quote in any other option is not special
+        self.assertEqual(result[2]['super_options'], ['rw', 'ro', 'f"'])
+        self.assertEqual(result[2]['super_options_fields'], {'upperdir': '/a"b', 'workdir': '/c"d', 'xcontext': '"e'})
+
+        raw = jc.parsers.proc_pid_mountinfo.parse(data, raw=True, quiet=True)
+        self.assertEqual(raw[0]['super_options'], 'rw,context="u:r:t:s0:c12,c34",size=64k')
 
     def test_proc_pid_mountinfo_unusual_optional_fields(self):
         """

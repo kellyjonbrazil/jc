@@ -1,0 +1,6 @@
+600 599 8:1 / / rw,relatime shared:1 - ext4 /dev/sda1 rw,seclabel
+612 600 0:60 / /pods/one/shm rw,nosuid,nodev,noexec,relatime - tmpfs shm rw,context=system_u:object_r:container_file_t:s0:c12,size=65536k
+613 600 0:61 / /pods/two/shm rw,nosuid,nodev,noexec,relatime - tmpfs shm rw,context="system_u:object_r:container_file_t:s0:c12,c34",size=65536k
+614 600 0:62 / /pods/three/shm rw,nosuid,nodev,noexec,relatime - tmpfs shm rw,context="system_u:object_r:container_file_t:s0:c12,c99",size=65536k
+615 600 8:17 / /mnt/data rw,relatime - ext4 /dev/sdb1 rw,fscontext="system_u:object_r:fs_t:s0:c1,c2",defcontext="system_u:object_r:a\042b_t:s0:c3,c4",rootcontext="system_u:object_r:root_t:s0:c5,c6",seclabel
+616 600 0:63 / /var/lib/jobs/merged rw,relatime - overlay overlay rw,lowerdir=/golden/image,upperdir=/var/lib/jobs/a"b,workdir=/var/lib/jobs/c"d
