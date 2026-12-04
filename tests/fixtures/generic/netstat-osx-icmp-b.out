@@ -1,0 +1,5 @@
+Active Internet connections
+Socket           Flowhash Proto Recv-Q Send-Q  Local Address      Foreign Address    (state)        rxbytes    txbytes
+7fb03cb94d505aed cedd0cbf tcp4       0      0  192.168.1.221.5486 140.82.113.26.443  ESTABLISHED       4958       3996
+7fb03cb93c70600d 777662f1 udp4       0      0  *.58043            *.*                                    48         76
+7fb03cb939ad73cd        0 icm4    8136      0  *.*                *.*                               1325516          0
