@@ -1,0 +1,13 @@
+Active Internet connections (only servers)
+Proto Recv-Q Send-Q Local Address           Foreign Address         State       PID/Program name    
+tcp        0      0 127.0.0.1:42351         0.0.0.0:*               LISTEN      1112/x
+Active UNIX  
+tcp        0      0 127.0.0.53:53           0.0.0.0:*               LISTEN      885/systemd-resolve 
+tcp        0      0 0.0.0.0:22              0.0.0.0:*               LISTEN      1127/sshd           
+udp        0      0 127.0.0.53:53           0.0.0.0:*                           885/systemd-resolve 
+Active UNIX domain sockets (only servers)
+Proto RefCnt Flags       Type       State         I-Node   PID/Program name     Path
+unix  2      [ ACC ]     STREAM     LISTENING     25812    1/init               /run/systemd/private
+unix  2      [ ACC ]     STREAM     LISTENING     23569    871/x
+Active UNIX    /tmp/x.sock
+unix  2      [ ACC ]     STREAM     LISTENING     23584    872/gssproxy         /run/gssproxy.sock

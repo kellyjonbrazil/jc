@@ -76,6 +76,27 @@ def is_interface_header(headers):
     return is_header(headers, INTERFACE_HEADERS, INTERFACE_OPTIONAL)
 
 
+# the start of each section title and of the header line that follows it
+SECTION_TITLES = {
+    'Active Internet connections (': 'Proto',
+    'Active UNIX domain sockets (': 'Proto',
+    'Active Bluetooth connections (': 'Proto',
+    'Kernel IP routing table': 'Destination ',
+    'Kernel Interface table': 'Iface '
+}
+
+
+def is_title(line, next_line):
+    """
+    Check that the line is a section title: it starts with the full title
+    text and the header line of its section follows it. A row can start
+    with title text too (for example after a newline in a program name),
+    but no header line follows it.
+    """
+    return any(line.startswith(title) and next_line.startswith(header_start)
+               for title, header_start in SECTION_TITLES.items())
+
+
 def parse_network(headers, entry, has_user):
     LIST_OF_STATES = [
         "ESTABLISHED", "SYN_SENT", "SYN_RECV", "FIN_WAIT1", "FIN_WAIT2",
@@ -288,11 +309,17 @@ def parse(cleandata):
     has_user = False
     columns = None
 
-    for line in cleandata:
+    for line_num, line in enumerate(cleandata):
 
         # each section needs its own full header line
         if line.startswith(('Active Internet', 'Active UNIX', 'Active Bluetooth',
                             'Kernel IP routing table', 'Kernel Interface table')):
+            # title text that is not a section title is skipped and the
+            # section in use is kept
+            next_line = cleandata[line_num + 1] if line_num + 1 < len(cleandata) else ''
+            if not is_title(line, next_line):
+                continue
+
             headers = None
 
         if line.startswith('Active Internet'):

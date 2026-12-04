@@ -42,6 +42,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-linux-proto-text-in-program-name.json'), 'r', encoding='utf-8') as f:
         generic_netstat_linux_proto_text_in_program_name_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-linux-title-text-in-program-name.out'), 'r', encoding='utf-8') as f:
+        generic_netstat_linux_title_text_in_program_name = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-linux-title-text-in-program-name.json'), 'r', encoding='utf-8') as f:
+        generic_netstat_linux_title_text_in_program_name_json = json.loads(f.read())
+
     # netstat
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/centos-7.7/netstat.out'), 'r', encoding='utf-8') as f:
         centos_7_7_netstat = f.read()
@@ -711,6 +717,53 @@ class MyTests(unittest.TestCase):
         full header line: it is skipped and the header in use is kept
         """
         self.assertEqual(jc.parsers.netstat.parse(self.generic_netstat_linux_proto_text_in_program_name, quiet=True), self.generic_netstat_linux_proto_text_in_program_name_json)
+
+    def test_netstat_linux_title_text_in_program_name(self):
+        """
+        Test Linux 'netstat -lnp' where a line starting with section title
+        text has no header line after it: it is skipped and the rows after
+        it are kept
+        """
+        self.assertEqual(jc.parsers.netstat.parse(self.generic_netstat_linux_title_text_in_program_name, quiet=True), self.generic_netstat_linux_title_text_in_program_name_json)
+
+    def test_netstat_linux_title_text_in_program_name_fields(self):
+        """
+        Test Linux 'netstat -tulpn' keeps the rows after section title text
+        that follows a newline in a program name
+        """
+        data = (
+            'Active Internet connections (only servers)\n'
+            'Proto Recv-Q Send-Q Local Address           Foreign Address         State       PID/Program name    \n'
+            'tcp        0      0 127.0.0.1:42351         0.0.0.0:*               LISTEN      1112/x\n'
+            'Active UNIX  \n'
+            'tcp        0      0 0.0.0.0:22              0.0.0.0:*               LISTEN      1127/sshd           \n'
+            'udp        0      0 127.0.0.53:53           0.0.0.0:*                           885/systemd-resolve \n'
+            'udp        0      0 0.0.0.0:68              0.0.0.0:*                           9/\n'
+            'Active Internet  \n'
+        )
+        result = jc.parsers.netstat.parse(data, quiet=True)
+        self.assertEqual([(r['kind'], r['local_port_num'], r['pid']) for r in result],
+                         [('network', 42351, 1112), ('network', 22, 1127), ('network', 53, 885), ('network', 68, 9)])
+
+    def test_netstat_linux_title_line_from_program_name_and_path(self):
+        """
+        Test Linux 'netstat -xp' (older format, no blank between the program
+        name column and the path) where the end of a program name and the path
+        make up a whole section title line: the rows after it are kept
+        """
+        data = (
+            'Active UNIX domain sockets (servers and established)\n'
+            'Proto RefCnt Flags       Type       State         I-Node PID/Program name    Path\n'
+            'unix  2      [ ACC ]     STREAM     LISTENING      18438 1/systemd           /run/lvm/lvmpolld.socket\n'
+            'unix  2      [ ]         DGRAM                     23569 871/xxx\n'
+            'Active UNIX domain sockets (only servers)\n'
+            'unix  2      [ ACC ]     STREAM     LISTENING      23584 872/gssproxy        /run/gssproxy.sock\n'
+            'unix  2      [ ACC ]     STREAM     LISTENING      18511 1/systemd           /run/rpcbind.sock\n'
+        )
+        result = jc.parsers.netstat.parse(data, quiet=True)
+        self.assertEqual([(r['kind'], r['inode'], r.get('path')) for r in result],
+                         [('socket', 18438, '/run/lvm/lvmpolld.socket'), ('socket', 23569, None),
+                          ('socket', 23584, '/run/gssproxy.sock'), ('socket', 18511, '/run/rpcbind.sock')])
 
     def test_netstat_linux_unix_program_name_space(self):
         """
