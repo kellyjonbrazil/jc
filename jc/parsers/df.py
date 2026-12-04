@@ -94,6 +94,7 @@ Examples:
       ...
     ]
 """
+import re
 import hashlib
 import jc.utils
 import jc.parsers.universal
@@ -101,7 +102,7 @@ import jc.parsers.universal
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '2.3'
+    version = '2.4'
     description = '`df` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -127,6 +128,7 @@ def _process(proc_data):
     """
     int_list = {'use_percent', 'capacity_percent', 'ifree', 'iused', 'iused_percent'}
     size_list = {'size', 'used', 'available'}
+    inode_list = {'ifree', 'iused'}
     posix_mode = False
 
     for entry in proc_data:
@@ -135,6 +137,10 @@ def _process(proc_data):
 
         if 'use%' in entry:
             entry['use_percent'] = entry.pop('use%')
+            posix_mode = True
+
+        # GNU `df -i` has an `IUse%` column instead of `Use%`
+        if 'iuse%' in entry:
             posix_mode = True
 
         if 'capacity' in entry:
@@ -164,9 +170,16 @@ def _process(proc_data):
             if key in size_list and entry[key] is not None:
                 entry[key] = jc.utils.convert_size_to_int(entry[key], posix_mode=posix_mode)
 
+        # inode counts have a unit suffix with `df -ih`: powers of 1024 for
+        # GNU df and powers of 1000 for BSD and macOS. Counts without a
+        # suffix are converted with the integers below.
+        for key in inode_list:
+            if entry.get(key) and entry[key][-1].isalpha():
+                entry[key] = jc.utils.convert_size_to_int(entry[key], posix_mode=posix_mode)
+
         # convert integers
         for key in entry:
-            if key in int_list and entry[key] is not None:
+            if key in int_list and entry[key] is not None and not isinstance(entry[key], int):
                 entry[key] = jc.utils.convert_to_int(entry[key])
 
     return proc_data
@@ -187,15 +200,46 @@ def _filesystem_col_len(header):
     return space_count + 9
 
 
-def _long_filesystem_hash(filesystem_col_len, line):
+_PERCENT_CELL = re.compile(r'[0-9]+%|-')
+
+
+def _display_width(text):
+    """
+    Returns the number of display cells of the text, measured the same way
+    jc.parsers.universal.sparse_table_parse() measures the rows.
+    """
+    return sum(jc.parsers.universal._char_width(char) for char in text)
+
+
+def _filesystem_field(columns, line):
+    """
+    Returns the filesystem field of a row. The field can contain blanks, so
+    its end is found from the percent value that is followed by the mount
+    point: going left from there, each column up to the filesystem column
+    has one word. If there is no such pair, the field is the first word.
+    """
+    words = list(re.finditer(r'[^ \t]+', line))
+
+    if columns[0] == 'filesystem' and columns[-1] == 'mounted_on':
+        # number of columns between the filesystem and the mount point
+        num_values = len(columns) - 2
+
+        for idx in range(num_values, len(words) - 1):
+            if _PERCENT_CELL.fullmatch(words[idx].group()) and words[idx + 1].group().startswith('/'):
+                return line[words[0].start():words[idx - num_values].end()]
+
+    return words[0].group()
+
+
+def _long_filesystem_hash(filesystem_col_len, columns, line):
     """
     Returns truncated hash and value of the filesystem field if it is too
     long for the column.
     """
-    filesystem_field = line.split()[0]
+    filesystem_field = _filesystem_field(columns, line)
 
-    # return the hash and value if the field data is longer than the column length
-    if len(filesystem_field) > filesystem_col_len:
+    # return the hash and value if the field data is wider than the column
+    if _display_width(filesystem_field) > filesystem_col_len:
         truncated_hash = hashlib.sha256(filesystem_field.encode('utf-8')).hexdigest()[:filesystem_col_len]
         return truncated_hash, filesystem_field
 
@@ -224,7 +268,7 @@ def parse(data, raw=False, quiet=False):
 
     fix_data = []
     raw_output = []
-    filesystem_map = {}
+    filesystem_values = []
 
     if jc.utils.has_data(data):
 
@@ -237,23 +281,26 @@ def parse(data, raw=False, quiet=False):
         header = cleandata[0]
         fix_data.append(header)
         filesystem_col_len = _filesystem_col_len(header)
+        columns = header.split()
         for line in cleandata[1:]:
-            field_hash, field_value = _long_filesystem_hash(filesystem_col_len, line)
+            field_hash, field_value = _long_filesystem_hash(filesystem_col_len, columns, line)
             if field_hash:
-                filesystem_map.update({field_hash: field_value})
-                newline = line.replace(field_value, field_hash, 1)
+                # the placeholder fills the column so the rest of the row stays in place
+                newline = line.replace(field_value, field_hash.ljust(filesystem_col_len), 1)
                 fix_data.append(newline)
+                filesystem_values.append(field_value)
             else:
                 fix_data.append(line)
+                filesystem_values.append(None)
 
         # parse the data
         raw_output = jc.parsers.universal.sparse_table_parse(fix_data)
 
-        # replace hash values with real values to fix long filesystem data
-        # in some older versions of df
-        for item in raw_output:
-            if 'filesystem' in item:
-                if item['filesystem'] in filesystem_map:
-                    item['filesystem'] = filesystem_map[item['filesystem']]
+        # replace placeholders with the real values to fix long filesystem
+        # data in some older versions of df. Each value goes back only into
+        # the row it came from.
+        for item, field_value in zip(raw_output, filesystem_values):
+            if field_value is not None and 'filesystem' in item:
+                item['filesystem'] = field_value
 
     return raw_output if raw else _process(raw_output)
