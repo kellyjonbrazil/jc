@@ -424,5 +424,67 @@ class MyTests(unittest.TestCase):
             self.assertEqual(result[-1], last)
 
 
+    def test_csv_s_empty_last_column(self):
+        """
+        Test 'csv_s' detects the tab delimiter when a row ends with an empty field
+        """
+        data = ['user\trole\tcomment', 'alice\tadmin\tok', 'maureen\tuser\t', 'bob\tuser\ton leave']
+        expected = [
+            {'user': 'alice', 'role': 'admin', 'comment': 'ok'},
+            {'user': 'maureen', 'role': 'user', 'comment': ''},
+            {'user': 'bob', 'role': 'user', 'comment': 'on leave'}
+        ]
+        self.assertEqual(list(jc.parsers.csv_s.parse(data, quiet=True)), expected)
+        self.assertEqual(list(jc.parsers.csv_s.parse([x + '\r\n' for x in data], quiet=True)), expected)
+        self.assertEqual(list(jc.parsers.csv_s.parse(data, quiet=True)), jc.parsers.csv.parse('\n'.join(data), quiet=True))
+
+    def test_csv_s_input_error_ignore_exceptions(self):
+        """
+        Test 'csv_s' with ignore_exceptions=True: an error raised by the input
+        itself is raised and the stream does not end normally
+        """
+        def lines():
+            yield 'a,b'
+            for i in range(300):
+                yield '1,2'
+            raise UnicodeDecodeError('utf-8', b'\xff', 0, 1, 'invalid start byte')
+
+        with self.assertRaises(UnicodeDecodeError):
+            list(jc.parsers.csv_s.parse(lines(), quiet=True, ignore_exceptions=True))
+
+    def test_csv_s_lone_cr_before_quote_ignore_exceptions(self):
+        """
+        Test 'csv_s' with ignore_exceptions=True and a quote after a lone CR
+        in an unquoted field: the next rows are not skipped
+        """
+        data = ['user,name', 'alice,first', 'bob,x\r"y', 'carol,second', 'dave,third']
+        result = list(jc.parsers.csv_s.parse(data, quiet=True, ignore_exceptions=True))
+        self.assertEqual(len(result), 4)
+        self.assertFalse(result[1]['_jc_meta']['success'])
+        self.assertEqual(result[2], {'user': 'carol', 'name': 'second', '_jc_meta': {'success': True}})
+        self.assertEqual(result[3], {'user': 'dave', 'name': 'third', '_jc_meta': {'success': True}})
+
+    def test_csv_s_blank_lines_before_header(self):
+        """
+        Test 'csv_s', 'tsv_s' and 'csv_ih_s' with blank lines before the header row
+        """
+        expected = [{'user': 'alice', 'role': 'admin'}, {'user': 'bob', 'role': 'viewer'}]
+        for blank in ('\n', '\r\n\n', '\ufeff\n', '\n' * 150):
+            for parser, sep in ((jc.parsers.csv_s, ','), (jc.parsers.tsv_s, '\t')):
+                data = blank + 'user' + sep + 'role\nalice' + sep + 'admin\nbob' + sep + 'viewer\n'
+                self.assertEqual(list(parser.parse(data.split('\n'), quiet=True)), expected)
+                self.assertEqual(list(parser.parse(data.splitlines(keepends=True), quiet=True)), expected)
+
+        data = ['', 'user,role', 'alice,admin']
+        self.assertEqual(
+            list(jc.parsers.csv_s.parse(data, quiet=True, ignore_exceptions=True)),
+            [{'user': 'alice', 'role': 'admin', '_jc_meta': {'success': True}}]
+        )
+        self.assertEqual(
+            list(jc.parsers.csv_ih_s.parse(['', '1,2', '3,4'], quiet=True)),
+            [{'c0': '1', 'c1': '2'}, {'c0': '3', 'c1': '4'}]
+        )
+
+
 if __name__ == '__main__':
     unittest.main()
