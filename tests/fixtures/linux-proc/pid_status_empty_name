@@ -47,7 +47,7 @@ CapAmb:	0000000000000000
 NoNewPrivs:	0
 Seccomp:	0
 Seccomp_filters:	0
-Speculation_Store_Bypass:	thread vulnerable
+Speculation_Store_Bypass:	thread mitigated
 SpeculationIndirectBranch:	conditional enabled
 Cpus_allowed:	3
 Cpus_allowed_list:	0-1
