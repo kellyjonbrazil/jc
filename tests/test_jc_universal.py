@@ -172,6 +172,33 @@ class MyTests(unittest.TestCase):
         ]
         self.assertEqual(sparse_table_parse(data), expected)
 
+    def test_sparse_table_parse_wcwidth(self):
+        """
+        Test sparse_table_parse counts display cells as wcwidth() does: no
+        cell for nonspacing and enclosing marks with combining class 0 and
+        for Hangul Jamo vowels and final consonants, one cell for the soft
+        hyphen, Arabic number sign and spacing marks, and two cells for the
+        symbols that glibc counts as wide
+        """
+        data = [
+            'name   label size',
+            '\u251c\u2500sda1 media\ufe0f 10',
+            '\u251c\u2500sda2 \u0e2b\u0e19\u0e31\u0e07xy 20',
+            '\u251c\u2500sda3 boots\u20e3 30',
+            '\u251c\u2500sda4 \u1112\u1161\u11ababc 40',
+            '\u251c\u2500sda5 a\u00ad\u0600\u1b44b 5 0',
+            '\u251c\u2500sda6 a\u4dc0\u3248 6 0'
+        ]
+        expected = [
+            {'name': '\u251c\u2500sda1', 'label': 'media\ufe0f', 'size': '10'},
+            {'name': '\u251c\u2500sda2', 'label': '\u0e2b\u0e19\u0e31\u0e07xy', 'size': '20'},
+            {'name': '\u251c\u2500sda3', 'label': 'boots\u20e3', 'size': '30'},
+            {'name': '\u251c\u2500sda4', 'label': '\u1112\u1161\u11ababc', 'size': '40'},
+            {'name': '\u251c\u2500sda5', 'label': 'a\u00ad\u0600\u1b44b', 'size': '5 0'},
+            {'name': '\u251c\u2500sda6', 'label': 'a\u4dc0\u3248', 'size': '6 0'}
+        ]
+        self.assertEqual(sparse_table_parse(data), expected)
+
     def test_sparse_table_parse_wide_header(self):
         """
         Test sparse_table_parse with wide characters in the header row
