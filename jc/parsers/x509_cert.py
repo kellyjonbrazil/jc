@@ -584,7 +584,8 @@ def _process(proc_data: List[Dict]) -> List[Dict]:
 
 def _i2b(integer: int) -> bytes:
     """Convert long integers into a bytes object (big endian)"""
-    return integer.to_bytes((integer.bit_length() + 7) // 8, byteorder='big')
+    # zero has a bit length of 0 but is still encoded as one byte (00)
+    return integer.to_bytes(max(1, (integer.bit_length() + 7) // 8), byteorder='big')
 
 
 def _b2a(byte_string: bytes) -> str:

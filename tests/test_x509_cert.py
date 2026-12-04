@@ -71,6 +71,9 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-cert-year-zero.pem'), 'rb') as f:
         x509_cert_year_zero = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-cert-zero-serial.pem'), 'rb') as f:
+        x509_cert_zero_serial = f.read()
+
     # output
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-ca-cert.json'), 'r', encoding='utf-8') as f:
         x509_ca_cert_json = json.loads(f.read())
@@ -114,6 +117,9 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-cert-year-zero.json'), 'r', encoding='utf-8') as f:
         x509_cert_year_zero_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-cert-zero-serial.json'), 'r', encoding='utf-8') as f:
+        x509_cert_zero_serial_json = json.loads(f.read())
 
     def test_x509_cert_nodata(self):
         """
@@ -168,6 +174,15 @@ class MyTests(unittest.TestCase):
         Test 'cat x509-cert-bad-email.pem' (PEM file with a non-compliant email address)
         """
         self.assertEqual(jc.parsers.x509_cert.parse(self.x509_cert_negative_serial, quiet=True), self.x509_cert_negative_serial_json)
+
+    def test_x509_cert_zero_serial(self):
+        """
+        Test 'cat x509-cert-zero-serial.pem' (PEM file with serial number 0, which openssl shows as 00)
+        """
+        result = jc.parsers.x509_cert.parse(self.x509_cert_zero_serial, quiet=True)
+        self.assertEqual(result, self.x509_cert_zero_serial_json)
+        self.assertEqual(result[0]['tbs_certificate']['serial_number'], '00')
+        self.assertEqual(result[0]['tbs_certificate']['serial_number_str'], '0')
 
     def test_x509_cert_bad_email2(self):
         """
