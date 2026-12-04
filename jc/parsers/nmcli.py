@@ -170,7 +170,7 @@ from jc.exceptions import ParseError
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.4'
+    version = '1.5'
     description = '`nmcli` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -435,8 +435,12 @@ def _connection_show_x_parse(data: str) -> List[Dict]:
             item[key_team] = {}
             continue
 
+        # each profile starts with connection.id. nmcli prints more than one
+        # profile when several IDs are requested or when profiles share a name
+        NEW_PROFILE = line.startswith('connection.id:')
+
         STARTSWITH_TEAM = line.startswith('team.') or line.startswith('team-port.')
-        if not STARTSWITH_TEAM and in_team_config:
+        if not STARTSWITH_TEAM and not NEW_PROFILE and in_team_config:
             team_config_value.append(line.strip())
             continue
 
@@ -446,6 +450,10 @@ def _connection_show_x_parse(data: str) -> List[Dict]:
             # team.config and team-port.config values should always be JSON
             item[key_team] = json.loads(''.join(team_config_value))
             team_config_value = []
+
+        if NEW_PROFILE and item:
+            raw_output.append(item)
+            item = {}
 
         key, value = line.split(':', maxsplit=1)
 
@@ -463,6 +471,10 @@ def _connection_show_x_parse(data: str) -> List[Dict]:
 
         if '_route_' in key_n and key_n[-1].isdigit():
             item[key_n] = _split_routes(item[key_n])
+
+    # a team.config or team-port.config value on the last lines
+    if team_config_value:
+        item[key_team] = json.loads(''.join(team_config_value))
 
     if item:
         raw_output.append(item)
