@@ -1,0 +1,16 @@
+[
+  {
+    "type": "VEVENT",
+    "uid": "non-text-1@example.com",
+    "summary": "Review, room 4; second floor\nbring a laptop",
+    "location": "C:\\meetings",
+    "url": "https://intranet.example.com\\.example.net/login",
+    "geo": "41.9028\\;12.4964",
+    "duration": "PT1H\\n"
+  },
+  {
+    "type": "VEVENT",
+    "uid": "non-text-2@example.com",
+    "url": "file:\\\\server\\new\\,share"
+  }
+]

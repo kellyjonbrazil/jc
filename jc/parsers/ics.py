@@ -160,10 +160,15 @@ _TEXT_PROPS = {
     'SUMMARY': 'summary',
     'DESCRIPTION': 'description',
     'LOCATION': 'location',
-    'URL': 'url',
     'STATUS': 'status',
     'CLASS': 'class',
     'TRANSP': 'transp',
+}
+
+# Properties whose value is not TEXT (URI, FLOAT and DURATION), so it has no
+# escapes to resolve: copied as-is.
+_PLAIN_PROPS = {
+    'URL': 'url',
     'GEO': 'geo',
     'DURATION': 'duration',
 }
@@ -227,7 +232,7 @@ _RULE_PARTS = {'FREQ', 'INTERVAL', 'BYMONTH', 'BYDAY', 'BYMONTHDAY', 'UNTIL', 'W
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.2'
+    version = '1.3'
     description = '`ics` file parser'
     author = 'Paolo Valletta'
     author_email = 'paolovalletta@hotmail.it'
@@ -849,6 +854,8 @@ def _component(component: Dict[str, Any]) -> JSONDictType:
     for name, params, value in component['lines']:
         if name in _TEXT_PROPS:
             text[_TEXT_PROPS[name]] = _unescape_text(value)
+        elif name in _PLAIN_PROPS:
+            text[_PLAIN_PROPS[name]] = value
         elif name in _DATE_PROPS:
             key = _DATE_PROPS[name]
             dates[key] = value
