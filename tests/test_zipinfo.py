@@ -62,6 +62,18 @@ class MyTests(unittest.TestCase):
         """
         self.assertEqual(jc.parsers.zipinfo.parse(self.rhel_8_zipinfo_space_in_name, quiet=True), self.rhel_8_zipinfo_space_in_name_json)
 
+    def test_zipinfo_whitespace_in_names(self):
+        """
+        Test 'zipinfo' with leading and trailing whitespace in file names
+        """
+        names = ['a', ' a', '\u00a0a', 'a ', 'a\u00a0', ' ']
+        data = 'Archive:  a.zip\nZip file size: 514 bytes, number of entries: 6\n'
+        data += ''.join('-rw-r--r--  2.0 unx       18 b- stor 26-Oct-21 07:24 ' + name + '\n' for name in names)
+        data += '6 files, 108 bytes uncompressed, 108 bytes compressed:  0.0%\n'
+        result = jc.parsers.zipinfo.parse(data, quiet=True)
+        self.assertEqual([item['filename'] for item in result[0]['files']], names)
+        self.assertEqual({item['filesize'] for item in result[0]['files']}, {18})
+
     def test_zipinfo_unzip_summary_line(self):
         """
         Test 'zipinfo' with the unzip summary line, which is not a file
