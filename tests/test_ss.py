@@ -36,6 +36,9 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ss-cgroup-spaces.out'), 'r', encoding='utf-8') as f:
         ss_cgroup_spaces = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ss-cgroup-trailing-options.out'), 'r', encoding='utf-8') as f:
+        ss_cgroup_trailing_options = f.read()
+
     # output
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/centos-7.7/ss-sudo-a.json'), 'r', encoding='utf-8') as f:
         centos_7_7_ss_sudo_a_json = json.loads(f.read())
@@ -63,6 +66,9 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ss-cgroup-spaces.json'), 'r', encoding='utf-8') as f:
         ss_cgroup_spaces_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ss-cgroup-trailing-options.json'), 'r', encoding='utf-8') as f:
+        ss_cgroup_trailing_options_json = json.loads(f.read())
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ss-service-port-names.out'), 'r', encoding='utf-8') as f:
         generic_ss_service_port_names = f.read()
@@ -291,8 +297,7 @@ class MyTests(unittest.TestCase):
     def test_ss_cgroup_trailing_tokens(self):
         """
         Test 'ss -e' with the tokens printed after the cgroup path: v6only,
-        fwmark, the shutdown markers, and the one-line (-O) fields after the
-        marker
+        the shutdown markers, and the one-line (-O) fields after the marker
         """
         header = 'Netid State  Recv-Q Send-Q Local Address:Port  Peer Address:PortProcess\n'
         row = 'tcp   LISTEN 0      5               [::]:19003         [::]:*    uid:1000 ino:5 sk:a006 '
@@ -302,7 +307,7 @@ class MyTests(unittest.TestCase):
             'cgroup:/a b <--': {'cgroup': '/a b'},
             'cgroup:/a b ---': {'cgroup': '/a b'},
             'cgroup:/a b v6only:1 <->': {'cgroup': '/a b', 'v6only': '1'},
-            'cgroup:/a b fwmark:0x1f v6only:0 <->': {'cgroup': '/a b', 'fwmark': '0x1f', 'v6only': '0'},
+            'fwmark:0x1f cgroup:/a b v6only:0 <->': {'cgroup': '/a b', 'fwmark': '0x1f', 'v6only': '0'},
             'cgroup:/a <-> uid:0 <->': {'cgroup': '/a <-> uid:0'},
             'cgroup:/a <-> uid:0': {'cgroup': '/a <-> uid:0'},
             'cgroup:/a b <-> skmem:(r0,rb131072) ts sack cubic wscale:7,7':
@@ -311,6 +316,47 @@ class MyTests(unittest.TestCase):
 
         for opts_text, expected in cases.items():
             with self.subTest(opts_text):
+                opts = jc.parsers.ss.parse(header + row + opts_text + '\n', quiet=True)[0]['opts']
+                expected.update({'uid_number': '1000', 'inode_number': '5', 'cookie': 'a006'})
+                self.assertEqual(opts, expected)
+
+    def test_ss_cgroup_trailing_options(self):
+        """
+        Test 'ss -tulnpe' with cgroup paths that end in text in the form of
+        the v6only, fwmark and shutdown marker tokens
+        """
+        self.assertEqual(jc.parsers.ss.parse(self.ss_cgroup_trailing_options, quiet=True), self.ss_cgroup_trailing_options_json)
+
+    def test_ss_cgroup_path_ends_like_trailing_tokens(self):
+        """
+        Test 'ss -e' where the cgroup path ends in text in the form of the
+        tokens printed after it. ss prints one shutdown marker, and one
+        v6only before it for an IPv6 socket only. fwmark is printed before
+        the path.
+        """
+        header = 'Netid State  Recv-Q Send-Q Local Address:Port  Peer Address:PortProcess\n'
+        ipv6_row = 'tcp   LISTEN 0      5               [::]:19003         [::]:*    uid:1000 ino:5 sk:a006 '
+        ipv6_any_row = 'tcp   LISTEN 0      5                  *:19003            *:*    uid:1000 ino:5 sk:a006 '
+        ipv4_row = 'tcp   LISTEN 0      5            0.0.0.0:19003      0.0.0.0:*    uid:1000 ino:5 sk:a006 '
+        ipv4_if_row = 'udp   UNCONN 0      0       10.0.0.5%eth0:68         0.0.0.0:*    uid:1000 ino:5 sk:a006 '
+        cases = [
+            (ipv6_row, 'cgroup:/a v6only:1 fwmark:0x1 <-> v6only:0 <->',
+             {'cgroup': '/a v6only:1 fwmark:0x1 <->', 'v6only': '0'}),
+            (ipv6_row, 'cgroup:/a <-> <->', {'cgroup': '/a <->'}),
+            (ipv6_row, 'cgroup:/a v6only:1 v6only:0 <->', {'cgroup': '/a v6only:1', 'v6only': '0'}),
+            (ipv6_row, 'cgroup:/a fwmark:0x1 v6only:0 <->', {'cgroup': '/a fwmark:0x1', 'v6only': '0'}),
+            (ipv6_any_row, 'cgroup:/a v6only:1 v6only:0 <->', {'cgroup': '/a v6only:1', 'v6only': '0'}),
+            (ipv4_row, 'cgroup:/a v6only:1 fwmark:0x1 <-> <->', {'cgroup': '/a v6only:1 fwmark:0x1 <->'}),
+            (ipv4_row, 'cgroup:/a fwmark:0x1 <->', {'cgroup': '/a fwmark:0x1'}),
+            (ipv4_row, 'cgroup:/a v6only:1 <->', {'cgroup': '/a v6only:1'}),
+            (ipv4_row, 'fwmark:0x2 cgroup:/a fwmark:0x1 <->', {'cgroup': '/a fwmark:0x1', 'fwmark': '0x2'}),
+            (ipv4_row, 'cgroup:/a v6only:1 <-> skmem:(r0,rb131072) cubic cwnd:10',
+             {'cgroup': '/a v6only:1', 'skmem': '(r0,rb131072)', 'cwnd': '10'}),
+            (ipv4_if_row, 'cgroup:/a v6only:1 <->', {'cgroup': '/a v6only:1'})
+        ]
+
+        for row, opts_text, expected in cases:
+            with self.subTest(row=row.split()[4], opts=opts_text):
                 opts = jc.parsers.ss.parse(header + row + opts_text + '\n', quiet=True)[0]['opts']
                 expected.update({'uid_number': '1000', 'inode_number': '5', 'cookie': 'a006'})
                 self.assertEqual(opts, expected)

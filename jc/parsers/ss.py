@@ -332,12 +332,16 @@ _OPTS_FIELD_RE = re.compile(r'ino:|uid:|sk:|users:|timer:|cgroup:|v6only:')
 #: directory names, which can contain spaces and colons.
 _CGROUP_KEY_RE = re.compile(r'(?:^| )cgroup:')
 
-#: Tokens that can follow the cgroup path: `v6only:N`, `fwmark:0x...` and the
-#: shutdown marker (`<->`, `-->`, `<--` or `---`).
-_AFTER_CGROUP_RE = re.compile(r'(?:v6only:\d+|fwmark:0x[0-9a-fA-F]+|[<-]-[>-])\Z')
+#: The `v6only:N` token that follows the cgroup path of an IPv6 socket.
+_V6ONLY_RE = re.compile(r'v6only:\d+\Z')
 
-#: The shutdown marker printed after the -e details.
+#: The shutdown marker printed after the -e details (`<->`, `-->`, `<--` or
+#: `---`).
 _SHUTDOWN_RE = re.compile(r'[<-]-[>-]\Z')
+
+#: An IPv4 local address, with its `%<interface>` or `:<port>` suffix if it
+#: has one. ss prints an IPv6 address in brackets or as `*`.
+_IPV4_LOCAL_RE = re.compile(r'\d{1,3}(?:\.\d{1,3}){3}(?:[%:]|\Z)')
 
 #: Keys of the options region that ss prints before the shutdown marker. In
 #: one-line mode (-O) other tokens, such as `skmem:` and the -i fields, are
@@ -483,12 +487,14 @@ def _unix_columns(entry, tokens, local_sep, peer_sep):
 
     return columns
 
-def _parse_opts(proc_data):
+def _parse_opts(proc_data, ipv6=True):
     """ Process extra options -e, -o, -p
 
     Parameters:
 
         proc_data:   (List of Dictionaries) raw structured data to process
+        ipv6:        (boolean) False if the row has an IPv4 local address.
+                               ss prints `v6only:` for IPv6 sockets only
 
     Returns:
 
@@ -544,8 +550,14 @@ def _parse_opts(proc_data):
             trailing = cgroup_field[:marker:-1]
             del cgroup_field[marker + 1:]
 
-        while len(cgroup_field) > 1 and _AFTER_CGROUP_RE.match(cgroup_field[-1]):
-            trailing.append(cgroup_field.pop())
+        # ss ends the -e details with one shutdown marker, and prints one
+        # `v6only:N` before it for an IPv6 socket only. More text of this
+        # form to the left of them is part of the path, as is `fwmark:`,
+        # which ss prints before `cgroup:`.
+        after_cgroup = (_SHUTDOWN_RE, _V6ONLY_RE) if ipv6 else (_SHUTDOWN_RE,)
+        for pattern in after_cgroup:
+            if len(cgroup_field) > 1 and pattern.match(cgroup_field[-1]):
+                trailing.append(cgroup_field.pop())
         o_field.append(' '.join(cgroup_field))
         o_field.extend(reversed(trailing))
     else:
@@ -740,7 +752,10 @@ def parse(data, raw=False, quiet=False):
                 if _OPTS_FIELD_RE.search(entry_list[-1]):
                     if row_header[-1] != 'opts':
                         row_header.append('opts')
-                    entry_list[-1] = _parse_opts(entry_list[-1])
+
+                    # only an IPv6 socket has `v6only:N` after its cgroup path
+                    ipv6 = not (len(entry_list) > 4 and _IPV4_LOCAL_RE.match(entry_list[4]))
+                    entry_list[-1] = _parse_opts(entry_list[-1], ipv6)
 
             else:
                 # -e, -i and -m print socket details on indented lines below
