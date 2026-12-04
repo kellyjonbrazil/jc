@@ -846,8 +846,10 @@ def xml_defaults_check(data: Union[str, bytes]) -> None:
     XML parser adds the defaults to every matching element, so they are
     counted with a separate pass that keeps no per-element data. Raises
     `ParseError` if they would add more than `expansion_limit(len(data))`
-    characters. Malformed documents and documents with entity declarations
-    are left for the XML library to report.
+    characters. The same limit applies to the element names this pass is
+    given with the declarations, since the whole name is passed again for
+    each attribute declared for it. Malformed documents and documents with
+    entity declarations are left for the XML library to report.
 
     Parameters:
 
@@ -858,8 +860,15 @@ def xml_defaults_check(data: Union[str, bytes]) -> None:
 
         None         raises `ParseError` if the output would be too large
     """
-    marker = '<!ATTLIST' if isinstance(data, str) else b'<!ATTLIST'
-    if marker not in data:  # type: ignore
+    # the XML parser also reads UTF-16, where each of these characters has a
+    # NUL byte next to it. It detects UTF-16 in the UTF-8 bytes of a string too.
+    markers = ('<!ATTLIST', '\x00'.join('<!ATTLIST'))
+    if isinstance(data, str):
+        found = any(m in data for m in markers)
+    else:
+        found = any(m.encode('ascii') in data for m in markers)
+
+    if not found:
         return
 
     from xml.parsers import expat
@@ -867,6 +876,7 @@ def xml_defaults_check(data: Union[str, bytes]) -> None:
 
     limit = expansion_limit(len(data))
     added = 0
+    name_chars = 0
 
     # element name -> {attribute name: output size of its default or 0}
     # the first declaration of an attribute is the one that applies
@@ -874,6 +884,17 @@ def xml_defaults_check(data: Union[str, bytes]) -> None:
     element_size: Dict[str, int] = {}
 
     def attlist_decl(elname, attname, attr_type, default, required):
+        # the XML parser builds the whole element name again for each
+        # attribute declared for it, so a long name with many attributes
+        # takes far more time than the size of the document suggests
+        nonlocal name_chars
+        name_chars += len(elname)
+        if name_chars > limit:
+            raise ParseError(
+                'Unable to check attribute default values: too many '
+                'attributes are declared for long element names.'
+            )
+
         attrs = declared.setdefault(elname, {})
         if attname not in attrs:
             # "@name":"value", plus a separator
