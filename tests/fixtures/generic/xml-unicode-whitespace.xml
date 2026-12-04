@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<accounts>
+  <account id="1">
+    <name>admin</name>
+    <role>administrator</role>
+  </account>
+  <account id="2">
+    <name>admin&#xA0;</name>
+    <role>&#x2028;guest&#x85;</role>
+  </account>
+  <account id="3">
+    <name>&#x3000;</name>
+    <role>
+      guest
+    </role>
+  </account>
+  <account id="4&#xA0;">
+    <name lang="en">&#xA0;</name>
+    <name lang="en&#x3000;"> &#xA0;admin&#xA0; </name>
+    <name lang="en"> </name>
+    <role> </role>
+  </account>
+</accounts>
