@@ -304,6 +304,18 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-osx-l-entry-like-empty-dirnames.json'), 'r', encoding='utf-8') as f:
         ls_l_entry_like_empty_dirnames_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-linux-l-seconds-date.out'), 'r', encoding='utf-8') as f:
+        ls_l_seconds_date = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-linux-l-seconds-date-long-iso.out'), 'r', encoding='utf-8') as f:
+        ls_l_seconds_date_long_iso = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-linux-l-seconds-date.json'), 'r', encoding='utf-8') as f:
+        ls_l_seconds_date_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-linux-l-seconds-date-long-iso.json'), 'r', encoding='utf-8') as f:
+        ls_l_seconds_date_long_iso_json = json.loads(f.read())
+
     def test_ls_line_separators(self):
         """
         Test 'ls' with line-break characters other than LF in a file name
@@ -761,6 +773,40 @@ class MyTests(unittest.TestCase):
         data = '-rw-r--r--  1 root  wheel  0 Oct 21 07:24 notes:\n\nalpha:\n\nzeta:\ntotal 0\n-rw-r--r--  1 root  wheel  0 Oct 21 07:24 notes.txt\n'
         result = jc.parsers.ls.parse(data, raw=True, quiet=True)
         self.assertEqual([(r.get('parent'), r['filename']) for r in result], [(None, 'notes:'), ('zeta', 'notes.txt')])
+
+    def test_ls_l_seconds_date(self):
+        """
+        Test 'ls -l' with times that ls cannot convert to a date and prints as a number of seconds
+        """
+        self.assertEqual(jc.parsers.ls.parse(self.ls_l_seconds_date, quiet=True), self.ls_l_seconds_date_json)
+
+    def test_ls_l_seconds_date_names(self):
+        """
+        Test that a date printed as a number of seconds does not take words from the filename
+        """
+        result = jc.parsers.ls.parse(self.ls_l_seconds_date, raw=True, quiet=True)
+        self.assertEqual([(r['filename'], r.get('link_to'), r['date']) for r in result], [('a b report.txt', None, '9223372036854775807'), ('k', '/etc/passwd', '9223372036854775807'), ('null', None, '9223372036854775807'), ('old notes', None, '-9223372036854775808'), ('report.txt', None, 'Oct 1 12:00'), ('run.sh', None, '9223372036854775807')])
+
+    def test_ls_l_seconds_date_long_iso(self):
+        """
+        Test 'ls -l --time-style=long-iso' where the date of the first entry is a number of seconds
+        """
+        self.assertEqual(jc.parsers.ls.parse(self.ls_l_seconds_date_long_iso, quiet=True), self.ls_l_seconds_date_long_iso_json)
+
+    def test_ls_l_seconds_date_full_iso_device(self):
+        """
+        Test a character device entry of 'ls -l --time-style=full-iso' with a date printed as a number of seconds
+        """
+        result = jc.parsers.ls.parse('crw-r--r-- 1 root root 1, 3                -9223372036854775808 two  sp\n', quiet=True)
+        self.assertEqual(result, [{'filename': 'two  sp', 'flags': 'crw-r--r--', 'links': 1, 'owner': 'root', 'group': 'root', 'major_number': 1, 'minor_number': 3, 'date': '-9223372036854775808', 'epoch': None, 'epoch_utc': None}])
+
+    def test_ls_l_long_iso_year_not_four_digits(self):
+        """
+        Test 'ls -l --time-style=long-iso' where the first entry's year is not four digits
+        """
+        data = 'total 0\n-rw-r--r-- 1 u g 0 11476-08-14 10:00 a b\n-rw-r--r-- 1 u g 0 -002-12-31 10:00 c d\n-rw-r--r-- 1 u g 0 2024-01-01 10:00 e f\n'
+        result = jc.parsers.ls.parse(data, raw=True, quiet=True)
+        self.assertEqual([(r['date'], r['filename']) for r in result], [('11476-08-14 10:00', 'a b'), ('-002-12-31 10:00', 'c d'), ('2024-01-01 10:00', 'e f')])
 
 
 if __name__ == '__main__':
