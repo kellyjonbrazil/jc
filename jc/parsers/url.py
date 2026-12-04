@@ -293,6 +293,12 @@ def _process(proc_data: Dict) -> Dict:
     return proc_data
 
 
+# urlsplit() caches its arguments and results (the last 128 since Python 3.11)
+# whatever their size, so a large URL would stay in memory after it was
+# parsed. Use the function underneath the cache instead.
+_urlsplit_uncached = getattr(urlsplit, '__wrapped__', urlsplit)
+
+
 def _urlsplit(url: str):
     """
     urlsplit() wrapper. Python 3.16+ urlsplit() raises ValueError when
@@ -301,7 +307,7 @@ def _urlsplit(url: str):
     still reported (as null) in the output.
     """
     try:
-        return urlsplit(url)
+        return _urlsplit_uncached(url)
     except ValueError:
         m = re.match(r'\s*(?:[a-zA-Z][a-zA-Z0-9+.-]*:)?//([^/?#]*)', url)
         if m is None:
@@ -310,7 +316,7 @@ def _urlsplit(url: str):
         host, sep, _ = netloc.rpartition(':')
         if not sep or not host:
             raise
-        return urlsplit(url.replace(netloc, host, 1))._replace(netloc=netloc)
+        return _urlsplit_uncached(url.replace(netloc, host, 1))._replace(netloc=netloc)
 
 
 def _port_text(netloc: str) -> str:

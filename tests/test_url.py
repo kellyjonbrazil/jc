@@ -1,6 +1,7 @@
 import os
 import unittest
 import json
+import urllib.parse
 import jc.parsers.url
 
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -257,6 +258,19 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result['url'], 'file://etc/passwd')
         self.assertEqual(result['hostname'], 'etc')
         self.assertEqual(result['path'], '/passwd')
+
+    def test_url_not_kept_in_urlsplit_cache(self):
+        """
+        Test the URL is not left behind in the cache of urlsplit(), which
+        keeps its last arguments and results whatever their size
+        """
+        if not hasattr(urllib.parse.urlsplit, 'cache_info'):
+            self.skipTest('urlsplit() is not an lru_cache function')
+
+        urllib.parse.clear_cache()
+        result = jc.parsers.url.parse('http://example.com/a%20b?c=d#e', quiet=True)
+        self.assertEqual(result['decoded']['path'], '/a b')
+        self.assertEqual(urllib.parse.urlsplit.cache_info().currsize, 0)
 
 
 if __name__ == '__main__':

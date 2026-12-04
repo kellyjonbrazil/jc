@@ -24,6 +24,11 @@ from urllib.parse import (
     urlunsplit,
 )
 
+# urlsplit() caches its arguments and results (the last 128 since Python 3.11)
+# whatever their size, so a large URI would stay in memory after it was
+# parsed. Use the function underneath the cache instead.
+_urlsplit = getattr(urlsplit, '__wrapped__', urlsplit)
+
 
 def iri_to_uri(value, normalize=False):
     """
@@ -48,7 +53,7 @@ def iri_to_uri(value, normalize=False):
         ))
 
     scheme = None
-    parsed = urlsplit(value)
+    parsed = _urlsplit(value)
 
     if scheme is None:
         scheme = _urlquote(parsed.scheme)
@@ -115,7 +120,7 @@ def uri_to_iri(value):
             type_name(value)
         ))
 
-    parsed = urlsplit(value)
+    parsed = _urlsplit(value)
 
     scheme = parsed.scheme
     if scheme is not None:

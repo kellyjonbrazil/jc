@@ -5,6 +5,7 @@ import json
 import contextlib
 import io
 import threading
+import urllib.parse
 from datetime import datetime
 from unittest import mock
 import jc.parsers.x509_cert
@@ -529,6 +530,19 @@ class MyTests(unittest.TestCase):
 
         result = jc.parsers.x509_cert._fix_objects({'values': [extended_datetime(0, 2, 29, 12, 0, 0)]})
         self.assertEqual(result, {'values': ['0000-02-29T12:00:00+00:00']})
+
+    def test_x509_cert_uri_not_kept_in_urlsplit_cache(self):
+        """
+        Test URI values are not left behind in the cache of urlsplit(), which
+        keeps its last arguments and results whatever their size
+        """
+        if not hasattr(urllib.parse.urlsplit, 'cache_info'):
+            self.skipTest('urlsplit() is not an lru_cache function')
+
+        urllib.parse.clear_cache()
+        self.assertEqual(jc.parsers.x509_cert.parse(self.x509_letsencrypt, quiet=True), self.x509_letsencrypt_json)
+        self.assertEqual(x509.URI('http://example.com/jc').dump(), b'\x16\x15http://example.com/jc')
+        self.assertEqual(urllib.parse.urlsplit.cache_info().currsize, 0)
 
 
 if __name__ == '__main__':
