@@ -12,6 +12,10 @@ minor numbers in that column rather than a byte count.
 Entries that `ls` cannot stat (e.g. `-????????? ? ? ? ?  ? name`) report
 `null` for `links`, `owner`, `group`, `size`, and `date`.
 
+A time that `ls` cannot convert to a date is printed as a number of seconds
+since the epoch (e.g. `9223372036854775807`). It is reported as is in `date`,
+and `epoch` and `epoch_utc` are `null`.
+
 Only symbolic link (`l`) entries have a `link_to` field. The filename is
 split at the first ` -> `, so a link whose name contains ` -> ` reports
 the rest of its name as part of `link_to`.
@@ -155,8 +159,13 @@ import jc.utils
 _PERM_RE = re.compile(r'[-dclpsbDCMnP?](([-r][-w][-xsS]){2}([-r][-w][-xtT])|\?{9})[+]?')
 # entries `ls` cannot stat print '?' for the permissions and every field
 _NO_STAT_RE = re.compile(r'[-dclpsbDCMnP?]\?{9}')
-_LONG_ISO_DATE_RE = re.compile(r'^\d{4}-\d{2}-\d{2}$')
+_LONG_ISO_DATE_RE = re.compile(r'^-?\d{3,}-\d{2}-\d{2}$')
 _LONG_ISO_TIME_RE = re.compile(r'^\d{2}:\d{2}$')
+# a time `ls` cannot convert to a date (the year does not fit in an int) is
+# printed as a number of seconds, which then has at least 17 digits. It
+# follows the size, or the major and minor numbers of a device entry
+_SECONDS_DATE_RE = re.compile(r'(?:[^ \t]+[ \t]+){5}-?\d{17,}(?:[ \t]|$)')
+_SECONDS_DATE_DEVICE_RE = re.compile(r'(?:[^ \t]+[ \t]+){6}-?\d{17,}(?:[ \t]|$)')
 
 
 class info():
@@ -178,7 +187,8 @@ def _detect_date_width(sample_line):
     Return the number of whitespace-separated tokens that make up the
     date field: 2 for --time-style=long-iso ("2024-08-15 10:53"), 3 for
     the default and --time-style=full-iso formats. `sample_line` must be
-    a data line that matches _PERM_RE and not _NO_STAT_RE.
+    a data line that matches _PERM_RE and not _NO_STAT_RE, and its date
+    must not be a number of seconds (see _SECONDS_DATE_RE).
     """
     device = sample_line[0] in ('b', 'c')
     tokens = sample_line.split()
@@ -478,15 +488,22 @@ def parse(data, raw=False, quiet=False):
                 # and no link target
                 no_stat = bool(_NO_STAT_RE.match(entry))
 
-                if date_width is None and not no_stat:
-                    date_width = _detect_date_width(entry)
-
                 # block (b) and character (c) device entries report
                 # major,minor instead of a size, which takes one extra
                 # whitespace-separated token
                 device = entry[0] in ('b', 'c') and not no_stat
                 size_width = 2 if device else 1
-                entry_date_width = 1 if no_stat else date_width
+
+                # a date printed as a number of seconds is a single token,
+                # like the '?' of an entry `ls` cannot stat, and does not show
+                # the date format of the listing
+                seconds_date_re = _SECONDS_DATE_DEVICE_RE if device else _SECONDS_DATE_RE
+                single_token_date = no_stat or bool(seconds_date_re.match(entry))
+
+                if date_width is None and not single_token_date:
+                    date_width = _detect_date_width(entry)
+
+                entry_date_width = 1 if single_token_date else date_width
                 fixed_width = 4 + size_width + entry_date_width
 
                 parsed_line, filename = _split_entry(entry, fixed_width)
