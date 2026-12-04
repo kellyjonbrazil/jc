@@ -1322,6 +1322,29 @@ power management:
         finally:
             os.remove(path)
 
+    def test_magic_open_text_file_non_utf8(self):
+        """
+        Test that bytes in /proc files that are not valid UTF-8 are shown as
+        backslash escapes instead of failing the whole file
+        """
+        # /proc/net/unix with an abstract socket named b'demo\xff'
+        data = (b'Num       RefCount Protocol Flags    Type St Inode Path\n'
+                b'0000000000000000: 00000002 00000000 00010000 0001 01 17733 /run/caf\xc3\xa9\n'
+                b'0000000000000000: 00000002 00000000 00000000 0001 01 17734 @demo\xff\n')
+        fd, path = tempfile.mkstemp()
+        try:
+            with os.fdopen(fd, 'wb') as f:
+                f.write(data)
+            text = JcCli.open_text_file(path)
+        finally:
+            os.remove(path)
+
+        self.assertEqual(data.decode('utf-8', 'backslashreplace'), text)
+        self.assertTrue(text.endswith(' @demo\\xff\n'))
+        result = proc_parser.parse(text, quiet=True)
+        self.assertEqual(['/run/caf\u00e9', '@demo\\xff'],
+                         [entry['Path'] for entry in result])
+
     def test_magic_run_user_command_no_newline_translation(self):
         """
         Test that magic command output is read without newline translation

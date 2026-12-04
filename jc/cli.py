@@ -654,7 +654,11 @@ class JcCli():
 
     @staticmethod
     def open_text_file(path_string: str) -> str:
-        with open(path_string, 'r', newline='') as f:
+        # /proc files can contain names that are not valid UTF-8 (process,
+        # socket, file, and mount names). Show those bytes as backslash
+        # escapes, like stdin_lines() does, instead of failing the whole file
+        with open(path_string, 'r', encoding='utf-8',
+                  errors='backslashreplace', newline='') as f:
             return f.read()
 
     def run_user_command(self) -> None:
