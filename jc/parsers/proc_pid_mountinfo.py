@@ -214,7 +214,7 @@ def _process(proc_data: List[Dict]) -> List[Dict]:
 
         if 'optional_fields' in entry:
             optional_fields = {}
-            for x in entry['optional_fields'].split():
+            for x in filter(None, entry['optional_fields'].split(' ')):
                 if x == 'unbindable':
                     optional_fields['unbindable'] = 0
                     continue
@@ -281,19 +281,22 @@ def parse(
 
     if jc.utils.has_data(data):
 
+        # the kernel separates the fields with a single space and escapes
+        # space, tab, newline and backslash inside a field. Other whitespace
+        # (VT, FF, CR) is written as is, so only a space ends a field.
         line_pattern = re.compile(r'''
-            ^(?P<mount_id>\d+)\s
-            (?P<parent_id>\d+)\s
+            ^(?P<mount_id>\d+)[ ]
+            (?P<parent_id>\d+)[ ]
             (?P<maj>\d+):
-            (?P<min>\d+)\s
-            (?P<root>\S+)\s
-            (?P<mount_point>\S+)\s
-            (?P<mount_options>\S+)\s
+            (?P<min>\d+)[ ]
+            (?P<root>[^ ]+)[ ]
+            (?P<mount_point>[^ ]+)[ ]
+            (?P<mount_options>[^ ]+)[ ]
             # match each optional field as a whole space-terminated token
-            (?P<optional_fields>(?:(?:[^\s:]+:\S+|unbindable)\s)*)-\s
-            (?P<fs_type>\S+)\s
-            (?P<mount_source>\S*)\s
-            (?P<super_options>\S+)?
+            (?P<optional_fields>(?:(?:[^ :]+:[^ ]+|unbindable)[ ])*)-[ ]
+            (?P<fs_type>[^ ]+)[ ]
+            (?P<mount_source>[^ ]*)[ ]
+            (?P<super_options>[^ ]+)?
             ''', re.VERBOSE | re.ASCII
         )
 

@@ -28,7 +28,10 @@ class MyTests(unittest.TestCase):
                 'fixtures/generic/proc-pid-mountinfo-long-octal-run.json'),
             'proc_pid_mountinfo_selinux_context': (
                 'fixtures/generic/proc-pid-mountinfo-selinux-context.out',
-                'fixtures/generic/proc-pid-mountinfo-selinux-context.json')
+                'fixtures/generic/proc-pid-mountinfo-selinux-context.json'),
+            'proc_pid_mountinfo_vt_in_field': (
+                'fixtures/generic/proc-pid-mountinfo-vt-in-field.out',
+                'fixtures/generic/proc-pid-mountinfo-vt-in-field.json')
         }
 
         for file, filepaths in fixtures.items():
@@ -82,7 +85,7 @@ class MyTests(unittest.TestCase):
 
     def test_proc_pid_mountinfo_other_whitespace_in_field(self):
         """
-        Test 'proc_pid_mountinfo' splits fields on ASCII whitespace only
+        Test 'proc_pid_mountinfo' keeps non-ASCII and other whitespace inside a field
         """
         data = '429 30 0:55 / /home/u/x\x1frw,nosuid,nodev,noexec\x1f-\x1fext4\x1f/dev/sda9\x1frw rw,relatime - tmpfs tmpfs rw,inode64\n430 30 0:56 / /tmp/a\xa0b rw,relatime - tmpfs /dev/sda1\xa0ro,nosuid rw,inode64\n'
         result = jc.parsers.proc_pid_mountinfo.parse(data, quiet=True)
@@ -95,6 +98,43 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result[1]['mount_point'], '/tmp/a\xa0b')
         self.assertEqual(result[1]['mount_source'], '/dev/sda1\xa0ro,nosuid')
         self.assertEqual(result[1]['super_options'], ['rw', 'inode64'])
+
+    def test_proc_pid_mountinfo_vt_in_field(self):
+        """
+        Test '/proc/<pid>/mountinfo' with vertical tabs in the root and mount point
+        """
+        self.assertEqual(jc.parsers.proc_pid_mountinfo.parse(self.f_in['proc_pid_mountinfo_vt_in_field'], quiet=True),
+                                                             self.f_json['proc_pid_mountinfo_vt_in_field'])
+
+    def test_proc_pid_mountinfo_vt_ff_cr_in_field(self):
+        """
+        Test 'proc_pid_mountinfo' splits fields on spaces only: VT, FF and CR stay in the field
+        """
+        for char in ('\x0b', '\x0c', '\r'):
+            forged = char + char.join(['ro,nosuid,nodev,noexec', '-', 'ext4', '/dev/sda1', 'ro'])
+            data = (
+                '450 432 0:51 / /tmp/backup' + forged + ' rw,relatime - tmpfs tmpfs rw,inode64\n'
+                '451 432 0:52 / /tmp/scratch' + char + 'x rw,relatime shared:1 - tmpfs tmpfs rw,inode64\n'
+                '452 432 0:50 /x' + char + '/home' + forged + ' /tmp/bind rw,relatime - tmpfs tmpfs rw,inode64\n'
+                '453 432 0:53 / /mnt rw,relatime - fuse.x' + char + '/dev/sda1' + char + 'ro /dev/sdb1' + char + 'ro,nosuid rw,user_id=0\n'
+                '454 432 0:54 / /ov rw,relatime - overlay overlay rw,lowerdir=/lo' + char + 'wer,upperdir=/up\n'
+            )
+            result = jc.parsers.proc_pid_mountinfo.parse(data, quiet=True)
+            self.assertEqual([x['mount_id'] for x in result], [450, 451, 452, 453, 454])
+            self.assertEqual([x['mount_point'] for x in result],
+                             ['/tmp/backup' + forged, '/tmp/scratch' + char + 'x', '/tmp/bind', '/mnt', '/ov'])
+            self.assertEqual(result[2]['root'], '/x' + char + '/home' + forged)
+            for entry in result[:3]:
+                self.assertEqual(entry['mount_options'], ['rw', 'relatime'])
+                self.assertEqual(entry['fs_type'], 'tmpfs')
+                self.assertEqual(entry['mount_source'], 'tmpfs')
+                self.assertEqual(entry['super_options'], ['rw', 'inode64'])
+            self.assertEqual(result[1]['optional_fields'], {'shared': 1})
+            self.assertEqual(result[3]['fs_type'], 'fuse.x' + char + '/dev/sda1' + char + 'ro')
+            self.assertEqual(result[3]['mount_source'], '/dev/sdb1' + char + 'ro,nosuid')
+            self.assertEqual(result[3]['super_options'], ['rw'])
+            self.assertEqual(result[4]['super_options_fields'],
+                             {'lowerdir': '/lo' + char + 'wer', 'upperdir': '/up'})
 
     def test_proc_pid_mountinfo_empty_source(self):
         """
