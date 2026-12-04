@@ -170,8 +170,9 @@ Examples:
     ]
 """
 import re
-import shlex
 import jc.utils
+from jc.exceptions import ParseError
+from jc.parsers.typeset import _shell_split
 
 # The default FreeBSD/macOS `stat` format: device, inode, mode, links, user,
 # group, rdev, size, four quoted timestamps, block size, blocks, flags, then
@@ -182,10 +183,20 @@ _BSD_STAT_RE = re.compile(
     r' (\S+) (\S+) (\S+) (.*)\Z'
 )
 
+# The owner line of the Linux `stat` format:
+#   Access: (0644/-rw-r--r--)  Uid: ( 1000/ kbrazil)   Gid: ( 1000/ kbrazil)
+# The user and group names are printed as is and can contain any character,
+# so they are delimited by the text around them and not by whitespace. The
+# group name is the rest of the line up to its closing parenthesis.
+_LINUX_ACCESS_RE = re.compile(
+    r'Access: \((\d+)/(\S+)\)[ \t]+Uid: \([ \t]*(\d+)/(.*?)'
+    r'\)[ \t]+Gid: \([ \t]*(\d+)/'
+)
+
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.14'
+    version = '1.15'
     description = '`stat` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -198,8 +209,14 @@ __version__ = info.version
 
 
 def _strip_quotes(name):
-    """Remove the curly quotes older versions of `stat` print around names."""
-    return name.strip('\u2018').rstrip('\u2019')
+    """
+    Remove the pair of curly quotes older versions of `stat` print around
+    names. A curly quote at only one end is part of the name.
+    """
+    if len(name) > 2 and name.startswith('\u2018') and name.endswith('\u2019'):
+        return name[1:-1]
+
+    return name
 
 
 def _add_link_to(output_line, file_field):
@@ -220,6 +237,29 @@ def _add_link_to(output_line, file_field):
             new_line[key] = value
 
     return new_line
+
+
+def _parse_access(line):
+    """
+    Parse the `Access: (mode/flags)  Uid: (uid/user)   Gid: (gid/group)` line
+    of the Linux format. A user name that contains ')   Gid: (<number>/' is
+    ambiguous, so the line is split at the first one. `stat` pads short
+    names on the left with spaces, which are removed.
+    """
+    line = line.rstrip()
+    match = _LINUX_ACCESS_RE.match(line)
+
+    if not match or not line.endswith(')'):
+        raise ParseError('Not stat data')
+
+    return {
+        'access': match.group(1),
+        'flags': match.group(2),
+        'uid': match.group(3),
+        'user': match.group(4).lstrip(' '),
+        'gid': match.group(5),
+        'group': line[match.end():-1].lstrip(' ')
+    }
 
 
 def _process(proc_data):
@@ -323,20 +363,14 @@ def parse(data, raw=False, quiet=False):
 
             # line #4
             if line.startswith('Access: ('):
-                line = line.replace('(', ' ').replace(')', ' ').replace('/', ' ')
-                line_list = line.split()
-                output_line['access'] = line_list[1]
-                output_line['flags'] = line_list[2]
-                output_line['uid'] = line_list[4]
-                output_line['user'] = line_list[5]
-                output_line['gid'] = line_list[7]
-                output_line['group'] = line_list[8]
+                output_line.update(_parse_access(line))
                 continue
 
             # line #5
-            if line.startswith('Access: 2'):
-                line_list = line.split(maxsplit=1)
-                output_line['access_time'] = line_list[1]
+            # the permissions line is matched above, so this is the access
+            # time. Match the label only: the year can be before 2000.
+            if line.startswith('Access: '):
+                output_line['access_time'] = line[len('Access: '):]
                 continue
 
             # line #6
@@ -367,7 +401,7 @@ def parse(data, raw=False, quiet=False):
             if match:
                 value = list(match.groups())
             else:
-                value = shlex.split(line)
+                value = _shell_split(line)
                 value[15:] = [' '.join(value[15:])]
 
             output_line = {

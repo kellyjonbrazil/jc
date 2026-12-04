@@ -77,7 +77,6 @@ Examples:
     {"file":"(stdin)","unix_device":"1027739696","inode":"1155","flag...}
 """
 import re
-import shlex
 import jc.utils
 from jc.streaming import (
     add_jc_meta, streaming_input_type_check, streaming_line_input_type_check, raise_or_yield
@@ -85,6 +84,7 @@ from jc.streaming import (
 from typing import Dict, Iterable, Set
 from jc.jc_types import JSONDictType, StreamingOutputType
 from jc.exceptions import ParseError
+from jc.parsers.typeset import _shell_split
 
 # The default FreeBSD/macOS `stat` format: device, inode, mode, links, user,
 # group, rdev, size, four quoted timestamps, block size, blocks, flags, then
@@ -95,10 +95,20 @@ _BSD_STAT_RE = re.compile(
     r' (\S+) (\S+) (\S+) (.*)\Z'
 )
 
+# The owner line of the Linux `stat` format:
+#   Access: (0644/-rw-r--r--)  Uid: ( 1000/ kbrazil)   Gid: ( 1000/ kbrazil)
+# The user and group names are printed as is and can contain any character,
+# so they are delimited by the text around them and not by whitespace. The
+# group name is the rest of the line up to its closing parenthesis.
+_LINUX_ACCESS_RE = re.compile(
+    r'Access: \((\d+)/(\S+)\)[ \t]+Uid: \([ \t]*(\d+)/(.*?)'
+    r'\)[ \t]+Gid: \([ \t]*(\d+)/'
+)
+
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.4'
+    version = '1.5'
     description = '`stat` command streaming parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -111,8 +121,14 @@ __version__ = info.version
 
 
 def _strip_quotes(name: str) -> str:
-    """Remove the curly quotes older versions of `stat` print around names."""
-    return name.strip('\u2018').rstrip('\u2019')
+    """
+    Remove the pair of curly quotes older versions of `stat` print around
+    names. A curly quote at only one end is part of the name.
+    """
+    if len(name) > 2 and name.startswith('\u2018') and name.endswith('\u2019'):
+        return name[1:-1]
+
+    return name
 
 
 def _add_link_to(output_line: Dict, file_field: str) -> Dict:
@@ -133,6 +149,29 @@ def _add_link_to(output_line: Dict, file_field: str) -> Dict:
             new_line[key] = value
 
     return new_line
+
+
+def _parse_access(line: str) -> Dict:
+    """
+    Parse the `Access: (mode/flags)  Uid: (uid/user)   Gid: (gid/group)` line
+    of the Linux format. A user name that contains ')   Gid: (<number>/' is
+    ambiguous, so the line is split at the first one. `stat` pads short
+    names on the left with spaces, which are removed.
+    """
+    line = line.rstrip()
+    match = _LINUX_ACCESS_RE.match(line)
+
+    if not match or not line.endswith(')'):
+        raise ParseError('Not stat data')
+
+    return {
+        'access': match.group(1),
+        'flags': match.group(2),
+        'uid': match.group(3),
+        'user': match.group(4).lstrip(' '),
+        'gid': match.group(5),
+        'group': line[match.end():-1].lstrip(' ')
+    }
 
 
 def _process(proc_data: JSONDictType) -> JSONDictType:
@@ -212,8 +251,10 @@ def parse(
             if not line.strip():
                 continue
 
-            # linux output
-            if file_line.startswith('  File: '):
+            # linux output. The format is decided once, by the first line
+            # that parses: a FreeBSD/OSX file name is printed as is, so it can
+            # contain a newline followed by '  File: '.
+            if not os_type and file_line.startswith('  File: '):
                 os_type = 'linux'
 
             if os_type == 'linux':
@@ -253,14 +294,7 @@ def parse(
 
                 # line #4
                 if line.startswith('Access: ('):
-                    line = line.replace('(', ' ').replace(')', ' ').replace('/', ' ')
-                    line_list = line.split()
-                    output_line['access'] = line_list[1]
-                    output_line['flags'] = line_list[2]
-                    output_line['uid'] = line_list[4]
-                    output_line['user'] = line_list[5]
-                    output_line['gid'] = line_list[7]
-                    output_line['group'] = line_list[8]
+                    output_line.update(_parse_access(line))
                     continue
 
                 # line #5
@@ -269,7 +303,9 @@ def parse(
                     continue
 
                 # line #6
-                if line.startswith('Access: 2'):
+                # the permissions line is matched above, so this is the access
+                # time. Match the label only: the year can be before 2000.
+                if line.startswith('Access: '):
                     line_list = line.split(maxsplit=1)
                     output_line['access_time'] = line_list[1]
                     continue
@@ -301,7 +337,7 @@ def parse(
                 if match:
                     value = list(match.groups())
                 else:
-                    value = shlex.split(line)
+                    value = _shell_split(line)
                     if not value[0].isdigit() or not value[1].isdigit():
                         raise ParseError('Not stat data')
 
@@ -325,6 +361,7 @@ def parse(
                     'blocks': value[13],
                     'unix_flags': value[14]
                 }
+                os_type = 'bsd'
 
                 if output_line:
                     yield output_line if raw else _process(output_line)
