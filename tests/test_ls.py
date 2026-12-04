@@ -316,6 +316,18 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-linux-l-seconds-date-long-iso.json'), 'r', encoding='utf-8') as f:
         ls_l_seconds_date_long_iso_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-linux-total-like-names.out'), 'r', encoding='utf-8') as f:
+        ls_total_like_names = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-linux-total-like-names.json'), 'r', encoding='utf-8') as f:
+        ls_total_like_names_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-linux-R-total-like-names.out'), 'r', encoding='utf-8') as f:
+        ls_R_total_like_names = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-linux-R-total-like-names.json'), 'r', encoding='utf-8') as f:
+        ls_R_total_like_names_json = json.loads(f.read())
+
     def test_ls_line_separators(self):
         """
         Test 'ls' with line-break characters other than LF in a file name
@@ -580,6 +592,47 @@ class MyTests(unittest.TestCase):
         Test 'ls -l' on an empty directory (only a 'total 0' line)
         """
         self.assertEqual(jc.parsers.ls.parse('total 0\n', quiet=True), [])
+
+    def test_ls_l_total_units(self):
+        """
+        Test 'ls -l' 'total' lines with a unit, decimal point, or digit
+        grouping (e.g. -h, --si, --block-size=MiB). The listing is still
+        identified as 'ls -l' output by its 'total' line.
+        """
+        for total in ('total 4.0K', 'total 4,0K', 'total 13k', 'total 12MiB', 'total 2kB', 'total 1,234,567', 'total 1\u202f234'):
+            data = total + '\n-rw-r--r-- 1 u g 0 Jan  1 10:00 a\nb\n'
+            result = jc.parsers.ls.parse(data, raw=True, quiet=True)
+            self.assertEqual([r['filename'] for r in result], ['a\nb'])
+
+    def test_ls_total_like_names(self):
+        """
+        Test plain 'ls' where the first filename looks like a 'total' line.
+        Plain 'ls' prints no 'total' line, so it is a filename.
+        """
+        self.assertEqual(jc.parsers.ls.parse(self.ls_total_like_names, quiet=True), self.ls_total_like_names_json)
+
+    def test_ls_R_total_like_names(self):
+        """
+        Test plain 'ls -R' where the first filename of a directory looks
+        like a 'total' line
+        """
+        self.assertEqual(jc.parsers.ls.parse(self.ls_R_total_like_names, quiet=True), self.ls_R_total_like_names_json)
+
+    def test_ls_total_like_first_name(self):
+        """
+        Test plain 'ls' with first filenames that are or only start like a
+        'total' line, alone and followed by a filename that looks like an
+        'ls -l' entry line
+        """
+        for name in ('total 1', 'total 1.php', 'total 2024 report.xlsx'):
+            result = jc.parsers.ls.parse(name + '\ntrip.jpg\nview.png\n', quiet=True)
+            self.assertEqual(result, [{'filename': name}, {'filename': 'trip.jpg'}, {'filename': 'view.png'}])
+
+        self.assertEqual(jc.parsers.ls.parse('total 1.php\n', quiet=True), [{'filename': 'total 1.php'}])
+
+        data = 'total 1.php\n-rw-r--r-- 1 root root 0 Jan  1 10:00 readme.txt\ninvoice.pdf\n'
+        result = jc.parsers.ls.parse(data, quiet=True)
+        self.assertEqual(result, [{'filename': 'total 1.php'}, {'filename': '-rw-r--r-- 1 root root 0 Jan  1 10:00 readme.txt'}, {'filename': 'invoice.pdf'}])
 
     def test_ls_entry_like_names(self):
         """

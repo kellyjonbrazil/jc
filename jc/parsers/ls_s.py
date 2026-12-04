@@ -108,6 +108,10 @@ from jc.exceptions import ParseError
 _PERM_RE = re.compile(r'[-dclpsbDCMnP?](([-r][-w][-xsS]){2}([-r][-w][-xtT])|\?{9})[+]?')
 # entries `ls` cannot stat print '?' for the permissions and every field
 _NO_STAT_RE = re.compile(r'[-dclpsbDCMnP?]\?{9}')
+# the block count can have a decimal point, digit grouping, and a unit
+# (e.g. 'total 4.0K' with -h or 'total 12MiB' with --block-size=MiB). The
+# line may still have its line ending
+_TOTAL_RE = re.compile(r"total [0-9]+([.,'\u2019\u00a0\u202f][0-9]+)*[kKMGTPEZYRQ]?(iB|B)?\r?\n?\Z")
 _LONG_ISO_DATE_RE = re.compile(r'^-?\d{3,}-\d{2}-\d{2}$')
 _LONG_ISO_TIME_RE = re.compile(r'^\d{2}:\d{2}$')
 # a time `ls` cannot convert to a date (the year does not fit in an int) is
@@ -186,8 +190,11 @@ def _split_entry(line, field_count):
 
 
 def _is_total(line):
-    """Return True if the line is a 'total 1234' block count line."""
-    return isinstance(line, str) and bool(re.match(r'total [0-9]+', line))
+    """
+    Return True if the whole line is a 'total 1234' block count line. A
+    filename that only starts like one (e.g. 'total 1.php') is not.
+    """
+    return isinstance(line, str) and bool(_TOTAL_RE.match(line))
 
 
 def _is_section_header(line, prev_line, next_line):
