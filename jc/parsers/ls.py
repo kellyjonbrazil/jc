@@ -161,7 +161,7 @@ _LONG_ISO_TIME_RE = re.compile(r'^\d{2}:\d{2}$')
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.14'
+    version = '1.15'
     description = '`ls` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -283,6 +283,36 @@ def _all_entries_long(linedata, start):
     return True
 
 
+def _skip_empty_dirs(linedata, start, parent, has_total):
+    """
+    Skip the empty directories at the top of a listing (e.g. `ls -l dir1
+    dir2` where dir1 is empty). An empty directory has no entry lines:
+    its header (and 'total 1234' line) is followed by a blank line and
+    the next header. `start`, `parent`, and `has_total` describe the
+    first directory: the index of the line after its header and 'total
+    1234' line, its name, and if it has a 'total 1234' line. Return the
+    same values for the first directory that is not empty, or for the
+    last directory if all are.
+    """
+    line_count = len(linedata)
+
+    while start + 1 < line_count and linedata[start] == '':
+        header = linedata[start + 1]
+        after_header = linedata[start + 2] if start + 2 < line_count else None
+
+        if not _is_section_header(header, '', after_header):
+            break
+
+        parent = header[:-1]
+        start += 2
+        has_total = after_header is not None and _is_total(after_header)
+
+        if has_total:
+            start += 1
+
+    return start, parent, has_total
+
+
 def _process(proc_data):
     """
     Final processing to conform to the schema.
@@ -357,11 +387,30 @@ def parse(data, raw=False, quiet=False):
             start = 1
             has_total = True
 
+        # An empty directory has no entry lines, so the first directory
+        # that has entries decides the format (e.g. 'ls -l dir1 dir2'
+        # where dir1 is empty). Plain 'ls' output is still parsed from
+        # `start`, since the lines skipped here can be filenames there
+        long_start, long_parent, long_total = start, parent, has_total
+        if parent:
+            long_start, long_parent, long_total = _skip_empty_dirs(linedata, start, parent, has_total)
+
         # Check if -l was used to parse extra data. Without a leading
         # 'total 1234' line (e.g. 'ls -l file1 file2') every entry must
         # look like an 'ls -l' line, since a plain 'ls' filename can too
-        if start < line_count and _PERM_RE.match(linedata[start]) \
-           and (has_total or _all_entries_long(linedata, start)):
+        if long_start < line_count:
+            long_format = _PERM_RE.match(linedata[long_start]) \
+                and (long_total or _all_entries_long(linedata, long_start))
+        else:
+            # only empty directories. 'ls -l' prints a 'total 1234' line
+            # for each of them, so if the first one has it there are no
+            # entries. Otherwise these lines are plain 'ls' filenames
+            long_format = has_total
+
+        if long_format:
+            start = long_start
+            parent = long_parent
+
             # date field width is detected once for the whole listing
             # from the first entry line: 3 tokens for the default and
             # --time-style=full-iso formats, 2 for --time-style=long-iso

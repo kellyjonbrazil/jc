@@ -286,6 +286,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-linux-l-arrows.json'), 'r', encoding='utf-8') as f:
         ls_l_arrows_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-linux-l-empty-first-dirs.out'), 'r', encoding='utf-8') as f:
+        ls_l_empty_first_dirs = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-linux-l-empty-first-dirs.json'), 'r', encoding='utf-8') as f:
+        ls_l_empty_first_dirs_json = json.loads(f.read())
+
     def test_ls_line_separators(self):
         """
         Test 'ls' with line-break characters other than LF in a file name
@@ -659,6 +665,40 @@ class MyTests(unittest.TestCase):
         result = jc.parsers.ls.parse(self.ls_l_arrows, raw=True, quiet=True)
         self.assertEqual([(r['filename'], r.get('link_to')) for r in result], [('arrowtarget', 'a -> b'), ('deploy.key', None), ('deploy.key -> old', None), ('dir -> y', None), ('lnk', 'x -> target'), ('normallnk', 'tgt')])
         self.assertEqual(result[2]['flags'], '-rw-r--r--.')
+
+    def test_ls_l_empty_first_dirs(self):
+        """
+        Test 'ls -l dir1 dir2 ...' where the first directories are empty
+        """
+        self.assertEqual(jc.parsers.ls.parse(self.ls_l_empty_first_dirs, quiet=True), self.ls_l_empty_first_dirs_json)
+
+    def test_ls_l_empty_first_dirs_osx_layout(self):
+        """
+        Test macOS 'ls -l dir1 dir2 ...' layout where the first directories are empty (no 'total' lines)
+        """
+        data = self.ls_l_empty_first_dirs.replace('total 0\n', '')
+        self.assertEqual(jc.parsers.ls.parse(data, quiet=True), self.ls_l_empty_first_dirs_json)
+
+    def test_ls_l_all_empty_dirs(self):
+        """
+        Test 'ls -l dir1 dir2' where every directory is empty
+        """
+        self.assertEqual(jc.parsers.ls.parse('a:\ntotal 0\n\nb:\ntotal 0\n', quiet=True), [])
+
+    def test_ls_empty_first_dir(self):
+        """
+        Test plain 'ls dir1 dir2' where the first directory is empty. A
+        'total 0' line that is not followed by an 'ls -l' entry is a
+        filename, and so is a line that looks like an 'ls -l' entry when
+        not every line does.
+        """
+        data = 'a:\n\nb:\ntotal 0\nx\n'
+        expected = [{'filename': 'total 0', 'parent': 'b'}, {'filename': 'x', 'parent': 'b'}]
+        self.assertEqual(jc.parsers.ls.parse(data, quiet=True), expected)
+
+        data = 'a:\n\nb:\n-rwsr-xr-x 1 root root 0 Nov 19 11:38 x\ny\n'
+        expected = [{'filename': '-rwsr-xr-x 1 root root 0 Nov 19 11:38 x', 'parent': 'b'}, {'filename': 'y', 'parent': 'b'}]
+        self.assertEqual(jc.parsers.ls.parse(data, quiet=True), expected)
 
 
 if __name__ == '__main__':
