@@ -1,5 +1,6 @@
 import os
 import unittest
+import warnings
 from unittest import mock
 import json
 import datetime
@@ -163,6 +164,17 @@ class MyTests(unittest.TestCase):
         result = jc.parsers.yaml.parse(data.replace(r'\0', 'x'), quiet=True)
         self.assertEqual(result[0][0], 'x' * 200)
         self.assertEqual(len(result[0][3]), 24)
+
+    def test_yaml_reused_anchor_no_warning(self):
+        """
+        Test yaml file that reuses an anchor name does not write a warning
+        """
+        data = 'a: &x 1\nb: &x 2\nc: *x\n'
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter('always')
+            result = jc.parsers.yaml.parse(data, quiet=True)
+        self.assertEqual(result, [{'a': 1, 'b': 2, 'c': 2}])
+        self.assertEqual([str(w.message) for w in caught], [])
 
     def test_yaml_no_side_effects(self):
         """
