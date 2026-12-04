@@ -16,12 +16,18 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/asciitable--long-row.out'), 'r', encoding='utf-8') as f:
         generic_asciitable_long_row = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/asciitable--wide-chars-header.out'), 'r', encoding='utf-8') as f:
+        generic_asciitable_wide_chars_header = f.read()
+
     # output
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/asciitable--wide.json'), 'r', encoding='utf-8') as f:
         generic_asciitable_wide_json = json.loads(f.read())
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/asciitable--long-row.json'), 'r', encoding='utf-8') as f:
         generic_asciitable_long_row_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/asciitable--wide-chars-header.json'), 'r', encoding='utf-8') as f:
+        generic_asciitable_wide_chars_header_json = json.loads(f.read())
 
 
     def test_asciitable_nodata(self):
@@ -587,6 +593,78 @@ corp-wifi    36    80      WPA2
             {'ssid': '--free-wifi', 'chan': '6', 'signal': '95', 'auth': '--'},
             {'ssid': '--', 'chan': '11', 'signal': '60', 'auth': '--'},
             {'ssid': '==x', 'chan': '1', 'signal': '42', 'auth': 'y=='}
+        ]
+        self.assertEqual(jc.parsers.asciitable.parse(input, quiet=True), expected)
+
+    def test_asciitable_wide_chars_in_header(self):
+        """
+        Test 'asciitable' with East Asian wide characters in the header. The
+        columns after them must stay at their printed positions and no extra
+        column is added at the end of the table.
+        """
+        self.assertEqual(jc.parsers.asciitable.parse(self.generic_asciitable_wide_chars_header, quiet=True), self.generic_asciitable_wide_chars_header_json)
+
+        # without column separators
+        input = (
+            'Login 账号  Full name 姓名      Groups 组\n'
+            '----------  ------------------  ---------\n'
+            'alice       Alice Smith         admins\n'
+            'bob         Bob Jones\n'
+            'maureen     Maureen Lee admins\n'
+            '田中        田中 太郎 staff     users\n'
+        )
+        self.assertEqual(jc.parsers.asciitable.parse(input, quiet=True), self.generic_asciitable_wide_chars_header_json)
+
+    def test_asciitable_wide_chars_trailing_blanks(self):
+        """
+        Test 'asciitable' with wide characters in the header and blanks
+        after the right border of every line. No extra column is added.
+        """
+        input = self.generic_asciitable_wide_chars_header.replace('\n', '   \n')
+        self.assertEqual(jc.parsers.asciitable.parse(input, quiet=True), self.generic_asciitable_wide_chars_header_json)
+
+    def test_asciitable_zero_width_chars_in_header(self):
+        """
+        Test 'asciitable' with combining and zero-width characters in the
+        header. The columns after them must stay at their printed positions
+        and the characters are still converted to underscores.
+        """
+        input = (
+            'Pre\u0301nom\u200b\u200b\u200b  Role  Nom\n'
+            '------  ----  ------\n'
+            'Rene\u0301    a     Dupont\n'
+            'Zoe\u0301           b Smith\n'
+        )
+        expected = [
+            {'pre_nom': 'Rene\u0301', 'role': 'a', 'nom': 'Dupont'},
+            {'pre_nom': 'Zoe\u0301', 'role': None, 'nom': 'b Smith'}
+        ]
+        self.assertEqual(jc.parsers.asciitable.parse(input, quiet=True), expected)
+
+        # a column name of zero-width characters only
+        input = (
+            '\u200b   Name\n'
+            '--  ----\n'
+            '1   root\n'
+        )
+        expected = [{'': '1', 'name': 'root'}]
+        self.assertEqual(jc.parsers.asciitable.parse(input, quiet=True), expected)
+
+    def test_asciitable_zero_width_chars_in_row(self):
+        """
+        Test 'asciitable' with zero-width characters in a data row of a table
+        with a right border. The row has more characters than the header but
+        is not wider, so no extra column is added.
+        """
+        input = (
+            '| Login   | Name  |\n'
+            '|---------|-------|\n'
+            '| alice   | Alice |\n'
+            '| maureen | M\u200b\u200b\u200b\u200b     |\n'
+        )
+        expected = [
+            {'login': 'alice', 'name': 'Alice'},
+            {'login': 'maureen', 'name': 'M\u200b\u200b\u200b\u200b'}
         ]
         self.assertEqual(jc.parsers.asciitable.parse(input, quiet=True), expected)
 

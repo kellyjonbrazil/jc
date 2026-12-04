@@ -1,0 +1,1 @@
+[{"login": "alice", "full_name": "Alice Smith", "groups": "admins"}, {"login": "bob", "full_name": "Bob Jones", "groups": null}, {"login": "maureen", "full_name": "Maureen Lee admins", "groups": null}, {"login": "田中", "full_name": "田中 太郎 staff", "groups": "users"}]
