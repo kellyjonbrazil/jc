@@ -272,5 +272,41 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result['variables'], expected)
 
 
+    def test_crontab_u_incomplete_entry(self):
+        """
+        Test 'crontab_u' with short entries above a complete entry. The
+        schedule fields of every entry are still lists.
+        """
+        data = '0 1 * * * root /usr/bin/true\n0,30 3 * *\n2FA_ISSUER=corp\n15,45 4 1,15 * 1-5 root /usr/bin/report\n@daily root /usr/bin/backup\n'
+        expected = {
+            'variables': [],
+            'schedule': [
+                {'minute': ['0'], 'hour': ['1'], 'day_of_month': ['*'], 'month': ['*'], 'day_of_week': ['*'], 'user': 'root', 'command': '/usr/bin/true'},
+                {'minute': ['0', '30'], 'hour': ['3'], 'day_of_month': ['*'], 'month': ['*']},
+                {'minute': ['2FA_ISSUER=corp']},
+                {'minute': ['15', '45'], 'hour': ['4'], 'day_of_month': ['1', '15'], 'month': ['*'], 'day_of_week': ['1-5'], 'user': 'root', 'command': '/usr/bin/report'},
+                {'occurrence': 'daily', 'user': 'root', 'command': '/usr/bin/backup'}
+            ]
+        }
+        self.assertEqual(jc.parsers.crontab_u.parse(data, quiet=True), expected)
+
+    def test_crontab_u_unicode_whitespace(self):
+        """
+        Test 'crontab_u' splits and trims on spaces and tabs only. Other
+        whitespace stays in the field it appears in.
+        """
+        data = (
+            'SHELL=\u3000/bin/sh\u3000\n'
+            '0 3 * * * root\u3000x \u3000/usr/bin/backup --all\u00a0\n'
+            '@daily root\u00a0x \t\u3000/usr/bin/cleanup\u3000\n'
+        )
+        result = jc.parsers.crontab_u.parse(data, quiet=True)
+        self.assertEqual(result['variables'], [{'name': 'SHELL', 'value': '\u3000/bin/sh\u3000'}])
+        self.assertEqual(result['schedule'], [
+            {'minute': ['0'], 'hour': ['3'], 'day_of_month': ['*'], 'month': ['*'], 'day_of_week': ['*'], 'user': 'root\u3000x', 'command': '\u3000/usr/bin/backup --all\u00a0'},
+            {'occurrence': 'daily', 'user': 'root\u00a0x', 'command': '\u3000/usr/bin/cleanup\u3000'}
+        ])
+
+
 if __name__ == '__main__':
     unittest.main()
