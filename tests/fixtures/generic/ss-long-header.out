@@ -1,0 +1,12 @@
+Netid State  Recv-Q Send-Q        Local Address:Port  Peer Address:Port Col9 Col10 Col11 Col12 Col13 Col14 Col15 Col16 Col17 Col18 Col19 Col20 Col21 Col22 Col23 Col24 Col25 Col26 Col27 Col28 Col29 Col30 Col31 Col32 Col33 Col34 Col35 Col36 Col37 Col38 Col39 Col40
+nl    UNCONN 0      0                rtnl:kernel                  *     
+nl    UNCONN 0      0           rtnl:systemd/893                  *     
+p_raw UNCONN 0      0                         *:eth0              *     
+p_dgr UNCONN 0      0                   [35085]:wlo1              *     
+u_str LISTEN 0      4096   /var/run/docker.sock 27362            * 0    
+u_dgr UNCONN 0      0       /run/systemd/notify 8971             * 0    
+udp   UNCONN 0      0             127.0.0.53%lo:domain     0.0.0.0:*    
+	 skmem:(r0,rb212992,t0,tb212992,f4096,w0,o0,bl0,d0)
+tcp   LISTEN 0      128                 0.0.0.0:ssh        0.0.0.0:*    
+	 skmem:(r0,rb131072,t0,tb16384,f0,w0,o0,bl0,d0) cubic cwnd:10
+tcp   ESTAB  0      0                  10.0.0.5:ssh       10.0.0.9:51234

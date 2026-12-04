@@ -122,6 +122,12 @@ class MyTests(unittest.TestCase):
             'local_port_num': 20472, 'peer_port_num': 0
         }])
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ss-long-header.out'), 'r', encoding='utf-8') as f:
+        generic_ss_long_header = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ss-long-header.json'), 'r', encoding='utf-8') as f:
+        generic_ss_long_header_json = json.loads(f.read())
+
     def test_ss_nodata(self):
         """
         Test 'ss' with no data
@@ -428,6 +434,22 @@ class MyTests(unittest.TestCase):
         self.assertEqual([r['netid'] for r in rows], ['p_dgr', 'p_dgr', 'icmp6', 'udp', 'udp', 'tcp', 'tcp'])
         self.assertEqual(rows[1]['interface'], '*')
         self.assertNotIn('peer_port', rows[1])
+
+    def test_ss_long_header(self):
+        """
+        Test 'ss' header line with more names than the rows have fields
+        """
+        self.assertEqual(jc.parsers.ss.parse(self.generic_ss_long_header, quiet=True), self.generic_ss_long_header_json)
+
+    def test_ss_long_header_many_lines(self):
+        """
+        Test 'ss' header line with many words: the rows and detail lines below
+        it must not each cost time in proportion to the length of the header
+        """
+        header = 'netid local_address ' + 'a ' * 50000 + '\n'
+        row = {'netid': 'x', 'path': 'y'}
+        self.assertEqual(jc.parsers.ss.parse(header + 'x y\n' + ' \n' * 50000, quiet=True), [row])
+        self.assertEqual(jc.parsers.ss.parse(header + 'x y\n' * 25000, quiet=True), [row] * 25000)
 
 
 if __name__ == '__main__':

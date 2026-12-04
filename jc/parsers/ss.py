@@ -351,7 +351,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.11'
+    version = '1.12'
     description = '`ss` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -626,7 +626,6 @@ def parse(data, raw=False, quiet=False):
 
         for entry in cleandata[1:]:
             output_line = {}
-            row_header = list(header_list)
             if entry[0] not in string.whitespace:
                 if not has_netid:
                     # a unix socket's local address is a path, an abstract
@@ -683,8 +682,16 @@ def parse(data, raw=False, quiet=False):
                 # the header does not change how the rows after it are split
                 if main_columns:
                     entry_list = main_columns
-                elif len(entry_list) > len(row_header):
+                elif len(entry_list) > len(header_list):
                     entry_list = re.split(TWO_OR_MORE_SPACES_PATTERN, entry.strip())
+
+                # each row gets its own header names, since a row can drop
+                # `peer_port` or add `opts` below. Only the names the row can
+                # reach are copied, so a long header line is not copied again
+                # for every line: splitting the ports off the addresses adds
+                # up to two fields, and one more name keeps a header that is
+                # longer than the row longer than it
+                row_header = header_list[:len(entry_list) + 3]
 
                 if entry_list[0] in contains_colon and ':' in entry_list[4]:
                     l_field = entry_list[4].rsplit(':', maxsplit=1)
