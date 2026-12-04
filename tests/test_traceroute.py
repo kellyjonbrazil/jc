@@ -163,6 +163,18 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd12/traceroute-numeric-name.json'), 'r', encoding='utf-8') as f:
         freebsd12_traceroute_numeric_name_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/traceroute-ipv6-trailing-colons.out'), 'r', encoding='utf-8') as f:
+        generic_traceroute_ipv6_trailing_colons = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/traceroute-ipv6-trailing-colons.json'), 'r', encoding='utf-8') as f:
+        generic_traceroute_ipv6_trailing_colons_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/traceroute-n-ipv6-trailing-colons.out'), 'r', encoding='utf-8') as f:
+        generic_traceroute_n_ipv6_trailing_colons = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/traceroute-n-ipv6-trailing-colons.json'), 'r', encoding='utf-8') as f:
+        generic_traceroute_n_ipv6_trailing_colons_json = json.loads(f.read())
+
 
     def test_traceroute_nodata(self):
         """
@@ -338,6 +350,74 @@ class MyTests(unittest.TestCase):
         Test 'traceroute' with an all-digit host name at the start of a continuation line
         """
         self.assertEqual(jc.parsers.traceroute.parse(self.freebsd12_traceroute_numeric_name, quiet=True), self.freebsd12_traceroute_numeric_name_json)
+
+    def test_traceroute_ipv6_trailing_colons(self):
+        """
+        Test 'traceroute6' with hop addresses that end in '::'
+        """
+        self.assertEqual(jc.parsers.traceroute.parse(self.generic_traceroute_ipv6_trailing_colons, quiet=True), self.generic_traceroute_ipv6_trailing_colons_json)
+
+    def test_traceroute_n_ipv6_trailing_colons(self):
+        """
+        Test 'traceroute6 -n' with hop addresses that end in '::'
+        """
+        self.assertEqual(jc.parsers.traceroute.parse(self.generic_traceroute_n_ipv6_trailing_colons, quiet=True), self.generic_traceroute_n_ipv6_trailing_colons_json)
+
+    def test_traceroute_one_ip_per_probe(self):
+        """
+        Test 'traceroute' with text in or after the host column that also looks like an address or an ASN
+        """
+        for column, name, ip, asn in (
+            ('r1.example.net (203.0.113.7)', 'r1.example.net', '203.0.113.7', None),
+            ('r1.example.net (2001:db8:0:1::)', 'r1.example.net', '2001:db8:0:1::', None),
+            ('2001:db8:: (2001:db8::)', '2001:db8::', '2001:db8::', None),
+            ('2001:4860:4860::8888 (203.0.113.7)', '2001:4860:4860::8888', '203.0.113.7', None),
+            ('r1[AS15169].example.net (203.0.113.7)', 'r1[AS15169].example.net', '203.0.113.7', None),
+            ('[AS15169]r1 (203.0.113.7)', '[AS15169]r1', '203.0.113.7', None),
+            ('[AS15169] r1 (203.0.113.7)', 'r1', '203.0.113.7', 15169),
+            ('r1 (203.0.113.7) [AS15169]', 'r1', '203.0.113.7', 15169),
+            ('r1.example.net (203.0.113.7) <2/10:0000cafe>', 'r1.example.net', '203.0.113.7', None),
+            ('203.0.113.7 <2/10:0000cafe>', None, '203.0.113.7', None),
+            ('2001:db8:0:1::', None, '2001:db8:0:1::', None),
+            ('fd00::', None, 'fd00::', None),
+            ('2001:db8:0:1::1 <2/10:0000cafe>', None, '2001:db8:0:1::1', None),
+            ('2001:DB8:0:0:0:0:0:1', None, '2001:DB8:0:0:0:0:0:1', None),
+            ('::ffff:192.0.2.1', None, '::ffff:192.0.2.1', None),
+        ):
+            data = (
+                'traceroute to www.example.com (192.0.2.80), 30 hops max, 60 byte packets\n'
+                ' 1  ' + column + '  24.038 ms  25.1 ms\n'
+            )
+            expected = [
+                {'annotation': None, 'asn': asn, 'ip': ip, 'name': name, 'rtt': 24.038},
+                {'annotation': None, 'asn': asn, 'ip': ip, 'name': name, 'rtt': 25.1}
+            ]
+            self.assertEqual(jc.parsers.traceroute.parse(data, quiet=True)['hops'][0]['probes'], expected, column)
+
+    def test_traceroute_ip_of_next_probe(self):
+        """
+        Test 'traceroute' with more than one host in a hop line
+        """
+        data = (
+            'traceroute to www.example.com (192.0.2.80), 30 hops max, 60 byte packets\n'
+            ' 1  a (192.0.2.1)  1.0 ms b (2001:db8::)  2.0 ms 192.0.2.3  3.0 ms\n'
+        )
+        probes = jc.parsers.traceroute.parse(data, quiet=True)['hops'][0]['probes']
+        self.assertEqual([(p['name'], p['ip']) for p in probes], [('a', '192.0.2.1'), ('b', '2001:db8::'), (None, '192.0.2.3')])
+
+    def test_traceroute_name_ends_in_address(self):
+        """
+        Test 'traceroute' with a host name that ends in something that looks like an address
+        """
+        data = (
+            'traceroute to 192.0.2.10 (192.0.2.10), 30 hops max, 60 byte packets\n'
+            ' 1  edge.8.8.8.8  0.412 ms\n'
+            ' 2  edge.2001:db8::1  1.500 ms\n'
+            ' 3  2001:DB8::1  2.500 ms\n'
+            ' 4  10.0.0.1  3.100 ms  3.200 ms\n'
+        )
+        probes = [h['probes'] for h in jc.parsers.traceroute.parse(data, quiet=True)['hops']]
+        self.assertEqual([[p['ip'] for p in ps] for ps in probes], [[None], [None], ['2001:DB8::1'], ['10.0.0.1', '10.0.0.1']])
 
 
 if __name__ == '__main__':
