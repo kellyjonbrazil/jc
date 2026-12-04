@@ -75,5 +75,18 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result['Gid'], [0, 0, None, 0])
 
 
+    def test_proc_pid_status_name_not_stripped(self):
+        """
+        Test '/proc/<pid>/status' with white space at either end of the process name
+        """
+        for name in ('sshd ', ' sshd', '\tsshd', 'sshd\t', 'sshd\xa0', '\u3000sshd', '\x0bsshd', 'sshd\x1f', ' ', ''):
+            data = 'Name:\t' + name + '\nUmask:\t0022\nState:\tS (sleeping)\nTgid:\t1\nVmPeak:\t  170128 kB\n'
+            result = jc.parsers.proc_pid_status.parse(data, quiet=True)
+            self.assertEqual(result['Name'], name)
+            self.assertEqual(result['VmPeak'], 170128)
+            self.assertEqual(jc.parsers.proc_pid_status.parse(data, raw=True, quiet=True)['Name'], name)
+            self.assertEqual(jc.parsers.proc_pid_status.parse(data.replace('\n', '\r\n'), quiet=True)['Name'], name)
+
+
 if __name__ == '__main__':
     unittest.main()
