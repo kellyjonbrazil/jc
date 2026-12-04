@@ -4,6 +4,7 @@ import os
 import contextlib
 import locale
 import unittest
+from collections import abc
 from datetime import datetime
 from unittest import mock
 import jc.utils
@@ -684,6 +685,65 @@ line5
         data = [1, 2]
         data.append(data)
         self.assertIsNone(jc.utils.expansion_check(data, 0))
+
+    def test_utils_expansion_check_sets_and_container_keys(self):
+        """
+        Test that expansion_check counts the items of sets and of containers
+        used as dictionary keys once per reference, without building the
+        text of the container
+        """
+        class NoText:
+            def __repr__(self):
+                raise AssertionError('the text of the container was built')
+
+        class KeySeq(NoText, tuple):
+            pass
+
+        class KeySet(NoText, frozenset):
+            pass
+
+        class KeyMap(NoText, abc.Mapping):
+            def __init__(self, data):
+                self._data = data
+
+            def __getitem__(self, key):
+                return self._data[key]
+
+            def __iter__(self):
+                return iter(self._data)
+
+            def __len__(self):
+                return len(self._data)
+
+            def __hash__(self):
+                return id(self)
+
+        shared = 'x' * 998      # 1,000 characters with its quotes
+        for items in (40000, 60000):
+            containers = (
+                KeySeq([shared] * items),
+                KeySet([KeySeq([shared] * items)]),
+                KeyMap(dict.fromkeys(range(items), shared))
+            )
+            for container in containers:
+                for data in ({container: 1}, {'a': container}, [[container]], container):
+                    with self.subTest(items=items, container=type(container), data=type(data)):
+                        if items == 40000:
+                            self.assertIsNone(jc.utils.expansion_check(data, 100))
+                        else:
+                            self.assertRaises(ParseError, jc.utils.expansion_check, data, 100)
+
+        # a sequence used as a key has the size of the same list as a value
+        key = KeySeq(['x' * 998] * 1000)
+        key_size = 2 + 1000 * 1000 + 999
+        limit = jc.utils.expansion_limit(100)
+        # [{key:1},{key:1},...,{key:"ppp...p"}]
+        base_size = 1 + 49 * (key_size + 5) + key_size + 4 + 2
+        pad = 'p' * (limit - base_size)
+        data = [{key: 1}] * 49 + [{key: pad}]
+        self.assertIsNone(jc.utils.expansion_check(data, 100))
+        data = [{key: 1}] * 49 + [{key: pad + 'p'}]
+        self.assertRaises(ParseError, jc.utils.expansion_check, data, 100)
 
     def test_utils_xml_defaults_check(self):
         """

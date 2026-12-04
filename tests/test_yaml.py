@@ -1,5 +1,6 @@
 import os
 import unittest
+from unittest import mock
 import json
 import datetime
 import jc.parsers.yaml
@@ -26,6 +27,9 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/yaml-anchors.yaml'), 'r', encoding='utf-8') as f:
         generic_yaml_anchors = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/yaml-complex-keys.yaml'), 'r', encoding='utf-8') as f:
+        generic_yaml_complex_keys = f.read()
 
     # output
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/yaml-istio-sc.json'), 'r', encoding='utf-8') as f:
@@ -97,6 +101,45 @@ class MyTests(unittest.TestCase):
         data = '\n'.join(lines) + '\n'
         self.assertRaises(ParseError, jc.parsers.yaml.parse, data, quiet=True)
         self.assertRaises(ParseError, jc.parsers.yaml.parse, data, raw=True, quiet=True)
+
+    def test_yaml_complex_keys(self):
+        """
+        Test yaml file with sequences and mappings used as keys and a set
+        """
+        result = jc.parsers.yaml.parse(self.generic_yaml_complex_keys, quiet=True)
+        keys = list(result[0])
+        self.assertEqual(keys[:3], ['name', 'env', ('web', 'prod')])
+        self.assertEqual(dict(keys[3]), {'host': 'web', 'env': 'prod'})
+        self.assertEqual(keys[4:], [('web', 'dev'), 'tags'])
+        self.assertEqual(list(result[0].values())[:5], ['web', 'prod', '10.0.0.1', '10.0.0.2', '10.0.0.3'])
+        self.assertEqual(list(result[0]['tags']), ['web', ('web', 'prod')])
+
+    def test_yaml_alias_in_key_and_set_expansion_limit(self):
+        """
+        Test yaml file with many aliases of one string in a sequence or
+        mapping that is used as a key and in a set. These are checked
+        without building their text.
+        """
+        comments = ruamel.yaml.comments
+        templates = (
+            '? [{0}]\n: 1\n',
+            '? {{{1}}}\n: 1\n',
+            't: !!set {{? [{0}]}}\n'
+        )
+        for template in templates:
+            for aliases, too_large in ((1000, False), (8000, True)):
+                data = 's: &s ' + 'x' * 40000 + '\n' + template.format(
+                    '*s , ' * aliases,
+                    ''.join('k%d: *s , ' % i for i in range(aliases))
+                )
+                with self.subTest(template=template, aliases=aliases), \
+                     mock.patch.object(comments.CommentedKeySeq, '__repr__', side_effect=AssertionError), \
+                     mock.patch.object(comments.CommentedKeyMap, '__repr__', side_effect=AssertionError), \
+                     mock.patch.object(comments.CommentedSet, '__repr__', side_effect=AssertionError):
+                    if too_large:
+                        self.assertRaises(ParseError, jc.parsers.yaml.parse, data, quiet=True)
+                    else:
+                        self.assertEqual(len(jc.parsers.yaml.parse(data, quiet=True)[0]), 2)
 
     def test_yaml_no_side_effects(self):
         """

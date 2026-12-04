@@ -4,8 +4,8 @@ import re
 import math
 import locale
 import shutil
-from itertools import islice
-from collections import namedtuple
+from itertools import chain, islice
+from collections import abc, namedtuple
 from numbers import Number
 from datetime import datetime, timezone
 from textwrap import TextWrapper
@@ -677,7 +677,7 @@ def expansion_limit(input_size: int) -> int:
 
 
 def _scalar_json_size(obj: object) -> int:
-    """Estimate the JSON size of a value that is not a list or dict."""
+    """Estimate the JSON size of a value that is not a container."""
     if obj is None or obj is True:
         return 4
     if obj is False:
@@ -730,31 +730,34 @@ def expansion_check(data: object, input_size: int) -> None:
 
     def known_size(obj: object) -> Optional[int]:
         """Return the size of a scalar or an already walked object, else None"""
-        if isinstance(obj, (dict, list, tuple)):
-            obj_id = id(obj)
-            if obj_id in sizes:
-                return sizes[obj_id][1]
+        if obj is None or isinstance(obj, (str, int, float, bytes)):
+            return _scalar_json_size(obj)
+        obj_id = id(obj)
+        if obj_id in sizes:
+            return sizes[obj_id][1]
+        # sets and mappings or sequences used as keys (e.g. in YAML) are
+        # walked like lists and dictionaries. They are not measured with
+        # str(), which writes out every shared item in full.
+        if isinstance(obj, (dict, list, tuple, abc.Mapping, abc.Set)):
             if obj_id in in_progress:
                 # circular reference: cannot be serialized, so not counted
                 return 0
             return None
-        if obj is None or isinstance(obj, (str, int, float, bytes)):
-            return _scalar_json_size(obj)
-        obj_id = id(obj)
-        if obj_id not in sizes:
-            sizes[obj_id] = (obj, _scalar_json_size(obj))
+        sizes[obj_id] = (obj, _scalar_json_size(obj))
         return sizes[obj_id][1]
 
     def new_frame(obj: Any) -> List[Any]:
-        """[object, is_dict, iterator, running size]
+        """[object, iterator, running size]
 
-        Each item adds one separator (the opening bracket counts as the
-        first), so an empty container is fixed up when it is finished.
+        A dictionary is walked as its keys and values in turn, since a key
+        can be a container too. Each item adds one separator (the opening
+        bracket counts as the first), so an empty container is fixed up
+        when it is finished.
         """
         in_progress.add(id(obj))
-        if isinstance(obj, dict):
-            return [obj, True, iter(obj.items()), 1]
-        return [obj, False, iter(obj), 1]
+        if isinstance(obj, (dict, abc.Mapping)):
+            return [obj, chain.from_iterable(obj.items()), 1]
+        return [obj, iter(obj), 1]
 
     size = known_size(data)
     if size is not None:
@@ -768,22 +771,17 @@ def expansion_check(data: object, input_size: int) -> None:
         frame = stack[-1]
         descend = False
 
-        for item in frame[2]:
-            if frame[1]:
-                key, value = item
-                frame[3] += _scalar_json_size(key) + 2
-            else:
-                value = item
-                frame[3] += 1
+        for item in frame[1]:
+            frame[2] += 1
 
-            size = known_size(value)
+            size = known_size(item)
             if size is None:
-                stack.append(new_frame(value))
+                stack.append(new_frame(item))
                 descend = True
                 break
 
-            frame[3] += size
-            if frame[3] > limit:
+            frame[2] += size
+            if frame[2] > limit:
                 raise too_large()
 
         if descend:
@@ -792,15 +790,15 @@ def expansion_check(data: object, input_size: int) -> None:
         stack.pop()
         obj = frame[0]
         if not obj:
-            frame[3] += 1
+            frame[2] += 1
         in_progress.discard(id(obj))
-        sizes[id(obj)] = (obj, frame[3])
+        sizes[id(obj)] = (obj, frame[2])
 
         if stack:
-            stack[-1][3] += frame[3]
-            if stack[-1][3] > limit:
+            stack[-1][2] += frame[2]
+            if stack[-1][2] > limit:
                 raise too_large()
-        elif frame[3] > limit:
+        elif frame[2] > limit:
             raise too_large()
 
 
