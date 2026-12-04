@@ -68,6 +68,9 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-cert-pem-in-der.der'), 'rb') as f:
         x509_cert_pem_in_der = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-cert-year-zero.pem'), 'rb') as f:
+        x509_cert_year_zero = f.read()
+
     # output
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-ca-cert.json'), 'r', encoding='utf-8') as f:
         x509_ca_cert_json = json.loads(f.read())
@@ -108,6 +111,9 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-cert-pem-in-der.json'), 'r', encoding='utf-8') as f:
         x509_cert_pem_in_der_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-cert-year-zero.json'), 'r', encoding='utf-8') as f:
+        x509_cert_year_zero_json = json.loads(f.read())
 
     def test_x509_cert_nodata(self):
         """
@@ -199,6 +205,30 @@ class MyTests(unittest.TestCase):
             self.assertEqual(validity['not_after'], 2208988800)
             self.assertEqual(validity['not_after_iso'], '2040-01-01T00:00:00+00:00')
             self.assertEqual(result, self.x509_cert_no_zone_json)
+
+    def test_x509_cert_year_zero(self):
+        """
+        Test 'cat x509-cert-year-zero.pem' (GeneralizedTime in year 0)
+        """
+        result = jc.parsers.x509_cert.parse(self.x509_cert_year_zero, quiet=True)
+        validity = result[0]['tbs_certificate']['validity']
+        self.assertEqual(validity['not_before'], -62167219200)
+        self.assertEqual(validity['not_before_iso'], '0000-01-01T00:00:00+00:00')
+        self.assertEqual(result, self.x509_cert_year_zero_json)
+
+    @unittest.skipUnless(hasattr(time, 'tzset'), 'time.tzset() is not available')
+    def test_x509_cert_year_zero_no_zone_tz(self):
+        """
+        Test a GeneralizedTime in year 0 without a time zone is read as UTC in any time zone
+        """
+        _, _, der = pem.unarmor(self.x509_cert_no_zone)
+        data = der.replace(b'20400101000000', b'00000229120000')
+        self.assertNotEqual(data, der)
+        for tz in ('UTC', 'Asia/Tokyo'):
+            result = _parse_in_tz(jc.parsers.x509_cert, data, tz)
+            validity = result[0]['tbs_certificate']['validity']
+            self.assertEqual(validity['not_after'], -62162078400)
+            self.assertEqual(validity['not_after_iso'], '0000-02-29T12:00:00+00:00')
 
 
     def _extensions(self, data):

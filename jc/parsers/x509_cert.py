@@ -550,6 +550,7 @@ from datetime import datetime, timezone
 from typing import List, Dict, Union
 import jc.utils
 from jc.parsers.asn1crypto import pem, x509, jc_global
+from jc.parsers.asn1crypto.util import extended_datetime
 
 
 class info():
@@ -687,7 +688,9 @@ def _fix_objects(obj):
                 obj.update({k: _b2a(_i2b(v))})
                 continue
 
-            if isinstance(v, datetime):
+            # a GeneralizedTime in year 0 is returned as an extended_datetime,
+            # which is not a datetime subclass
+            if isinstance(v, (datetime, extended_datetime)):
                 # a GeneralizedTime without a time zone is returned as a
                 # naive datetime. Use UTC so the result does not depend on
                 # the local time zone.
