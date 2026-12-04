@@ -536,13 +536,20 @@ class MyTests(unittest.TestCase):
         Test URI values are not left behind in the cache of urlsplit(), which
         keeps its last arguments and results whatever their size
         """
-        if not hasattr(urllib.parse.urlsplit, 'cache_info'):
-            self.skipTest('urlsplit() is not an lru_cache function')
-
+        # Python 3.6-3.10 keep a URL in their smaller cache unless it is long
+        long_uri = 'http://example.com/' + 'a' * 2000
         urllib.parse.clear_cache()
-        self.assertEqual(jc.parsers.x509_cert.parse(self.x509_letsencrypt, quiet=True), self.x509_letsencrypt_json)
-        self.assertEqual(x509.URI('http://example.com/jc').dump(), b'\x16\x15http://example.com/jc')
-        self.assertEqual(urllib.parse.urlsplit.cache_info().currsize, 0)
+        self.assertEqual(x509.URI(long_uri).native, long_uri)
+        if hasattr(urllib.parse.urlsplit, 'cache_info'):
+            self.assertEqual(urllib.parse.urlsplit.cache_info().currsize, 0)
+        else:
+            self.assertEqual(len(urllib.parse._parse_cache), 0)
+
+        if hasattr(urllib.parse.urlsplit, 'cache_info'):
+            urllib.parse.clear_cache()
+            self.assertEqual(jc.parsers.x509_cert.parse(self.x509_letsencrypt, quiet=True), self.x509_letsencrypt_json)
+            self.assertEqual(x509.URI('http://example.com/jc').dump(), b'\x16\x15http://example.com/jc')
+            self.assertEqual(urllib.parse.urlsplit.cache_info().currsize, 0)
 
 
 if __name__ == '__main__':

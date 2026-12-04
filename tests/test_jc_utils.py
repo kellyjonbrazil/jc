@@ -1171,6 +1171,28 @@ line5
         self.assertEqual(jc.utils.shell_split(f'{word} "{word}" \'{word}\''), [word] * 3)
         self.assertEqual(jc.utils.shell_split('\\a' * 100000), ['a' * 100000])
 
+    def test_utils_urlsplit_nocache(self):
+        """
+        Test urlsplit_nocache() gives the same result as urlsplit() and
+        leaves a long URL out of its cache
+        """
+        import urllib.parse
+        urls = ['https://user:pw@example.com:8080/a/b?c=d#e', 'file:////etc/hosts', 'mailto:a@example.com',
+                '//example.com/path', 'relative/path', '', 'http://[::1]:80/']
+        for url in urls:
+            self.assertEqual(jc.utils.urlsplit_nocache(url), urllib.parse.urlsplit(url), msg=url)
+
+        long_url = 'http://example.com/' + 'a' * 2000
+        urllib.parse.clear_cache()
+        self.assertEqual(jc.utils.urlsplit_nocache(long_url).path, '/' + 'a' * 2000)
+        if hasattr(urllib.parse.urlsplit, 'cache_info'):
+            self.assertEqual(urllib.parse.urlsplit.cache_info().currsize, 0)
+        else:
+            self.assertEqual(len(urllib.parse._parse_cache), 0)
+
+        with self.assertRaises(ValueError):
+            jc.utils.urlsplit_nocache('http://[::1/')
+
 
 if __name__ == '__main__':
     unittest.main()

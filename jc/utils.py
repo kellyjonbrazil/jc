@@ -1133,6 +1133,42 @@ def shell_split(
     return [shell_unquote(word, bash_escapes=bash_escapes) for word in words]
 
 
+# a URL longer than this is removed from the urlsplit() cache of Python 3.6-3.10
+_URLSPLIT_CACHE_MAX_LENGTH = 1000
+
+
+def urlsplit_nocache(url: str) -> Any:
+    """
+    Call `urllib.parse.urlsplit()` without keeping the URL in its cache.
+
+    `urlsplit()` caches its arguments and results whatever their size: the
+    last 128 calls since Python 3.11 (an `lru_cache`), and up to 20 in
+    Python 3.6-3.10. A large URL would then stay in memory after it was
+    parsed. Since Python 3.11 this calls the function underneath the cache.
+    On older versions it clears the cache with `urllib.parse.clear_cache()`
+    after a URL longer than 1000 characters.
+
+    Parameters:
+
+        url:         (string)  URL to split
+
+    Returns:
+
+        urllib.parse.SplitResult, the same result as `urlsplit(url)`
+    """
+    import urllib.parse
+
+    wrapped = getattr(urllib.parse.urlsplit, '__wrapped__', None)
+    if wrapped is not None:
+        return wrapped(url)
+
+    try:
+        return urllib.parse.urlsplit(url)
+    finally:
+        if len(url) > _URLSPLIT_CACHE_MAX_LENGTH:
+            urllib.parse.clear_cache()
+
+
 def line_slice(
         data: Union[str, Iterable[str], TextIO, bytes, None],
         slice_start: Optional[int] = None,

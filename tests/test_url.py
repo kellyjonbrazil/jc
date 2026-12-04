@@ -272,6 +272,21 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result['decoded']['path'], '/a b')
         self.assertEqual(urllib.parse.urlsplit.cache_info().currsize, 0)
 
+    def test_url_not_kept_in_urlsplit_cache(self):
+        """
+        Test a long URL is not left behind in the cache of urlsplit(), which
+        keeps its last arguments and results whatever their size
+        """
+        url = 'https://example.com/' + 'a' * 5000 + '?q=1'
+        urllib.parse.clear_cache()
+        result = jc.parsers.url.parse(url, quiet=True)
+        self.assertEqual(result['path'], '/' + 'a' * 5000)
+        self.assertEqual(result['query'], 'q=1')
+        if hasattr(urllib.parse.urlsplit, 'cache_info'):
+            self.assertEqual(urllib.parse.urlsplit.cache_info().currsize, 0)
+        else:
+            self.assertEqual(len(urllib.parse._parse_cache), 0)
+
 
 if __name__ == '__main__':
     unittest.main()
