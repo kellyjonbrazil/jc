@@ -1250,6 +1250,43 @@ class MyTests(unittest.TestCase):
             self.assertEqual(result['responses'], [{'type': 'unparsable_line', 'unparsed_line': line}], line)
             self.assertEqual(result['packets_transmitted'], 1)
 
+    def test_ping_linux_error_sender_with_odd_name(self):
+        """
+        Test a Linux error line whose resolved name contains an address and sequence number
+        """
+        data = (
+            'PING 10.0.0.2 (10.0.0.2) 56(84) bytes of data.\n'
+            'From fw.corp.example (10.0.0.1) icmp_seq=7 (198.51.100.99) icmp_seq=2 Destination Host Unreachable\n'
+            '[1700000000.5] From a\u00a0b (10.0.0.9) icmp_seq=3 Destination Host Unreachable\n'
+        )
+        result = jc.parsers.ping.parse(data, quiet=True)
+        self.assertEqual(result['responses'][0]['response_ip'], '198.51.100.99')
+        self.assertEqual(result['responses'][0]['icmp_seq'], 2)
+        self.assertEqual(result['responses'][1]['response_ip'], '10.0.0.9')
+        self.assertEqual(result['responses'][1]['icmp_seq'], 3)
+        self.assertEqual(result['responses'][1]['timestamp'], 1700000000.5)
+
+    def test_ping_linux_many_leading_blank_lines(self):
+        """
+        Test a Linux ping with many lines before the header
+        """
+        data = '\n' * 200000 + 'PING 10.0.0.2 (10.0.0.2) 56(84) bytes of data.\n64 bytes from 10.0.0.2: icmp_seq=1 ttl=64 time=0.5 ms\n'
+        result = jc.parsers.ping.parse(data, quiet=True)
+        self.assertEqual(result['destination_ip'], '10.0.0.2')
+        self.assertEqual(result['responses'][0]['icmp_seq'], 1)
+
+    def test_ping_linux_packet_loss_formats(self):
+        """
+        Test negative and exponent packet loss values
+        """
+        for text, expected in (('-100', -100.0), ('5e-05', 5e-05), ('0', 0.0), ('12.5', 12.5)):
+            data = (
+                'PING 10.0.0.2 (10.0.0.2) 56(84) bytes of data.\n\n'
+                '--- 10.0.0.2 ping statistics ---\n'
+                '4 packets transmitted, 0 received, ' + text + '% packet loss, time 3ms\n'
+            )
+            self.assertEqual(jc.parsers.ping.parse(data, quiet=True)['packet_loss_percent'], expected, text)
+
 
 if __name__ == '__main__':
     unittest.main()
