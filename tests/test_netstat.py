@@ -30,6 +30,30 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-osx-dotted-service-name.json'), 'r', encoding='utf-8') as f:
         generic_netstat_osx_dotted_service_name_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-osx-icmp-b.out'), 'r', encoding='utf-8') as f:
+        generic_netstat_osx_icmp_b = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-osx-icmp-b.json'), 'r', encoding='utf-8') as f:
+        generic_netstat_osx_icmp_b_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-osx-icmp-v.out'), 'r', encoding='utf-8') as f:
+        generic_netstat_osx_icmp_v = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-osx-icmp-v.json'), 'r', encoding='utf-8') as f:
+        generic_netstat_osx_icmp_v_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-freebsd-udp-x.out'), 'r', encoding='utf-8') as f:
+        generic_netstat_freebsd_udp_x = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-freebsd-udp-x.json'), 'r', encoding='utf-8') as f:
+        generic_netstat_freebsd_udp_x_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-freebsd-icmp-T.out'), 'r', encoding='utf-8') as f:
+        generic_netstat_freebsd_icmp_T = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-freebsd-icmp-T.json'), 'r', encoding='utf-8') as f:
+        generic_netstat_freebsd_icmp_T_json = json.loads(f.read())
+
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-freebsd-route-host-names.out'), 'r', encoding='utf-8') as f:
         generic_netstat_freebsd_route_host_names = f.read()
 
@@ -527,6 +551,39 @@ class MyTests(unittest.TestCase):
         """
         self.assertEqual(jc.parsers.netstat.parse(self.freebsd12_netstat_AaT, quiet=True), self.freebsd12_netstat_AaT_json)
 
+    def test_netstat_AaT_freebsd12_udp_fields(self):
+        """
+        Test 'netstat -AaT' on FreeBSD12 keeps the addresses and ports of udp rows, as 'netstat -aT' does
+        """
+        data_AaT = (
+            'Active Internet connections (including servers)\n'
+            'Tcpcb            Proto Rexmit OOORcv 0-win  Local Address      Foreign Address\n'
+            'fffff80003df4b70 tcp4       0      0      0 *.ssh              *.*                \n'
+            'fffff80003ae8000 udp4                       *.31337            *.*                \n'
+        )
+        data_aT = (
+            'Active Internet connections (including servers)\n'
+            'Proto Rexmit OOORcv 0-win  Local Address          Foreign Address\n'
+            'tcp4       0      0      0 *.ssh                  *.*                    \n'
+            'udp4                       *.31337                *.*                    \n'
+        )
+        result = jc.parsers.netstat.parse(data_AaT, quiet=True)
+        self.assertEqual(result[1]['tcpcb'], 'fffff80003ae8000')
+        self.assertEqual(result[1]['proto'], 'udp4')
+        self.assertEqual(result[1]['rexmit'], None)
+        self.assertEqual(result[1]['ooorcv'], None)
+        self.assertEqual(result[1]['0_win'], None)
+        self.assertEqual(result[1]['local_address'], '*')
+        self.assertEqual(result[1]['local_port'], '31337')
+        self.assertEqual(result[1]['local_port_num'], 31337)
+        self.assertEqual(result[1]['foreign_address'], '*')
+        self.assertEqual(result[1]['foreign_port'], '*')
+
+        expected = jc.parsers.netstat.parse(data_aT, quiet=True)
+        for record in result:
+            del record['tcpcb']
+        self.assertEqual(result, expected)
+
     def test_netstat_Aax_freebsd12(self):
         """
         Test 'netstat -Aax' on FreeBSD12
@@ -744,6 +801,30 @@ class MyTests(unittest.TestCase):
         Test 'netstat -A' with a peer host name that contains 'udp' on a tcp4 row
         """
         self.assertEqual(jc.parsers.netstat.parse(self.generic_netstat_osx_peer_host_udp, quiet=True), self.generic_netstat_osx_peer_host_udp_json)
+
+    def test_netstat_osx_icmp_b(self):
+        """
+        Test 'netstat -Ab' on OSX with an icm4 row, which has no state
+        """
+        self.assertEqual(jc.parsers.netstat.parse(self.generic_netstat_osx_icmp_b, quiet=True), self.generic_netstat_osx_icmp_b_json)
+
+    def test_netstat_osx_icmp_v(self):
+        """
+        Test 'netstat -v' on OSX with an icm4 row, which has no state
+        """
+        self.assertEqual(jc.parsers.netstat.parse(self.generic_netstat_osx_icmp_v, quiet=True), self.generic_netstat_osx_icmp_v_json)
+
+    def test_netstat_freebsd_udp_x(self):
+        """
+        Test 'netstat -x' on FreeBSD with a udp4 row: there is no state column
+        """
+        self.assertEqual(jc.parsers.netstat.parse(self.generic_netstat_freebsd_udp_x, quiet=True), self.generic_netstat_freebsd_udp_x_json)
+
+    def test_netstat_freebsd_icmp_T(self):
+        """
+        Test 'netstat -T' on FreeBSD with an icm4 row, which has no counters
+        """
+        self.assertEqual(jc.parsers.netstat.parse(self.generic_netstat_freebsd_icmp_T, quiet=True), self.generic_netstat_freebsd_icmp_T_json)
 
     def test_netstat_freebsd_route_host_names(self):
         """

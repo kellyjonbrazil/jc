@@ -14,6 +14,12 @@ _TRANSPORT_SUFFIX_RE = re.compile(r'(tcp|udp|sctp)(46|4|6)')
 # `z39.5` is what is left of `z39.50` when netstat cuts a full column.
 _DOTTED_SERVICES = ('z39.50', 'z39.5')
 
+# protocols that netstat prints no state (and no -T counters) for: only tcp
+# and sctp sockets have one. netstat cuts the name to three characters before
+# the address family suffix: udp, icm (icmp), igm (igmp), ip (raw ip),
+# div (divert) and pim.
+_NO_STATE_PROTOS = ('udp', 'icm', 'igm', 'ip', 'div', 'pim')
+
 
 def _is_counter(value):
     """True for a value that can only come from a counter column (`-` or digits)."""
@@ -52,32 +58,32 @@ def normalize_interface_headers(header):
 
 def header_flags(headers):
     """Check the header once for the columns that change how rows are parsed."""
-    return 'socket' in headers, '0_win' in headers
+    return 'socket' in headers, '0_win' in headers, 'state' in headers
 
 
 def parse_item(headers, entry, kind, flags):
-    has_socket, has_0win = flags
+    has_socket, has_0win, has_state = flags
     entry = entry.split(maxsplit=len(headers) - 1)
 
-    # only the protocol column says whether this is a udp row: other columns
-    # (for example a peer host name) can contain the text `udp`
-    proto_is_udp = False
+    # only the protocol column says whether this is a row with no state: other
+    # columns (for example a peer host name) can contain the text `udp`
+    proto_has_no_state = False
     if 'proto' in headers:
         proto_index = headers.index('proto')
-        proto_is_udp = proto_index < len(entry) and entry[proto_index].startswith('udp')
+        proto_has_no_state = proto_index < len(entry) and entry[proto_index].startswith(_NO_STATE_PROTOS)
 
-    # fixup udp records with no state field entry
-    if kind == 'network' and entry[0].startswith('udp'):
+    # fixup udp, icmp, raw ip... records with no state field entry. There is
+    # nothing to fix up when the header has no state column (FreeBSD -x, -T)
+    if kind == 'network' and has_state and entry[0].startswith(_NO_STATE_PROTOS):
         entry.insert(5, None)
 
-    if kind == 'network' and has_socket and proto_is_udp:
+    if kind == 'network' and has_socket and proto_has_no_state:
         entry.insert(7, None)
 
-    # fixup -T output on FreeBSD
-    if kind == 'network' and has_0win and entry[0].startswith('udp'):
-        entry.insert(1, '')
-        entry.insert(1, '')
-        entry.insert(1, '')
+    # fixup -T output on FreeBSD: the three blank columns follow the protocol
+    # column, which is not the first column when -A is also used
+    if kind == 'network' and has_0win and proto_has_no_state:
+        entry[proto_index + 1:proto_index + 1] = ['', '', '']
 
     # fixup interface records with no address field entry. The Address column
     # is empty on <Link#> rows, and the number of columns is not fixed:

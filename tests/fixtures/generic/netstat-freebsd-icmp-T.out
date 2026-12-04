@@ -1,0 +1,5 @@
+Active Internet connections (including servers)
+Proto Rexmit OOORcv 0-win  Local Address          Foreign Address
+tcp4       3      0      0 192.168.71.163.ssh     192.168.71.1.64330     
+udp4                       *.syslog               *.*                    
+icm4                       *.*                    *.*                    
