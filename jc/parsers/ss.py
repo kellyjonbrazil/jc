@@ -303,8 +303,9 @@ _USERS_BLOCK_RE = re.compile(r'users:\(\(.*?\)\)(?=\s|$)')
 #: The local field of a netlink row, `<proto>:<process name>/<pid>`. The name
 #: is read from /proc/<pid>/stat, so it can contain spaces and slashes. The
 #: field ends at the last `/<pid>` that is followed by the peer address,
-#: which is always `*` for netlink sockets.
-_NL_LOCAL_RE = re.compile(r'(nl\s+\S+\s+\d+\s+\d+\s+)([^\s:]+:.*/\d+)(?=\s+\*(?:\s|$))')
+#: which is `*`, or `<group>:<port id>` for a connected netlink socket. ss
+#: prints both numbers as signed integers.
+_NL_LOCAL_RE = re.compile(r'(nl\s+\S+\s+\d+\s+\d+\s+)([^\s:]+:.*/\d+)(?=\s+(?:\*|-?\d+:-?\d+)(?:\s|$))')
 
 #: Netids whose local address can carry a `%<interface>` suffix. Unix socket
 #: paths and netlink channels can contain a `%` that is not an interface.

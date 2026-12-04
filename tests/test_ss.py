@@ -128,6 +128,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ss-long-header.json'), 'r', encoding='utf-8') as f:
         generic_ss_long_header_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ss-linux-netlink-connected.out'), 'r', encoding='utf-8') as f:
+        generic_ss_linux_netlink_connected = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ss-linux-netlink-connected.json'), 'r', encoding='utf-8') as f:
+        generic_ss_linux_netlink_connected_json = json.loads(f.read())
+
     def test_ss_nodata(self):
         """
         Test 'ss' with no data
@@ -360,6 +366,41 @@ class MyTests(unittest.TestCase):
             ('rtnl:x  y', 5, '*', None),
             ('rtnl:systemd', 1, '*', None)
         ])
+
+    def test_ss_netlink_connected(self):
+        """
+        Test 'ss -a' netlink rows of connected sockets, where the peer is
+        `<group>:<port id>` instead of `*`
+        """
+        self.assertEqual(jc.parsers.ss.parse(self.generic_ss_linux_netlink_connected, quiet=True), self.generic_ss_linux_netlink_connected_json)
+
+    def test_ss_netlink_connected_name_with_space(self):
+        """
+        Test 'ss' keeps a netlink process name with spaces and slashes together
+        when the socket is connected, so pid and channel are not read from the name
+        """
+        rows = jc.parsers.ss.parse(self.generic_ss_linux_netlink_connected, quiet=True)
+        self.assertEqual([(r['channel'], r.get('pid'), r['peer_address'], r.get('peer_port')) for r in rows], [
+            ('rtnl:systemd', 1, '*', None),
+            ('rtnl:systemd/1 x', 4242, '0', '0'),
+            ('rtnl:systemd/1 x', 4243, '*', None),
+            ('rtnl:a/1 0:0 b', 77, '1', '-4097'),
+            ('rtnl:a/1 * b', 78, '-2147483648', '12'),
+            ('rtnl:tmux: server', 55, '0', '0'),
+            ('rtnl:kernel x', 4244, '0', '0'),
+            ('rtnl:plain', 9, '0', '0'),
+            ('rtnl:kernel', None, '0', '0'),
+            ('rtnl:-4097', None, '0', '0')
+        ])
+
+    def test_ss_netlink_connected_captured_row(self):
+        """
+        Test a captured 'ss -a -p -A netlink' row of a connected socket whose
+        process name has a space
+        """
+        data = ('Netid State    Recv-Q Send-Q Local Address:Port                Peer Address:Port Process\n'
+                'nl    UNCONN   0      0               rtnl:tmux: srv/3438000              0:0\n')
+        self.assertEqual(jc.parsers.ss.parse(data, quiet=True), [{'netid': 'nl', 'state': 'UNCONN', 'recv_q': 0, 'send_q': 0, 'peer_address': '0', 'peer_port': '0', 'pid': 3438000, 'channel': 'rtnl:tmux: srv', 'peer_port_num': 0}])
 
     def test_ss_unix_percent_in_path(self):
         """
