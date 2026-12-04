@@ -129,6 +129,9 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-linux-entry-like-names.out'), 'r', encoding='utf-8') as f:
         ls_entry_like_names = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-linux-whitespace-names.out'), 'r', encoding='utf-8') as f:
+        ls_whitespace_names = f.read()
+
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-linux-l-no-total.out'), 'r', encoding='utf-8') as f:
         ls_l_no_total = f.read()
 
@@ -252,6 +255,9 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-linux-entry-like-names.json'), 'r', encoding='utf-8') as f:
         ls_entry_like_names_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-linux-whitespace-names.json'), 'r', encoding='utf-8') as f:
+        ls_whitespace_names_json = json.loads(f.read())
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-linux-l-no-total.json'), 'r', encoding='utf-8') as f:
         ls_l_no_total_json = json.loads(f.read())
@@ -633,6 +639,20 @@ class MyTests(unittest.TestCase):
         data = 'total 1.php\n-rw-r--r-- 1 root root 0 Jan  1 10:00 readme.txt\ninvoice.pdf\n'
         result = jc.parsers.ls.parse(data, quiet=True)
         self.assertEqual(result, [{'filename': 'total 1.php'}, {'filename': '-rw-r--r-- 1 root root 0 Jan  1 10:00 readme.txt'}, {'filename': 'invoice.pdf'}])
+
+    def test_ls_whitespace_names(self):
+        """
+        Test plain 'ls' of a directory where every filename consists of only
+        whitespace characters (tab, space, U+00A0 and U+3000). Each line is
+        a filename, so this is not empty output.
+        """
+        self.assertEqual(jc.parsers.ls.parse(self.ls_whitespace_names, quiet=True), self.ls_whitespace_names_json)
+
+    def test_ls_blank_lines_only(self):
+        """
+        Test 'ls' with only line endings, which is still no data
+        """
+        self.assertEqual(jc.parsers.ls.parse('\n\r\n\n', quiet=True), [])
 
     def test_ls_entry_like_names(self):
         """

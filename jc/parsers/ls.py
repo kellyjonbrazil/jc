@@ -393,7 +393,9 @@ def parse(data, raw=False, quiet=False):
 
     linedata = jc.utils.splitlines(data)
 
-    if jc.utils.has_data(data):
+    # a filename can consist of only whitespace characters, so any
+    # non-empty line is data
+    if any(linedata):
 
         start = 0
         line_count = len(linedata)
