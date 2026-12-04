@@ -186,7 +186,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.1'
+    version = '1.2'
     description = '`net user` command parser'
     author = 'joehacksalot'
     author_email = 'joehacksalot@gmail.com'
@@ -334,6 +334,23 @@ def _parse_groups(line_iter):
             break
     return group_list
 
+def _parse_logon_hours(line_iter, value_column):
+    hours_list = []
+    # Logon hours can span several lines. The lines after the first have no
+    # label and are indented to the value column.
+    while True:
+        try:
+            next_line = next(line_iter)
+            if next_line.startswith(' ' * value_column):
+                hours_list.append(next_line.strip())
+            else:
+                # Not a continuation line; push it back and exit
+                line_iter.pushback(next_line)
+                break
+        except StopIteration:
+            break
+    return hours_list
+
 def _parse(data):
     result = {
         "domain": "",
@@ -367,8 +384,8 @@ def _parse(data):
                 # Process each line
                 # Break when done
                 try:
-                    line = next(line_iter)
-                    line = line.strip()
+                    raw_line = next(line_iter)
+                    line = raw_line.strip()
                     if not line:
                         continue  # Skip empty lines
 
@@ -387,6 +404,11 @@ def _parse(data):
                                 else:
                                     # not a group list, so don't parse it again
                                     user_account_keypairs[key] = []
+                            elif key == "logon_hours_allowed":
+                                # one line per logon window. The label column is 29 wide
+                                value_column = len(raw_line) - len(raw_line.lstrip(' ')) + 29
+                                hours = [value] + _parse_logon_hours(line_iter, value_column)
+                                user_account_keypairs[key] = ', '.join(hours)
                             else:
                                 user_account_keypairs[key] = value
                         else:

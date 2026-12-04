@@ -35,6 +35,9 @@ class MyTests(unittest.TestCase):
             'generic_net_user_header_like_names': (
                 'fixtures/generic/net_user-header-like-names.out',
                 'fixtures/generic/net_user-header-like-names.json'),
+            'generic_net_user_logon_hours': (
+                'fixtures/generic/net_user-logon-hours.out',
+                'fixtures/generic/net_user-logon-hours.json'),
         }
 
         for file, filepaths in fixtures.items():
@@ -139,6 +142,16 @@ class MyTests(unittest.TestCase):
         self.assertEqual(
             parse(self.f_in['generic_net_user_header_like_names'], quiet=True),
             self.f_json['generic_net_user_header_like_names']
+        )
+
+
+    def test_net_user_logon_hours(self):
+        """
+        Test 'net_user' with logon hours that span several lines
+        """
+        self.assertEqual(
+            parse(self.f_in['generic_net_user_logon_hours'], quiet=True),
+            self.f_json['generic_net_user_logon_hours']
         )
 
 
