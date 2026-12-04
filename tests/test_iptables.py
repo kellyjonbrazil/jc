@@ -233,10 +233,34 @@ Chain OUTPUT (policy ACCEPT)
 Chain DOCKER (2 references)'''
         expected = [
             {'chain': 'INPUT', 'default_policy': 'DROP', 'default_packets': 1234, 'default_bytes': 3456000000, 'rules': []},
-            {'chain': 'OUTPUT', 'rules': []},
+            {'chain': 'OUTPUT', 'default_policy': 'ACCEPT', 'rules': []},
             {'chain': 'DOCKER', 'rules': []}
         ]
         self.assertEqual(jc.parsers.iptables.parse(data, quiet=True), expected)
+
+    def test_iptables_policy_without_counters(self):
+        """
+        Test 'sudo iptables -L' gives the same chain policies as
+        'sudo iptables -nvL', without the packet and byte counters
+        """
+        result = jc.parsers.iptables.parse(self.centos_7_7_iptables_filter, quiet=True)
+        result_nv = jc.parsers.iptables.parse(self.centos_7_7_iptables_filter_nv, quiet=True)
+        policies = {c['chain']: c.get('default_policy') for c in result}
+        self.assertEqual(policies, {c['chain']: c.get('default_policy') for c in result_nv})
+        self.assertEqual(policies['INPUT'], 'ACCEPT')
+        self.assertEqual(policies['FORWARD'], 'DROP')
+        self.assertIsNone(policies['DOCKER'])
+
+        for chain in result:
+            self.assertNotIn('default_packets', chain)
+            self.assertNotIn('default_bytes', chain)
+
+        # a policy heading that is not closed is not a policy
+        data = 'Chain INPUT (policy DROP\nChain FORWARD (policy DROP 0 packets)'
+        self.assertEqual(
+            jc.parsers.iptables.parse(data, quiet=True),
+            [{'chain': 'INPUT', 'rules': []}, {'chain': 'FORWARD', 'rules': []}]
+        )
 
     def test_iptables_x_option_format(self):
         """
