@@ -2,8 +2,10 @@ import os
 import time
 import unittest
 import json
+from datetime import datetime
 import jc.parsers.x509_cert
 from jc.parsers.asn1crypto import pem, x509
+from jc.parsers.asn1crypto.util import extended_datetime
 
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -26,6 +28,7 @@ def _parse_in_tz(parser, data, tz):
 class MyTests(unittest.TestCase):
 
     # input
+
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-ca-cert.der'), 'rb') as f:
         x509_ca_cert = f.read()
 
@@ -74,7 +77,11 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-cert-zero-serial.pem'), 'rb') as f:
         x509_cert_zero_serial = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-cert-date-of-birth.pem'), 'r', encoding='utf-8') as f:
+        x509_cert_date_of_birth = f.read()
+
     # output
+
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-ca-cert.json'), 'r', encoding='utf-8') as f:
         x509_ca_cert_json = json.loads(f.read())
 
@@ -120,6 +127,9 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-cert-zero-serial.json'), 'r', encoding='utf-8') as f:
         x509_cert_zero_serial_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-cert-date-of-birth.json'), 'r', encoding='utf-8') as f:
+        x509_cert_date_of_birth_json = json.loads(f.read())
 
     def test_x509_cert_nodata(self):
         """
@@ -169,6 +179,7 @@ class MyTests(unittest.TestCase):
         """
         self.assertEqual(jc.parsers.x509_cert.parse(self.x509_cert_superfluous_bits, quiet=True),
                          self.x509_cert_superfluous_bits_json)
+
     def test_x509_cert_negative_serial(self):
         """
         Test 'cat x509-cert-bad-email.pem' (PEM file with a non-compliant email address)
@@ -470,6 +481,26 @@ class MyTests(unittest.TestCase):
         """
         data = b'0 s:CN = example.com\n' + self.x509_cert_trusted_label
         self.assertEqual(jc.parsers.x509_cert.parse(data, quiet=True), self.x509_cert_trusted_label_json)
+
+    def test_x509_cert_date_of_birth(self):
+        """
+        Test 'cat x509-cert-date-of-birth.pem' (a date in a list: the values of the pda_date_of_birth attribute)
+        """
+        result = jc.parsers.x509_cert.parse(self.x509_cert_date_of_birth, quiet=True)
+        self.assertEqual(result, self.x509_cert_date_of_birth_json)
+        self.assertEqual(result[0]['tbs_certificate']['extensions'][0]['extn_value'], [
+            {'type': 'pda_date_of_birth', 'values': ['1971-10-14T12:00:00+00:00']}
+        ])
+
+    def test_x509_cert_list_items(self):
+        """
+        Test bytes and dates in a list are converted like the ones under a key. A date without a time zone is UTC.
+        """
+        result = jc.parsers.x509_cert._fix_objects({'values': [b'\x01\x02', (b'\x03',), datetime(1971, 10, 14, 12, 0, 0)]})
+        self.assertEqual(result, {'values': ['01:02', ['03'], '1971-10-14T12:00:00+00:00']})
+
+        result = jc.parsers.x509_cert._fix_objects({'values': [extended_datetime(0, 2, 29, 12, 0, 0)]})
+        self.assertEqual(result, {'values': ['0000-02-29T12:00:00+00:00']})
 
 
 if __name__ == '__main__':

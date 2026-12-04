@@ -10,6 +10,7 @@ THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 class MyTests(unittest.TestCase):
 
     # input
+
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-csr.der'), 'rb') as f:
         x509_csr_der = f.read()
 
@@ -25,7 +26,11 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-csr-pem-in-der.der'), 'rb') as f:
         x509_csr_pem_in_der = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-csr-unique-identifiers.pem'), 'r', encoding='utf-8') as f:
+        x509_csr_unique_identifiers_pem = f.read()
+
     # output
+
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-csr-der.json'), 'r', encoding='utf-8') as f:
         x509_csr_der_json = json.loads(f.read())
 
@@ -40,6 +45,9 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-csr-pem-in-der.json'), 'r', encoding='utf-8') as f:
         x509_csr_pem_in_der_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-csr-unique-identifiers.json'), 'r', encoding='utf-8') as f:
+        x509_csr_unique_identifiers_json = json.loads(f.read())
 
 
     def test_x509_csr_nodata(self):
@@ -107,6 +115,16 @@ class MyTests(unittest.TestCase):
         """
         armored = pem.armor('CERTIFICATE REQUEST', self.x509_csr_pem_in_der)
         self.assertEqual(jc.parsers.x509_csr.parse(armored, quiet=True), self.x509_csr_pem_in_der_json)
+
+    def test_x509_csr_unique_identifiers(self):
+        """
+        Test 'cat x509-csr-unique-identifiers.pem' (two unique identifiers in the subject are hex strings, like a single one)
+        """
+        result = jc.parsers.x509_csr.parse(self.x509_csr_unique_identifiers_pem, quiet=True)
+        self.assertEqual(result, self.x509_csr_unique_identifiers_json)
+        self.assertEqual(result[0]['certification_request_info']['subject'], {
+            'unique_identifier': ['de:ad:be:ef', '01:02:03:04']
+        })
 
 
 if __name__ == '__main__':

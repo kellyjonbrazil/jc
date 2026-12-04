@@ -646,6 +646,17 @@ def _fix_objects(obj):
     if isinstance(obj, x509.TypedGeneralNameStr):
         obj = str(obj)
 
+    # list items (e.g. a name attribute that appears more than once):
+    # datetimes become ISO strings, since there is no key to hold the
+    # timestamp next to it
+    if isinstance(obj, bytes):
+        return _b2a(obj)
+
+    if isinstance(obj, (datetime, extended_datetime)):
+        if obj.tzinfo is None:
+            obj = obj.replace(tzinfo=timezone.utc)
+        return obj.isoformat()
+
     if isinstance(obj, tuple):
         obj = list(obj)
 
