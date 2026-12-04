@@ -174,11 +174,13 @@ SOFTWARE.
 # The lookbehinds keep a search from restarting at every offset of a long run of
 # the characters a pattern begins with. The RTT is `\d+(?:\.\d+)?` so that a
 # run of digits can only be read one way.
+# RE_PROBE_IPV6_ONLY also takes the `::` at the end of an address and the
+# dotted quad of an IPv4-mapped address.
 RE_HEADER = re.compile(r'traceroute6? to (\S+)\s+\((\d+\.\d+\.\d+\.\d+|[0-9a-fA-F:]+)\)')
 RE_HEADER_HOPS_BYTES = re.compile(r'(?<!\d)(\d+) hops max, (\d+) byte packets')
 RE_PROBE_NAME_IP = re.compile(r'(?<!\S)(\S+)\s+\((\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}|[0-9a-fA-F:]+)\)+')
-RE_PROBE_IP_ONLY = re.compile(r'(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})\s+([^\(])')
-RE_PROBE_IPV6_ONLY = re.compile(r'(?<![a-f0-9:])(([a-f0-9]*:)+[a-f0-9]+)')
+RE_PROBE_IP_ONLY = re.compile(r'(?<!\S)(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})\s+([^\(])')
+RE_PROBE_IPV6_ONLY = re.compile(r'(?<!\S)(([a-fA-F0-9]*:)+[a-fA-F0-9]+(?:::|(?:\.\d{1,3}){3})?|[a-fA-F0-9]+::)')
 RE_PROBE_BSD_IPV6 = re.compile(r'\b(?:[A-Fa-f0-9]{1,4}:){7}[A-Fa-f0-9]{1,4}\b')
 # A hop number is right-aligned at the start of the line. A line indented by four
 # or more spaces continues the previous hop, even if its first word is a number
@@ -264,20 +266,31 @@ def _get_probes(hop_string: str):
     probe_ipv6_only_match = [(match, "IP_IPV6_ONLY") for match in RE_PROBE_IPV6_ONLY.finditer(hop_string)]
     probe_rtt_annotations = [(match, "RTT") for match in  RE_PROBE_RTT_ANNOTATION.finditer(hop_string)]
 
-    matches = sorted(probe_asn_match + probe_name_ip_match + probe_ip_only_match + probe_bsd_ipv6_match + probe_ipv6_only_match + probe_rtt_annotations, key=lambda x: x[0].start(0))
+    # The patterns are searched independently, so the same text can match more
+    # than one of them. NAME_IP is first so it sorts ahead of a match that
+    # starts at the same position.
+    matches = sorted(probe_name_ip_match + probe_asn_match + probe_ip_only_match + probe_bsd_ipv6_match + probe_ipv6_only_match + probe_rtt_annotations, key=lambda x: x[0].start(0))
     probe, is_last_match_rtt = _Probe(), False
+    name_ip_end = 0
     for match, match_type in matches:
+        # Text inside a `name (ip)` pair is the name or the ip and nothing else
+        if match.start(0) < name_ip_end:
+            continue
+
         if match_type == "ASN":
             probe.asn = int(match.group(1))
         elif match_type == "NAME_IP":
             probe.name = match.group(1)
             probe.ip = match.group(2)
+            name_ip_end = match.end(0)
+        # A probe has one address. Later text that looks like an address (e.g.
+        # the rest of the same address or an ICMP extension) does not replace it.
         elif match_type == "IP_ONLY":
-            probe.ip = match.group(1)
+            probe.ip = probe.ip or match.group(1)
         elif match_type == "IP_IPV6":
-            probe.ip = match.group(0)
+            probe.ip = probe.ip or match.group(0)
         elif match_type == "IP_IPV6_ONLY":
-            probe.ip = match.group(1)
+            probe.ip = probe.ip or match.group(1)
         elif match_type == "RTT":
             if match.groups()[0]:
                 probe_rtt = Decimal(match.groups()[0])
