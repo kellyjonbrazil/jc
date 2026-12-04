@@ -143,7 +143,7 @@ from .traceroute import RE_HEADER, RE_HOP, RE_HEADER_HOPS_BYTES, _Hop, _loads, _
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.0'
+    version = '1.1'
     description = '`traceroute` and `traceroute6` command streaming parser'
     author = 'Shintaro Kojima'
     author_email = 'goodies@codeout.net'
@@ -223,6 +223,11 @@ def parse(data, raw=False, quiet=False, ignore_exceptions=False):
             streaming_line_input_type_check(line)
 
             if RE_HEADER.search(line):
+                # a header starts a new trace, so yield the last hop of the previous trace first
+                if hop_cache:
+                    yield _hop_output(hop_cache, raw)
+                    hop_cache = None
+
                 tr = _loads(line, quiet)
                 raw_output = {
                     'type': 'header',
@@ -249,9 +254,9 @@ def parse(data, raw=False, quiet=False, ignore_exceptions=False):
                         raise ParseError('No hop index found')
 
                     # If the hop index is not found, prepend the hop index (6) to the following lines before parsing.
-                    line = f"{hop_cache.idx} {line}"
-                    # Specify quiet=True to suppress the 'No header row found' warning for hop lines
-                    tr = _loads(line, quiet=True)
+                    # A constant index keeps the cost of a line independent of the hop index (6).
+                    # The line itself is left as is for error messages.
+                    tr = _loads(f"0 {line}", quiet=True)
                     if not tr.hops:
                         continue
 

@@ -1,0 +1,158 @@
+[
+  {
+    "type": "header",
+    "destination_ip": "192.0.2.10",
+    "destination_name": "192.0.2.10",
+    "max_hops": 30,
+    "data_bytes": 60
+  },
+  {
+    "type": "hop",
+    "hop": 1,
+    "probes": [
+      {
+        "annotation": null,
+        "asn": null,
+        "ip": "10.0.0.1",
+        "name": "gw.example.net",
+        "rtt": 0.412
+      },
+      {
+        "annotation": null,
+        "asn": null,
+        "ip": "10.0.0.1",
+        "name": "gw.example.net",
+        "rtt": 0.39
+      },
+      {
+        "annotation": null,
+        "asn": null,
+        "ip": "10.0.0.1",
+        "name": "gw.example.net",
+        "rtt": 0.385
+      }
+    ]
+  },
+  {
+    "type": "hop",
+    "hop": 2,
+    "probes": [
+      {
+        "annotation": null,
+        "asn": null,
+        "ip": "192.0.2.10",
+        "name": "a.example.org",
+        "rtt": 9.812
+      },
+      {
+        "annotation": null,
+        "asn": null,
+        "ip": "192.0.2.10",
+        "name": "a.example.org",
+        "rtt": 9.79
+      },
+      {
+        "annotation": null,
+        "asn": null,
+        "ip": "192.0.2.11",
+        "name": "b.example.org",
+        "rtt": 9.801
+      }
+    ]
+  },
+  {
+    "type": "header",
+    "destination_ip": "198.51.100.30",
+    "destination_name": "198.51.100.30",
+    "max_hops": 30,
+    "data_bytes": 60
+  },
+  {
+    "type": "header",
+    "destination_ip": "203.0.113.20",
+    "destination_name": "203.0.113.20",
+    "max_hops": 30,
+    "data_bytes": 60
+  },
+  {
+    "type": "hop",
+    "hop": 1,
+    "probes": [
+      {
+        "annotation": null,
+        "asn": null,
+        "ip": "10.0.0.1",
+        "name": "gw.example.net",
+        "rtt": 0.402
+      },
+      {
+        "annotation": null,
+        "asn": null,
+        "ip": "10.0.0.1",
+        "name": "gw.example.net",
+        "rtt": 0.397
+      },
+      {
+        "annotation": null,
+        "asn": null,
+        "ip": "10.0.0.1",
+        "name": "gw.example.net",
+        "rtt": 0.391
+      }
+    ]
+  },
+  {
+    "type": "hop",
+    "hop": 2,
+    "probes": [
+      {
+        "annotation": null,
+        "asn": null,
+        "ip": "203.0.113.1",
+        "name": "core.example.net",
+        "rtt": 4.1
+      },
+      {
+        "annotation": null,
+        "asn": null,
+        "ip": "203.0.113.1",
+        "name": "core.example.net",
+        "rtt": 4.085
+      },
+      {
+        "annotation": null,
+        "asn": null,
+        "ip": "203.0.113.1",
+        "name": "core.example.net",
+        "rtt": 4.079
+      }
+    ]
+  },
+  {
+    "type": "hop",
+    "hop": 3,
+    "probes": [
+      {
+        "annotation": null,
+        "asn": null,
+        "ip": "203.0.113.20",
+        "name": "bank.example.com",
+        "rtt": 5.31
+      },
+      {
+        "annotation": null,
+        "asn": null,
+        "ip": "203.0.113.20",
+        "name": "bank.example.com",
+        "rtt": 5.301
+      },
+      {
+        "annotation": null,
+        "asn": null,
+        "ip": "203.0.113.20",
+        "name": "bank.example.com",
+        "rtt": 5.298
+      }
+    ]
+  }
+]
