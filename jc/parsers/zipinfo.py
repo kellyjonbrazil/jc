@@ -73,12 +73,11 @@ Examples:
 """
 import re
 import jc.utils
-import jc.parsers.universal
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.3'
+    version = '1.4'
     description = '`zipinfo` command parser'
     author = 'Matt J'
     author_email = 'https://github.com/listuser'
@@ -88,6 +87,12 @@ class info():
 
 
 __version__ = info.version
+
+_ENTRY_FIELDS = ('flags', 'zipversion', 'zipunder', 'filesize', 'type',
+                 'method', 'date', 'time', 'filename')
+
+# eight columns separated by spaces, one space, then the filename
+_ENTRY_RE = re.compile(r' *' + r'([^ ]+) +' * 7 + r'([^ ]+) (.*)$')
 
 
 def _process(proc_data):
@@ -188,10 +193,14 @@ def parse(data, raw=False, quiet=False):
             number_files, _, bytes_uncompressed, _, _, bytes_compressed, *_, percent_compressed = line.split()
             percent_compressed = percent_compressed.rstrip("%")
 
-            # Add header row for parsing
-            archive_item[:0] = ['flags zipversion zipunder filesize type method date time filename']
-
-            file_list = jc.parsers.universal.simple_table_parse(archive_item)
+            # zipinfo prints exactly one space between the time and the
+            # filename, so the filename keeps any leading or trailing
+            # whitespace
+            file_list = []
+            for row in archive_item:
+                entry = _ENTRY_RE.match(row)
+                values = entry.groups() if entry else row.split(None, 8)
+                file_list.append(dict(zip(_ENTRY_FIELDS, values)))
 
             archive_info = {
                 'archive': archive,
