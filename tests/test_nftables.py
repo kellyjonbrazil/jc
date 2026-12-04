@@ -123,6 +123,9 @@ class MyTests(unittest.TestCase):
             'type filter hook input; priority 0': (None, [], None),
             'type filter hook input priority priority 0; policy drop;': ('priority 0', [], 'drop'),
             'type filter hook input ' + 'priority ' * 200 + '0': (None, [], None),
+            'type filter hook input priority "a\nb"; policy drop;': ('"a\nb"', [], 'drop'),
+            'type filter hook input priority' + ' ' * 5000 + '"\n";': ('"\n"', [], None),
+            'type filter hook input ' + 'priority ' * 200 + '"\n";': ('priority ' * 199 + '"\n"', [], None),
             'type filter hook ingress device eth0 priority 0;': ('0', ['eth0'], None),
             'type filter hook ingress device = "eth0" priority 0;': ('0', ['eth0'], None),
             'type filter hook ingress devices   =   { "eth0", "eth1" } priority 0;': ('0', ['eth0', 'eth1'], None)

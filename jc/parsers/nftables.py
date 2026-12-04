@@ -166,7 +166,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.1'
+    version = '1.2'
     description = '`nft` command parser'
     author = 'Tung Lam'
     author_email = '53996158+tunglambk@users.noreply.github.com'
@@ -189,7 +189,9 @@ _chain_type_pattern = re.compile(r'^type\s+(?P<type>\S+)')
 _hook_pattern = re.compile(r'\bhook\s+(?P<hook>\S+)')
 # a quoted device name can contain `}`
 _device_pattern = re.compile(r'\bdevices?\s*(?:=\s*)?(?P<devices>\{(?:[^}"]|"[^"]*")*\}|"[^"]*"|\S+)')
-_priority_pattern = re.compile(r'\bpriority\s+(?P<priority>.+?);')
+# a quoted string in the priority can contain a line break, which `.` does
+# not match, so take everything up to the `;`
+_priority_pattern = re.compile(r'\bpriority\s+(?P<priority>[^;]+);')
 _policy_pattern = re.compile(r'\bpolicy\s+(?P<policy>[^;]+)')
 
 # an inline rule counter. Matched with quoted strings blanked out so a
