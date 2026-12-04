@@ -1,5 +1,6 @@
 import os
 import json
+import time
 import unittest
 import jc.parsers.w
 from jc.exceptions import ParseError
@@ -131,6 +132,22 @@ class MyTests(unittest.TestCase):
             'pcpu': '0.01s',
             'what': 'w'
         }])
+
+    def test_w_long_header(self):
+        """
+        Test 'w' with a long header line and many rows: the header is checked
+        for the from column once, not once per row
+        """
+        data = (
+            ' 10:00:00 up 1 day,  2 users,  load average: 0.00, 0.00, 0.00\n'
+            + 'user ' * 40000 + 'tty\n'
+            + 'root\n' * 40000
+        )
+        start = time.process_time()
+        result = jc.parsers.w.parse(data, quiet=True)
+        self.assertEqual(len(result), 40000)
+        self.assertEqual(result[0], {'user': 'root'})
+        self.assertLess(time.process_time() - start, 5)
 
 
 if __name__ == '__main__':

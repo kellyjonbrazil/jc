@@ -1,6 +1,7 @@
 import os
 import unittest
 import json
+import time
 import jc.parsers.pidstat
 from jc.exceptions import ParseError
 
@@ -125,6 +126,22 @@ class MyTests(unittest.TestCase):
             self.assertEqual(len(result), 1)
             self.assertEqual(result[0]['command'], 'foo' + sep + 'bar baz')
             self.assertEqual(result[0]['percent_cpu'], 0.03)
+
+
+    def test_pidstat_long_header(self):
+        """
+        Test 'pidstat -h' with a long header line and many rows: the header
+        is split once per table, not once per row
+        """
+        data = (
+            '#      Time   PID' + ' ' * 200000 + 'Command\n'
+            + ' 1646857494     5  kthreadd\n' * 40000
+        )
+        start = time.process_time()
+        result = jc.parsers.pidstat.parse(data, quiet=True)
+        self.assertEqual(len(result), 40000)
+        self.assertEqual(result[0], {'time': 1646857494, 'pid': 5, 'command': 'kthreadd'})
+        self.assertLess(time.process_time() - start, 5)
 
 
 if __name__ == '__main__':

@@ -1,5 +1,6 @@
 import os
 import json
+import time
 import unittest
 import jc.parsers.iptables
 
@@ -112,6 +113,12 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/iptables-target-looks-like-header-line-numbers.json'), 'r', encoding='utf-8') as f:
         generic_iptables_target_looks_like_header_line_numbers_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/iptables-blank-target-mixed-headers.out'), 'r', encoding='utf-8') as f:
+        generic_iptables_blank_target_mixed_headers = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/iptables-blank-target-mixed-headers.json'), 'r', encoding='utf-8') as f:
+        generic_iptables_blank_target_mixed_headers_json = json.loads(f.read())
 
     def test_iptables_nodata(self):
         """
@@ -359,6 +366,27 @@ Chain DOCKER (2 references)'''
         rules = jc.parsers.iptables.parse(data, quiet=True)[0]['rules']
         self.assertEqual(rules[0]['target'], '\u2063')
         self.assertEqual(rules[0]['source'], '0.0.0.0/0')
+
+    def test_iptables_blank_target_mixed_headers(self):
+        """
+        Test 'iptables' with blank targets in chains that have different column headers
+        """
+        self.assertEqual(jc.parsers.iptables.parse(self.generic_iptables_blank_target_mixed_headers, quiet=True), self.generic_iptables_blank_target_mixed_headers_json)
+
+    def test_iptables_long_header(self):
+        """
+        Test 'iptables' with a long header line and many rules: the target
+        column is looked up once per header, not once per rule
+        """
+        data = (
+            'Chain INPUT (policy ACCEPT)\n'
+            + 'in ' * 30000 + 'target prot opt source destination\n'
+            + '1\n' * 40000
+        )
+        start = time.process_time()
+        result = jc.parsers.iptables.parse(data, quiet=True)
+        self.assertEqual(len(result[0]['rules']), 40000)
+        self.assertLess(time.process_time() - start, 5)
 
 
 if __name__ == '__main__':

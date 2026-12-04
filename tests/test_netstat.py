@@ -1,5 +1,6 @@
 import os
 import json
+import time
 import unittest
 import jc.parsers.netstat
 
@@ -1162,6 +1163,22 @@ class MyTests(unittest.TestCase):
         result = jc.parsers.netstat.parse(data, quiet=True)
         self.assertEqual([entry['iface'] for entry in result], ['lo0', 'lo0', 'en0'])
         self.assertEqual(result[2]['address'], 'a4:83:e7:2d:62:8f')
+
+    def test_netstat_freebsd_osx_long_header(self):
+        """
+        Test FreeBSD/OSX 'netstat' with a long header line and many rows: the
+        Proto column is looked up once per header, not once per row
+        """
+        data = (
+            'Active Internet connections\n'
+            + 'Socket ' + 'Recv-Q ' * 40000 + 'Proto\n'
+            + 'fffff8000f9d1000\n' * 40000
+        )
+        start = time.process_time()
+        result = jc.parsers.netstat.parse(data, quiet=True)
+        self.assertEqual(len(result), 40000)
+        self.assertEqual(result[0], {'socket': 'fffff8000f9d1000', 'kind': 'network'})
+        self.assertLess(time.process_time() - start, 5)
 
 
 if __name__ == '__main__':

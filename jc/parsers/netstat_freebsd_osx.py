@@ -58,19 +58,17 @@ def normalize_interface_headers(header):
 
 def header_flags(headers):
     """Check the header once for the columns that change how rows are parsed."""
-    return 'socket' in headers, '0_win' in headers, 'state' in headers
+    proto_index = headers.index('proto') if 'proto' in headers else -1
+    return 'socket' in headers, '0_win' in headers, 'state' in headers, proto_index
 
 
 def parse_item(headers, entry, kind, flags):
-    has_socket, has_0win, has_state = flags
+    has_socket, has_0win, has_state, proto_index = flags
     entry = entry.split(maxsplit=len(headers) - 1)
 
     # only the protocol column says whether this is a row with no state: other
     # columns (for example a peer host name) can contain the text `udp`
-    proto_has_no_state = False
-    if 'proto' in headers:
-        proto_index = headers.index('proto')
-        proto_has_no_state = proto_index < len(entry) and entry[proto_index].startswith(_NO_STATE_PROTOS)
+    proto_has_no_state = 0 <= proto_index < len(entry) and entry[proto_index].startswith(_NO_STATE_PROTOS)
 
     # fixup udp, icmp, raw ip... records with no state field entry. There is
     # nothing to fix up when the header has no state column (FreeBSD -x, -T)
@@ -94,7 +92,7 @@ def parse_item(headers, entry, kind, flags):
     # belongs is a counter value: a row that has lost a different column (an
     # empty Coll, for example) still has its address in place, and inserting
     # there would push the address out of its key.
-    if kind == 'interface' and 'address' in headers and len(entry) == len(headers) - 1:
+    if kind == 'interface' and len(entry) == len(headers) - 1 and 'address' in headers:
         address_index = headers.index('address')
         if address_index < len(entry) and _is_counter(entry[address_index]):
             entry.insert(address_index, None)

@@ -173,7 +173,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.14'
+    version = '1.15'
     description = '`iptables` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -279,6 +279,7 @@ def parse(data, raw=False, quiet=False):
     raw_output = []
     chain = {}
     headers = []
+    t_idx = -1    # position of the target column in the current header
 
     if jc.utils.has_data(data):
 
@@ -290,6 +291,7 @@ def parse(data, raw=False, quiet=False):
 
                 chain = {}
                 headers = []
+                t_idx = -1
 
                 parsed_line = line.split()
 
@@ -311,6 +313,9 @@ def parse(data, raw=False, quiet=False):
                 headers = [h for h in ' '.join(line.lower().strip().split()).split() if h]
                 headers.append("options")
 
+                # find the target column once per header, not for every rule
+                t_idx = headers.index('target')
+
                 continue
 
             else:
@@ -318,7 +323,6 @@ def parse(data, raw=False, quiet=False):
                 opt_values = {'--', '-f', '!f'}
                 line_split = line.split()
                 blank_target = False
-                t_idx = headers.index('target') if 'target' in headers else -1
 
                 if t_idx == 0:                                    # standard output
                     if line.startswith(' '):
