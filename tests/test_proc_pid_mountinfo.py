@@ -22,7 +22,10 @@ class MyTests(unittest.TestCase):
                 'fixtures/generic/proc-pid-mountinfo-long-optional.json'),
             'proc_pid_mountinfo_empty_source': (
                 'fixtures/generic/proc-pid-mountinfo-empty-source.out',
-                'fixtures/generic/proc-pid-mountinfo-empty-source.json')
+                'fixtures/generic/proc-pid-mountinfo-empty-source.json'),
+            'proc_pid_mountinfo_long_octal_run': (
+                'fixtures/generic/proc-pid-mountinfo-long-octal-run.out',
+                'fixtures/generic/proc-pid-mountinfo-long-octal-run.json')
         }
 
         for file, filepaths in fixtures.items():
@@ -153,6 +156,26 @@ class MyTests(unittest.TestCase):
         raw = jc.parsers.proc_pid_mountinfo.parse(data, raw=True, quiet=True)
         self.assertEqual(raw[0]['mount_point'], '/mnt/a b\tc')
         self.assertEqual(raw[0]['super_options'], 'rw,data=ord\\054ered,x\\075y=a\\075b\\134c')
+
+    def test_proc_pid_mountinfo_long_octal_run(self):
+        """
+        Test '/proc/<pid>/mountinfo' with long runs of octal escapes in paths and source
+        """
+        self.assertEqual(jc.parsers.proc_pid_mountinfo.parse(self.f_in['proc_pid_mountinfo_long_octal_run'], quiet=True),
+                                                             self.f_json['proc_pid_mountinfo_long_octal_run'])
+
+    def test_proc_pid_mountinfo_long_octal_run_linear(self):
+        """
+        Test that a long run of octal escapes is decoded in linear time
+        """
+        run = 250000
+        for prefix in ('/mnt', '/mnt\U0001f600'):
+            data = ('36 35 98:0 / ' + prefix + '\\040' * run + ' rw - ext3 /dev/x' + '\\040' * run
+                    + ' rw,a=b' + '\\054' * run + '\n')
+            result = jc.parsers.proc_pid_mountinfo.parse(data, quiet=True)
+            self.assertEqual(result[0]['mount_point'], prefix + ' ' * run)
+            self.assertEqual(result[0]['mount_source'], '/dev/x' + ' ' * run)
+            self.assertEqual(result[0]['super_options_fields'], {'a': 'b' + ',' * run})
 
 
 if __name__ == '__main__':

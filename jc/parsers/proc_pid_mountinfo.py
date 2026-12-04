@@ -148,7 +148,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.1'
+    version = '1.2'
     description = '`/proc/<pid>/mountinfo` file parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -159,22 +159,10 @@ class info():
 
 __version__ = info.version
 
-# matches a run of `\ooo` octal escapes
-_OCTAL_RUN = re.compile(r'(?:\\[0-7]{3})+')
-
 
 def _unescape(field: str) -> str:
     r"""Decode the `\ooo` octal escapes the kernel writes for special characters"""
-    # can switch to jc.utils.unescape_backslashes() once it is available
-    if '\\' not in field:
-        return field
-
-    def _decode(match):
-        octets = bytes(int(match.group(0)[i + 1:i + 4], 8) & 0xff
-                       for i in range(0, len(match.group(0)), 4))
-        return octets.decode('utf-8', 'backslashreplace')
-
-    return _OCTAL_RUN.sub(_decode, field)
+    return jc.utils.unescape_backslashes(field)
 
 
 def _process(proc_data: List[Dict]) -> List[Dict]:
