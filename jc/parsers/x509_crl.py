@@ -389,12 +389,12 @@ from typing import List, Dict, Union
 import jc.utils
 from jc.exceptions import ParseError
 from jc.parsers.asn1crypto import pem, crl, jc_global
-from jc.parsers.x509_cert import _fix_objects
+from jc.parsers.x509_cert import _is_der, _fix_objects
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.1'
+    version = '1.2'
     description = 'X.509 PEM/DER certificate revocation list file parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -438,7 +438,7 @@ def parse(
             der_bytes = data  # type: ignore
 
         crls = []
-        if pem.detect(der_bytes):
+        if not _is_der(der_bytes) and pem.detect(der_bytes):
             for type_name, headers, der_bytes in pem.unarmor(der_bytes, multiple=True):
                 if type_name == 'X509 CRL':
                     crls.append(crl.CertificateList.load(der_bytes))

@@ -544,6 +544,7 @@ Examples:
     ]
 """
 import binascii
+import re
 from collections import OrderedDict
 from datetime import datetime, timezone
 from typing import List, Dict, Union
@@ -553,7 +554,7 @@ from jc.parsers.asn1crypto import pem, x509, jc_global
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.5'
+    version = '1.6'
     description = 'X.509 PEM and DER certificate file parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -595,6 +596,30 @@ def _b2a(byte_string: bytes) -> str:
       hex_string = binascii.hexlify(byte_string).decode('utf-8')
       colon_separated = ':'.join(hex_string[i:i+2] for i in range(0, len(hex_string), 2))
       return colon_separated
+
+
+def _is_der(data: bytes) -> bool:
+    """
+    Returns True if the data starts with the header of a DER or BER encoded
+    SEQUENCE. Such data is one encoded object and not a PEM file. Its values
+    can hold any bytes, including the text of a PEM block, so it must not be
+    searched for PEM blocks.
+    """
+    # SEQUENCE tag, also in the multi-byte form that some DER readers accept,
+    # and the first length byte
+    der_match = re.match(rb'(?:\x30|\x3f\x80*\x10)(.)', data, re.DOTALL)
+    if not der_match:
+        return False
+
+    length_byte = ord(der_match.group(1))
+
+    # A long or indefinite form length is never the start of a text file
+    if length_byte >= 0x80:
+        return True
+
+    # A short form length is also what text that starts with "0" looks like,
+    # so the object has to be the whole input
+    return der_match.end() + length_byte == len(data)
 
 
 def _general_names(names: List) -> List[Dict]:
@@ -754,7 +779,7 @@ def parse(
             der_bytes = data  # type: ignore
 
         certs = []
-        if pem.detect(der_bytes):
+        if not _is_der(der_bytes) and pem.detect(der_bytes):
             for type_name, headers, der_bytes in pem.unarmor(der_bytes, multiple=True):
                 if type_name in ('CERTIFICATE', 'X509 CERTIFICATE', 'TRUSTED CERTIFICATE'):
                     certs.append(x509.Certificate.load(der_bytes))

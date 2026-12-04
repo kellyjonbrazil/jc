@@ -4,6 +4,7 @@ import unittest
 import json
 import jc.parsers.x509_crl
 from jc.exceptions import ParseError
+from jc.parsers.asn1crypto import pem
 
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -41,6 +42,9 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-crl-general-names.pem'), 'r', encoding='utf-8') as f:
         x509_crl_general_names_pem = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-crl-pem-in-der.der'), 'rb') as f:
+        x509_crl_pem_in_der = f.read()
+
     # output
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-crl-der.json'), 'r', encoding='utf-8') as f:
         x509_crl_der_json = json.loads(f.read())
@@ -56,6 +60,9 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-crl-general-names.json'), 'r', encoding='utf-8') as f:
         x509_crl_general_names_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-crl-pem-in-der.json'), 'r', encoding='utf-8') as f:
+        x509_crl_pem_in_der_json = json.loads(f.read())
 
 
     def test_x509_crl_nodata(self):
@@ -177,6 +184,23 @@ class MyTests(unittest.TestCase):
         self.assertEqual(idp['distribution_point_general_names'], [
             {'type': 'uniform_resource_identifier', 'value': 'http://www.sk.ee/repository/crls/eid2011.crl'}
         ])
+
+    def test_x509_crl_pem_in_der(self):
+        """
+        Test 'cat x509-crl-pem-in-der.der' (DER file with the PEM text of another, empty crl in an extension)
+        """
+        result = jc.parsers.x509_crl.parse(self.x509_crl_pem_in_der, quiet=True)
+        self.assertEqual(result, self.x509_crl_pem_in_der_json)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]['tbs_cert_list']['issuer'], {'common_name': 'Real CA'})
+        self.assertEqual(result[0]['tbs_cert_list']['revoked_certificates'][0]['user_certificate'], 4660)
+
+    def test_x509_crl_pem_in_der_same_as_pem(self):
+        """
+        Test 'cat x509-crl-pem-in-der.der' gives the same output in PEM armor
+        """
+        armored = pem.armor('X509 CRL', self.x509_crl_pem_in_der)
+        self.assertEqual(jc.parsers.x509_crl.parse(armored, quiet=True), self.x509_crl_pem_in_der_json)
 
 
 if __name__ == '__main__':
