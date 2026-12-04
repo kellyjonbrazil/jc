@@ -1,0 +1,10 @@
+----------------------------------------
+user1
+  acct:callback                            @ 2024/11/03-01:10:00.000000
+    "https://new.example/"
+  acct:callback                            @ 2024/11/03-01:50:00.000000
+    "https://old.example/"
+  acct:email                               @ 2024/11/04-01:10:00.000000
+    "new@corp.example"
+  acct:email                               @ 2024/11/04-00:50:00.000000
+    "old@corp.example"
