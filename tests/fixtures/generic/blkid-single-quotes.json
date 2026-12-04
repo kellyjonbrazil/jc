@@ -1,0 +1,1 @@
+[{"device": "/dev/sda1", "label": "my disk", "type": "ext4"}, {"device": "/dev/sda2", "label": "", "type": "ext4"}, {"device": "/dev/sda3", "label": "'"}, {"device": "/dev/sda4", "a": "b'", "label": "my disk", "c": "d"}, {"device": "/dev/sda5", "a": "b'", "c": "d'"}]
