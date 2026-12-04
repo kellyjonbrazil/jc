@@ -651,6 +651,53 @@ line5
         self.assertRaises(ParseError, jc.utils.expansion_check, [shared] * 60, 100)
         self.assertRaises(ParseError, jc.utils.expansion_check, {'a': [shared] * 60}, 100)
 
+    def test_utils_expansion_check_escaped_characters(self):
+        """
+        Test that expansion_check counts characters as they are written in JSON
+        """
+        # 40,000 references to 1,000 characters: 40 MB of JSON for letters,
+        # 80 MB or 240 MB when each character is written as an escape
+        self.assertIsNone(jc.utils.expansion_check(['x' * 1000] * 40000, 100))
+        self.assertIsNone(jc.utils.expansion_check([{'x' * 1000: 1}] * 40000, 100))
+        for char in ('\x00', '\x1f', '\x7f', '\x85', '\ud800', '"', '\\', '\n'):
+            shared = char * 1000
+            self.assertRaises(ParseError, jc.utils.expansion_check, [shared] * 40000, 100)
+            self.assertRaises(ParseError, jc.utils.expansion_check, [{shared: 1}] * 40000, 100)
+
+    def test_utils_expansion_check_escape_boundary(self):
+        """
+        Test expansion_check at the size limit with escaped characters
+        """
+        widths = (
+            ('x', 1), ('\xe9', 1), ('\xa0', 1), ('\u2028', 1), ('\U0001f600', 1),
+            ('"', 2), ('\\', 2), ('\b', 2), ('\t', 2), ('\n', 2), ('\f', 2), ('\r', 2),
+            ('\x00', 6), ('\x0b', 6), ('\x1f', 6), ('\x7f', 6), ('\x80', 6), ('\x9f', 6),
+            ('\ud800', 6), ('\udfff', 6)
+        )
+        with mock.patch.object(jc.utils, '_EXPANSION_ALLOWANCE', 1000):
+            limit = jc.utils.expansion_limit(0)
+            # each item is the string as it is written, two quotes and a
+            # separator. Short strings are sized on each reference and long
+            # strings only once.
+            for char, width in widths:
+                for count in (10, 100):
+                    items = (limit - 1) // (width * count + 3)
+                    pad = 'p' * (limit - 1 - items * (width * count + 3) - 3)
+                    data = [char * count] * items + [pad]
+                    self.assertIsNone(jc.utils.expansion_check(data, 0))
+                    data = [char * count] * items + [pad + 'p']
+                    self.assertRaises(ParseError, jc.utils.expansion_check, data, 0)
+
+    def test_utils_expansion_check_long_string_scanned_once(self):
+        """
+        Test that expansion_check scans a long shared string only once
+        """
+        shared = 'x' * 1000
+        data = [[shared] * 100, {shared: shared}, [{shared: 1}, {shared: 2}]]
+        with mock.patch.object(jc.utils, '_scalar_json_size', wraps=jc.utils._scalar_json_size) as sized:
+            self.assertIsNone(jc.utils.expansion_check(data, 0))
+        self.assertEqual(len([c for c in sized.call_args_list if c[0][0] is shared]), 1)
+
     def test_utils_expansion_check_nested_references(self):
         """
         Test expansion_check with nested shared references
@@ -765,6 +812,18 @@ line5
         # attributes given in the document are not defaulted
         doc = '<!DOCTYPE a [<!ATTLIST b x CDATA "' + 'v' * 100000 + '">]><a>' + '<b x=""/>' * 2000 + '</a>'
         self.assertIsNone(jc.utils.xml_defaults_check(doc))
+
+    def test_utils_xml_defaults_check_escaped_characters(self):
+        """
+        Test that xml_defaults_check counts characters as they are written in JSON
+        """
+        # 1,500 defaults of 30,000 characters: 45 MB of JSON for letters, 90 MB
+        # or 270 MB when each character is written as an escape
+        doc = '<!DOCTYPE a [<!ATTLIST b x CDATA "%s">]><a>' + '<b/>' * 1500 + '</a>'
+        self.assertIsNone(jc.utils.xml_defaults_check(doc % ('v' * 30000)))
+        for default in ('\x7f' * 30000, '\x85' * 30000, '\\' * 30000):
+            self.assertRaises(ParseError, jc.utils.xml_defaults_check, doc % default)
+            self.assertRaises(ParseError, jc.utils.xml_defaults_check, (doc % default).encode())
 
     def _stderr_of(self, func, message_lines):
         f = io.StringIO()

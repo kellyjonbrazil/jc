@@ -31,6 +31,9 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/yaml-complex-keys.yaml'), 'r', encoding='utf-8') as f:
         generic_yaml_complex_keys = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/yaml-alias-escapes.yaml'), 'r', encoding='utf-8') as f:
+        generic_yaml_alias_escapes = f.read()
+
     # output
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/yaml-istio-sc.json'), 'r', encoding='utf-8') as f:
         generic_yaml_istio_sc_json = json.loads(f.read())
@@ -140,6 +143,26 @@ class MyTests(unittest.TestCase):
                         self.assertRaises(ParseError, jc.parsers.yaml.parse, data, quiet=True)
                     else:
                         self.assertEqual(len(jc.parsers.yaml.parse(data, quiet=True)[0]), 2)
+
+    def test_yaml_alias_expansion_limit_escapes(self):
+        """
+        Test yaml file with aliases to a string that is longer in the output,
+        where each of its characters is written as an escape
+        """
+        data = self.generic_yaml_alias_escapes
+        self.assertRaises(ParseError, jc.parsers.yaml.parse, data, quiet=True)
+        self.assertRaises(ParseError, jc.parsers.yaml.parse, data, raw=True, quiet=True)
+        # DEL, a C1 control and a double quote in place of NUL
+        for escape in (r'\x7f', r'\N', r'\"'):
+            escaped = data.replace(r'\0', escape)
+            self.assertRaises(ParseError, jc.parsers.yaml.parse, escaped, quiet=True)
+        # a string with a tag
+        tagged = data.replace('&a "', '&a !t "')
+        self.assertRaises(ParseError, jc.parsers.yaml.parse, tagged, quiet=True)
+        # the same file with a string of letters is within the limit
+        result = jc.parsers.yaml.parse(data.replace(r'\0', 'x'), quiet=True)
+        self.assertEqual(result[0][0], 'x' * 200)
+        self.assertEqual(len(result[0][3]), 24)
 
     def test_yaml_no_side_effects(self):
         """
