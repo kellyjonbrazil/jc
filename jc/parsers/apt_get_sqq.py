@@ -174,7 +174,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.2'
+    version = '1.3'
     description = '`apt-get -sqq` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -244,7 +244,14 @@ def parse(
         #  |     \package
         #   \operation (configure, remove, or unpack)
 
-        line_re = re.compile(r'(?P<operation>Inst|Conf|Remv)\s(?P<package>\S+)(?P<broken>\s+\[\S*?\])?\s\((?P<packages_pe>.*?)\[(?P<architecture>\w*)\]\)')
+        # The version and the repository labels are free text and can contain
+        # `[word])`, and so can the package names in the list of broken
+        # packages that apt may append (e.g. ` [libc6-dev:amd64 ]`). The
+        # closing `[architecture])` is the last one on the line that is
+        # followed by the end of the line or by the space and `[` that start
+        # that list.
+
+        line_re = re.compile(r'(?P<operation>Inst|Conf|Remv)\s(?P<package>\S+)(?P<broken>\s+\[\S*?\])?\s\((?P<packages_pe>.*)\[(?P<architecture>\w*)\]\)(?: \[|\s*$)')
 
         for line in filter(None, jc.utils.splitlines(data)):
             broken_val = None
