@@ -1,0 +1,30 @@
+
+; <<>> DiG 9.18.28-0ubuntu0.22.04.1-Ubuntu <<>> +nostats old.shop.example @203.0.113.66
+; (1 server found)
+;; global options: +cmd
+;; Got answer:
+;; ->>HEADER<<- opcode: QUERY, status: NXDOMAIN, id: 20881
+;; flags: qr aa rd; QUERY: 1, ANSWER: 0, AUTHORITY: 0, ADDITIONAL: 1
+;; WARNING: recursion requested but not available
+
+;; OPT PSEUDOSECTION:
+; EDNS: version: 0, flags:; udp: 1232
+;; QUESTION SECTION:
+;old.shop.example.		IN	A
+
+
+; <<>> DiG 9.18.28-0ubuntu0.22.04.1-Ubuntu <<>> +nostats bank.example @192.0.2.53
+; (1 server found)
+;; global options: +cmd
+;; Got answer:
+;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 4410
+;; flags: qr rd ra; QUERY: 1, ANSWER: 1, AUTHORITY: 0, ADDITIONAL: 1
+
+;; OPT PSEUDOSECTION:
+; EDNS: version: 0, flags:; udp: 1232
+;; QUESTION SECTION:
+;bank.example.			IN	A
+
+;; ANSWER SECTION:
+bank.example.		300	IN	A	192.0.2.80
+
