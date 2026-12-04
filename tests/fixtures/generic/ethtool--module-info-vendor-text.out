@@ -1,0 +1,29 @@
+        Identifier                                : 0x03 (SFP)
+        Extended identifier                       : 0x04 (GBIC/SFP defined by 2-wire interface ID)
+        Connector                                 : 0x07 (LC)
+        Transceiver codes                         : 0x20 0x00 0x00 0x00 0x44 0x40 0x00 0x00 0x03
+        Transceiver type                          : 10G Ethernet: 10G Base-LR
+        Transceiver type                          : FC: short distance (S)
+        Encoding                                  : 0x03 (NRZ)
+        BR, Nominal                               : 25750MBd
+        Rate identifier                           : 0x00 (unspecified)
+        Length (SMF,km)                           : 10km
+        Length (SMF)                              : 10000m
+        Laser wavelength                          : 1310nm
+        Vendor name                               : 1 mW / 1 dBm
+        Vendor OUI                                : 00:1b:21
+        Vendor PN                                 : SFP-10G-LR V
+        Vendor rev                                : 1 V
+        Option values                             : 0x08 0x1a
+        Option                                    : RX_LOS implemented
+        Option                                    : TX_FAULT implemented
+        BR margin, max                            : 0%
+        BR margin, min                            : 0%
+        Vendor SN                                 : FNS1234 5 mA
+        Date code                                 : 230 5 mA
+        Optical diagnostics support               : Yes
+        Laser bias current                        : 51.494 mA
+        Laser output power                        : 0.8183 mW / -0.87 dBm
+        Receiver signal average optical power     : 0.0001 mW / -40.00 dBm
+        Module temperature                        : 34.99 degrees C / 94.99 degrees F
+        Module voltage                            : 3.2995 V
