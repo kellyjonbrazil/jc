@@ -19,7 +19,10 @@ class MyTests(unittest.TestCase):
                 'fixtures/generic/common-log-format.json'),
             'clf_escaped_quotes': (
                 'fixtures/generic/common-log-format-escaped-quotes.log',
-                'fixtures/generic/common-log-format-escaped-quotes.json')
+                'fixtures/generic/common-log-format-escaped-quotes.json'),
+            'clf_request_version': (
+                'fixtures/generic/common-log-format-request-version.log',
+                'fixtures/generic/common-log-format-request-version.json')
         }
 
         for file, filepaths in fixtures.items():
@@ -93,6 +96,16 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result[1]['status'], 200)
         for i in (2, 3, 4):
             self.assertEqual(result[i], {'unparsable': self.LINES_AUTHUSER_SPACE[i]})
+
+
+    def test_clf_request_version_last_word(self):
+        """
+        Test 'clf' with text that looks like the HTTP version inside the request URL: only the last word of the request is the version
+        """
+        self.assertEqual(
+            parse(self.f_in['clf_request_version'], quiet=True),
+            self.f_json['clf_request_version']
+        )
 
 
 if __name__ == '__main__':
