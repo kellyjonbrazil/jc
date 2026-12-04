@@ -3,7 +3,7 @@ import time
 import unittest
 import json
 import jc.parsers.x509_cert
-from jc.parsers.asn1crypto import x509
+from jc.parsers.asn1crypto import pem, x509
 
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -65,6 +65,9 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-cert-general-names.pem'), 'r', encoding='utf-8') as f:
         x509_cert_general_names = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-cert-pem-in-der.der'), 'rb') as f:
+        x509_cert_pem_in_der = f.read()
+
     # output
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-ca-cert.json'), 'r', encoding='utf-8') as f:
         x509_ca_cert_json = json.loads(f.read())
@@ -102,6 +105,9 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-cert-general-names.json'), 'r', encoding='utf-8') as f:
         x509_cert_general_names_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-cert-pem-in-der.json'), 'r', encoding='utf-8') as f:
+        x509_cert_pem_in_der_json = json.loads(f.read())
 
     def test_x509_cert_nodata(self):
         """
@@ -379,6 +385,46 @@ class MyTests(unittest.TestCase):
         result = jc.parsers.x509_cert._fix_objects({'names': names.native})
         self.assertEqual(result['names'][0]['built_in_standard_attributes']['organization_name'], 'Example Org')
         self.assertEqual(result['names_general_names'], [{'type': 'x400_address', 'value': result['names'][0]}])
+
+    def test_x509_cert_pem_in_der(self):
+        """
+        Test 'cat x509-cert-pem-in-der.der' (DER file with the PEM text of another certificate in an extension)
+        """
+        result = jc.parsers.x509_cert.parse(self.x509_cert_pem_in_der, quiet=True)
+        self.assertEqual(result, self.x509_cert_pem_in_der_json)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]['tbs_certificate']['subject'], {'common_name': 'real.example.com'})
+
+    def test_x509_cert_pem_in_der_same_as_pem(self):
+        """
+        Test 'cat x509-cert-pem-in-der.der' gives the same output with trailing data and in PEM armor
+        """
+        trailing = self.x509_cert_pem_in_der + b'\n'
+        armored = pem.armor('CERTIFICATE', self.x509_cert_pem_in_der)
+        self.assertEqual(jc.parsers.x509_cert.parse(trailing, quiet=True), self.x509_cert_pem_in_der_json)
+        self.assertEqual(jc.parsers.x509_cert.parse(armored, quiet=True), self.x509_cert_pem_in_der_json)
+
+    def test_x509_cert_der_header_is_not_pem(self):
+        """
+        Test that data starting with a DER or BER SEQUENCE header is not searched for PEM blocks
+        """
+        pem_text = b'\n-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n'
+        headers = (
+            b'\x30\x82\x01\x00',          # long form length
+            b'\x30\x80',                  # indefinite length
+            b'\x3f\x10\x82\x01\x00',      # multi-byte tag
+            b'\x3f\x80\x10\x82\x01\x00',  # multi-byte tag with padding
+            b'\x30' + bytes([len(pem_text)])  # short form length of the whole input
+        )
+        for header in headers:
+            self.assertTrue(jc.parsers.x509_cert._is_der(header + pem_text), header)
+
+    def test_x509_cert_pem_after_text(self):
+        """
+        Test 'cat x509-cert-trusted-label.pem' is still read as PEM after a line of text that starts with "0"
+        """
+        data = b'0 s:CN = example.com\n' + self.x509_cert_trusted_label
+        self.assertEqual(jc.parsers.x509_cert.parse(data, quiet=True), self.x509_cert_trusted_label_json)
 
 
 if __name__ == '__main__':
