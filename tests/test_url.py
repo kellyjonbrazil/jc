@@ -1,9 +1,22 @@
+import os
 import unittest
 import json
 import jc.parsers.url
 
+THIS_DIR = os.path.dirname(os.path.abspath(__file__))
+
 
 class MyTests(unittest.TestCase):
+
+    # input
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/url-empty-netloc.out'), 'r', encoding='utf-8') as f:
+        generic_url_empty_netloc = f.read()
+
+    # output
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/url-empty-netloc.json'), 'r', encoding='utf-8') as f:
+        generic_url_empty_netloc_json = json.loads(f.read())
+
+
     def test_url_nodata(self):
         """
         Test 'url' with no data
@@ -207,6 +220,43 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result['port'], 80)
         self.assertEqual(result['encoded']['port'], 80)
         self.assertEqual(result['decoded']['port'], 80)
+
+    def test_url_empty_netloc_double_slash_path(self):
+        """
+        Test URL with an empty netloc and a path that starts with '//' does not
+        turn the first path segment into the netloc
+        """
+        self.assertEqual(jc.parsers.url.parse(self.generic_url_empty_netloc, quiet=True), self.generic_url_empty_netloc_json)
+
+        result = jc.parsers.url.parse(r'file:////root:x@h:22/a?b=c#d', quiet=True)
+        self.assertEqual(result['url'], 'file:////root:x@h:22/a?b=c#d')
+        self.assertEqual(result['netloc'], None)
+        self.assertEqual(result['username'], None)
+        self.assertEqual(result['password'], None)
+        self.assertEqual(result['hostname'], None)
+        self.assertEqual(result['port'], None)
+        self.assertEqual(result['path'], '/root:x@h:22/a')
+        self.assertEqual(result['query'], 'b=c')
+        self.assertEqual(result['fragment'], 'd')
+
+        result = jc.parsers.url.parse(r'////example.com/x', quiet=True)
+        self.assertEqual(result['url'], '////example.com/x')
+        self.assertEqual(result['netloc'], None)
+        self.assertEqual(result['hostname'], None)
+        self.assertEqual(result['path'], '/example.com/x')
+
+        # the decoded path starts with '//' but the path does not
+        result = jc.parsers.url.parse(r'file:///%2Fetc/passwd', quiet=True)
+        self.assertEqual(result['url'], 'file:///%2Fetc/passwd')
+        self.assertEqual(result['decoded']['url'], 'file:////etc/passwd')
+        self.assertEqual(result['decoded']['netloc'], None)
+        self.assertEqual(result['decoded']['path'], '/etc/passwd')
+
+        # a netloc is still read as the netloc
+        result = jc.parsers.url.parse(r'file://etc/passwd', quiet=True)
+        self.assertEqual(result['url'], 'file://etc/passwd')
+        self.assertEqual(result['hostname'], 'etc')
+        self.assertEqual(result['path'], '/passwd')
 
 
 if __name__ == '__main__':
