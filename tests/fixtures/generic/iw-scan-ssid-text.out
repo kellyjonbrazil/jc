@@ -1,0 +1,34 @@
+BSS 02:00:00:00:be:00(on wlan0)
+	freq: 2462
+	signal: -63.00 dBm
+	SSID: CorpWifi
+	RSN:	 * Version: 1
+		 * Group cipher: CCMP
+	WPS:	 * Version: 1.0
+		 * Device name: CorpWifi AP
+	HT capabilities:
+		Maximum RX AMPDU length 65535 bytes (exponent: 0x003)
+		Minimum RX AMPDU time spacing: 4 usec (0x05)
+BSS 02:00:00:00:be:01(on wlan0)
+	freq: 2462
+	signal: -63.00 dBm
+	SSID: Maximum RX AMPDU length
+BSS 02:00:00:00:be:02(on wlan0)
+	freq: 2462
+	signal: -63.00 dBm
+	SSID: *CorpWifi
+BSS 02:00:00:00:be:03(on wlan0)
+	freq: 2462
+	signal: -63.00 dBm
+	Information elements from Probe Response frame:
+	SSID: *CorpWifi
+BSS 02:00:00:00:be:04(on wlan0)
+	freq: 2462
+	signal: -63.00 dBm
+	SSID: * CorpWifi
+	WPS:	 * Version: 1.0
+		 * Device name: * CorpWifi AP
+BSS 02:00:00:00:be:05(on wlan0)
+	freq: 2462
+	signal: -63.00 dBm
+	MESH ID: *corp-mesh
