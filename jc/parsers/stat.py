@@ -172,7 +172,6 @@ Examples:
 import re
 import jc.utils
 from jc.exceptions import ParseError
-from jc.parsers.typeset import _shell_split
 
 # The default FreeBSD/macOS `stat` format: device, inode, mode, links, user,
 # group, rdev, size, four quoted timestamps, block size, blocks, flags, then
@@ -401,7 +400,7 @@ def parse(data, raw=False, quiet=False):
             if match:
                 value = list(match.groups())
             else:
-                value = _shell_split(line)
+                value = jc.utils.shell_split(line)
                 value[15:] = [' '.join(value[15:])]
 
             output_line = {
