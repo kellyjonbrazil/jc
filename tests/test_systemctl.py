@@ -92,6 +92,25 @@ class MyTests(unittest.TestCase):
         """
         self.assertEqual(jc.parsers.systemctl.parse(self.generic_systemctl_description_load, quiet=True), self.generic_systemctl_description_load_json)
 
+    def test_systemctl_markers_and_non_ascii(self):
+        """
+        Test 'systemctl' with the '*' marker of non-UTF-8 locales, the bullet
+        marker and non-ASCII text in descriptions
+        """
+        data = (
+            '  UNIT              LOAD      ACTIVE   SUB     DESCRIPTION\n'
+            '  cron.service      loaded    active   running Caf\u00e9 \u30d0\u30c3\u30af\u30a2\u30c3\u30d7\n'
+            '* auditd.service    loaded    failed   failed  Security\u00a0Auditing Service\n'
+            '\u25cf fwd.service      not-found inactive dead    fwd.service\n'
+            '\n'
+            '3 loaded units listed.\n'
+        )
+        expected = [
+            {'unit': 'cron.service', 'load': 'loaded', 'active': 'active', 'sub': 'running', 'description': 'Caf\u00e9 \u30d0\u30c3\u30af\u30a2\u30c3\u30d7'},
+            {'unit': 'auditd.service', 'load': 'loaded', 'active': 'failed', 'sub': 'failed', 'description': 'Security\u00a0Auditing Service'},
+            {'unit': 'fwd.service', 'load': 'not-found', 'active': 'inactive', 'sub': 'dead', 'description': 'fwd.service'}
+        ]
+        self.assertEqual(jc.parsers.systemctl.parse(data, quiet=True), expected)
 
 
 if __name__ == '__main__':
