@@ -1,0 +1,79 @@
+[
+  {
+    "destination": "default",
+    "gateway": "_gateway",
+    "genmask": "0.0.0.0",
+    "route_flags": "UG",
+    "mss": 0,
+    "window": 0,
+    "irtt": 0,
+    "iface": "eth0",
+    "kind": "route",
+    "route_flags_pretty": [
+      "UP",
+      "GATEWAY"
+    ]
+  },
+  {
+    "destination": "peer7.vpn.test",
+    "gateway": "10.0.0.2",
+    "genmask": "255.255.255.255",
+    "route_flags": "UGH",
+    "mss": 0,
+    "window": 0,
+    "irtt": 0,
+    "iface": "eth0",
+    "kind": "route",
+    "route_flags_pretty": [
+      "UP",
+      "GATEWAY",
+      "HOST"
+    ]
+  },
+  {
+    "destination": "Proto.vpn.test",
+    "gateway": "10.0.0.2",
+    "genmask": "255.255.255.255",
+    "route_flags": "UGH",
+    "mss": 0,
+    "window": 0,
+    "irtt": 0,
+    "iface": "eth0",
+    "kind": "route",
+    "route_flags_pretty": [
+      "UP",
+      "GATEWAY",
+      "HOST"
+    ]
+  },
+  {
+    "destination": "Destination",
+    "gateway": "10.0.0.2",
+    "genmask": "255.255.255.255",
+    "route_flags": "UGH",
+    "mss": 0,
+    "window": 0,
+    "irtt": 0,
+    "iface": "eth0",
+    "kind": "route",
+    "route_flags_pretty": [
+      "UP",
+      "GATEWAY",
+      "HOST"
+    ]
+  },
+  {
+    "destination": "10.0.0.0",
+    "gateway": "0.0.0.0",
+    "genmask": "255.255.255.0",
+    "route_flags": "U",
+    "mss": 0,
+    "window": 0,
+    "irtt": 0,
+    "iface": "eth0",
+    "kind": "route",
+    "route_flags_pretty": [
+      "UP"
+    ]
+  }
+]
