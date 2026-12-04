@@ -1,0 +1,8 @@
+Filesystem    Type 1024-blocks      Used Available Capacity Mounted on
+//nas/Team Photos 2024 cifs     6030784   6030784         0     100% /mnt/share
+//nas/Public Files cifs     6030784   1147932   4571556      21% /mnt/My Share
+/dev/mapper/VolGroup00-LogVol00 copy ext3     6030784   1147932   4571556      21% /mnt/copy
+//nas/Team Photos 2024 cifs     6030784   6030784         0     100% /mnt/nbsp
+//nas/Empty Share 2024 cifs           0         0         0       -  /mnt/empty
+my share      cifs     6030784   1147932   4571556      21% /mnt/short
+proc          proc           0         0         0       -  /proc

@@ -51,6 +51,18 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/df-linux-long-filesystem-in-mount-point.json'), 'r', encoding='utf-8') as f:
         generic_df_linux_long_filesystem_in_mount_point_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/df-linux-long-filesystem-blanks.out'), 'r', encoding='utf-8') as f:
+        generic_df_linux_long_filesystem_blanks = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/df-linux-long-filesystem-blanks.json'), 'r', encoding='utf-8') as f:
+        generic_df_linux_long_filesystem_blanks_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/df-linux-ih.out'), 'r', encoding='utf-8') as f:
+        generic_df_linux_ih = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/df-linux-ih.json'), 'r', encoding='utf-8') as f:
+        generic_df_linux_ih_json = json.loads(f.read())
+
     # output
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/centos-7.7/df.json'), 'r', encoding='utf-8') as f:
         centos_7_7_df_json = json.loads(f.read())
@@ -217,6 +229,60 @@ class MyTests(unittest.TestCase):
         self.assertIsNone(result[0]['used'])
         self.assertIsNone(result[0]['use_percent'])
         self.assertIsNone(result[0]['mounted_on'])
+
+    def test_df_long_filesystem_blanks(self):
+        """
+        Test older version of 'df' with long filesystem names that contain blanks
+        """
+        result = jc.parsers.df.parse(self.generic_df_linux_long_filesystem_blanks, quiet=True)
+        self.assertEqual(result, self.generic_df_linux_long_filesystem_blanks_json)
+        self.assertEqual(result[0]['filesystem'], '//nas/Team Photos 2024')
+        self.assertEqual(result[0]['capacity_percent'], 100)
+        self.assertEqual(result[0]['mounted_on'], '/mnt/share')
+        self.assertEqual(result[1]['mounted_on'], '/mnt/My Share')
+        self.assertEqual(result[3]['filesystem'], '//nas/Team\u00a0Photos\u00a02024')
+
+    def test_df_inodes_human_readable(self):
+        """
+        Test 'df -ih' inode counts with unit suffixes
+        """
+        result = jc.parsers.df.parse(self.generic_df_linux_ih, quiet=True)
+        self.assertEqual(result, self.generic_df_linux_ih_json)
+        self.assertEqual([x['iused'] for x in result], [20480, 1536, 121])
+        self.assertEqual([x['ifree'] for x in result], [499, 3040870, 779])
+
+    def test_df_long_filesystem_same_placeholder(self):
+        """
+        Test a short filesystem equal to the placeholder of another row stays in its own row
+        """
+        import hashlib
+        long_name = '/dev/mapper/vg0-home-extremely-long-name'
+        tail = '       100         1        99   1% /a'
+        tail2 = '       200         2       198   1% /b'
+        short_name = hashlib.sha256(long_name.encode('utf-8')).hexdigest()[:14]
+        data = (
+            'Filesystem     1K-blocks      Used Available Use% Mounted on\n'
+            + long_name + tail + '\n'
+            + short_name.ljust(14) + tail2 + '\n'
+        )
+        result = jc.parsers.df.parse(data, quiet=True)
+        self.assertEqual([x['filesystem'] for x in result], [long_name, short_name])
+        self.assertEqual([x['mounted_on'] for x in result], ['/a', '/b'])
+
+    def test_df_zero_width_filesystem(self):
+        """
+        Test a filesystem name wider in characters than in display cells is not replaced
+        """
+        name = 'data' + '\u200b' * 20
+        data = (
+            'Filesystem     1K-blocks      Used Available Use% Mounted on\n'
+            'overlay        123638648 106862528  16759736  87% /\n'
+            + name + ' ' * 11 + '     1000       200       800  20% /x\n'
+        )
+        result = jc.parsers.df.parse(data, quiet=True)
+        self.assertEqual(len(result), 2)
+        self.assertEqual(result[1]['filesystem'], name)
+        self.assertEqual(result[1]['mounted_on'], '/x')
 
 
 if __name__ == '__main__':
