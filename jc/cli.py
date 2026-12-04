@@ -56,6 +56,8 @@ YAML11_NON_STR_RE = re.compile(r'''^(?:y|Y|yes|Yes|YES|n|N|no|No|NO|on|On|ON|off
     |[-+]?[1-9][0-9_]*(?::[0-5]?[0-9])+                 # sexagesimal int
     |[-+]?[0-9][0-9_]*(?::[0-5]?[0-9])+\.[0-9_]*)$''',  # sexagesimal float
     re.VERBOSE)
+# characters ruamel.yaml writes as line breaks unless they are escaped
+YAML_LINE_BREAK_RE = re.compile('[\x85\u2028\u2029]')
 
 
 
@@ -441,6 +443,14 @@ class JcCli():
             class JcRepresenter(representer.RoundTripRepresenter):
                 def ignore_aliases(self, data):
                     return True
+
+                # NEL, LS and PS are only escaped in double quotes. The other
+                # styles write them raw as line breaks, which readers fold
+                # to a space or load as a newline.
+                def represent_scalar(self, tag, value, style=None, **kwargs):
+                    if YAML_LINE_BREAK_RE.search(value):
+                        style = '"'
+                    return super().represent_scalar(tag, value, style=style, **kwargs)
 
             # quote strings that YAML 1.1 readers would load as booleans or
             # numbers (e.g. yes, off, 1:30) so they stay strings for them too

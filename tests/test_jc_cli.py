@@ -29,6 +29,7 @@ import jc.utils
 import jc.parsers.url as url_parser
 import jc.parsers.proc as proc_parser
 import jc.parsers.ls_s as ls_s_parser
+import jc.parsers.yaml as yaml_parser
 
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -529,6 +530,63 @@ class MyTests(unittest.TestCase):
             # a YAML 1.1 reader loads the same data
             yaml11 = ruamel.yaml.YAML(typ='safe', pure=True)
             self.assertEqual(yaml11.load('%YAML 1.1\n' + output + '\n'), test_dict)
+
+    @unittest.skipIf(not RUAMELYAML_INSTALLED, 'ruamel.yaml library not installed')
+    def test_cli_yaml_out_unicode_line_breaks(self):
+        """
+        Test YAML output escapes NEL, LS and PS, in values and keys
+        """
+        test_input = [
+            [{'filename': 'release\x85notes.txt'}],
+            [{'a\x85b': 'c\x85d', 'e': 'f\u2028g\u2029'}],
+            ['\x85\x85', 'a\u2028', '\u2029 b'],
+            [{'filename': 'release notes.txt'}]
+        ]
+
+        expected_output = [
+            '---\n- filename: "release\\Nnotes.txt"',
+            '---\n- ? "a\\Nb"\n  : "c\\Nd"\n  e: "f\\Lg\\P"',
+            '---\n- "\\N\\N"\n- "a\\L"\n- "\\P b"',
+            '---\n- filename: release notes.txt'
+        ]
+
+        for test_data, expected_yaml in zip(test_input, expected_output):
+            cli = JcCli()
+            cli.set_custom_colors()
+            cli.mono = True
+            cli.data_out = test_data
+            output = cli.yaml_out()
+            self.assertEqual(output, expected_yaml)
+            # a YAML reader loads the same data
+            yaml = ruamel.yaml.YAML(typ='safe', pure=True)
+            self.assertEqual(yaml.load(output + '\n'), test_data)
+
+    @unittest.skipIf(not RUAMELYAML_INSTALLED, 'ruamel.yaml library not installed')
+    def test_cli_yaml_out_unicode_line_breaks_yaml_parser(self):
+        """
+        Test YAML output also escapes NEL, LS and PS in the str subclasses
+        the yaml parser returns (anchored strings and block scalars)
+        """
+        data = (
+            'anchored: &a "a\\Nb"\n'
+            'literal: |\n'
+            '  a\u2028\n'
+            '  b\n'
+            'folded: >\n'
+            '  a\u2029\n'
+            '  b\n'
+        )
+        expected = {'anchored': 'a\x85b', 'literal': 'a\u2028\nb\n', 'folded': 'a\u2029\nb\n'}
+        cli = JcCli()
+        cli.set_custom_colors()
+        cli.mono = True
+        cli.data_out = yaml_parser.parse(data, quiet=True)
+        self.assertEqual(cli.data_out, [expected])
+        output = cli.yaml_out()
+        for char in '\x85\u2028\u2029':
+            self.assertNotIn(char, output)
+        yaml = ruamel.yaml.YAML(typ='safe', pure=True)
+        self.assertEqual(yaml.load(output + '\n'), [expected])
 
     @unittest.skipIf(not RUAMELYAML_INSTALLED, 'ruamel.yaml library not installed')
     def test_cli_yaml_out_no_side_effects(self):
