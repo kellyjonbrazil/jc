@@ -158,7 +158,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '2.0'
+    version = '2.1'
     description = '`/proc/<pid>/fdinfo/<fd>` file parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -281,11 +281,15 @@ def parse(
             # timerfd files
             if line.split()[0] in split_me:
                 split_line = line.replace(':', '').replace('(', '').replace(')', '').replace(',', '').split()
-                raw_output[split_line[0]] = [int(x) for x in split_line[1:]]
+                raw_output.setdefault(split_line[0], [int(x) for x in split_line[1:]])
                 continue
 
             key, val = line.split(':', maxsplit=1)
-            raw_output[key.strip()] = val.strip()
+            key = key.strip()
+
+            # the kernel prints its own fields (pos, flags, mnt_id, ino) first,
+            # so a later line with the same name does not replace the value
+            raw_output.setdefault(key, val.strip())
             continue
 
     return raw_output if raw else _process(raw_output)
