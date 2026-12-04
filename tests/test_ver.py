@@ -1,3 +1,4 @@
+import sys
 import unittest
 from jc.parsers.ver import parse
 
@@ -40,6 +41,32 @@ class MyTests(unittest.TestCase):
 
         for ver_string, expected in loose_strings.items():
             self.assertEqual(parse(ver_string, quiet=True), expected)
+    def test_ver_number_too_long_for_int(self):
+        """
+        Test a number with too many digits for int() is null
+        """
+        if not hasattr(sys, 'get_int_max_str_digits'):
+            self.skipTest('int() has no digit limit')
+
+        digits = '9' * (sys.get_int_max_str_digits() + 1) if sys.get_int_max_str_digits() else None
+        if digits is None:
+            self.skipTest('int() has no digit limit')
+
+        result = parse(digits + '.10', quiet=True)
+        self.assertIsNone(result['major'])
+        self.assertEqual(result['minor'], 10)
+
+        result = parse('1.' + digits + 'beta', quiet=True)
+        self.assertEqual(result['components'], [1, None, 'beta'])
+
+    def test_ver_prerelease_stays_text(self):
+        """
+        Test prerelease keeps its letter
+        """
+        result = parse('1.2a3', quiet=True)
+        self.assertEqual(result['prerelease'], 'a')
+        self.assertEqual(result['prerelease_num'], 3)
+
 
 if __name__ == '__main__':
     unittest.main()
