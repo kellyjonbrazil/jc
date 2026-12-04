@@ -88,7 +88,7 @@ from jc.exceptions import LibraryNotInstalled
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.9'
+    version = '1.10'
     description = 'YAML file parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -134,6 +134,7 @@ def parse(data, raw=False, quiet=False):
     try:
         from ruamel.yaml import YAML
         from ruamel.yaml.constructor import RoundTripConstructor
+        from ruamel.yaml.composer import Composer
     except Exception:
         raise LibraryNotInstalled('The ruamel.yaml library is not installed.')
 
@@ -159,6 +160,13 @@ def parse(data, raw=False, quiet=False):
         class JcConstructor(RoundTripConstructor):
             pass
 
+        # a reused anchor name is valid YAML (the later anchor applies), so
+        # don't write a warning for each one, even with quiet=True
+        class JcComposer(Composer):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                self.warn_double_anchors = False
+
         str_constructor = RoundTripConstructor.yaml_constructors['tag:yaml.org,2002:str']
 
         # modify the timestamp constructor to output datetime objects as
@@ -183,6 +191,7 @@ def parse(data, raw=False, quiet=False):
         # use the default `typ` to correctly load values that start with a literal "="
         yaml = JcYAML(typ=None)
         yaml.Constructor = JcConstructor
+        yaml.Composer = JcComposer
 
         for document in yaml.load_all(data):
             raw_output.append(document)
