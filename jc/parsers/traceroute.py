@@ -130,7 +130,7 @@ from jc.exceptions import ParseError
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.11'
+    version = '1.12'
     description = '`traceroute` and `traceroute6` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -180,7 +180,10 @@ RE_PROBE_NAME_IP = re.compile(r'(?<!\S)(\S+)\s+\((\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{
 RE_PROBE_IP_ONLY = re.compile(r'(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})\s+([^\(])')
 RE_PROBE_IPV6_ONLY = re.compile(r'(?<![a-f0-9:])(([a-f0-9]*:)+[a-f0-9]+)')
 RE_PROBE_BSD_IPV6 = re.compile(r'\b(?:[A-Fa-f0-9]{1,4}:){7}[A-Fa-f0-9]{1,4}\b')
-RE_HOP = re.compile(r'^\s*(\d+)?\s+(.+)$')
+# A hop number is right-aligned at the start of the line. A line indented by four
+# or more spaces continues the previous hop, even if its first word is a number
+# (a host name can be all digits).
+RE_HOP = re.compile(r'^(?: {0,3}(\d+))?\s+(.+)$')
 RE_PROBE_ASN = re.compile(r'\[AS(\d+)\]')
 RE_PROBE_RTT_ANNOTATION = re.compile(r'(?:(?<!\d)(\d+(?:\.\d+)?)\s+ms|(?<!\s)(\s+\*\s+))\s*(!\S*)?')
 

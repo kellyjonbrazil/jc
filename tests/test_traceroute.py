@@ -157,6 +157,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/traceroute-long-header.json'), 'r', encoding='utf-8') as f:
         generic_traceroute_long_header_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd12/traceroute-numeric-name.out'), 'r', encoding='utf-8') as f:
+        freebsd12_traceroute_numeric_name = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd12/traceroute-numeric-name.json'), 'r', encoding='utf-8') as f:
+        freebsd12_traceroute_numeric_name_json = json.loads(f.read())
+
 
     def test_traceroute_nodata(self):
         """
@@ -326,6 +332,12 @@ class MyTests(unittest.TestCase):
         Test 'traceroute' with a long run of digits in the header line
         """
         self.assertEqual(jc.parsers.traceroute.parse(self.generic_traceroute_long_header, quiet=True), self.generic_traceroute_long_header_json)
+
+    def test_traceroute_numeric_name(self):
+        """
+        Test 'traceroute' with an all-digit host name at the start of a continuation line
+        """
+        self.assertEqual(jc.parsers.traceroute.parse(self.freebsd12_traceroute_numeric_name, quiet=True), self.freebsd12_traceroute_numeric_name_json)
 
 
 if __name__ == '__main__':
