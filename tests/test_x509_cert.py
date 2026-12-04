@@ -2,8 +2,14 @@ import os
 import time
 import unittest
 import json
+import contextlib
+import io
+import threading
 from datetime import datetime
+from unittest import mock
 import jc.parsers.x509_cert
+import jc.parsers.x509_csr
+import jc.parsers.x509_crl
 from jc.parsers.asn1crypto import pem, x509
 from jc.parsers.asn1crypto.util import extended_datetime
 
@@ -200,6 +206,28 @@ class MyTests(unittest.TestCase):
         Test 'cat x509-cert-bad-email2.der' (DER file with a non-compliant email address - IDNA2008 encoded)
         """
         self.assertEqual(jc.parsers.x509_cert.parse(self.x509_cert_bad_email2, quiet=True), self.x509_cert_bad_email2_json)
+
+    def test_x509_cert_quiet_in_other_thread(self):
+        """
+        Test that a call in another thread with the other quiet setting does not remove or add the warning of a running call
+        """
+        detect = pem.detect
+
+        for other_parser in (jc.parsers.x509_cert, jc.parsers.x509_csr, jc.parsers.x509_crl):
+            for quiet in (False, True):
+                def detect_after_other_call(data):
+                    # runs after parse() has stored its quiet setting and before the email address is decoded
+                    other = threading.Thread(target=other_parser.parse, args=('',), kwargs={'quiet': not quiet})
+                    other.start()
+                    other.join()
+                    return detect(data)
+
+                with contextlib.redirect_stderr(io.StringIO()) as err, \
+                     mock.patch.object(pem, 'detect', detect_after_other_call):
+                    result = jc.parsers.x509_cert.parse(self.x509_cert_bad_email, quiet=quiet)
+
+                self.assertEqual(result, self.x509_cert_bad_email_json)
+                self.assertEqual('Invalid email address found' in err.getvalue(), not quiet)
 
     def test_x509_cert_trusted_label(self):
         """

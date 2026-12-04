@@ -425,7 +425,7 @@ def parse(
         List of Dictionaries. Raw or processed structured data.
     """
     jc.utils.compatibility(__name__, info.compatible, quiet)
-    jc_global.quiet = quiet  # to inject quiet setting into asn1crypto library
+    jc_global.settings.quiet = quiet  # read by the asn1crypto library
 
     raw_output: List = []
 

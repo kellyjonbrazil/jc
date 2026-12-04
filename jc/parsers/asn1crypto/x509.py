@@ -260,7 +260,7 @@ class EmailAddress(IA5String):
                     ascii_hostname = hostname.decode('ascii', errors='backslashreplace')
                     from jc.utils import warning_message
                     import jc.parsers.asn1crypto.jc_global as jc_global
-                    if not jc_global.quiet:
+                    if not jc_global.settings.quiet:
                         warning_message([f'Invalid email address found: {ascii_mailbox}@{ascii_hostname}'])
                     self._unicode = ascii_mailbox + '@' + ascii_hostname
         return self._unicode
