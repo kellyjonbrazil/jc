@@ -240,7 +240,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.3'
+    version = '1.4'
     description = 'URL string parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -403,10 +403,10 @@ def parse(
             encoded_extension = str(pathlib.PurePosixPath(encoded_path).suffix)[1:]
             decoded_extension = str(pathlib.PurePosixPath(decoded_path).suffix)[1:]
 
-            # remove first '/' and split
-            path_list = my_path.replace('/', '', 1).split('/')
-            encoded_path_list = encoded_path.replace('/', '', 1).split('/')
-            decoded_path_list = decoded_path.replace('/', '', 1).split('/')
+            # remove the leading '/', if there is one, and split
+            path_list = my_path.lstrip('/').split('/')
+            encoded_path_list = encoded_path.lstrip('/').split('/')
+            decoded_path_list = decoded_path.lstrip('/').split('/')
 
             if path_list[-1] == '':
                 path_list.pop()
