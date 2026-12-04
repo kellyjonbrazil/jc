@@ -1,0 +1,6 @@
+gateway (10.0.0.1) at 52:54:00:12:35:02 [ether] on eth0
+db (10.0.0.5) at 00:11:22:33:44:55 [ether] PERM on eth0
+vip (10.0.0.6) at <from_interface> PERM PUB on eth1
+? (10.0.0.7) at 00:11:22:33:44:66 [ether] PERM PUB on eth1
+? (10.0.0.8) at <incomplete> on eth0
+? (10.0.2.9) at 52:54:00:aa:bb:cc [ether] on br-int

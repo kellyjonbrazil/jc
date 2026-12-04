@@ -1,0 +1,7 @@
+gateway (192.168.71.2) at 00:50:56:f7:4a:fc [ether] on ens33
+permanent (192.168.71.1) at 00:50:56:c0:00:08 [ether] on ens33
+expires (192.168.71.3) at 00:50:56:c0:00:09 [ether] on ens33
+<incomplete> (192.168.71.4) at 00:50:56:c0:00:0a [ether] on ens33
+permanent (192.168.71.5) at <incomplete> on ens33
+nas (192.168.72.6) at 00:50:56:c0:00:0b [ether] on internal0
+? (192.168.71.254) at 00:50:56:fe:7a:b4 [ether] on ens33
