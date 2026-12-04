@@ -290,6 +290,36 @@ class MyTests(unittest.TestCase):
         with self.assertRaises(ParseError):
             list(g)
 
+    def test_ls_s_l_total_units(self):
+        """
+        Test 'ls -l' 'total' lines with a unit, decimal point, or digit
+        grouping (e.g. -h, --si, --block-size=MiB), with and without line
+        endings
+        """
+        for total in ('total 4.0K', 'total 13k', 'total 12MiB', 'total 1,234,567'):
+            for ending in ('', '\n', '\r\n'):
+                data = ['d:' + ending, total + ending, '-rw-r--r-- 1 u g 0 Jan  1 10:00 a' + ending]
+                result = list(jc.parsers.ls_s.parse(data, raw=True, quiet=True))
+                self.assertEqual([(r['filename'], r['parent']) for r in result], [('a', 'd')])
+
+    def test_ls_s_total_like_name(self):
+        """
+        Test that a line that only starts like a 'total' line is not
+        skipped as one (raises ParseError)
+        """
+        for data in (['total 1.php'], ['total 1.php\n', '-rw-r--r-- 1 u g 0 Jan  1 10:00 a\n']):
+            with self.assertRaises(ParseError):
+                list(jc.parsers.ls_s.parse(data, quiet=True))
+
+    def test_ls_s_l_entry_like_dirname_crlf(self):
+        """
+        Test a directory header that looks like an entry line and is
+        followed by a 'total' line, with CRLF line endings
+        """
+        data = ['-rw-r--r-- 1 u g 0 Jan  1 10:00 d:\r\n', 'total 4.0K\r\n', '-rw-r--r-- 1 u g 0 Jan  1 10:00 a\r\n']
+        result = list(jc.parsers.ls_s.parse(data, raw=True, quiet=True))
+        self.assertEqual([(r['filename'], r['parent']) for r in result], [('a', '-rw-r--r-- 1 u g 0 Jan  1 10:00 d')])
+
     def test_ls_s_lazy(self):
         """
         Test that records are yielded while input is still being read
