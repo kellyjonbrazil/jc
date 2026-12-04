@@ -32,11 +32,11 @@ class MyTests(unittest.TestCase):
         Test 'apt-get -sqq' where the version or a broken package name contains '[arch])'
         """
         data = (
-            'Inst acme-tool [1.0] (2.0 Debian-Security:12/stable-security [amd64]) Acme:1/stable [all])\n'
+            'Inst acme-tool [1.0] (2.0 Debian-Updates:12/stable-updates [amd64]) Acme:1/stable [all])\n'
             'Inst acme-base [1.0] (2.0 Acme:1/stable [amd64]) [acme-plugin[i386]):amd64 ]\n'
         )
         expected = [
-            {'operation': 'unpack', 'package': 'acme-tool', 'broken': '1.0', 'proposed_pkg_ver': '2.0 Debian-Security:12/stable-security [amd64]) Acme:1/stable', 'existing_pkg_ver': None, 'architecture': 'all'},
+            {'operation': 'unpack', 'package': 'acme-tool', 'broken': '1.0', 'proposed_pkg_ver': '2.0 Debian-Updates:12/stable-updates [amd64]) Acme:1/stable', 'existing_pkg_ver': None, 'architecture': 'all'},
             {'operation': 'unpack', 'package': 'acme-base', 'broken': '1.0', 'proposed_pkg_ver': '2.0 Acme:1/stable', 'existing_pkg_ver': None, 'architecture': 'amd64'}
         ]
         self.assertEqual(jc.parse('apt_get_sqq', data, quiet=True), expected)

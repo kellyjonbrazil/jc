@@ -1,10 +1,10 @@
 Inst acme-base [1.0] (2.0 Acme:1/stable [amd64]) [acme-plugin[i386]):amd64 acme-addon:amd64 ]
 Conf acme-base (2.0 Acme:1/stable [amd64]) [acme-plugin[i386]):amd64 acme-addon:amd64 ]
 Inst acme-addon [1.0] (2.0 Acme:1/stable [amd64]) [acme-plugin[i386]):amd64 ]
-Inst acme-lib [1.0] (2.0 Debian-Security:12/stable-security [amd64]) [acme-x:amd64 Acme:1/stable [amd64]) [acme-plugin[i386]):amd64 ]
-Conf acme-lib (2.0 Debian-Security:12/stable-security [amd64]) [acme-x:amd64 Acme:1/stable [amd64]) [acme-plugin[i386]):amd64 ]
+Inst acme-lib [1.0] (2.0 Debian-Updates:12/stable-updates [amd64]) [acme-x:amd64 Acme:1/stable [amd64]) [acme-plugin[i386]):amd64 ]
+Conf acme-lib (2.0 Debian-Updates:12/stable-updates [amd64]) [acme-x:amd64 Acme:1/stable [amd64]) [acme-plugin[i386]):amd64 ]
 Inst acme-plugin[i386]) [1.0] (2.0 Acme:1/stable [amd64])
-Inst acme-tool [1.0] (2.0 Debian-Security:12/stable-security [amd64]) Acme:1/stable [all])
+Inst acme-tool [1.0] (2.0 Debian-Updates:12/stable-updates [amd64]) Acme:1/stable [all])
 Conf acme-addon (2.0 Acme:1/stable [amd64])
 Conf acme-plugin[i386]) (2.0 Acme:1/stable [amd64])
-Conf acme-tool (2.0 Debian-Security:12/stable-security [amd64]) Acme:1/stable [all])
+Conf acme-tool (2.0 Debian-Updates:12/stable-updates [amd64]) Acme:1/stable [all])
