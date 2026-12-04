@@ -6,6 +6,8 @@ from typing import Iterable, List, Dict
 
 
 _NON_ASCII = re.compile('[^\x00-\x7f]')
+_BLANKS = re.compile('[ \t]+')
+_OTHER_WHITESPACE = re.compile(r'[^\S \t]')
 
 # format characters (category Cf) that fill one cell: the soft hyphen and
 # the prepended concatenation marks (Arabic number signs and the like)
@@ -67,10 +69,39 @@ def _cell_chars(text: str) -> List[int]:
     return char_at_cell
 
 
+def _split_blanks(line: str, maxsplit: int) -> List[str]:
+    """
+    Split a table row into fields like `line.strip().split(None, maxsplit)`,
+    but only at spaces and tabs. Other whitespace characters (VT, FF, NBSP,
+    U+3000, etc.) are part of the field they appear in.
+    """
+    # a line read from a file object still has its line ending
+    if line.endswith('\n'):
+        line = line[:-2] if line.endswith('\r\n') else line[:-1]
+
+    # fast path: str.split() is much faster than a regex split
+    if not _OTHER_WHITESPACE.search(line):
+        return line.strip().split(None, maxsplit)
+
+    line = line.strip(' \t')
+    if not line:
+        return []
+
+    # re.split() takes a maxsplit of 0 as 'no limit'
+    if maxsplit == 0:
+        return [line]
+
+    return _BLANKS.split(line, maxsplit=max(maxsplit, 0))
+
+
 def simple_table_parse(data: Iterable[str]) -> List[Dict]:
     """
     Parse simple tables. There should be no blank cells. The last column
     may contain data with spaces.
+
+    Columns are separated by spaces and tabs only. Other whitespace
+    characters (VT, FF, NBSP, U+3000, etc.) are part of the value they
+    appear in.
 
     Example Table:
 
@@ -106,7 +137,7 @@ def simple_table_parse(data: Iterable[str]) -> List[Dict]:
     data = list(data)
 
     headers = [h for h in ' '.join(data[0].strip().split()).split() if h]
-    raw_data = map(lambda s: s.strip().split(None, len(headers) - 1), data[1:])
+    raw_data = map(lambda s: _split_blanks(s, len(headers) - 1), data[1:])
     raw_output = [dict(zip(headers, r)) for r in raw_data]
 
     return raw_output

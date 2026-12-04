@@ -1,5 +1,5 @@
 import unittest
-from jc.parsers.universal import sparse_table_parse
+from jc.parsers.universal import simple_table_parse, sparse_table_parse
 
 
 class MyTests(unittest.TestCase):
@@ -225,6 +225,24 @@ class MyTests(unittest.TestCase):
             {'a': 'q', 'b': 'r', 'c': 't'}
         ]
         self.assertEqual(sparse_table_parse(data), expected)
+
+
+    def test_simple_table_parse_blanks_only(self):
+        """
+        Test simple_table_parse splits and trims on spaces and tabs only
+        """
+        data = [
+            'name  size  path',
+            '  a\u3000b \t 1\u00a0 \t\u3000/x y\u00a0  ',
+            'c 2 \u000b/z\r\n',
+            'd 3 /w\r\n'
+        ]
+        expected = [
+            {'name': 'a\u3000b', 'size': '1\u00a0', 'path': '\u3000/x y\u00a0'},
+            {'name': 'c', 'size': '2', 'path': '\u000b/z'},
+            {'name': 'd', 'size': '3', 'path': '/w'}
+        ]
+        self.assertEqual(simple_table_parse(data), expected)
 
 
 if __name__ == '__main__':
