@@ -1,0 +1,9 @@
+cfg:version:2.2.27
+cfg:pubkey:1;16;17;18;19;22
+cfg:pubkeyname:RSA;ELG;DSA;ECDH;ECDSA;EDDSA
+cfg:cipher:1;2;3;4;7;8;9;10;11;12;13
+cfg:ciphername:IDEA;3DES;CAST5;BLOWFISH;AES;AES192;AES256;TWOFISH;CAMELLIA128;CAMELLIA192;CAMELLIA256
+cfg:digest:2;3;8;9;10;11
+cfg:digestname:SHA1;RIPEMD160;SHA256;SHA384;SHA512;SHA224
+cfg:compress:0;1;2;3
+cfg:curve:cv25519;ed25519;nistp256;nistp384;nistp521;brainpoolP256r1;brainpoolP384r1;brainpoolP512r1;secp256k1

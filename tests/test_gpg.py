@@ -12,9 +12,21 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/gpg.out'), 'r', encoding='utf-8') as f:
         gpg = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/gpg-subpackets.out'), 'r', encoding='utf-8') as f:
+        gpg_subpackets = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/gpg-list-config.out'), 'r', encoding='utf-8') as f:
+        gpg_list_config = f.read()
+
     # output
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/gpg.json'), 'r', encoding='utf-8') as f:
         gpg_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/gpg-subpackets.json'), 'r', encoding='utf-8') as f:
+        gpg_subpackets_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/gpg-list-config.json'), 'r', encoding='utf-8') as f:
+        gpg_list_config_json = json.loads(f.read())
 
 
     def test_gpg_line_separators(self):
@@ -37,6 +49,41 @@ class MyTests(unittest.TestCase):
         Test 'gpg --with-colons --list-keys --with-fingerprint --with-fingerprint wk@gnupg.org'
         """
         self.assertEqual(jc.parsers.gpg.parse(self.gpg, quiet=True), self.gpg_json)
+
+    def test_gpg_subpackets(self):
+        """
+        Test 'gpg --with-colons --list-sigs --list-options show-sig-subpackets'
+        """
+        self.assertEqual(jc.parsers.gpg.parse(self.gpg_subpackets, quiet=True), self.gpg_subpackets_json)
+
+    def test_gpg_list_config(self):
+        """
+        Test 'gpg --with-colons --list-config' with items that have no special field names (pubkeyname, ciphername, digestname)
+        """
+        self.assertEqual(jc.parsers.gpg.parse(self.gpg_list_config, quiet=True), self.gpg_list_config_json)
+
+    def test_gpg_list_config_other_item_not_previous_record(self):
+        """
+        Test 'gpg --with-colons' where a cfg item with no special field names follows another record
+        """
+        data = 'pub:f:1024:17:6C7EE1B8621CC013:899817715:1055898235::m:::scESC:\ncfg:ciphername:IDEA;3DES;CAST5\n'
+        result = jc.parsers.gpg.parse(data, quiet=True)
+        self.assertEqual(len(result), 2)
+        self.assertEqual(result[0]['type'], 'pub')
+        self.assertIsNot(result[1], result[0])
+        self.assertEqual(result[1]['type'], 'cfg')
+        self.assertEqual(result[1]['validity'], 'ciphername')
+        self.assertEqual(result[1]['key_length'], 'IDEA;3DES;CAST5')
+
+    def test_gpg_list_config_other_item_first_line(self):
+        """
+        Test 'gpg --with-colons --list-config pubkeyname', where a cfg item with no special field names is the first line
+        """
+        result = jc.parsers.gpg.parse('cfg:pubkeyname:RSA;ELG;DSA\n', quiet=True)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]['type'], 'cfg')
+        self.assertEqual(result[0]['validity'], 'pubkeyname')
+        self.assertEqual(result[0]['key_length'], 'RSA;ELG;DSA')
 
 
 if __name__ == '__main__':
