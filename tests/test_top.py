@@ -124,6 +124,73 @@ class MyTests(unittest.TestCase):
         self.assertEqual(parsed[0]['tasks_total'], 123)
         self.assertNotIn('processes', parsed[0])
 
+    def test_top_truncated_number_is_null(self):
+        """
+        Test 'top' with a number cut short by top (ends with '+')
+        """
+        data = (
+            'top - 10:00:00 up 1 day,  2:03,  1 user,  load average: 0.00, 0.01, 0.05\n'
+            'Tasks:   2 total,   1 running,   1 sleeping,   0 stopped,   0 zombie\n'
+            '%Cpu(s):  0.0 us,  0.0 sy,  0.0 ni,100.0 id,  0.0 wa,  0.0 hi,  0.0 si,  0.0 st\n'
+            'MiB Mem :   1000.0 total,    500.0 free,    300.0 used,    200.0 buff/cache\n'
+            'MiB Swap:      0.0 total,      0.0 free,      0.0 used.    600.0 avail Mem\n\n'
+            '    PID   UID  %CPU COMMAND\n'
+            '    246 1001+   0.0 tar -xzf -\n'
+            '    247  1002  0.0+ ssh -d -\n')
+        procs = jc.parsers.top.parse(data, quiet=True)[0]['processes']
+        self.assertEqual((procs[0]['uid'], procs[0]['percent_cpu']), (None, 0.0))
+        self.assertEqual((procs[1]['uid'], procs[1]['percent_cpu']), (1002, None))
+
+    def test_top_command_keeps_trailing_dash(self):
+        """
+        Test 'top' with commands that end in ' -'
+        """
+        data = (
+            'top - 10:00:00 up 1 day,  2:03,  1 user,  load average: 0.00, 0.01, 0.05\n'
+            'Tasks:   2 total,   1 running,   1 sleeping,   0 stopped,   0 zombie\n'
+            '%Cpu(s):  0.0 us,  0.0 sy,  0.0 ni,100.0 id,  0.0 wa,  0.0 hi,  0.0 si,  0.0 st\n'
+            'MiB Mem :   1000.0 total,    500.0 free,    300.0 used,    200.0 buff/cache\n'
+            'MiB Swap:      0.0 total,      0.0 free,      0.0 used.    600.0 avail Mem\n\n'
+            '    PID COMMAND\n'
+            '    246 tar -xzf -\n'
+            '    247 ssh -d -\n')
+        procs = jc.parsers.top.parse(data, quiet=True)[0]['processes']
+        self.assertEqual([p['command'] for p in procs], ['tar -xzf -', 'ssh -d -'])
+
+    def test_top_hanging_dash_before_empty_namespace(self):
+        """
+        Test 'top' still removes the placeholder dash before an empty namespace column
+        """
+        data = (
+            'top - 10:00:00 up 1 day,  2:03,  1 user,  load average: 0.00, 0.01, 0.05\n'
+            'Tasks:   2 total,   1 running,   1 sleeping,   0 stopped,   0 zombie\n'
+            '%Cpu(s):  0.0 us,  0.0 sy,  0.0 ni,100.0 id,  0.0 wa,  0.0 hi,  0.0 si,  0.0 st\n'
+            'MiB Mem :   1000.0 total,    500.0 free,    300.0 used,    200.0 buff/cache\n'
+            'MiB Swap:      0.0 total,      0.0 free,      0.0 used.    600.0 avail Mem\n\n'
+            '    PID COMMAND               nsIPC\n'
+            '    246 sshd -                    -\n'
+            '    247 tar -xzf -       4026531839\n')
+        procs = jc.parsers.top.parse(data, quiet=True)[0]['processes']
+        self.assertEqual([p['command'] for p in procs], ['sshd', 'tar -xzf -'])
+        self.assertEqual([p['ipc_namespace_inode'] for p in procs], [None, 4026531839])
+
+    def test_top_environ_plus_item_kept(self):
+        """
+        Test 'top' keeps items inside the environment list that end in '+'
+        """
+        data = (
+            'top - 10:00:00 up 1 day,  2:03,  1 user,  load average: 0.00, 0.01, 0.05\n'
+            'Tasks:   2 total,   1 running,   1 sleeping,   0 stopped,   0 zombie\n'
+            '%Cpu(s):  0.0 us,  0.0 sy,  0.0 ni,100.0 id,  0.0 wa,  0.0 hi,  0.0 si,  0.0 st\n'
+            'MiB Mem :   1000.0 total,    500.0 free,    300.0 used,    200.0 buff/cache\n'
+            'MiB Swap:      0.0 total,      0.0 free,      0.0 used.    600.0 avail Mem\n\n'
+            '    PID ENVIRON\n'
+            '    246 A=1 LD_LIBRARY_PATH=/tmp/lib+ B=2\n'
+            '    247 A=1 B=2 HOSTNAME=loc+\n')
+        procs = jc.parsers.top.parse(data, quiet=True)[0]['processes']
+        self.assertEqual(procs[0]['environment_variables'], ['A=1', 'LD_LIBRARY_PATH=/tmp/lib+', 'B=2'])
+        self.assertEqual(procs[1]['environment_variables'], ['A=1', 'B=2'])
+
 
 if __name__ == '__main__':
     unittest.main()

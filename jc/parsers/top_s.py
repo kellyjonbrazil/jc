@@ -175,7 +175,7 @@ from jc.parsers.universal import sparse_table_parse as parse_table
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.5'
+    version = '1.6'
     description = '`top -b` command streaming parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -199,10 +199,14 @@ def _split_summary(line: str) -> List[str]:
 
 def _safe_split(string: str, path: str, delim: str = ' ', quiet=False) -> List[str]:
     split_string = string.split(delim)
-    split_string = [x for x in split_string if not x.endswith('+')]
 
-    if string.endswith('+') and not quiet:
-        jc.utils.warning_message([f'{path} list was truncated by top'])
+    # top marks a truncated field with a '+' at its very end, so only the
+    # last item can be incomplete. Other items that end with '+' are kept.
+    if string.endswith('+'):
+        split_string.pop()
+
+        if not quiet:
+            jc.utils.warning_message([f'{path} list was truncated by top'])
 
     return split_string
 
@@ -343,23 +347,29 @@ def _process(proc_data: Dict, idx=0, quiet=False) -> Dict:
                 jc.utils.warning_message([f'Unknown field detected at item[{idx}]["processes"]: {old_key}'])
 
         # cleanup values
-        proc_copy = proc.copy()
-        for key in proc_copy.keys():
+        keys = list(proc.keys())
+        for key, next_key in zip(keys, keys[1:] + ['']):
+
+            # because of ambiguous column spacing (right-justified numbers
+            # with left-justified dashes for null values) there are some hanging
+            # dashes that need to be cleaned up in some values. The dash is the
+            # null value of the next column, so it is only removed when that is
+            # an empty namespace column. Any other trailing dash is part of the
+            # value (e.g. a command of 'tar -xzf -').
+            if (proc[key] and proc[key].endswith(' -')
+                    and next_key.endswith('_namespace_inode')
+                    and proc[next_key] in ('-', None)):
+                proc[key] = proc[key][:-2].rstrip(' ')
 
             # set dashes to nulls
             if proc[key] == '-':
                 proc[key] = None
 
-            # because of ambiguous column spacing (right-justified numbers
-            # with left-justified dashes for null values) there are some hanging
-            # dashes that need to be cleaned up in some values. Seems the correct
-            # values are kept in the assigned columns, so this should not affect
-            # data integrity.
-            if proc[key] and proc[key].endswith(' -'):
-                new_val = proc[key][::-1]
-                new_val = new_val.replace('- ', '')
-                new_val = new_val[::-1]
-                proc[key] = new_val
+            # a number cut short by top ends with '+': it is not a valid value
+            if proc[key] and (key in int_list or key in float_list) and proc[key].endswith('+'):
+                if not quiet:
+                    jc.utils.warning_message([f'item[{idx}]["processes"][{p_idx}]["{key}"] was truncated by top'])
+                proc[key] = None
 
             # do int/float conversions for the process objects
             if proc[key]:
