@@ -73,6 +73,9 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/nmcli-connection-show-multiple.out'), 'r', encoding='utf-8') as f:
         generic_nmcli_connection_show_multiple = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/nmcli-device-wifi-list-ssid-text.out'), 'r', encoding='utf-8') as f:
+        generic_nmcli_device_wifi_list_ssid_text = f.read()
+
 
     # output
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/centos-7.7/nmcli-connection-all.json'), 'r', encoding='utf-8') as f:
@@ -134,6 +137,9 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/nmcli-connection-show-multiple.json'), 'r', encoding='utf-8') as f:
         generic_nmcli_connection_show_multiple_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/nmcli-device-wifi-list-ssid-text.json'), 'r', encoding='utf-8') as f:
+        generic_nmcli_device_wifi_list_ssid_text_json = json.loads(f.read())
 
 
 
@@ -262,6 +268,32 @@ class MyTests(unittest.TestCase):
         Test 'nmcli -t device wifi list' with escaped values
         """
         self.assertEqual(jc.parsers.nmcli.parse(self.generic_nmcli_device_wifi_list, quiet=True), self.generic_nmcli_device_wifi_list_json)
+
+    def test_nmcli_device_wifi_list_ssid_text(self):
+        """
+        Test 'nmcli -t device wifi list' with SSIDs that look like numbers or have blanks or quotes
+        """
+        self.assertEqual(jc.parsers.nmcli.parse(self.generic_nmcli_device_wifi_list_ssid_text, quiet=True), self.generic_nmcli_device_wifi_list_ssid_text_json)
+
+        expected = ['CorpNet', 'CorpNet ', ' CorpNet', '007', '7', '7.0', '""', '']
+        result = jc.parsers.nmcli.parse(self.generic_nmcli_device_wifi_list_ssid_text, quiet=True)
+        self.assertEqual([x['ssid'] for x in result], expected)
+        result = jc.parsers.nmcli.parse(self.generic_nmcli_device_wifi_list_ssid_text, raw=True, quiet=True)
+        self.assertEqual([x['ssid'] for x in result], expected)
+
+    def test_nmcli_device_wifi_list_field_types(self):
+        """
+        Test 'nmcli -t device wifi list' field types: only chan and signal are integers
+        """
+        data = (
+            ' :02\\:00\\:00\\:00\\:00\\:00:1:2:3:4:5:6:7\n'
+            ' :02\\:00\\:00\\:00\\:00\\:01:--:Infra:x:54 Mbit/s:--:****:--\n'
+        )
+        expected = [
+            {'in_use': '', 'bssid': '02:00:00:00:00:00', 'ssid': '1', 'mode': '2', 'chan': 3, 'rate': '4', 'signal': 5, 'bars': '6', 'security': '7'},
+            {'in_use': '', 'bssid': '02:00:00:00:00:01', 'ssid': None, 'mode': 'Infra', 'chan': None, 'rate': '54 Mbit/s', 'signal': None, 'bars': '****', 'security': None}
+        ]
+        self.assertEqual(jc.parsers.nmcli.parse(data, quiet=True), expected)
 
 
     def test_nmcli_line_separator(self):
