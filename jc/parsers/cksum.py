@@ -17,6 +17,11 @@ Usage (module):
     import jc
     result = jc.parse('cksum', cksum_command_output)
 
+> Note: `cksum` and `sum` do not escape newline characters in filenames. A
+> line that does not start with a checksum and a block count is added to
+> the filename of the previous line. A filename with a newline that is
+> followed by two numbers cannot be told apart from the next file.
+
 Schema:
 
     [
@@ -52,11 +57,15 @@ Examples:
 import re
 
 import jc.utils
+from jc.exceptions import ParseError
+
+# a line that starts a new record: checksum, block count, optional filename
+_RECORD_RE = re.compile(r'[ \t]*[0-9]+[ \t]+[0-9]+(?:[ \t]|\Z)')
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.7'
+    version = '1.8'
     description = '`cksum` and `sum` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -111,13 +120,34 @@ def parse(data, raw=False, quiet=False):
 
     if jc.utils.has_data(data):
 
-        for line in filter(None, jc.utils.splitlines(data)):
-            checksum, rest = re.split(r'[ \t]+', line.lstrip(' \t'), maxsplit=1)
+        # `cksum` and `sum` print newlines in filenames as is, so a line
+        # that does not start a new record is the rest of the previous
+        # filename
+        records = []
+
+        for line in jc.utils.splitlines(data):
+            if records and not _RECORD_RE.match(line):
+                records[-1].append(line)
+            elif line:
+                records.append([line])
+
+        for record in records:
+            fields = re.split(r'[ \t]+', record[0].lstrip(' \t'), maxsplit=1)
+
+            if len(fields) < 2:
+                raise ParseError('Unable to parse cksum line: ' + record[0])
+
+            checksum, rest = fields
+
             # Consume only the delimiter after the blocks field so whitespace
             # at the start of the filename is kept.
             blocks, *filename = re.split(r'[ \t]', rest, maxsplit=1)
+
+            # blank lines after a record are not part of the filename
+            name = '\n'.join((filename or ['']) + record[1:]).rstrip('\n')
+
             item = {
-                'filename': (filename[0] or None) if filename else None,
+                'filename': name or None,
                 'checksum': checksum,
                 'blocks': blocks
             }
