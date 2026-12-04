@@ -1,0 +1,62 @@
+[
+  {
+    "path": "/usr/local/bin",
+    "parent": "/usr/local",
+    "filename": "bin",
+    "stem": "bin",
+    "extension": "",
+    "path_list": [
+      "/",
+      "usr",
+      "local",
+      "bin"
+    ]
+  },
+  {
+    "path": "/usr/bin",
+    "parent": "/usr",
+    "filename": "bin",
+    "stem": "bin",
+    "extension": "",
+    "path_list": [
+      "/",
+      "usr",
+      "bin"
+    ]
+  },
+  {
+    "path": "/tmp/x;c",
+    "parent": "/tmp",
+    "filename": "x;c",
+    "stem": "x;c",
+    "extension": "",
+    "path_list": [
+      "/",
+      "tmp",
+      "x;c"
+    ]
+  },
+  {
+    "path": "/usr/sbin",
+    "parent": "/usr",
+    "filename": "sbin",
+    "stem": "sbin",
+    "extension": "",
+    "path_list": [
+      "/",
+      "usr",
+      "sbin"
+    ]
+  },
+  {
+    "path": "/bin",
+    "parent": "/",
+    "filename": "bin",
+    "stem": "bin",
+    "extension": "",
+    "path_list": [
+      "/",
+      "bin"
+    ]
+  }
+]

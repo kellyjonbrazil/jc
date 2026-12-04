@@ -65,6 +65,7 @@ Examples:
     ]
 """
 
+import re
 import jc.parsers.path as path
 from typing import Dict, List
 import jc.utils
@@ -72,7 +73,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.1'
+    version = '1.2'
     description = 'POSIX path list string parser'
     author = 'Michael Nietzold'
     author_email = 'https://github.com/muescha'
@@ -82,15 +83,30 @@ class info():
 
 __version__ = info.version
 
+# start of a Windows entry up to the colon after the drive letter. The entry
+# can be quoted ("C:) or have a device prefix (\\\\?\\C: or \\\\.\\C:)
+_WINDOWS_DRIVE = re.compile(r'"?(?:\\\\[?.]\\)?[A-Za-z]:')
+
 
 def _is_windows(data: str) -> bool:
     """
     A path list is a Windows path list if an entry separated by ';' starts
     with a drive letter or a UNC prefix, or if it contains backslashes and
     no forward slash or colon. Everything else is a POSIX path list.
+
+    Windows only allows a colon after the drive letter, so a colon anywhere
+    else is a POSIX separator and the ';' is part of a POSIX entry.
     """
-    for entry in data.split(';'):
-        if path._WINDOWS_START.match(entry.strip()):
+    entries = [entry.strip() for entry in data.split(';')]
+
+    for entry in entries:
+        drive = _WINDOWS_DRIVE.match(entry)
+
+        if ':' in entry[drive.end() if drive else 0:]:
+            return False
+
+    for entry in entries:
+        if path._WINDOWS_START.match(entry):
             return True
 
     return '\\' in data and '/' not in data and ':' not in data

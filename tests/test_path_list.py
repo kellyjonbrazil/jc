@@ -59,6 +59,33 @@ class MyTests(unittest.TestCase):
         self.assertEqual([r['path'] for r in result], ['C:\\a', ' ', 'D:\\b'])
         self.assertEqual(result[1]['filename'], ' ')
 
+    def test_path_list_posix_semicolon(self):
+        """
+        Test 'path_list' with a POSIX entry that looks like the start of a Windows entry after a ';'
+        """
+        for data in (
+            '/usr/local/bin:/usr/bin:/tmp/x;c:/usr/sbin:/bin',
+            '/usr/bin:/tmp/x; c:/bin',
+            '/usr/bin:/work/;\\\\p/bin:/bin',
+            '/usr/bin:/work/x;\\\\srv\\share;y:/bin',
+            'a:/usr/local/bin:/usr/bin:/bin'
+        ):
+            result = jc.parsers.path_list.parse(data, quiet=True)
+            self.assertEqual([r['path'] for r in result], data.split(':'))
+
+    def test_path_list_windows_drive_colon(self):
+        """
+        Test 'path_list' with Windows entries where the drive letter follows a quote or a device prefix
+        """
+        for data in (
+            '"C:\\a b";D:\\c',
+            'C:\\a;\\\\?\\D:\\b',
+            'C:\\a;\\\\.\\D:\\b',
+            'C:\\a; D:\\b;E:'
+        ):
+            result = jc.parsers.path_list.parse(data, quiet=True)
+            self.assertEqual([r['path'] for r in result], data.split(';'))
+
 
 if __name__ == '__main__':
     unittest.main()
