@@ -52,6 +52,12 @@ class XrandrTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/xrandr_issue_525.out'), 'r', encoding='utf-8') as f:
         generic_xrandr_issue_525 = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/xrandr_properties_blank_lines.out'), 'r', encoding='utf-8') as f:
+        generic_xrandr_properties_blank_lines = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/xrandr_properties_bad_edid.out'), 'r', encoding='utf-8') as f:
+        generic_xrandr_properties_bad_edid = f.read()
+
     # output
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/xrandr.json'), 'r', encoding='utf-8') as f:
         generic_xrandr_json = json.loads(f.read())
@@ -73,6 +79,12 @@ class XrandrTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/xrandr-long-mode.json'), 'r', encoding='utf-8') as f:
         generic_xrandr_long_mode_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/xrandr_properties_blank_lines.json'), 'r', encoding='utf-8') as f:
+        generic_xrandr_properties_blank_lines_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/xrandr_properties_bad_edid.json'), 'r', encoding='utf-8') as f:
+        generic_xrandr_properties_bad_edid_json = json.loads(f.read())
 
     def test_xrandr_nodata(self):
         """
@@ -415,6 +427,71 @@ default connected 1024x600+0+0 0mm x 0mm
         reference = self.generic_xrandr_long_mode_json
 
         self.assertEqual(actual, reference)
+
+    def test_properties_blank_lines(self):
+        """Property values followed by blank lines or the end of the input are not repeated"""
+        actual = parse(self.generic_xrandr_properties_blank_lines, quiet=True)
+
+        reference = self.generic_xrandr_properties_blank_lines_json
+
+        self.assertEqual(actual, reference)
+
+
+    def test_bad_edid(self):
+        """An EDID block with a bad checksum does not stop the parse"""
+        actual = parse(self.generic_xrandr_properties_bad_edid, quiet=True)
+
+        reference = self.generic_xrandr_properties_bad_edid_json
+
+        devices = actual["screens"][0]["devices"]
+        self.assertEqual(3, len(devices))
+        self.assertIn("EdidModel", devices[0]["props"])
+        self.assertIn("EDID", devices[1]["props"])
+        self.assertNotIn("EdidModel", devices[1]["props"])
+        self.assertEqual(actual, reference)
+
+    def test_undecodable_edid(self):
+        """EDID blocks that can't be decoded only lose the EdidModel"""
+        edid = [
+            "00ffffffffffff0006af3d5700000000",
+            "001c0104a51f1178022285a5544d9a27",
+            "0e505400000001010101010101010101",
+            "010101010101b43780a070383e401010",
+            "350035ae100000180000000f00000000",
+            "00000000000000000020000000fe0041",
+            "554f0a202020202020202020000000fe",
+            "004231343048414e30352e37200a0070",
+        ]
+        bad_edids = {
+            "short block": edid[:-1],
+            "no hex lines": [],
+            "bad header": ["ff00ffffffffff0006af3d5700000000"] + edid[1:],
+            "all zeros": ["0" * 32] * 8,
+            "non-hex digits": edid[:-1] + ["004231343048414e30352e37200a00zz"],
+            "odd number of digits": edid[:-1] + ["004231343048414e30352e37200a007"],
+        }
+
+        for name, bad_edid in bad_edids.items():
+            data = (
+                "Screen 0: minimum 320 x 200, current 3840 x 1080, maximum 16384 x 16384\n"
+                "eDP-1 connected primary 1920x1080+0+0 (normal left inverted right x axis y axis) 309mm x 174mm\n"
+                "\tEDID: \n"
+                + "".join("\t\t" + line + "\n" for line in edid)
+                + "   1920x1080     60.03*+  60.01    59.97  \n"
+                "HDMI-1 connected 1920x1080+1920+0 (normal left inverted right x axis y axis) 527mm x 296mm\n"
+                "\tEDID: \n"
+                + "".join("\t\t" + line + "\n" for line in bad_edid)
+                + "\tnon-desktop: 0 \n"
+                "   1920x1080     60.00*+  50.00    59.94  \n"
+                "DP-1 disconnected (normal left inverted right x axis y axis)\n"
+            )
+            with self.subTest(name):
+                devices = parse(data, quiet=True)["screens"][0]["devices"]
+                self.assertEqual(["eDP-1", "HDMI-1", "DP-1"], [d["device_name"] for d in devices])
+                self.assertIn("EdidModel", devices[0]["props"])
+                self.assertEqual(bad_edid, devices[1]["props"]["EDID"])
+                self.assertEqual(["0 "], devices[1]["props"]["non-desktop"])
+                self.assertNotIn("EdidModel", devices[1]["props"])
 
 
 if __name__ == "__main__":
