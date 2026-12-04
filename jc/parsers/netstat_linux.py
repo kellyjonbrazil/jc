@@ -145,10 +145,14 @@ def socket_columns(header_text):
 
 
 FLAGS_RE = re.compile(r'^([^ \t]+[ \t]+[^ \t]+[ \t]+)(\[[^\]]*\])')
+# what follows the flags: the type, the state, which is blank or a word without
+# digits, and the numeric inode with the blanks behind it
+INODE_RE = re.compile(r'[ \t]+[^ \t]+[ \t]+(?:([^ \t0-9]+)[ \t]+)?[0-9]+(?:[ \t]+|$)')
 
 
 def parse_socket(headers, entry, columns):
     state_col, pn_start, pn_end = columns
+    row = None
 
     # Only the Flags column (the third) is bracketed and has blanks in it.
     # Replace the brackets there, keeping the length so the column positions
@@ -161,19 +165,36 @@ def parse_socket(headers, entry, columns):
         else:
             flags = ' ' + flags[1:-1] + ' '
         entry = m.group(1) + flags + entry[m.end():]
+        row = INODE_RE.match(entry, m.end())
 
     # find program_name column area and substitute whitespace with \u2063 there
     old_pn = ''
     new_pn = ''
     if pn_start >= 0:
+        # A refcnt or inode that is wider than its column moves the rest of
+        # the row to the right of the header, so take the start of the column
+        # from the row: it is never blank and follows the inode.
+        if row:
+            pn_end += row.end() - pn_start
+            pn_start = row.end()
+
+        # The column is padded to its width in bytes, so it has fewer
+        # characters than the header if the name has multibyte characters.
+        pn_bytes = entry[pn_start:pn_end].encode('utf-8', 'replace')[:pn_end - pn_start]
+        pn_end = pn_start + len(pn_bytes.decode('utf-8', 'ignore'))
+
         # the padding after the name stays a separator
         old_pn = entry[pn_start:pn_end].rstrip(' ')
         new_pn = re.sub(r'\s', '\u2063', old_pn)
         entry = entry[:pn_start] + new_pn + entry[pn_start + len(old_pn):]
 
-    # check column # to see if state column is populated. Choose the split count
+    # check to see if state column is populated. Choose the split count
     # before splitting so the spare split does not land inside the path.
-    has_state = entry[state_col] not in string.whitespace
+    # The header position is only used for a row that was not recognized.
+    if row:
+        has_state = row.group(1) is not None
+    else:
+        has_state = entry[state_col] not in string.whitespace
     entry_list = entry.split(maxsplit=len(headers) - (1 if has_state else 2))
     if not has_state:
         entry_list.insert(4, None)
