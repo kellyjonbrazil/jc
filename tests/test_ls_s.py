@@ -147,6 +147,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-linux-l-empty-first-dirs-streaming.json'), 'r', encoding='utf-8') as f:
         ls_l_empty_first_dirs_streaming_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-osx-l-entry-like-empty-dirnames.out'), 'r', encoding='utf-8') as f:
+        ls_l_entry_like_empty_dirnames = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-osx-l-entry-like-empty-dirnames-streaming.json'), 'r', encoding='utf-8') as f:
+        ls_l_entry_like_empty_dirnames_streaming_json = json.loads(f.read())
+
     def test_ls_s_empty_dir(self):
         """
         Test plain 'ls' on an empty directory
@@ -384,6 +390,30 @@ class MyTests(unittest.TestCase):
         Test 'ls -l dir1 dir2 ...' where the first directories are empty
         """
         self.assertEqual(list(jc.parsers.ls_s.parse(self.ls_l_empty_first_dirs.splitlines(), quiet=True)), self.ls_l_empty_first_dirs_streaming_json)
+
+    def test_ls_s_l_entry_like_empty_dirnames(self):
+        """
+        Test 'ls -l -- *' in the macOS layout (no 'total' line for an
+        empty directory) where the names of empty directories look like
+        'ls -l' entry lines. Their headers are not entries of the
+        directory listed before them.
+        """
+        self.assertEqual(list(jc.parsers.ls_s.parse(self.ls_l_entry_like_empty_dirnames.splitlines(), quiet=True)), self.ls_l_entry_like_empty_dirnames_streaming_json)
+
+    def test_ls_s_l_entry_like_empty_dirnames_line_endings(self):
+        """
+        Test the same listing with the line endings kept, as read from STDIN
+        """
+        self.assertEqual(list(jc.parsers.ls_s.parse(self.ls_l_entry_like_empty_dirnames.splitlines(True), quiet=True)), self.ls_l_entry_like_empty_dirnames_streaming_json)
+
+    def test_ls_s_l_entry_like_filename_first_line(self):
+        """
+        Test 'ls -l' on a file whose name ends in ':' followed by a
+        directory. The first line is an entry, not a directory header.
+        """
+        data = '-rw-r--r--  1 root  wheel  0 Oct 21 07:24 notes:\n\nalpha:\n\nzeta:\ntotal 0\n-rw-r--r--  1 root  wheel  0 Oct 21 07:24 notes.txt\n'
+        result = list(jc.parsers.ls_s.parse(data.splitlines(), raw=True, quiet=True))
+        self.assertEqual([(r.get('parent'), r['filename']) for r in result], [(None, 'notes:'), ('zeta', 'notes.txt')])
 
 
 if __name__ == '__main__':

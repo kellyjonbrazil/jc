@@ -231,11 +231,17 @@ def _is_section_header(line, prev_line, next_line):
     """
     Return True if `line` is a directory header ("name:") printed for
     globs and -R. `ls` only prints a header as the first line or after a
-    blank line. A header that looks like an entry line must also be
+    blank line. A first line that looks like an entry line must also be
     followed by a 'total 1234' line, since an entry line for a filename
     ending in ':' can be followed by a blank line or the end of the
-    output. `prev_line` and `next_line` are None at the start and end of
-    the output.
+    output. After a blank line `ls` prints a header and not an entry
+    line, so there a header that looks like an entry line can also be
+    followed by a blank line or the end of the output: macOS prints no
+    'total' line for an empty directory. (Without -b, the entry line
+    after a filename that ends in a newline also follows a blank line.
+    It is only read as a header if it ends in ':' and is followed by a
+    blank line or the end of the output.) `prev_line` and `next_line`
+    are None at the start and end of the output.
     """
     if not line.endswith(':'):
         return False
@@ -244,6 +250,10 @@ def _is_section_header(line, prev_line, next_line):
         return False
 
     if next_line is not None and _is_total(next_line):
+        return True
+
+    # header of an empty directory on macOS: no 'total' line follows
+    if prev_line is not None and (next_line is None or next_line == ''):
         return True
 
     return not _PERM_RE.match(line)
