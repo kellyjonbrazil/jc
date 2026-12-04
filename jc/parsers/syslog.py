@@ -108,7 +108,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.1'
+    version = '1.2'
     description = 'Syslog RFC 5424 string parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -153,7 +153,7 @@ def _extract_structs(structs_string: str) -> List[str]:
 
 
 def _extract_ident(struct_string) -> Optional[str]:
-    ident = re.compile(r'\[(?P<ident>[^\[\=\x22\]\x20]{1,32})\s')
+    ident = re.compile(r'^\[(?P<ident>[^\[\=\x22\]\x20]{1,32})(?:\s|\])')
     ident_match = ident.search(struct_string)
     if ident_match:
         return ident_match.group('ident')
@@ -162,7 +162,7 @@ def _extract_ident(struct_string) -> Optional[str]:
 
 def _extract_kv(struct_string) -> List[Dict]:
     # PARAM-VALUE can contain the escapes \", \\ and \]
-    key_vals = re.compile(r'\b(?P<key>\w+)=(?P<val>"(?:[^"\\]|\\.)*")', re.DOTALL)
+    key_vals = re.compile(r'(?:(?<=\[)|(?<=[ \t])|(?<="))(?P<key>[^ \t\]"=]+)=(?P<val>"(?:[^"\\]|\\.)*")', re.DOTALL)
     key_vals_match = key_vals.findall(struct_string)
     kv_list = []
 
@@ -263,7 +263,8 @@ def parse(
 
     # inspired by https://regex101.com/library/Wgbxn2
     syslog = re.compile(r'''
-        (?P<priority><(\d|\d{2}|1[1-8]\d|19[01])>)?
+        (?!\s)
+        (?P<priority><(\d|\d{2}|1[0-8]\d|19[01])>)?
         (?P<version>\d{1,2})?\s*
         (?P<timestamp>-|
             (?P<fullyear>[12]\d{3})-
@@ -287,7 +288,9 @@ def parse(
 
         for line in filter(None, jc.utils.splitlines(data)):
             syslog_match = syslog.match(line)
-            if syslog_match:
+            # text left after the match that the pattern could not take
+            # makes the line unparsable
+            if syslog_match and not line[syslog_match.end():].strip(' \t\r\n'):
                 syslog_dict = syslog_match.groupdict()
                 for item in syslog_dict:
                     if syslog_dict[item] == '-':
