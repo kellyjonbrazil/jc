@@ -1,0 +1,1 @@
+[{"ignoreunknown":"*_*"},{"host":"*","host_list":["*"],"kexalgorithms":["diffie-hellman-group1-sha1"],"ciphers":["3des-cbc"],"macs":["hmac-sha1"],"macs_strategy":"^","hostkeyalgorithms":["ssh-rsa"],"hostkeyalgorithms_strategy":"-"}]
