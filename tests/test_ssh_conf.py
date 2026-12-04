@@ -418,6 +418,19 @@ class MyTests(unittest.TestCase):
         ]
         self.assertEqual(parse(data, quiet=True), expected)
 
+    def test_ssh_conf_non_ascii_keyword(self):
+        """
+        Test 'ssh_conf' lower-cases ASCII letters only, so a keyword with
+        U+212A (Kelvin sign) is not the same as a real keyword
+        """
+        data = 'Host a\n    StrictHostKeyChec\u212aing yes\n    StrictHostKeyChecking no\n'
+        self.assertEqual(parse(data, quiet=True), [{
+            'host': 'a',
+            'host_list': ['a'],
+            'stricthostkeychec\u212aing': 'yes',
+            'stricthostkeychecking': 'no'
+        }])
+
 
 if __name__ == '__main__':
     unittest.main()

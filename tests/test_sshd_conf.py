@@ -261,6 +261,17 @@ class MyTests(unittest.TestCase):
             expected
         )
 
+    def test_sshd_conf_non_ascii_keyword(self):
+        """
+        Test 'sshd_conf' lower-cases ASCII letters only, so a keyword with
+        U+212A (Kelvin sign) is not the same as a real keyword
+        """
+        data = 'KbdInteractiveAuthentication no\n\u212abdInteractiveAuthentication yes\nMatch User \u212aim\n    PermitRootLogin yes\nMatch All\n'
+        self.assertEqual(jc.parsers.sshd_conf.parse(data, quiet=True), {
+            'kbdinteractiveauthentication': 'no',
+            '\u212abdinteractiveauthentication': 'yes'
+        })
+
 
 if __name__ == '__main__':
     unittest.main()
