@@ -60,7 +60,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.1'
+    version = '1.2'
     description = 'Syslog RFC 3164 string parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -119,6 +119,7 @@ def parse(
 
     # inspired by https://gist.github.com/miticojo/b16bb13e78572c2d2fac82d9516d5c32
     syslog = re.compile(r'''
+        (?!\s)
         (?P<priority><\d{1,3}>)?
         (?P<header>
             (?P<date>[A-Z][a-z][a-z]\s{1,2}\d{1,2}\s\d{2}?:\d{2}:\d{2})?\s
@@ -144,11 +145,21 @@ def parse(
                 hostname = syslog_match.group('host')
                 tag = syslog_match.group('tag')
                 content = syslog_match.group('content')
+                separator = True
                 if hostname:
-                    if hostname.endswith(':'):
-                        content = tag + content
+                    trailing_colons = len(hostname) - len(hostname.rstrip(':'))
+                    # a lone ':' (or ':::') ends the hostname; '::' is part
+                    # of an IPv6 address
+                    if trailing_colons % 2 == 1:
+                        content = syslog_match.group('msg')
                         tag = None
                         hostname = hostname[:-1]
+                        separator = False
+
+                content = content.rstrip(' \t\r')
+                if separator and content.startswith(':'):
+                    content = content[1:]
+                content = content.lstrip(' ')
 
                 syslog_dict = {
                     'priority': priority,
@@ -156,7 +167,7 @@ def parse(
                     'hostname': hostname,
                     # 'raw_msg': syslog_match.group('msg'),
                     'tag': tag,
-                    'content': content.lstrip(' :').rstrip()
+                    'content': content
                 }
 
             else:
