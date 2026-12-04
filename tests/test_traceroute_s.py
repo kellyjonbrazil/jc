@@ -174,6 +174,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/traceroute-n-ipv6-trailing-colons-streaming.json'), 'r', encoding='utf-8') as f:
         generic_traceroute_n_ipv6_trailing_colons_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/traceroute-multiple-traces.out'), 'r', encoding='utf-8') as f:
+        generic_traceroute_multiple_traces = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/traceroute-multiple-traces-streaming.json'), 'r', encoding='utf-8') as f:
+        generic_traceroute_multiple_traces_json = json.loads(f.read())
+
 
     def test_traceroute_s_nodata(self):
         """
@@ -356,6 +362,27 @@ class MyTests(unittest.TestCase):
         )
         probes = [h['probes'] for h in [h for h in jc.parsers.traceroute_s.parse(data.splitlines(), quiet=True) if h['type'] == 'hop']]
         self.assertEqual([[p['ip'] for p in ps] for ps in probes], [[None], [None], ['2001:DB8::1'], ['10.0.0.1', '10.0.0.1']])
+
+    def test_traceroute_s_multiple_traces(self):
+        """
+        Test several 'traceroute' outputs in one stream: the last hop of a trace is emitted before the header of the next trace
+        """
+        self.assertEqual(list(jc.parsers.traceroute_s.parse(self.generic_traceroute_multiple_traces.splitlines(), quiet=True)), self.generic_traceroute_multiple_traces_json)
+
+    def test_traceroute_s_continuation_lines_with_long_hop_index(self):
+        """
+        Test 'traceroute' continuation lines after a hop with a very long index
+        """
+        data = [
+            'traceroute to 192.0.2.10 (192.0.2.10), 30 hops max, 60 byte packets',
+            ('9' * 4200) + '  a (10.0.0.1)  1.0 ms',
+        ] + ['    b (10.0.0.2)  2.0 ms'] * 10000
+        result = list(jc.parsers.traceroute_s.parse(data, quiet=True))
+        self.assertEqual(len(result), 2)
+        self.assertEqual(len(result[1]['probes']), 10001)
+        self.assertEqual(result[1]['probes'][-1]['ip'], '10.0.0.2')
+        self.assertEqual(result[1]['probes'][-1]['name'], 'b')
+        self.assertEqual(result[1]['probes'][-1]['rtt'], 2.0)
 
 
 if __name__ == '__main__':
