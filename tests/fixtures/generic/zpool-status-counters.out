@@ -1,0 +1,25 @@
+  pool: tank
+ state: DEGRADED
+status: One or more devices has experienced an unrecoverable error.  An
+	attempt was made to correct the error.  Applications are unaffected.
+action: Determine if the device needs to be replaced, and clear the errors
+	using 'zpool clear' or replace the device with 'zpool replace'.
+   see: https://openzfs.github.io/openzfs-docs/msg/ZFS-8000-9P
+  scan: resilvered 4.50G in 00:11:40 with 0 errors on Sun Nov  8 02:35:41 2026
+config:
+
+	NAME         STATE     READ WRITE CKSUM
+	tank         DEGRADED     0     0     0
+	  raidz2-0   DEGRADED     0     0     0
+	    sda      ONLINE       0     0   230
+	    spare-1  DEGRADED     0     0     0
+	      sdb    DEGRADED 12.5K     0 1.21K  too many errors
+	      sdh    ONLINE       0     0     0
+	    sdc      ONLINE       0 1023K    3M
+	    sdd      ONLINE       0     0     0
+	spares
+	  sdh        INUSE     currently in use
+	  sdi        AVAIL
+	  sdj        UNAVAIL   cannot open
+
+errors: No known data errors
