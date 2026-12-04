@@ -252,6 +252,64 @@ total size is 221.79G  speedup is 25,388.23
         self.assertEqual(result[0]['files'][0]['metadata'], '*deleting')
         self.assertEqual(result[0]['files'][0]['update_type'], 'message')
 
+    def test_rsync_itemize_flags(self):
+        """
+        Test symlink, T, u/U/n/b flags, blank flags only as a whole and unpadded *deleting
+        """
+        data = (
+            '>f+++++++ x authorized_keys\n'
+            'cL+++++++++ docs/latest -> readme.txt\n'
+            '>f.sT...... app.conf\n'
+            '.f......u.. atime.txt\n'
+            '*deleting old.conf\n'
+            '*deleting a payroll.xlsx\n'
+        )
+        files = jc.parsers.rsync.parse(data, quiet=True)[0]['files']
+        self.assertEqual(
+            [(x['filename'], x['metadata'], x['file_type'], x['modification_time_different']) for x in files],
+            [
+                ('x authorized_keys', '>f+++++++', 'file', None),
+                ('docs/latest -> readme.txt', 'cL+++++++++', 'symlink', None),
+                ('app.conf', '>f.sT......', 'file', True),
+                ('atime.txt', '.f......u..', 'file', False),
+                ('old.conf', '*deleting', None, None),
+                ('a payroll.xlsx', '*deleting', None, None)
+            ]
+        )
+
+    def test_rsync_stats_type_counts(self):
+        """
+        Test --stats counts with other file types listed or no list at all
+        """
+        data = (
+            'Number of files: 10 (reg: 5, dir: 3, link: 2)\n'
+            'Number of created files: 0\n'
+            'Number of deleted files: 1,300 (reg: 1,300)\n'
+            'Number of regular files transferred: 1\n'
+        )
+        summary = jc.parsers.rsync.parse(data, quiet=True)[0]['summary']
+        self.assertEqual(summary, {
+            'total_files': 10, 'regular_files': 5, 'dir_files': 3,
+            'total_created_files': 0, 'created_regular_files': 0, 'created_dir_files': 0,
+            'deleted_files': 1300, 'transferred_files': 1
+        })
+
+    def test_rsync_two_runs(self):
+        """
+        Test two concatenated runs keep both summaries
+        """
+        data = (
+            'sent 1 bytes  received 2 bytes  3.00 bytes/sec\n'
+            'total size is 5  speedup is 0.50\n'
+            'sent 7 bytes  received 8 bytes  9.00 bytes/sec\n'
+            'total size is 6  speedup is 0.60\n'
+        )
+        result = jc.parsers.rsync.parse(data, quiet=True)
+        self.assertEqual([x['summary'] for x in result], [
+            {'sent': 1, 'received': 2, 'bytes_sec': 3.0, 'total_size': 5, 'speedup': 0.5},
+            {'sent': 7, 'received': 8, 'bytes_sec': 9.0, 'total_size': 6, 'speedup': 0.6}
+        ])
+
 
 if __name__ == '__main__':
     unittest.main()
