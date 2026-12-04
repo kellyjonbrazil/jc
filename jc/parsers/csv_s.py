@@ -66,7 +66,7 @@ from jc.parsers.csv import _sniff
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.6'
+    version = '1.7'
     description = 'CSV file streaming parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -135,7 +135,9 @@ def _quote_state(
     Return the state of the csv module's reader after reading `text`,
     starting from `state`. A record continues on the next line if the
     state is in `_OPEN_STATES` (inside a quoted field or after an escape
-    character).
+    character). A lone CR does not end a line here, so outside of a quoted
+    field it is part of the field (the csv module rejects such a record)
+    and a quote character after it does not open a quoted field.
     """
     d = csv.get_dialect(dialect) if isinstance(dialect, str) else dialect
     quotechar = d.quotechar if d.quoting != csv.QUOTE_NONE else None
@@ -149,7 +151,7 @@ def _quote_state(
                 state = 'quoted_escape'
             elif c == quotechar:
                 state = 'quote_in_quoted' if d.doublequote else 'field'
-        elif c in '\r\n':
+        elif c == '\n':
             state = 'start'
         elif c == d.delimiter:
             state = 'start'
@@ -217,7 +219,15 @@ def parse(
 
         temp_list[0] = temp_list[0].decode('utf-8-sig')
 
-    sniffdata = '\r\n'.join(line.rstrip() for line in temp_list)
+    # Clear any blank lines before the header row, as the csv parser does.
+    # csv.DictReader skips the other blank rows and keeps blank lines inside
+    # quoted fields. The dialect is detected from the header row on.
+    data = itertools.dropwhile(lambda x: not x.strip('\r\n'), itertools.chain(temp_list, data))
+    temp_list = list(itertools.islice(data, 100))
+
+    # only remove the line endings: trailing whitespace can be the delimiters
+    # of empty fields at the end of a row
+    sniffdata = '\r\n'.join(line.rstrip('\r\n') for line in temp_list)
     dialect: Union[str, Type[csv.Dialect]] = (
             'excel-tab' if tsv
             else 'excel'  # default in csv module
@@ -256,7 +266,10 @@ def parse(
         except StopIteration:
             return
 
-        except Exception as e:
+        # only the csv reader's errors are about the record. An error raised
+        # by the input itself (e.g. a file that cannot be decoded) is not a
+        # parsing error and the input cannot be read further, so it is raised.
+        except csv.Error as e:
             text = ''.join(new_data.record)
             error = raise_or_yield(ignore_exceptions, e, text.strip('\r\n'))
 
