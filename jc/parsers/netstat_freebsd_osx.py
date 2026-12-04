@@ -8,6 +8,12 @@ _ROUTE_HEADER_RE = re.compile(r'Destination\s+Gateway\s+Flags\s')
 _INTERFACE_HEADER_RE = re.compile(r'Name\s+Mtu\s+Network\s+Address\s')
 _TRANSPORT_SUFFIX_RE = re.compile(r'(tcp|udp|sctp)(46|4|6)')
 
+# service names in the FreeBSD and OSX services files that contain a dot
+# themselves. Without `-n` the port is printed as its service name, so the
+# last dot of `address.port` is not always the one in front of the port.
+# `z39.5` is what is left of `z39.50` when netstat cuts a full column.
+_DOTTED_SERVICES = ('z39.50', 'z39.5')
+
 
 def _is_counter(value):
     """True for a value that can only come from a counter column (`-` or digits)."""
@@ -93,6 +99,15 @@ def parse_item(headers, entry, kind, flags):
     return output_line
 
 
+def split_address_port(value):
+    """Split `address.port` at the dot in front of the port."""
+    for service in _DOTTED_SERVICES:
+        if value.endswith('.' + service):
+            return [value[:-len(service) - 1], service]
+
+    return value.rsplit('.', maxsplit=1)
+
+
 def parse_post(raw_data):
     for entry in raw_data:
         # fixup name field in Registered kernel control module
@@ -103,15 +118,17 @@ def parse_post(raw_data):
         # create network and transport protocol fields
         if 'local_address' in entry:
             if entry['local_address']:
-                ladd = entry['local_address'].rsplit('.', maxsplit=1)[0]
-                lport = entry['local_address'].rsplit('.', maxsplit=1)[1]
+                ladd_lport = split_address_port(entry['local_address'])
+                ladd = ladd_lport[0]
+                lport = ladd_lport[1]
                 entry['local_address'] = ladd
                 entry['local_port'] = lport
 
         if 'foreign_address' in entry:
             if entry['foreign_address']:
-                fadd = entry['foreign_address'].rsplit('.', maxsplit=1)[0]
-                fport = entry['foreign_address'].rsplit('.', maxsplit=1)[1]
+                fadd_fport = split_address_port(entry['foreign_address'])
+                fadd = fadd_fport[0]
+                fport = fadd_fport[1]
                 entry['foreign_address'] = fadd
                 entry['foreign_port'] = fport
 
