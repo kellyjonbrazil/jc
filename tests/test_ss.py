@@ -82,6 +82,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ss-linux-unix-name-spaces.json'), 'r', encoding='utf-8') as f:
         generic_ss_linux_unix_name_spaces_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ss-linux-unix-name-trailing-space.out'), 'r', encoding='utf-8') as f:
+        generic_ss_linux_unix_name_trailing_space = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ss-linux-unix-name-trailing-space.json'), 'r', encoding='utf-8') as f:
+        generic_ss_linux_unix_name_trailing_space_json = json.loads(f.read())
+
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ss-linux-full-columns.out'), 'r', encoding='utf-8') as f:
         generic_ss_linux_full_columns = f.read()
 
@@ -330,6 +336,47 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result, self.centos_7_7_ss_sudo_a_json)
         self.assertEqual((added['path'], added['local_port'], added['peer_address'], added['peer_port']),
                          ('/tmp/a b', '99999', '*', '0'))
+
+    def test_ss_unix_name_trailing_space(self):
+        """
+        Test 'ss -xlp' with unix socket names that end with a space or
+        contain two spaces: each name is kept as ss printed it
+        """
+        self.assertEqual(jc.parsers.ss.parse(self.generic_ss_linux_unix_name_trailing_space, quiet=True), self.generic_ss_linux_unix_name_trailing_space_json)
+
+        # a tab at the end of a name is kept as well
+        data = self.generic_ss_linux_unix_name_trailing_space.replace('X0  48213', 'X0\t 48213')
+        self.assertEqual(jc.parsers.ss.parse(data, quiet=True)[1]['path'], '@/tmp/.X11-unix/X0\t')
+
+    def test_ss_unix_name_trailing_space_no_process(self):
+        """
+        Test 'ss -xl' with unix socket names that end with a space: the rows
+        have no process column
+        """
+        data = ''.join(line.split(' users:')[0] + '\n' for line in self.generic_ss_linux_unix_name_trailing_space.splitlines())
+        result = jc.parsers.ss.parse(data, quiet=True)
+        self.assertEqual([(x['path'], x['local_port'], x['peer_address'], x['peer_port']) for x in result],
+                         [('@/tmp/.X11-unix/X0', '21507', '*', '0'),
+                          ('@/tmp/.X11-unix/X0 ', '48213', '*', '0'),
+                          ('/tmp/a  b ', '48214', '*', '0')])
+
+    def test_ss_unix_name_trailing_space_unaligned(self):
+        """
+        Test 'ss -a' on Centos 7.7 with added unix socket rows, which do not
+        line up with the header: spaces inside of and at the end of a name
+        are kept and the other records do not change
+        """
+        names = ['/tmp/a b', '/tmp/a  b', '/tmp/a b ', '/tmp/a b  ', '/tmp/a b\t']
+        lines = self.centos_7_7_ss_sudo_a.splitlines()
+        first_unix = next(i for i, line in enumerate(lines) if line.startswith('u_'))
+        lines[first_unix:first_unix] = ['u_str  LISTEN     0      128    ' + name + ' 99999                  * 0'
+                                        for name in names]
+        result = jc.parsers.ss.parse('\n'.join(lines), quiet=True)
+        added = result[first_unix - 1:first_unix - 1 + len(names)]
+        del result[first_unix - 1:first_unix - 1 + len(names)]
+        self.assertEqual(result, self.centos_7_7_ss_sudo_a_json)
+        self.assertEqual([(x['path'], x['local_port'], x['peer_address'], x['peer_port']) for x in added],
+                         [(name, '99999', '*', '0') for name in names])
 
     def test_ss_full_columns(self):
         """
