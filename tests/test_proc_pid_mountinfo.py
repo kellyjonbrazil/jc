@@ -111,19 +111,19 @@ class MyTests(unittest.TestCase):
         Test 'proc_pid_mountinfo' splits fields on spaces only: VT, FF and CR stay in the field
         """
         for char in ('\x0b', '\x0c', '\r'):
-            forged = char + char.join(['ro,nosuid,nodev,noexec', '-', 'ext4', '/dev/sda1', 'ro'])
+            extra = char + char.join(['ro,nosuid,nodev,noexec', '-', 'ext4', '/dev/sda1', 'ro'])
             data = (
-                '450 432 0:51 / /tmp/backup' + forged + ' rw,relatime - tmpfs tmpfs rw,inode64\n'
+                '450 432 0:51 / /tmp/backup' + extra + ' rw,relatime - tmpfs tmpfs rw,inode64\n'
                 '451 432 0:52 / /tmp/scratch' + char + 'x rw,relatime shared:1 - tmpfs tmpfs rw,inode64\n'
-                '452 432 0:50 /x' + char + '/home' + forged + ' /tmp/bind rw,relatime - tmpfs tmpfs rw,inode64\n'
+                '452 432 0:50 /x' + char + '/home' + extra + ' /tmp/bind rw,relatime - tmpfs tmpfs rw,inode64\n'
                 '453 432 0:53 / /mnt rw,relatime - fuse.x' + char + '/dev/sda1' + char + 'ro /dev/sdb1' + char + 'ro,nosuid rw,user_id=0\n'
                 '454 432 0:54 / /ov rw,relatime - overlay overlay rw,lowerdir=/lo' + char + 'wer,upperdir=/up\n'
             )
             result = jc.parsers.proc_pid_mountinfo.parse(data, quiet=True)
             self.assertEqual([x['mount_id'] for x in result], [450, 451, 452, 453, 454])
             self.assertEqual([x['mount_point'] for x in result],
-                             ['/tmp/backup' + forged, '/tmp/scratch' + char + 'x', '/tmp/bind', '/mnt', '/ov'])
-            self.assertEqual(result[2]['root'], '/x' + char + '/home' + forged)
+                             ['/tmp/backup' + extra, '/tmp/scratch' + char + 'x', '/tmp/bind', '/mnt', '/ov'])
+            self.assertEqual(result[2]['root'], '/x' + char + '/home' + extra)
             for entry in result[:3]:
                 self.assertEqual(entry['mount_options'], ['rw', 'relatime'])
                 self.assertEqual(entry['fs_type'], 'tmpfs')
