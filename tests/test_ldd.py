@@ -53,6 +53,70 @@ class MyTests(unittest.TestCase):
             {'name': 'libc.so.6', 'path': '/lib64/libc.so.6', 'address': '0x00007f0cbe0e7000'}
         ])
 
+    def test_ldd_leading_space_in_file_name(self):
+        """
+        Test 'ldd' with file names that start with a space. The header of
+        such a file starts a new record, also after version information.
+        """
+        data = (
+            ' first tool:\n'
+            '\tlibz.so.1 => /lib64/libz.so.1 (0x00007f0cbe2e2000)\n'
+            '\n'
+            '\tVersion information:\n'
+            '\t./ first tool:\n'
+            '\t\tlibz.so.1 (ZLIB_1.2) => /lib64/libz.so.1\n'
+            ' b:\n'
+            '\tlibselinux.so.1 => /lib64/libselinux.so.1 (0x00007f0cbe2ef000)\n'
+            'c:\n'
+            '\tlibc.so.6 => /lib64/libc.so.6 (0x00007f0cbe0e7000)\n'
+        )
+        result = jc.parsers.ldd.parse(data, quiet=True)
+        self.assertEqual(result, [
+            {
+                'file': ' first tool',
+                'dependencies': [
+                    {'name': 'libz.so.1', 'path': '/lib64/libz.so.1', 'address': '0x00007f0cbe2e2000'}
+                ],
+                'version_info': [
+                    {'for': './ first tool', 'requires': [
+                        {'name': 'libz.so.1', 'version': 'ZLIB_1.2', 'path': '/lib64/libz.so.1'}
+                    ]}
+                ]
+            },
+            {
+                'file': ' b',
+                'dependencies': [
+                    {'name': 'libselinux.so.1', 'path': '/lib64/libselinux.so.1', 'address': '0x00007f0cbe2ef000'}
+                ],
+                'version_info': []
+            },
+            {
+                'file': 'c',
+                'dependencies': [
+                    {'name': 'libc.so.6', 'path': '/lib64/libc.so.6', 'address': '0x00007f0cbe0e7000'}
+                ],
+                'version_info': []
+            }
+        ])
+
+    def test_ldd_unicode_whitespace_in_file_name(self):
+        """
+        Test 'ldd' with file names that start with or only consist of
+        whitespace other than a tab. It is part of the file name.
+        """
+        data = (
+            'a:\n'
+            '\tlibc.so.6 => /lib64/libc.so.6 (0x00007f0cbe0e7000)\n'
+            '\u00a0a:\n'
+            '\tlibselinux.so.1 => /lib64/libselinux.so.1 (0x00007f0cbe2ef000)\n'
+            '\u3000:\n'
+            '\tlibz.so.1 => /lib64/libz.so.1 (0x00007f0cbe2e2000)\n'
+        )
+        result = jc.parsers.ldd.parse(data, quiet=True)
+        self.assertEqual([x['file'] for x in result], ['a', '\u00a0a', '\u3000'])
+        self.assertEqual([[d['name'] for d in x['dependencies']] for x in result],
+                         [['libc.so.6'], ['libselinux.so.1'], ['libz.so.1']])
+
 
 if __name__ == '__main__':
     unittest.main()

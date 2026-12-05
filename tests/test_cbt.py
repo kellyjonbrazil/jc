@@ -35,6 +35,24 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/cbt--dashes-in-values.json'), 'r', encoding='utf-8') as f:
         dashes_in_values_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/cbt-repeated-value-lines.out'), 'r', encoding='utf-8') as f:
+        repeated_value_lines = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/cbt-repeated-value-lines.json'), 'r', encoding='utf-8') as f:
+        repeated_value_lines_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/cbt--line-feed-in-key.out'), 'r', encoding='utf-8') as f:
+        line_feed_in_key = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/cbt--line-feed-in-key.json'), 'r', encoding='utf-8') as f:
+        line_feed_in_key_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/cbt--dst-end.out'), 'r', encoding='utf-8') as f:
+        dst_end = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/cbt--dst-end.json'), 'r', encoding='utf-8') as f:
+        dst_end_json = json.loads(f.read())
+
     def test_cbt_nodata(self):
         """
         Test 'cbt' with no data
@@ -91,6 +109,72 @@ class MyTests(unittest.TestCase):
         data = sep + '\nrow\n' + cell % ('a', '"  padded  "') + cell % ('b', '"\\"quoted\\""') + cell % ('c', '""')
         result = jc.parsers.cbt.parse(data, quiet=True)
         self.assertEqual(result[0]['cells']['f'], {'a': '  padded  ', 'b': '\\"quoted\\"', 'c': ''})
+
+    def test_cbt_repeated_value_lines(self):
+        """
+        Test 'cbt' with more than one value line below a column line. Only
+        the first one is the value of the cell and the others do not add
+        cells.
+        """
+        self.assertEqual(jc.parsers.cbt.parse(self.repeated_value_lines, quiet=True), self.repeated_value_lines_json)
+        result = jc.parsers.cbt.parse(self.repeated_value_lines, quiet=True, raw=True)
+        self.assertEqual([[cell['value'] for cell in row['cells']] for row in result], [['1', '4'], ['5']])
+
+    def test_cbt_line_feed_in_key(self):
+        """
+        Test 'cbt' with a row key that contains a line feed: the lines of
+        the key are one key
+        """
+        self.assertEqual(jc.parsers.cbt.parse(self.line_feed_in_key, quiet=True), self.line_feed_in_key_json)
+
+    def test_cbt_line_feed_in_key_or_column(self):
+        """
+        Test 'cbt' with line feeds in row keys and in a column name: each
+        row keeps its own key and no later line replaces the key
+        """
+        sep = '-' * 40 + '\n'
+        cell = '  f:a                                      @ 2024/03/01-09:00:00.000000\n    "1"\n'
+        keys = ['admin', 'bob\nadmin', 'admin\n', '\nadmin', 'a\n\nb', 'last', '  indented', '    four']
+        data = ''.join(sep + key + '\n' + cell for key in keys)
+        result = jc.parsers.cbt.parse(data, quiet=True)
+        self.assertEqual([row['key'] for row in result], keys)
+        self.assertEqual([row['cells'] for row in result], [{'f': {'a': '1'}}] * len(keys))
+        self.assertEqual([row['key'] for row in jc.parsers.cbt.parse(data, raw=True, quiet=True)], keys)
+
+        data = sep + 'team\n' + cell + '  t:x@\nadmin\n  t:y          @ 2024/03/01-09:00:00.000000\n    "1"\n' + sep + 'last\n' + cell
+        result = jc.parsers.cbt.parse(data, quiet=True)
+        self.assertEqual([row['key'] for row in result], ['team', 'last'])
+        self.assertEqual(result[0]['cells'], {'f': {'a': '1'}, 't': {'y': '1'}})
+
+    def test_cbt_at_sign_in_column(self):
+        """
+        Test 'cbt' with an @ in the column qualifier
+        """
+        data = '-' * 40 + '\nrow\n  f:a@b @c                             @ 2024/03/01-09:00:00.000000\n    "1"\n'
+        result = jc.parsers.cbt.parse(data, quiet=True)
+        self.assertEqual(result, [{'key': 'row', 'cells': {'f': {'a@b @c': '1'}}}])
+
+    def test_cbt_dst_end(self):
+        """
+        Test 'cbt' with versions of a cell on both sides of the end of
+        daylight saving time. The first version listed is the latest one.
+        """
+        self.assertEqual(jc.parsers.cbt.parse(self.dst_end, quiet=True), self.dst_end_json)
+
+    def test_cbt_timestamp_not_converted(self):
+        """
+        Test 'cbt' with versions of a cell where one of the timestamps can't
+        be converted
+        """
+        sep = '-' * 40
+        cell = '  f:a                                      @ %s\n    "%s"\n'
+        for new, old in (
+            ('10000/01/01-00:00:00.000000', '2024/03/01-09:00:00.000000'),
+            ('2024/03/01-09:00:00.000000', '10000/01/01-00:00:00.000000')
+        ):
+            data = sep + '\nrow\n' + cell % (new, 'new') + cell % (old, 'old')
+            result = jc.parsers.cbt.parse(data, quiet=True)
+            self.assertEqual(result[0]['cells'], {'f': {'a': 'new'}})
 
 
 if __name__ == '__main__':

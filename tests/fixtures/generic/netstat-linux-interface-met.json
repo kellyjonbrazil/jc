@@ -1,0 +1,32 @@
+[
+  {
+    "iface": "eth0",
+    "mtu": 1500,
+    "met": "0",
+    "rx_ok": 154142,
+    "rx_err": 0,
+    "rx_drp": 0,
+    "rx_ovr": 0,
+    "tx_ok": 32466,
+    "tx_err": 0,
+    "tx_drp": 0,
+    "tx_ovr": 0,
+    "flg": "BMRU",
+    "kind": "interface"
+  },
+  {
+    "iface": "lo",
+    "mtu": 65536,
+    "met": "0",
+    "rx_ok": 208,
+    "rx_err": 0,
+    "rx_drp": 0,
+    "rx_ovr": 0,
+    "tx_ok": 208,
+    "tx_err": 0,
+    "tx_drp": 0,
+    "tx_ovr": 0,
+    "flg": "LRU",
+    "kind": "interface"
+  }
+]

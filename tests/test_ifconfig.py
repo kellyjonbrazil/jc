@@ -275,6 +275,42 @@ class MyTests(unittest.TestCase):
         self.assertEqual([x['flags'] for x in raw], ['8c43', '8863', '4163'])
         self.assertEqual([x.get('nd6_options') for x in raw], ['2b', '201', None])
 
+    def test_ifconfig_linux_ptp_and_scope(self):
+        """
+        Test net-tools point-to-point address and non-link IPv6 scopes
+        """
+        data = (
+            'tun0      Link encap:UNSPEC  HWaddr 00-00-00-00-00-00-00-00-00-00-00-00-00-00-00-00\n'
+            '          inet addr:10.8.0.1  P-t-P:10.8.0.2  Mask:255.255.255.255\n'
+            '          inet6 addr: 2001:db8:71::137/64 Scope:Global\n'
+            '          UP POINTOPOINT RUNNING NOARP MULTICAST  MTU:1500  Metric:1\n'
+            '          RX packets:0 errors:0 dropped:0 overruns:0 frame:0\n'
+            '          TX packets:0 errors:0 dropped:0 overruns:0 carrier:0\n'
+            '          collisions:0 txqueuelen:100\n'
+            '          RX bytes:0 (0.0 b)  TX bytes:0 (0.0 b)\n'
+        )
+        result = jc.parsers.ifconfig.parse(data, quiet=True)
+        self.assertEqual(result[0]['ipv4_addr'], '10.8.0.1')
+        self.assertEqual(result[0]['ipv4_mask'], '255.255.255.255')
+        self.assertEqual(result[0]['ipv6_addr'], '2001:db8:71::137')
+        self.assertEqual(result[0]['ipv6_scope'], 'Global')
+
+    def test_ifconfig_freebsd_empty_flags(self):
+        """
+        Test a FreeBSD interface with empty flags starts a new interface
+        """
+        data = (
+            'em0: flags=8843<UP,BROADCAST,RUNNING,SIMPLEX,MULTICAST> metric 0 mtu 1500\n'
+            '\tinet 10.0.0.2 netmask 0xffffff00 broadcast 10.0.0.255\n'
+            '\tnd6 options=29<PERFORMNUD,IFDISABLED,AUTO_LINKLOCAL>\n'
+            'enc0: flags=0<> metric 0 mtu 1536\n'
+            '\tnd6 options=21<PERFORMNUD,AUTO_LINKLOCAL>\n'
+        )
+        result = jc.parsers.ifconfig.parse(data, quiet=True)
+        self.assertEqual([x['name'] for x in result], ['em0', 'enc0'])
+        self.assertEqual([x['nd6_options'] for x in result], [41, 33])
+        self.assertEqual(result[1]['mtu'], 1536)
+
 
 if __name__ == '__main__':
     unittest.main()

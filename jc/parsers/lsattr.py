@@ -69,7 +69,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.3'
+    version = '1.4'
     description = '`lsattr` command parser'
     author = 'Mark Rotner'
     author_email = 'rotner.mr@gmail.com'
@@ -81,7 +81,11 @@ class info():
 __version__ = info.version
 
 
-LINE_RE = re.compile(r'(?P<attributes>[BZXsuSDiadAcEjItTeCFNPVxm-]{20,}) (?P<filename>.*)')
+# The width of the attributes field depends on the lsattr version: 22 letters
+# in e2fsprogs 1.46.2+, 20 in 1.45, 18 in 1.44, 16 in 1.42 (suSDiadAcjItTehC),
+# and 13 before extents were added (suSDiadAcjItT). The "h" (huge file)
+# letter of the older versions has no field.
+LINE_RE = re.compile(r'(?P<attributes>[BZXsuSDiadAcEjItTehCFNPVxm-]{13,}) (?P<filename>.*)')
 
 # https://github.com/mirror/busybox/blob/2d4a3d9e6c1493a9520b907e07a41aca90cdfd94/e2fsprogs/e2fs_lib.c#L40
 # https://git.kernel.org/pub/scm/fs/ext2/e2fsprogs.git/tree/lib/e2p/pf.c

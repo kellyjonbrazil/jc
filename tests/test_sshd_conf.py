@@ -22,7 +22,10 @@ class MyTests(unittest.TestCase):
                 'fixtures/generic/sshd-T-2.json'),
             'sshd_config': (
                 'fixtures/generic/sshd_config',
-                'fixtures/generic/sshd_config.json')
+                'fixtures/generic/sshd_config.json'),
+            'sshd_config_generated_fields': (
+                'fixtures/generic/sshd_config-generated-fields',
+                'fixtures/generic/sshd_config-generated-fields.json')
         }
 
         for file, filepaths in fixtures.items():
@@ -233,6 +236,41 @@ class MyTests(unittest.TestCase):
         """
         data = 'Port\nBanner\nPermitRootLogin no\nAllowUsers\n'
         self.assertEqual(jc.parsers.sshd_conf.parse(data, quiet=True), {'permitrootlogin': 'no'})
+
+    def test_sshd_conf_generated_field_keywords(self):
+        """
+        Test 'sshd_conf' with keywords that have the names of generated
+        fields. These are not sshd keywords and can't change the meaning
+        of the real keywords.
+        """
+        self.assertEqual(
+            jc.parsers.sshd_conf.parse(self.f_in['sshd_config_generated_fields'], quiet=True),
+            self.f_json['sshd_config_generated_fields']
+        )
+
+        expected = {
+            'ciphers': '3des-cbc',
+            'macs': 'hmac-sha1',
+            'macs_strategy': '+',
+            'maxstartups': '10',
+            'rekeylimit': '1G',
+            'subsystem': 'sftp'
+        }
+        self.assertEqual(
+            jc.parsers.sshd_conf.parse(self.f_in['sshd_config_generated_fields'], raw=True, quiet=True),
+            expected
+        )
+
+    def test_sshd_conf_non_ascii_keyword(self):
+        """
+        Test 'sshd_conf' lower-cases ASCII letters only, so a keyword with
+        U+212A (Kelvin sign) is not the same as a real keyword
+        """
+        data = 'KbdInteractiveAuthentication no\n\u212abdInteractiveAuthentication yes\nMatch User \u212aim\n    PermitRootLogin yes\nMatch All\n'
+        self.assertEqual(jc.parsers.sshd_conf.parse(data, quiet=True), {
+            'kbdinteractiveauthentication': 'no',
+            '\u212abdinteractiveauthentication': 'yes'
+        })
 
 
 if __name__ == '__main__':

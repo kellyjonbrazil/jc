@@ -1,0 +1,17 @@
+table inet filter {
+	chain input {
+		type filter hook input priority "filter
+- 10"; policy drop;
+		tcp dport 22 accept
+	}
+
+	chain forward {
+		type filter hook forward priority    "
+"; policy accept;
+	}
+
+	chain output {
+		type filter hook output priority filter; policy accept; comment "priority
+10;"
+	}
+}

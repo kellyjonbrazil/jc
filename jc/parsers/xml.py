@@ -5,6 +5,10 @@ to a `_` prefix by using the `-r` (cli) or `raw=True` (module) option.
 
 Text values for nodes will have the key-name of `#text`.
 
+Leading and trailing XML white space (space, tab, CR, and LF) is removed
+from text values and comments. Other whitespace characters, such as a
+non-breaking space, are kept.
+
 > Note: In raw output, which uses the `_` prefix, an attribute and a child
 > element named like the attribute with a leading `_` (e.g. attribute `b`
 > and element `<_b>`) share the same key, so they cannot be told apart. The
@@ -81,7 +85,7 @@ from jc.exceptions import LibraryNotInstalled
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.11'
+    version = '1.12'
     description = 'XML file parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -91,6 +95,38 @@ class info():
 
 
 __version__ = info.version
+
+
+# XML white space is space, tab, CR, and LF only (XML 1.0 section 2.3). Other
+# Unicode whitespace, such as a non-breaking space, is part of the text.
+_XML_WHITESPACE = ' \t\r\n'
+
+
+def _strip_whitespace(path, key, value):
+    """
+    Postprocessor for xmltodict. Strips XML white space from the ends of
+    element text and comments instead of the Unicode whitespace that the
+    library's own `strip_whitespace` option removes. Attribute values are
+    kept as they are.
+    """
+    if not isinstance(value, str):
+        return key, value
+
+    if key == '#comment':
+        return key, value.strip(_XML_WHITESPACE)
+
+    if key == '#text':
+        # text of an element that also has attributes or child nodes
+        value = value.strip(_XML_WHITESPACE)
+        return (key, value) if value else None
+
+    # text of an element with no attributes or child nodes is stored under
+    # the element name. The element is still the last item of the path and
+    # has no attributes, which tells it apart from an attribute value.
+    if path and path[-1][0] == key and not path[-1][1]:
+        return key, value.strip(_XML_WHITESPACE) or None
+
+    return key, value
 
 
 def _process(proc_data, has_data=False, xml_mod=None):
@@ -115,9 +151,14 @@ def _process(proc_data, has_data=False, xml_mod=None):
         try:
             proc_output = xml_mod.parse(proc_data,
                                           dict_constructor=dict,
+                                          strip_whitespace=False,
+                                          postprocessor=_strip_whitespace,
                                           process_comments=True)
         except (ValueError, TypeError):
-            proc_output = xml_mod.parse(proc_data, dict_constructor=dict)
+            proc_output = xml_mod.parse(proc_data,
+                                          dict_constructor=dict,
+                                          strip_whitespace=False,
+                                          postprocessor=_strip_whitespace)
 
     return proc_output
 
@@ -160,11 +201,15 @@ def parse(data, raw=False, quiet=False):
         try:
             raw_output = xmltodict.parse(data,
                                          dict_constructor=dict,
+                                         strip_whitespace=False,
+                                         postprocessor=_strip_whitespace,
                                          process_comments=True,
                                          attr_prefix='_')
         except (ValueError, TypeError):
             raw_output = xmltodict.parse(data,
                                          dict_constructor=dict,
+                                         strip_whitespace=False,
+                                         postprocessor=_strip_whitespace,
                                          attr_prefix='_')
 
         return raw_output

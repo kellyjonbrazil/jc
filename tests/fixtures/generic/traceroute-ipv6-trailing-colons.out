@@ -1,0 +1,5 @@
+traceroute to host.example.net (2001:db8:0:3::), 30 hops max, 80 byte packets
+ 1  r1.example.net (2001:db8:0:1::1)  1.024 ms  1.101 ms  1.188 ms
+ 2  r2.example.net (2001:db8:0:2::)  2.048 ms  2.117 ms  2.203 ms
+ 3  2001:db8:0:2:8000:: (2001:db8:0:2:8000::)  2.548 ms fd00:: (fd00::)  2.617 ms  2.703 ms
+ 4  host.example.net (2001:db8:0:3::)  3.072 ms  3.110 ms  3.154 ms

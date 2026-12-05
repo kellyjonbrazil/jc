@@ -46,12 +46,13 @@ Examples:
       ...
     ]
 """
+import re
 import jc.utils
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.6'
+    version = '1.7'
     description = '`systemctl list-sockets` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -79,6 +80,25 @@ def _process(proc_data):
     return proc_data
 
 
+def _rsplit(line, maxsplit):
+    """
+    Like `str.rsplit(maxsplit=maxsplit)`, but only spaces separate the fields.
+    Any other whitespace character is part of the value it appears in.
+    """
+    fields = []
+    line = line.rstrip(' ')
+
+    while line and len(fields) < maxsplit:
+        line, _, field = line.rpartition(' ')
+        fields.insert(0, field)
+        line = line.rstrip(' ')
+
+    if line:
+        fields.insert(0, line)
+
+    return fields
+
+
 def parse(data, raw=False, quiet=False):
     """
     Main text parsing function
@@ -102,22 +122,19 @@ def parse(data, raw=False, quiet=False):
 
     if jc.utils.has_data(data):
 
-        cleandata = []
-        # clean up non-ascii characters, if any
-        for entry in linedata:
-            cleandata.append(entry.encode('ascii', errors='ignore').decode())
-
-        header_text = cleandata[0].lower()
+        header_text = linedata[0].lower()
         header_list = header_text.split()
 
         raw_output = []
 
-        for entry in cleandata[1:]:
-            if 'sockets listed.' in entry:
+        for entry in linedata[1:]:
+            # the footer is a line of its own. A LISTEN path can contain
+            # spaces, so the same text inside a row does not end the list.
+            if re.match(r'\d+ sockets? listed\.\s*$', entry):
                 break
 
             else:
-                entry_list = entry.rsplit(maxsplit=2)
+                entry_list = _rsplit(entry, 2)
                 output_line = dict(zip(header_list, entry_list))
                 raw_output.append(output_line)
 

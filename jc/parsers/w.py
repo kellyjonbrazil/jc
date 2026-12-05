@@ -105,7 +105,7 @@ from jc.exceptions import ParseError
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.8'
+    version = '1.9'
     description = '`w` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -172,6 +172,7 @@ def parse(data, raw=False, quiet=False):
         # even though @ in a key is valid json, it can make things difficult
         header_text = header_text.replace('login@', 'login_at')
         headers = [h for h in ' '.join(header_text.strip().split()).split() if h]
+        has_from = 'from' in headers
 
         # parse lines
         raw_output = []
@@ -185,7 +186,7 @@ def parse(data, raw=False, quiet=False):
             temp_line = entry.split(maxsplit=len(headers) - 1)
 
             # fix from column, always at column 2
-            if 'from' in headers and len(entry) > from_col:
+            if has_from and len(entry) > from_col:
                 if entry[from_col] in string.whitespace:
                     temp_line.insert(2, '-')
 

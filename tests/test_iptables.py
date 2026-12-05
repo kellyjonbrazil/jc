@@ -1,5 +1,6 @@
 import os
 import json
+import time
 import unittest
 import jc.parsers.iptables
 
@@ -113,6 +114,18 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/iptables-target-looks-like-header-line-numbers.json'), 'r', encoding='utf-8') as f:
         generic_iptables_target_looks_like_header_line_numbers_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/iptables-blank-target-mixed-headers.out'), 'r', encoding='utf-8') as f:
+        generic_iptables_blank_target_mixed_headers = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/iptables-blank-target-mixed-headers.json'), 'r', encoding='utf-8') as f:
+        generic_iptables_blank_target_mixed_headers_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/iptables-blank-target-options.out'), 'r', encoding='utf-8') as f:
+        generic_iptables_blank_target_options = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/iptables-blank-target-options.json'), 'r', encoding='utf-8') as f:
+        generic_iptables_blank_target_options_json = json.loads(f.read())
+
     def test_iptables_nodata(self):
         """
         Test 'sudo iptables' with no data
@@ -220,10 +233,34 @@ Chain OUTPUT (policy ACCEPT)
 Chain DOCKER (2 references)'''
         expected = [
             {'chain': 'INPUT', 'default_policy': 'DROP', 'default_packets': 1234, 'default_bytes': 3456000000, 'rules': []},
-            {'chain': 'OUTPUT', 'rules': []},
+            {'chain': 'OUTPUT', 'default_policy': 'ACCEPT', 'rules': []},
             {'chain': 'DOCKER', 'rules': []}
         ]
         self.assertEqual(jc.parsers.iptables.parse(data, quiet=True), expected)
+
+    def test_iptables_policy_without_counters(self):
+        """
+        Test 'sudo iptables -L' gives the same chain policies as
+        'sudo iptables -nvL', without the packet and byte counters
+        """
+        result = jc.parsers.iptables.parse(self.centos_7_7_iptables_filter, quiet=True)
+        result_nv = jc.parsers.iptables.parse(self.centos_7_7_iptables_filter_nv, quiet=True)
+        policies = {c['chain']: c.get('default_policy') for c in result}
+        self.assertEqual(policies, {c['chain']: c.get('default_policy') for c in result_nv})
+        self.assertEqual(policies['INPUT'], 'ACCEPT')
+        self.assertEqual(policies['FORWARD'], 'DROP')
+        self.assertIsNone(policies['DOCKER'])
+
+        for chain in result:
+            self.assertNotIn('default_packets', chain)
+            self.assertNotIn('default_bytes', chain)
+
+        # a policy heading that is not closed is not a policy
+        data = 'Chain INPUT (policy DROP\nChain FORWARD (policy DROP 0 packets)'
+        self.assertEqual(
+            jc.parsers.iptables.parse(data, quiet=True),
+            [{'chain': 'INPUT', 'rules': []}, {'chain': 'FORWARD', 'rules': []}]
+        )
 
     def test_iptables_x_option_format(self):
         """
@@ -359,6 +396,66 @@ Chain DOCKER (2 references)'''
         rules = jc.parsers.iptables.parse(data, quiet=True)[0]['rules']
         self.assertEqual(rules[0]['target'], '\u2063')
         self.assertEqual(rules[0]['source'], '0.0.0.0/0')
+
+    def test_iptables_blank_target_mixed_headers(self):
+        """
+        Test 'iptables' with blank targets in chains that have different column headers
+        """
+        self.assertEqual(jc.parsers.iptables.parse(self.generic_iptables_blank_target_mixed_headers, quiet=True), self.generic_iptables_blank_target_mixed_headers_json)
+
+    def test_iptables_long_header(self):
+        """
+        Test 'iptables' with a long header line and many rules: the target
+        column is looked up once per header, not once per rule
+        """
+        data = (
+            'Chain INPUT (policy ACCEPT)\n'
+            + 'in ' * 30000 + 'target prot opt source destination\n'
+            + '1\n' * 40000
+        )
+        start = time.process_time()
+        result = jc.parsers.iptables.parse(data, quiet=True)
+        self.assertEqual(len(result[0]['rules']), 40000)
+        self.assertLess(time.process_time() - start, 5)
+
+    def test_iptables_blank_target_options(self):
+        """
+        Test 'iptables -nvL' with a blank target: the options text is kept as printed
+        """
+        self.assertEqual(jc.parsers.iptables.parse(self.generic_iptables_blank_target_options, quiet=True), self.generic_iptables_blank_target_options_json)
+
+    def test_iptables_blank_target_options_line_numbers(self):
+        """
+        Test 'iptables --line-numbers' with a blank target, with and without
+        -v: whitespace in the options text is kept as printed
+        """
+        options = 'STRING match  "a  b" ALGO name bm /* x\ty\u00a0z\u2028w  */'
+        data = (
+            'Chain INPUT (policy DROP)\n'
+            'num  target     prot opt source               destination\n'
+            '1               tcp  --  10.0.0.0/8           0.0.0.0/0            ' + options + '\n'
+            '2    ACCEPT     tcp  --  10.0.0.0/8           0.0.0.0/0            ' + options + '\n'
+        )
+        rules = jc.parsers.iptables.parse(data, quiet=True)[0]['rules']
+        self.assertEqual(rules[0]['num'], 1)
+        self.assertIsNone(rules[0]['target'])
+        self.assertEqual(rules[0]['prot'], 'tcp')
+        self.assertEqual(rules[0]['destination'], '0.0.0.0/0')
+        self.assertEqual(rules[0]['options'], options)
+        self.assertEqual(rules[1]['target'], 'ACCEPT')
+        self.assertEqual(rules[1]['options'], options)
+
+        data = (
+            'Chain INPUT (policy DROP 0 packets, 0 bytes)\n'
+            'num   pkts bytes target     prot opt in     out     source               destination\n'
+            '1       10   840            tcp  --  *      *       10.0.0.0/8           0.0.0.0/0            ' + options + '\n'
+        )
+        rules = jc.parsers.iptables.parse(data, quiet=True)[0]['rules']
+        self.assertEqual(rules[0]['num'], 1)
+        self.assertIsNone(rules[0]['target'])
+        self.assertEqual(rules[0]['in'], '*')
+        self.assertEqual(rules[0]['destination'], '0.0.0.0/0')
+        self.assertEqual(rules[0]['options'], options)
 
 
 if __name__ == '__main__':

@@ -81,7 +81,7 @@ from jc.parsers.universal import simple_table_parse
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.1'
+    version = '1.2'
     description = '`/proc/net/dev_mcast` file parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -105,7 +105,7 @@ def _process(proc_data: List[Dict]) -> List[Dict]:
 
         List of Dictionaries. Structured to conform to the schema.
     """
-    no_convert = {'interface_name', 'dmi_address'}
+    no_convert = {'interface', 'dmi_address'}
 
     for item in proc_data:
         for key, val in item.items():

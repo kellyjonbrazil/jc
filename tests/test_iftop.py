@@ -65,6 +65,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/iftop-linux-ipv6-no-port.json'), 'r', encoding='utf-8') as f:
         generic_iftop_linux_ipv6_no_port_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/iftop-arrow-in-host-name.out'), 'r', encoding='utf-8') as f:
+        generic_iftop_arrow_in_host_name = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/iftop-arrow-in-host-name.json'), 'r', encoding='utf-8') as f:
+        generic_iftop_arrow_in_host_name_json = json.loads(f.read())
+
     def test_iftop_nodata(self):
         """
         Test 'iftop -b' with no data
@@ -178,6 +184,38 @@ class MyTests(unittest.TestCase):
                 self.assertEqual((connections[0]['host_name'], connections[0].get('host_port')), send_expected)
                 self.assertEqual((connections[1]['host_name'], connections[1].get('host_port')), receive_expected)
                 self.assertEqual((connections[0]['last_2s'], connections[1]['cumulative']), (448, 52))
+
+    def test_iftop_arrow_in_host_name(self):
+        """
+        Test 'iftop -t -P' with host names that contain the characters of the
+        send or receive arrow: each flow keeps its own send and receive line
+        """
+        self.assertEqual(jc.parsers.iftop.parse(self.generic_iftop_arrow_in_host_name, quiet=True), self.generic_iftop_arrow_in_host_name_json)
+
+    def test_iftop_arrow_as_host_name(self):
+        """
+        Test 'iftop -t' with a host name that is the same text as an arrow:
+        only the arrow before the rate columns says which line it is
+        """
+        for send_host, receive_host in (
+                ('ubuntu-2004-clean-01', '=>'),
+                ('ubuntu-2004-clean-01', '<='),
+                ('<=', '10.10.15.72'),
+                ('=>', '10.10.15.72')):
+            with self.subTest(send_host=send_host, receive_host=receive_host):
+                lines = self.ubuntu_20_10_iftop_b_n1.splitlines()
+                lines[6:8] = [
+                    '   1 ' + send_host + '                 =>       448b       448b       448b       112B',
+                    '     ' + receive_host + '                    <=       208b       208b       208b        52B',
+                    '   2 ubuntu-2004-clean-01:https               =>       448b       448b       448b       112B',
+                    '     10.10.15.73:34562                        <=       208b       208b       208b        52B'
+                ]
+                clients = jc.parsers.iftop.parse('\n'.join(lines), quiet=True)[0]['clients']
+                flows = [[(c['host_name'], c['direction']) for c in client['connections']] for client in clients]
+                self.assertEqual(flows, [
+                    [(send_host, 'send'), (receive_host, 'receive')],
+                    [('ubuntu-2004-clean-01', 'send'), ('10.10.15.73', 'receive')]
+                ])
 
 
 if __name__ == '__main__':

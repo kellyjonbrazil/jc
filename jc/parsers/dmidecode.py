@@ -130,7 +130,7 @@ from jc.exceptions import ParseError
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.6'
+    version = '1.7'
     description = '`dmidecode` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -142,7 +142,8 @@ class info():
 __version__ = info.version
 
 # Handle 0x0000, DMI type 0, 24 bytes
-_handle_pattern = re.compile(r'Handle (0x[0-9A-Fa-f]{4}), DMI type ([0-9]+), ([0-9]+) bytes')
+# (the handle is a 16-bit value, the type and bytes are 8-bit values)
+_handle_pattern = re.compile(r'Handle (0x[0-9A-Fa-f]{4}), DMI type ([0-9]{1,3}), ([0-9]{1,3}) bytes')
 
 
 def _process(proc_data):
@@ -302,12 +303,16 @@ def parse(data, raw=False, quiet=False):
                 key_data = []
                 continue
 
+            # dmidecode prints `\tKey: value` for a single value and `\tKey:`
+            # for the heading of a list. A value can be blank or end with ':'
+            list_heading = line.endswith(':') and ': ' not in line
+
             # keys and values
             if item_values \
                and len(line.split(':', maxsplit=1)) == 2 \
                and line.startswith('\t') \
                and not line.startswith('\t\t') \
-               and not line.strip().endswith(':'):
+               and not list_heading:
                 item_header = False
                 item_values = True
                 value_list = False
@@ -328,7 +333,7 @@ def parse(data, raw=False, quiet=False):
             if item_values \
                and line.startswith('\t') \
                and not line.startswith('\t\t') \
-               and line.strip().endswith(':'):
+               and list_heading:
                 item_header = False
                 item_values = True
                 value_list = True

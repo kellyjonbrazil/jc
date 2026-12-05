@@ -1,0 +1,5 @@
+procs -----------memory---------- ---swap-- -----io---- -system-- ------cpu-----
+ r  b   swpd   free   buff  cache   si   so    bi    bo   in   cs us sy id wa st
+ 2  0      0 2794468   2108 741208    0    0     1     3   29   57  0  0 99  0  0
+Nov 19 11:31:59 host kernel: Out of memory: Killed process 1234 (java) total-vm:8123456kB, anon-rss:7456123kB, file-rss:0kB, shmem-rss:0kB, UID:1000 pgtables:15264kB oom_score_adj:0
+ 1  0      0 2794344   2108 741212    0    0     0     0   41   62  0  0 100  0  0

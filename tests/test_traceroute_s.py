@@ -156,6 +156,30 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/traceroute-long-header-streaming.json'), 'r', encoding='utf-8') as f:
         generic_traceroute_long_header_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd12/traceroute-numeric-name.out'), 'r', encoding='utf-8') as f:
+        freebsd12_traceroute_numeric_name = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd12/traceroute-numeric-name-streaming.json'), 'r', encoding='utf-8') as f:
+        freebsd12_traceroute_numeric_name_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/traceroute-ipv6-trailing-colons.out'), 'r', encoding='utf-8') as f:
+        generic_traceroute_ipv6_trailing_colons = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/traceroute-ipv6-trailing-colons-streaming.json'), 'r', encoding='utf-8') as f:
+        generic_traceroute_ipv6_trailing_colons_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/traceroute-n-ipv6-trailing-colons.out'), 'r', encoding='utf-8') as f:
+        generic_traceroute_n_ipv6_trailing_colons = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/traceroute-n-ipv6-trailing-colons-streaming.json'), 'r', encoding='utf-8') as f:
+        generic_traceroute_n_ipv6_trailing_colons_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/traceroute-multiple-traces.out'), 'r', encoding='utf-8') as f:
+        generic_traceroute_multiple_traces = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/traceroute-multiple-traces-streaming.json'), 'r', encoding='utf-8') as f:
+        generic_traceroute_multiple_traces_json = json.loads(f.read())
+
 
     def test_traceroute_s_nodata(self):
         """
@@ -306,6 +330,59 @@ class MyTests(unittest.TestCase):
         Test 'traceroute' with a long run of digits in the header line
         """
         self.assertEqual(list(jc.parsers.traceroute_s.parse(self.generic_traceroute_long_header.splitlines(), quiet=True)), self.generic_traceroute_long_header_json)
+
+    def test_traceroute_s_numeric_name(self):
+        """
+        Test 'traceroute' with an all-digit host name at the start of a continuation line
+        """
+        self.assertEqual(list(jc.parsers.traceroute_s.parse(self.freebsd12_traceroute_numeric_name.splitlines(), quiet=True)), self.freebsd12_traceroute_numeric_name_json)
+
+    def test_traceroute_s_ipv6_trailing_colons(self):
+        """
+        Test 'traceroute6' with hop addresses that end in '::'
+        """
+        self.assertEqual(list(jc.parsers.traceroute_s.parse(self.generic_traceroute_ipv6_trailing_colons.splitlines(), quiet=True)), self.generic_traceroute_ipv6_trailing_colons_json)
+
+    def test_traceroute_s_n_ipv6_trailing_colons(self):
+        """
+        Test 'traceroute6 -n' with hop addresses that end in '::'
+        """
+        self.assertEqual(list(jc.parsers.traceroute_s.parse(self.generic_traceroute_n_ipv6_trailing_colons.splitlines(), quiet=True)), self.generic_traceroute_n_ipv6_trailing_colons_json)
+
+    def test_traceroute_s_name_ends_in_address(self):
+        """
+        Test 'traceroute' with a host name that ends in something that looks like an address
+        """
+        data = (
+            'traceroute to 192.0.2.10 (192.0.2.10), 30 hops max, 60 byte packets\n'
+            ' 1  edge.8.8.8.8  0.412 ms\n'
+            ' 2  edge.2001:db8::1  1.500 ms\n'
+            ' 3  2001:DB8::1  2.500 ms\n'
+            ' 4  10.0.0.1  3.100 ms  3.200 ms\n'
+        )
+        probes = [h['probes'] for h in [h for h in jc.parsers.traceroute_s.parse(data.splitlines(), quiet=True) if h['type'] == 'hop']]
+        self.assertEqual([[p['ip'] for p in ps] for ps in probes], [[None], [None], ['2001:DB8::1'], ['10.0.0.1', '10.0.0.1']])
+
+    def test_traceroute_s_multiple_traces(self):
+        """
+        Test several 'traceroute' outputs in one stream: the last hop of a trace is emitted before the header of the next trace
+        """
+        self.assertEqual(list(jc.parsers.traceroute_s.parse(self.generic_traceroute_multiple_traces.splitlines(), quiet=True)), self.generic_traceroute_multiple_traces_json)
+
+    def test_traceroute_s_continuation_lines_with_long_hop_index(self):
+        """
+        Test 'traceroute' continuation lines after a hop with a very long index
+        """
+        data = [
+            'traceroute to 192.0.2.10 (192.0.2.10), 30 hops max, 60 byte packets',
+            ('9' * 4200) + '  a (10.0.0.1)  1.0 ms',
+        ] + ['    b (10.0.0.2)  2.0 ms'] * 10000
+        result = list(jc.parsers.traceroute_s.parse(data, quiet=True))
+        self.assertEqual(len(result), 2)
+        self.assertEqual(len(result[1]['probes']), 10001)
+        self.assertEqual(result[1]['probes'][-1]['ip'], '10.0.0.2')
+        self.assertEqual(result[1]['probes'][-1]['name'], 'b')
+        self.assertEqual(result[1]['probes'][-1]['rtt'], 2.0)
 
 
 if __name__ == '__main__':

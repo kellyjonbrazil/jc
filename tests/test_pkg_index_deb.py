@@ -19,7 +19,10 @@ class MyTests(unittest.TestCase):
                 'fixtures/generic/pkg-index-deb.json'),
             'deb_description_en': (
                 'fixtures/generic/pkg-index-deb--description-en.out',
-                'fixtures/generic/pkg-index-deb--description-en.json')
+                'fixtures/generic/pkg-index-deb--description-en.json'),
+            'deb_folded_fields': (
+                'fixtures/generic/pkg-index-deb--folded-fields.out',
+                'fixtures/generic/pkg-index-deb--folded-fields.json')
         }
 
         for file, filepaths in fixtures.items():
@@ -84,6 +87,57 @@ class MyTests(unittest.TestCase):
         data = 'Package: foo\nVersion: 1.0\nVersion_: 9.9\nVersion-: 8.8\nArchitecture: all\n'
         result = parse(data, quiet=True)
         self.assertEqual(result, [{'package': 'foo', 'version': '1.0', 'architecture': 'all'}])
+
+    def test_pkg_index_deb_folded_fields(self):
+        """
+        Test 'pkg-index-deb' where list fields are continued on indented
+        lines, also when the first line of the field is empty
+        """
+        self.assertEqual(
+            parse(self.f_in['deb_folded_fields'], quiet=True),
+            self.f_json['deb_folded_fields']
+        )
+    def test_pkg_index_deb_folded_fields(self):
+        """
+        Test 'pkg-index-deb' where list fields are continued on indented
+        lines, also when the first line of the field is empty
+        """
+        self.assertEqual(
+            parse(self.f_in['deb_folded_fields'], quiet=True),
+            self.f_json['deb_folded_fields']
+        )
+
+
+    def test_pkg_index_deb_whitespace_continuation_lines(self):
+        """
+        Test 'pkg-index-deb' where lines that start with a tab, VT, FF or CR
+        continue the field before them, as in dpkg
+        """
+        for char in ('\t', '\x0b', '\x0c', '\r'):
+            data = ('Package: coolprompt\nVersion: 1.0\nNote: see below\n'
+                    f'{char}Filename: ./other.deb\n{char}Essential: yes\n'
+                    'Description: A theme\nFilename: ./coolprompt.deb\n')
+            self.assertEqual(
+                parse(data, quiet=True),
+                [{'package': 'coolprompt', 'version': '1.0',
+                  'note': 'see below Filename: ./other.deb Essential: yes',
+                  'description': 'A theme', 'filename': './coolprompt.deb'}],
+                msg=repr(char)
+            )
+
+
+    def test_pkg_index_deb_unicode_whitespace_not_continuation(self):
+        """
+        Test 'pkg-index-deb' where a line starting with other whitespace is
+        not a continuation line and does not replace an earlier field
+        """
+        for char in ('\x1c', '\x1f', '\x85', '\xa0', '\u3000'):
+            data = ('Package: coolprompt\nVersion: 1.0\nNote: see below\n'
+                    f'{char}Version: 2.0\nFilename: ./coolprompt.deb\n')
+            result = parse(data, quiet=True)
+            self.assertEqual(result[0]['version'], '1.0', msg=repr(char))
+            self.assertEqual(result[0]['note'], 'see below', msg=repr(char))
+            self.assertEqual(result[0]['filename'], './coolprompt.deb', msg=repr(char))
 
 
 if __name__ == '__main__':

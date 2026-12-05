@@ -1,6 +1,7 @@
 import os
 import unittest
 import json
+import time
 import jc.parsers.iostat
 from jc.exceptions import ParseError
 
@@ -210,6 +211,22 @@ class MyTests(unittest.TestCase):
         """
         data = 'Device: r/s w/s\nsda 1.5 2.5\n   \n\t\nsdb 3.5 4.5\n'
         self.assertEqual([d['device'] for d in jc.parsers.iostat.parse(data, quiet=True)], ['sda', 'sdb'])
+
+
+    def test_iostat_long_header(self):
+        """
+        Test 'iostat' with a long header line and many rows: the header is
+        split once per table, not once per row
+        """
+        data = (
+            'Device' + ' ' * 200000 + 'r/s\n'
+            + 'sda 1.5\n' * 40000
+        )
+        start = time.process_time()
+        result = jc.parsers.iostat.parse(data, quiet=True)
+        self.assertEqual(len(result), 40000)
+        self.assertEqual(result[0], {'device': 'sda', 'r_s': 1.5, 'type': 'device'})
+        self.assertLess(time.process_time() - start, 5)
 
 
 if __name__ == '__main__':

@@ -14,12 +14,18 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/ubuntu-18.04/find.out'), 'r', encoding='utf-8') as f:
         ubuntu_18_4_find = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/find-linux-whitespace-names.out'), 'r', encoding='utf-8') as f:
+        find_whitespace_names = f.read()
+
     #output
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/centos-7.7/find.json'), 'r', encoding='utf-8') as f:
         centos_7_7_find_json = json.loads(f.read())
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/ubuntu-18.04/find.json'), 'r', encoding='utf-8') as f:
         ubuntu_18_4_find_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/find-linux-whitespace-names.json'), 'r', encoding='utf-8') as f:
+        find_whitespace_names_json = json.loads(f.read())
 
     def test_find_line_separators(self):
         """
@@ -35,6 +41,21 @@ class MyTests(unittest.TestCase):
         Test 'find' with no data
         """
         self.assertEqual(jc.parsers.find.parse('', quiet=True), [])
+
+    def test_find_whitespace_names(self):
+        """
+        Test 'find *' in a directory where every path consists of only
+        whitespace characters (tab, space, U+00A0 and U+3000). Each line is
+        a path, so this is not empty output.
+        """
+        self.assertEqual(jc.parsers.find.parse(self.find_whitespace_names, quiet=True), self.find_whitespace_names_json)
+        self.assertEqual(jc.parsers.find.parse(self.find_whitespace_names, raw=True, quiet=True), ['\t', ' ', '\u00a0', '\u3000'])
+
+    def test_find_blank_lines_only(self):
+        """
+        Test 'find' with only line endings, which is still no data
+        """
+        self.assertEqual(jc.parsers.find.parse('\n\r\n\n', quiet=True), [])
 
     def test_find_centos_7_7(self):
         """

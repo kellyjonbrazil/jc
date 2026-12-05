@@ -94,6 +94,36 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/arp-linux-n-incomplete.json'), 'r', encoding='utf-8') as f:
         generic_arp_linux_n_incomplete_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/arp-linux-a-iface-bracket.out'), 'r', encoding='utf-8') as f:
+        generic_arp_linux_a_iface_bracket = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/arp-linux-a-keyword-hostname.out'), 'r', encoding='utf-8') as f:
+        generic_arp_linux_a_keyword_hostname = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/arp-linux-a-keyword-hostname.json'), 'r', encoding='utf-8') as f:
+        generic_arp_linux_a_keyword_hostname_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/arp-aix-a-keyword-hostname.out'), 'r', encoding='utf-8') as f:
+        generic_arp_aix_a_keyword_hostname = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/arp-aix-a-keyword-hostname.json'), 'r', encoding='utf-8') as f:
+        generic_arp_aix_a_keyword_hostname_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/arp-freebsd-a-keyword-hostname.out'), 'r', encoding='utf-8') as f:
+        generic_arp_freebsd_a_keyword_hostname = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/arp-freebsd-a-keyword-hostname.json'), 'r', encoding='utf-8') as f:
+        generic_arp_freebsd_a_keyword_hostname_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/arp-linux-a-perm-pub.out'), 'r', encoding='utf-8') as f:
+        generic_arp_linux_a_perm_pub = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/arp-linux-a-perm-pub.json'), 'r', encoding='utf-8') as f:
+        generic_arp_linux_a_perm_pub_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/arp-linux-a-iface-bracket.json'), 'r', encoding='utf-8') as f:
+        generic_arp_linux_a_iface_bracket_json = json.loads(f.read())
+
     def test_arp_nodata(self):
         """
         Test 'arp' with no data
@@ -187,6 +217,68 @@ class MyTests(unittest.TestCase):
         self.assertEqual(self.generic_arp_linux_n_incomplete_json[1], {
             'address': '192.168.71.77', 'hwtype': None, 'hwaddress': None,
             'flags_mask': None, 'iface': 'ens33'})
+
+    def test_arp_a_iface_bracket(self):
+        """
+        Test 'arp -a' on Linux with a first interface name that ends with a
+        bracket. (should not be detected as FreeBSD/macOS output)
+        """
+        self.assertEqual(jc.parsers.arp.parse(self.generic_arp_linux_a_iface_bracket, quiet=True), self.generic_arp_linux_a_iface_bracket_json)
+
+    def test_arp_a_iface_bracket_whitespace(self):
+        """
+        Test 'arp -a' on Linux with a first interface name that ends with a
+        bracket and contains non-ASCII whitespace. Later entries keep their
+        own interface and hardware type.
+        """
+        data = '? (10.9.0.5) at <incomplete> on x\u3000y]\ngateway (192.168.71.2) at 00:50:56:f7:4a:fc [ether] on ens33\n'
+        expected = {'name': 'gateway', 'address': '192.168.71.2', 'hwtype': 'ether', 'hwaddress': '00:50:56:f7:4a:fc', 'iface': 'ens33'}
+        self.assertEqual(jc.parsers.arp.parse(data, quiet=True)[1], expected)
+
+    def test_arp_a_linux_keyword_hostname(self):
+        """
+        Test 'arp -a' on linux with host names that are words the parser
+        looks for (permanent, expires, <incomplete>) and an interface name
+        that contains 'in'
+        """
+        result = jc.parsers.arp.parse(self.generic_arp_linux_a_keyword_hostname, quiet=True)
+        self.assertEqual(result, self.generic_arp_linux_a_keyword_hostname_json)
+        self.assertEqual(result[1], {
+            'name': 'permanent', 'address': '192.168.71.1', 'hwtype': 'ether',
+            'hwaddress': '00:50:56:c0:00:08', 'iface': 'ens33'})
+        self.assertEqual(result[3]['hwaddress'], '00:50:56:c0:00:0a')
+        self.assertEqual(result[5]['iface'], 'internal0')
+
+    def test_arp_a_aix_keyword_hostname(self):
+        """
+        Test 'arp -a' on AIX with host names that are words the parser looks
+        for (permanent, (incomplete))
+        """
+        result = jc.parsers.arp.parse(self.generic_arp_aix_a_keyword_hostname, quiet=True)
+        self.assertEqual(result, self.generic_arp_aix_a_keyword_hostname_json)
+        self.assertEqual([x.get('permanent') for x in result], [True, None, True, None, None])
+        self.assertEqual(result[4]['hwaddress'], 'b6:1b:da:7e:1f:2')
+        self.assertTrue(all('iface' not in x for x in result))
+
+    def test_arp_a_freebsd_keyword_hostname(self):
+        """
+        Test 'arp -a' on FreeBSD with host names that are words the parser
+        looks for (permanent, expires)
+        """
+        result = jc.parsers.arp.parse(self.generic_arp_freebsd_a_keyword_hostname, quiet=True)
+        self.assertEqual(result, self.generic_arp_freebsd_a_keyword_hostname_json)
+        self.assertEqual([x['permanent'] for x in result], [True, False, True, False])
+        self.assertEqual([x.get('expires') for x in result], [None, 942, None, 1182])
+
+    def test_arp_a_perm_pub(self):
+        """
+        Test 'arp -a' on linux with static (PERM) and proxy (PERM PUB)
+        entries, which have flags before the interface
+        """
+        self.assertEqual(jc.parsers.arp.parse(self.generic_arp_linux_a_perm_pub, quiet=True), self.generic_arp_linux_a_perm_pub_json)
+        self.assertEqual(self.generic_arp_linux_a_perm_pub_json[2], {
+            'name': 'vip', 'address': '10.0.0.6', 'hwtype': None,
+            'hwaddress': None, 'iface': 'eth1', 'permanent': True})
 
 
 if __name__ == '__main__':

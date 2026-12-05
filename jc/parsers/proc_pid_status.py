@@ -270,7 +270,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.1'
+    version = '1.2'
     description = '`/proc/<pid>/status` file parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -364,6 +364,14 @@ def parse(
 
         for line in filter(None, jc.utils.splitlines(data)):
             key, val = line.split(':', maxsplit=1)
+
+            # The kernel does not pad the process name. Everything between
+            # the tab and the end of the line is the name, including any
+            # leading or trailing white space, so it is not stripped.
+            if key == 'Name' and val.startswith('\t'):
+                raw_output[key] = val[1:]
+                continue
+
             raw_output[key] = val.strip()
 
     return raw_output if raw else _process(raw_output)

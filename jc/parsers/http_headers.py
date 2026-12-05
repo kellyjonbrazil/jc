@@ -297,6 +297,7 @@ Examples:
       }
     ]
 """
+import string
 from typing import List, Dict, Tuple
 from jc.jc_types import JSONDictType
 import jc.utils
@@ -313,6 +314,11 @@ class info():
 
 
 __version__ = info.version
+
+# Header names, methods and the HTTP version are case-insensitive for ASCII
+# letters only. str.lower() follows Unicode and also turns U+212A (Kelvin
+# sign) into 'k', which makes a different name equal to e.g. `set-cookie`.
+ASCII_LOWER = str.maketrans(string.ascii_uppercase, string.ascii_lowercase)
 
 METHODS = {'connect', 'delete', 'get', 'head', 'options', 'patch', 'post', 'put', 'trace'}
 
@@ -464,7 +470,7 @@ def _process(proc_data: List[JSONDictType]) -> List[JSONDictType]:
 def _split_header(line: str) -> Tuple[str, str]:
     """Split a header line at the first ':' into a lower-case name and value"""
     key, value = line.split(':', maxsplit=1)
-    return key.lower(), value.strip()
+    return key.translate(ASCII_LOWER), value.strip()
 
 
 def parse(
@@ -503,7 +509,7 @@ def parse(
             # a start line never has a colon in its first word (the method or
             # the HTTP version), so such a line is always a header
             if ':' not in first_word:
-                first_word = first_word.lower()
+                first_word = first_word.translate(ASCII_LOWER)
 
                 if first_word in METHODS:
                     if output_object:

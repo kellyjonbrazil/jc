@@ -15,12 +15,18 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netrc-quoting-whitespace.out'), 'r', encoding='utf-8') as f:
         netrc_quoting_whitespace = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netrc-comment-backslash.out'), 'r', encoding='utf-8') as f:
+        netrc_comment_backslash = f.read()
+
     # output
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netrc.json'), 'r', encoding='utf-8') as f:
         netrc_json = json.loads(f.read())
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netrc-quoting-whitespace.json'), 'r', encoding='utf-8') as f:
         netrc_quoting_whitespace_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netrc-comment-backslash.json'), 'r', encoding='utf-8') as f:
+        netrc_comment_backslash_json = json.loads(f.read())
 
     # whitespace characters other than space, tab, CR and LF
     other_whitespace = [chr(c) for c in range(0x110000) if chr(c).isspace() and chr(c) not in ' \t\r\n']
@@ -65,6 +71,7 @@ class MyTests(unittest.TestCase):
         for line_end in ('\r\n', '\r'):
             self.assertEqual(jc.parsers.netrc.parse(self.netrc.replace('\n', line_end), quiet=True), self.netrc_json)
             self.assertEqual(jc.parsers.netrc.parse(self.netrc_quoting_whitespace.replace('\n', line_end), quiet=True), self.netrc_quoting_whitespace_json)
+            self.assertEqual(jc.parsers.netrc.parse(self.netrc_comment_backslash.replace('\n', line_end), quiet=True), self.netrc_comment_backslash_json)
 
     def test_netrc_other_whitespace_in_value(self):
         """
@@ -137,6 +144,27 @@ class MyTests(unittest.TestCase):
         # a value starting with '#' is not a comment
         data = 'machine a.example login alice password #pw\n'
         expected = [dict(entry_a, password='#pw')]
+        self.assertEqual(jc.parsers.netrc.parse(data, quiet=True), expected)
+
+    def test_netrc_comment_backslash(self):
+        """
+        Test a '.netrc' file with comment tokens that end in a backslash:
+
+        - a '#\\' line before an indented multi-line machine block
+        - a '#word\\' line before an unindented machine block
+        - a '#word\\' inline comment at the end of a machine block
+
+        The comment ends with its line: the next line is not skipped and
+        does not become part of the comment.
+        """
+        self.assertEqual(jc.parsers.netrc.parse(self.netrc_comment_backslash, quiet=True), self.netrc_comment_backslash_json)
+
+        # a quoted comment token ends with the line of its closing quote
+        data = 'machine a.example login alice\n"#a\nmachine b.example" login bob\nmachine c.example login carol\n'
+        expected = [
+            {'machine': 'a.example', 'login': 'alice', 'password': None, 'account': None, 'macdef': None, 'definition': None},
+            {'machine': 'c.example', 'login': 'carol', 'password': None, 'account': None, 'macdef': None, 'definition': None}
+        ]
         self.assertEqual(jc.parsers.netrc.parse(data, quiet=True), expected)
 
 if __name__ == '__main__':

@@ -89,7 +89,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.2'
+    version = '1.3'
     description = 'Version string parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -113,21 +113,24 @@ def _process(proc_data: JSONDictType) -> JSONDictType:
 
         List of Dictionaries. Structured to conform to the schema.
     """
-    int_list = {'major', 'minor', 'patch', 'prerelease', 'prerelease_num'}
+    int_list = {'major', 'minor', 'patch', 'prerelease_num'}
 
     for k, v in proc_data.items():
         if k in int_list:
             try:
                 proc_data[k] = int(v)
-            except Exception:
-                pass
+            except (ValueError, TypeError):
+                # for example, a number with more digits than int() accepts
+                proc_data[k] = None
 
     if 'components' in proc_data:
         for i, obj in enumerate(proc_data['components']):
             try:
                 proc_data['components'][i] = int(obj)
-            except Exception:
-                pass
+            except (ValueError, TypeError):
+                # keep text components, but a number that can't be converted is null
+                if isinstance(obj, str) and obj.isdecimal():
+                    proc_data['components'][i] = None
 
     return proc_data
 

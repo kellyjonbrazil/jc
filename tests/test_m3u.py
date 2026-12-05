@@ -116,6 +116,16 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result[1]['display'], 'El Paso #1  (720p) E=MC2')
         self.assertNotIn('E', result[1])
 
+    def test_m3u_long_attribute_word(self):
+        """
+        Test a long attribute value is split in linear time
+        """
+        word = 'a' * 200000
+        data = '#EXTM3U\n#EXTINF:-1 tvg-id="' + word + '" x\\ y,Title\nhttp://example.com/a\n'
+        result = jc.parsers.m3u.parse(data, quiet=True)
+        self.assertEqual(result[0]['tvg-id'], word)
+        self.assertEqual(result[0]['display'], 'x y Title')
+
 
 if __name__ == '__main__':
     unittest.main()

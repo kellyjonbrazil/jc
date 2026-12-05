@@ -71,7 +71,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.1'
+    version = '1.2'
     description = '`.netrc` file parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -121,6 +121,7 @@ class _Lexer():
         self.pos = 0
         self.lineno = 0
         self.token_end_lineno = 0
+        self.comment_end_lineno = 0
         self.line_starts = [0] + [i + 1 for i, ch in enumerate(text) if ch == '\n']
 
     def _read_char(self) -> str:
@@ -154,16 +155,20 @@ class _Lexer():
                 self._add_char(token, ch)
                 ch = self._read_char()
             self.token_end_lineno = self.lineno
+            self.comment_end_lineno = self.lineno
             return ''.join(token)
 
+        # an unquoted comment ends with the line it starts on, even if a
+        # backslash makes the newline (and the next line) part of the token
+        self.comment_end_lineno = self.lineno
         while ch != '' and ch not in _SEPARATORS:
             self._add_char(token, ch)
             ch = self._read_char()
         return ''.join(token)
 
-    def skip_line(self) -> None:
-        """Skip the rest of the current line"""
-        self.goto_line(self.lineno + 1)
+    def skip_comment(self) -> None:
+        """Skip the rest of the line commented out by the last token"""
+        self.goto_line(self.comment_end_lineno + 1)
 
     def goto_line(self, lineno: int) -> None:
         """Move to the start of a line (or to the end of the input)"""
@@ -208,11 +213,9 @@ def parse(
             if tok is None:
                 break
 
-            # a token starting with '#' comments out the rest of its line.
-            # If the newline after the token was already read, the line is done.
+            # a token starting with '#' comments out the rest of its line
             if tok.startswith('#'):
-                if lexer.lineno == lexer.token_end_lineno:
-                    lexer.skip_line()
+                lexer.skip_comment()
                 continue
 
             if tok in ('machine', 'default'):

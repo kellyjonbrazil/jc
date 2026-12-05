@@ -1,0 +1,88 @@
+Profile: Mail Relay
+Title: Mail relay submission
+Description: This profile is for the submission service of the mail relay.
+Ports that the older releases of the mail relay have been listening on:
+22,3389/tcp
+
+Port:
+  587/tcp
+
+--
+
+Profile: Mail Relay Legacy
+Title: Mail relay submission (legacy)
+Description: This profile is for the submission service of the mail relay.
+Ports 25 and 465 are not opened by this profile, use the Postfix profile if
+you need them as well
+
+Port:
+  2525/tcp
+
+--
+
+Profile: OpenSSH
+Title: Secure shell server, an rshd replacement
+Description: OpenSSH is a free implementation of the Secure Shell protocol.
+
+Port:
+  22/tcp
+
+--
+
+Profile: Relay
+Title: Backup relay agent
+Description: Relay agent that the backup service uses to reach its control
+server. It needs no inbound connections except the ones that are opened by
+Profile: OpenSSH
+
+Ports:
+  4444/tcp
+  5555/udp
+
+--
+
+Profile: Relay Control
+Title: Backup relay control
+Description: Relay agent that the backup service uses to reach its control
+-- no inbound connections are needed for this profile
+
+Port:
+  4445/tcp
+
+--
+
+Profile: Relay Plane
+Title: Relay agent that the backup service uses to reach its control plane
+--
+Description: Backup relay control plane
+
+Port:
+  4446/tcp
+
+--
+
+Profile: Sync
+Title: File sync agent
+Description: File sync agent
+
+Port:
+22/tcp
+
+--
+
+Profile: OpenSSH
+Title: Secure shell server
+Description: Managed by the file sync agent
+
+Ports:
+  8384/tcp
+  21027/udp
+
+--
+
+Profile: WWW
+Title: Web Server
+Description: Web server
+
+Port:
+  80/tcp

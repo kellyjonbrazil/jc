@@ -1,0 +1,1 @@
+[{"hits": 3, "command": "/tmp/bin/ls"}, {"hits": 1, "command": "/tmp/bin/ls "}, {"hits": 12, "command": " /tmp/bin/ls"}, {"hits": 2, "command": "/tmp/bin/ls\u00a0"}, {"hits": 4, "command": "\t/tmp/bin/ls\t"}]

@@ -246,5 +246,47 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result['variables'], expected)
 
 
+    def test_crontab_incomplete_entry(self):
+        """
+        Test 'crontab' with short entries above a complete entry. The schedule
+        fields of every entry are still lists.
+        """
+        data = '0 1 * * * /usr/bin/true\n0,30 3 * *\n2FA_ISSUER=corp\n15,45 4 1,15 * 1-5 /usr/bin/report\n@daily /usr/bin/backup\n'
+        expected = {
+            'variables': [],
+            'schedule': [
+                {'minute': ['0'], 'hour': ['1'], 'day_of_month': ['*'], 'month': ['*'], 'day_of_week': ['*'], 'command': '/usr/bin/true'},
+                {'minute': ['0', '30'], 'hour': ['3'], 'day_of_month': ['*'], 'month': ['*']},
+                {'minute': ['2FA_ISSUER=corp']},
+                {'minute': ['15', '45'], 'hour': ['4'], 'day_of_month': ['1', '15'], 'month': ['*'], 'day_of_week': ['1-5'], 'command': '/usr/bin/report'},
+                {'occurrence': 'daily', 'command': '/usr/bin/backup'}
+            ]
+        }
+        self.assertEqual(jc.parsers.crontab.parse(data, quiet=True), expected)
+
+    def test_crontab_unicode_whitespace(self):
+        """
+        Test 'crontab' splits and trims on spaces and tabs only. Other
+        whitespace stays in the field it appears in.
+        """
+        data = (
+            'SHELL=\u3000/bin/sh\u3000\n'
+            '0 3 * * * \u3000/usr/bin/backup --all\u00a0\n'
+            '@daily\u00a0x \t\u3000/usr/bin/cleanup\u3000\n'
+            '@reboot\t\u00a0/usr/bin/start\n'
+        )
+        expected = {
+            'variables': [{'name': 'SHELL', 'value': '\u3000/bin/sh\u3000'}],
+            'schedule': [
+                {'minute': ['0'], 'hour': ['3'], 'day_of_month': ['*'], 'month': ['*'], 'day_of_week': ['*'], 'command': '\u3000/usr/bin/backup --all\u00a0'},
+                {'occurrence': 'daily\u00a0x', 'command': '\u3000/usr/bin/cleanup\u3000'},
+                {'occurrence': 'reboot', 'command': '\u00a0/usr/bin/start'}
+            ]
+        }
+        result = jc.parsers.crontab.parse(data, quiet=True)
+        self.assertEqual(result['variables'], expected['variables'])
+        self.assertEqual(sorted(result['schedule'], key=lambda x: x.get('occurrence', '')), sorted(expected['schedule'], key=lambda x: x.get('occurrence', '')))
+
+
 if __name__ == '__main__':
     unittest.main()

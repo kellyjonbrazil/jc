@@ -100,7 +100,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.1'
+    version = '1.2'
     description = '`cbt` (Google Bigtable) command parser'
     author = 'Andreas Weiden'
     author_email = 'andreas.weiden@gmail.com'
@@ -130,10 +130,14 @@ def _process(proc_data: List[JSONDictType]) -> List[JSONDictType]:
         key_func = lambda cell: (cell["column_family"], cell["column"])
         all_cells = sorted(row["cells"], key=key_func)
         for (column_family, column), group in groupby(all_cells, key=key_func):
-            group_list = sorted(group, key=lambda cell: cell["timestamp_iso"], reverse=True)
+            # cbt lists the cells of a column newest first and the sort above
+            # is stable, so the first cell of the group is the latest one. The
+            # timestamps can't be compared: they are local times without a
+            # timezone, so they repeat when daylight saving time ends, and
+            # `timestamp_iso` is None when a timestamp can't be converted.
             if column_family not in cells:
                 cells[column_family] = {}
-            cells[column_family][column] = group_list[0]["value"]
+            cells[column_family][column] = next(group)["value"]
         row["cells"] = cells
         out_data.append(row)
     return out_data
@@ -164,7 +168,8 @@ def parse(
 
     if jc.utils.has_data(data):
         separator = "-" * 40
-        key = None
+        key_lines: List[str] = []
+        in_key = True
         cells: List[Dict] = []
         column_name = ""
         timestamp = ""
@@ -173,14 +178,23 @@ def parse(
         # a row starts after a line that is exactly the separator
         for field in jc.utils.splitlines(data):
             if field == separator:
-                if key is not None:
-                    raw_output.append({"key": key, "cells": cells})
-                key = None
+                if any(key_lines):
+                    raw_output.append({"key": "\n".join(key_lines), "cells": cells})
+                key_lines = []
+                in_key = True
                 cells = []
                 column_name = ""
                 timestamp = ""
                 value_next = False
                 continue
+            # the key is positional: the lines after the separator up to the
+            # first column line. A key can contain line feeds, and the first
+            # line is part of the key whatever it looks like. A later line
+            # never sets the key.
+            if in_key and (not key_lines or not field.startswith(" " * 2)):
+                key_lines.append(field)
+                continue
+            in_key = False
             if not field.strip():
                 continue
             if field.startswith(" " * 4):
@@ -188,7 +202,9 @@ def parse(
                 value = field[4:]
                 if len(value) >= 2 and value.startswith('"') and value.endswith('"'):
                     value = value[1:-1]
+                # each column line has exactly one value line
                 if value_next:
+                    value_next = False
                     dt = jc.utils.timestamp(timestamp, format_hint=(1750, 1755))
                     cells.append({
                         "column_family": column_name.split(":", 1)[0],
@@ -199,12 +215,17 @@ def parse(
                         "timestamp_epoch_utc": dt.utc
                     })
             elif field.startswith(" " * 2):
-                column_name, timestamp = map(str.strip, field.split("@"))
-                value_next = True
-            else:
-                key = field
+                # the column name can contain `@`, the timestamp can't
+                column_part, at, timestamp_part = field.rpartition("@")
+                if at and ":" in column_part:
+                    column_name, timestamp = column_part.strip(), timestamp_part.strip()
+                    value_next = True
+                else:
+                    value_next = False
+            # any other line is the rest of a column name that contains a
+            # line feed. It is not a row key.
 
-        if key is not None:
-            raw_output.append({"key": key, "cells": cells})
+        if any(key_lines):
+            raw_output.append({"key": "\n".join(key_lines), "cells": cells})
 
     return raw_output if raw else _process(raw_output)

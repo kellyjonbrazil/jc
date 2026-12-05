@@ -8,6 +8,18 @@ _ROUTE_HEADER_RE = re.compile(r'Destination\s+Gateway\s+Flags\s')
 _INTERFACE_HEADER_RE = re.compile(r'Name\s+Mtu\s+Network\s+Address\s')
 _TRANSPORT_SUFFIX_RE = re.compile(r'(tcp|udp|sctp)(46|4|6)')
 
+# service names in the FreeBSD and OSX services files that contain a dot
+# themselves. Without `-n` the port is printed as its service name, so the
+# last dot of `address.port` is not always the one in front of the port.
+# `z39.5` is what is left of `z39.50` when netstat cuts a full column.
+_DOTTED_SERVICES = ('z39.50', 'z39.5')
+
+# protocols that netstat prints no state (and no -T counters) for: only tcp
+# and sctp sockets have one. netstat cuts the name to three characters before
+# the address family suffix: udp, icm (icmp), igm (igmp), ip (raw ip),
+# div (divert) and pim.
+_NO_STATE_PROTOS = ('udp', 'icm', 'igm', 'ip', 'div', 'pim')
+
 
 def _is_counter(value):
     """True for a value that can only come from a counter column (`-` or digits)."""
@@ -46,32 +58,30 @@ def normalize_interface_headers(header):
 
 def header_flags(headers):
     """Check the header once for the columns that change how rows are parsed."""
-    return 'socket' in headers, '0_win' in headers
+    proto_index = headers.index('proto') if 'proto' in headers else -1
+    return 'socket' in headers, '0_win' in headers, 'state' in headers, proto_index
 
 
 def parse_item(headers, entry, kind, flags):
-    has_socket, has_0win = flags
+    has_socket, has_0win, has_state, proto_index = flags
     entry = entry.split(maxsplit=len(headers) - 1)
 
-    # only the protocol column says whether this is a udp row: other columns
-    # (for example a peer host name) can contain the text `udp`
-    proto_is_udp = False
-    if 'proto' in headers:
-        proto_index = headers.index('proto')
-        proto_is_udp = proto_index < len(entry) and entry[proto_index].startswith('udp')
+    # only the protocol column says whether this is a row with no state: other
+    # columns (for example a peer host name) can contain the text `udp`
+    proto_has_no_state = 0 <= proto_index < len(entry) and entry[proto_index].startswith(_NO_STATE_PROTOS)
 
-    # fixup udp records with no state field entry
-    if kind == 'network' and entry[0].startswith('udp'):
+    # fixup udp, icmp, raw ip... records with no state field entry. There is
+    # nothing to fix up when the header has no state column (FreeBSD -x, -T)
+    if kind == 'network' and has_state and entry[0].startswith(_NO_STATE_PROTOS):
         entry.insert(5, None)
 
-    if kind == 'network' and has_socket and proto_is_udp:
+    if kind == 'network' and has_socket and proto_has_no_state:
         entry.insert(7, None)
 
-    # fixup -T output on FreeBSD
-    if kind == 'network' and has_0win and entry[0].startswith('udp'):
-        entry.insert(1, '')
-        entry.insert(1, '')
-        entry.insert(1, '')
+    # fixup -T output on FreeBSD: the three blank columns follow the protocol
+    # column, which is not the first column when -A is also used
+    if kind == 'network' and has_0win and proto_has_no_state:
+        entry[proto_index + 1:proto_index + 1] = ['', '', '']
 
     # fixup interface records with no address field entry. The Address column
     # is empty on <Link#> rows, and the number of columns is not fixed:
@@ -82,7 +92,7 @@ def parse_item(headers, entry, kind, flags):
     # belongs is a counter value: a row that has lost a different column (an
     # empty Coll, for example) still has its address in place, and inserting
     # there would push the address out of its key.
-    if kind == 'interface' and 'address' in headers and len(entry) == len(headers) - 1:
+    if kind == 'interface' and len(entry) == len(headers) - 1 and 'address' in headers:
         address_index = headers.index('address')
         if address_index < len(entry) and _is_counter(entry[address_index]):
             entry.insert(address_index, None)
@@ -91,6 +101,15 @@ def parse_item(headers, entry, kind, flags):
     output_line['kind'] = kind
 
     return output_line
+
+
+def split_address_port(value):
+    """Split `address.port` at the dot in front of the port."""
+    for service in _DOTTED_SERVICES:
+        if value.endswith('.' + service):
+            return [value[:-len(service) - 1], service]
+
+    return value.rsplit('.', maxsplit=1)
 
 
 def parse_post(raw_data):
@@ -103,15 +122,17 @@ def parse_post(raw_data):
         # create network and transport protocol fields
         if 'local_address' in entry:
             if entry['local_address']:
-                ladd = entry['local_address'].rsplit('.', maxsplit=1)[0]
-                lport = entry['local_address'].rsplit('.', maxsplit=1)[1]
+                ladd_lport = split_address_port(entry['local_address'])
+                ladd = ladd_lport[0]
+                lport = ladd_lport[1]
                 entry['local_address'] = ladd
                 entry['local_port'] = lport
 
         if 'foreign_address' in entry:
             if entry['foreign_address']:
-                fadd = entry['foreign_address'].rsplit('.', maxsplit=1)[0]
-                fport = entry['foreign_address'].rsplit('.', maxsplit=1)[1]
+                fadd_fport = split_address_port(entry['foreign_address'])
+                fadd = fadd_fport[0]
+                fport = fadd_fport[1]
                 entry['foreign_address'] = fadd
                 entry['foreign_port'] = fport
 
@@ -361,6 +382,12 @@ def parse(cleandata):
             continue
 
         if interface_table:
+            # with -a the multicast groups of each address are listed on
+            # indented lines below it. An interface row always starts with
+            # the interface name in the first column.
+            if line.startswith(' '):
+                continue
+
             raw_output.append(parse_item(headers, line, 'interface', flags))
             continue
 

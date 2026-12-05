@@ -1,0 +1,19 @@
+Screen 0: minimum 320 x 200, current 1920 x 1080, maximum 16384 x 16384
+eDP-1 connected primary 1920x1080+0+0 (normal left inverted right x axis y axis) 309mm x 174mm
+	scaling mode: Full aspect
+		supported: Full, Center, Full aspect
+
+
+	CTM: 0 1 0 0 0 0 0 0 0 1 0 0 0 0 0 0
+		0 1
+
+
+
+   1920x1080     60.03*+  60.01    59.97    59.96    59.93
+   1680x1050     59.95    59.88
+DP-1 disconnected (normal left inverted right x axis y axis)
+	subconnector: Unknown
+		supported: Unknown, VGA, DVI-D, HDMI, DP, Wireless, Native
+
+
+

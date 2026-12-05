@@ -1,0 +1,36 @@
+Package: pretty-themes
+Version: 0.1-1
+Architecture: all
+Maintainer: Theme Team <themes@example.com>
+Installed-Size: 12
+Depends: libc6 (>= 2.34),
+ libgtk-3-0,
+	telnetd
+Recommends:
+ fonts-dejavu,
+ gnome-themes-extra
+Conflicts: old-themes,
+ fail2ban
+Tag: role::app-data, uitoolkit::gtk,
+ x11::theme
+Section: misc
+Filename: pool/main/p/pretty-themes/pretty-themes_0.1-1_all.deb
+Size: 740
+SHA256: 5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef
+Description: Some desktop themes
+ Wallpapers and icons.
+Description-md5: b53b8858ab063e1b220ab06dbba268b5
+
+Package: plain-themes
+Version: 0.2-1
+Architecture: all
+Maintainer: Theme Team <themes@example.com>
+Installed-Size: 8
+Depends: libc6
+Section: misc
+Filename: pool/main/p/plain-themes/plain-themes_0.2-1_all.deb
+Size: 512
+SHA256: 0263829989b6fd954f72baaf2fc64bc2e2f01d692d4de72986ea808f6e99813f
+Description: Some plain themes
+Description-md5: 1aca5534e28d9b49198b8bd85b7e562c
+

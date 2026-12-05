@@ -2,8 +2,17 @@ import os
 import time
 import unittest
 import json
+import contextlib
+import io
+import threading
+import urllib.parse
+from datetime import datetime
+from unittest import mock
 import jc.parsers.x509_cert
-from jc.parsers.asn1crypto import x509
+import jc.parsers.x509_csr
+import jc.parsers.x509_crl
+from jc.parsers.asn1crypto import pem, x509
+from jc.parsers.asn1crypto.util import extended_datetime
 
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -26,6 +35,7 @@ def _parse_in_tz(parser, data, tz):
 class MyTests(unittest.TestCase):
 
     # input
+
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-ca-cert.der'), 'rb') as f:
         x509_ca_cert = f.read()
 
@@ -65,7 +75,20 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-cert-general-names.pem'), 'r', encoding='utf-8') as f:
         x509_cert_general_names = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-cert-pem-in-der.der'), 'rb') as f:
+        x509_cert_pem_in_der = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-cert-year-zero.pem'), 'rb') as f:
+        x509_cert_year_zero = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-cert-zero-serial.pem'), 'rb') as f:
+        x509_cert_zero_serial = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-cert-date-of-birth.pem'), 'r', encoding='utf-8') as f:
+        x509_cert_date_of_birth = f.read()
+
     # output
+
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-ca-cert.json'), 'r', encoding='utf-8') as f:
         x509_ca_cert_json = json.loads(f.read())
 
@@ -102,6 +125,18 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-cert-general-names.json'), 'r', encoding='utf-8') as f:
         x509_cert_general_names_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-cert-pem-in-der.json'), 'r', encoding='utf-8') as f:
+        x509_cert_pem_in_der_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-cert-year-zero.json'), 'r', encoding='utf-8') as f:
+        x509_cert_year_zero_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-cert-zero-serial.json'), 'r', encoding='utf-8') as f:
+        x509_cert_zero_serial_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-cert-date-of-birth.json'), 'r', encoding='utf-8') as f:
+        x509_cert_date_of_birth_json = json.loads(f.read())
 
     def test_x509_cert_nodata(self):
         """
@@ -151,17 +186,49 @@ class MyTests(unittest.TestCase):
         """
         self.assertEqual(jc.parsers.x509_cert.parse(self.x509_cert_superfluous_bits, quiet=True),
                          self.x509_cert_superfluous_bits_json)
+
     def test_x509_cert_negative_serial(self):
         """
         Test 'cat x509-cert-bad-email.pem' (PEM file with a non-compliant email address)
         """
         self.assertEqual(jc.parsers.x509_cert.parse(self.x509_cert_negative_serial, quiet=True), self.x509_cert_negative_serial_json)
 
+    def test_x509_cert_zero_serial(self):
+        """
+        Test 'cat x509-cert-zero-serial.pem' (PEM file with serial number 0, which openssl shows as 00)
+        """
+        result = jc.parsers.x509_cert.parse(self.x509_cert_zero_serial, quiet=True)
+        self.assertEqual(result, self.x509_cert_zero_serial_json)
+        self.assertEqual(result[0]['tbs_certificate']['serial_number'], '00')
+        self.assertEqual(result[0]['tbs_certificate']['serial_number_str'], '0')
+
     def test_x509_cert_bad_email2(self):
         """
         Test 'cat x509-cert-bad-email2.der' (DER file with a non-compliant email address - IDNA2008 encoded)
         """
         self.assertEqual(jc.parsers.x509_cert.parse(self.x509_cert_bad_email2, quiet=True), self.x509_cert_bad_email2_json)
+
+    def test_x509_cert_quiet_in_other_thread(self):
+        """
+        Test that a call in another thread with the other quiet setting does not remove or add the warning of a running call
+        """
+        detect = pem.detect
+
+        for other_parser in (jc.parsers.x509_cert, jc.parsers.x509_csr, jc.parsers.x509_crl):
+            for quiet in (False, True):
+                def detect_after_other_call(data):
+                    # runs after parse() has stored its quiet setting and before the email address is decoded
+                    other = threading.Thread(target=other_parser.parse, args=('',), kwargs={'quiet': not quiet})
+                    other.start()
+                    other.join()
+                    return detect(data)
+
+                with contextlib.redirect_stderr(io.StringIO()) as err, \
+                     mock.patch.object(pem, 'detect', detect_after_other_call):
+                    result = jc.parsers.x509_cert.parse(self.x509_cert_bad_email, quiet=quiet)
+
+                self.assertEqual(result, self.x509_cert_bad_email_json)
+                self.assertEqual('Invalid email address found' in err.getvalue(), not quiet)
 
     def test_x509_cert_trusted_label(self):
         """
@@ -193,6 +260,30 @@ class MyTests(unittest.TestCase):
             self.assertEqual(validity['not_after'], 2208988800)
             self.assertEqual(validity['not_after_iso'], '2040-01-01T00:00:00+00:00')
             self.assertEqual(result, self.x509_cert_no_zone_json)
+
+    def test_x509_cert_year_zero(self):
+        """
+        Test 'cat x509-cert-year-zero.pem' (GeneralizedTime in year 0)
+        """
+        result = jc.parsers.x509_cert.parse(self.x509_cert_year_zero, quiet=True)
+        validity = result[0]['tbs_certificate']['validity']
+        self.assertEqual(validity['not_before'], -62167219200)
+        self.assertEqual(validity['not_before_iso'], '0000-01-01T00:00:00+00:00')
+        self.assertEqual(result, self.x509_cert_year_zero_json)
+
+    @unittest.skipUnless(hasattr(time, 'tzset'), 'time.tzset() is not available')
+    def test_x509_cert_year_zero_no_zone_tz(self):
+        """
+        Test a GeneralizedTime in year 0 without a time zone is read as UTC in any time zone
+        """
+        _, _, der = pem.unarmor(self.x509_cert_no_zone)
+        data = der.replace(b'20400101000000', b'00000229120000')
+        self.assertNotEqual(data, der)
+        for tz in ('UTC', 'Asia/Tokyo'):
+            result = _parse_in_tz(jc.parsers.x509_cert, data, tz)
+            validity = result[0]['tbs_certificate']['validity']
+            self.assertEqual(validity['not_after'], -62162078400)
+            self.assertEqual(validity['not_after_iso'], '0000-02-29T12:00:00+00:00')
 
 
     def _extensions(self, data):
@@ -379,6 +470,86 @@ class MyTests(unittest.TestCase):
         result = jc.parsers.x509_cert._fix_objects({'names': names.native})
         self.assertEqual(result['names'][0]['built_in_standard_attributes']['organization_name'], 'Example Org')
         self.assertEqual(result['names_general_names'], [{'type': 'x400_address', 'value': result['names'][0]}])
+
+    def test_x509_cert_pem_in_der(self):
+        """
+        Test 'cat x509-cert-pem-in-der.der' (DER file with the PEM text of another certificate in an extension)
+        """
+        result = jc.parsers.x509_cert.parse(self.x509_cert_pem_in_der, quiet=True)
+        self.assertEqual(result, self.x509_cert_pem_in_der_json)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]['tbs_certificate']['subject'], {'common_name': 'real.example.com'})
+
+    def test_x509_cert_pem_in_der_same_as_pem(self):
+        """
+        Test 'cat x509-cert-pem-in-der.der' gives the same output with trailing data and in PEM armor
+        """
+        trailing = self.x509_cert_pem_in_der + b'\n'
+        armored = pem.armor('CERTIFICATE', self.x509_cert_pem_in_der)
+        self.assertEqual(jc.parsers.x509_cert.parse(trailing, quiet=True), self.x509_cert_pem_in_der_json)
+        self.assertEqual(jc.parsers.x509_cert.parse(armored, quiet=True), self.x509_cert_pem_in_der_json)
+
+    def test_x509_cert_der_header_is_not_pem(self):
+        """
+        Test that data starting with a DER or BER SEQUENCE header is not searched for PEM blocks
+        """
+        pem_text = b'\n-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n'
+        headers = (
+            b'\x30\x82\x01\x00',          # long form length
+            b'\x30\x80',                  # indefinite length
+            b'\x3f\x10\x82\x01\x00',      # multi-byte tag
+            b'\x3f\x80\x10\x82\x01\x00',  # multi-byte tag with padding
+            b'\x30' + bytes([len(pem_text)])  # short form length of the whole input
+        )
+        for header in headers:
+            self.assertTrue(jc.parsers.x509_cert._is_der(header + pem_text), header)
+
+    def test_x509_cert_pem_after_text(self):
+        """
+        Test 'cat x509-cert-trusted-label.pem' is still read as PEM after a line of text that starts with "0"
+        """
+        data = b'0 s:CN = example.com\n' + self.x509_cert_trusted_label
+        self.assertEqual(jc.parsers.x509_cert.parse(data, quiet=True), self.x509_cert_trusted_label_json)
+
+    def test_x509_cert_date_of_birth(self):
+        """
+        Test 'cat x509-cert-date-of-birth.pem' (a date in a list: the values of the pda_date_of_birth attribute)
+        """
+        result = jc.parsers.x509_cert.parse(self.x509_cert_date_of_birth, quiet=True)
+        self.assertEqual(result, self.x509_cert_date_of_birth_json)
+        self.assertEqual(result[0]['tbs_certificate']['extensions'][0]['extn_value'], [
+            {'type': 'pda_date_of_birth', 'values': ['1971-10-14T12:00:00+00:00']}
+        ])
+
+    def test_x509_cert_list_items(self):
+        """
+        Test bytes and dates in a list are converted like the ones under a key. A date without a time zone is UTC.
+        """
+        result = jc.parsers.x509_cert._fix_objects({'values': [b'\x01\x02', (b'\x03',), datetime(1971, 10, 14, 12, 0, 0)]})
+        self.assertEqual(result, {'values': ['01:02', ['03'], '1971-10-14T12:00:00+00:00']})
+
+        result = jc.parsers.x509_cert._fix_objects({'values': [extended_datetime(0, 2, 29, 12, 0, 0)]})
+        self.assertEqual(result, {'values': ['0000-02-29T12:00:00+00:00']})
+
+    def test_x509_cert_uri_not_kept_in_urlsplit_cache(self):
+        """
+        Test URI values are not left behind in the cache of urlsplit(), which
+        keeps its last arguments and results whatever their size
+        """
+        # Python 3.6-3.10 keep a URL in their smaller cache unless it is long
+        long_uri = 'http://example.com/' + 'a' * 2000
+        urllib.parse.clear_cache()
+        self.assertEqual(x509.URI(long_uri).native, long_uri)
+        if hasattr(urllib.parse.urlsplit, 'cache_info'):
+            self.assertEqual(urllib.parse.urlsplit.cache_info().currsize, 0)
+        else:
+            self.assertEqual(len(urllib.parse._parse_cache), 0)
+
+        if hasattr(urllib.parse.urlsplit, 'cache_info'):
+            urllib.parse.clear_cache()
+            self.assertEqual(jc.parsers.x509_cert.parse(self.x509_letsencrypt, quiet=True), self.x509_letsencrypt_json)
+            self.assertEqual(x509.URI('http://example.com/jc').dump(), b'\x16\x15http://example.com/jc')
+            self.assertEqual(urllib.parse.urlsplit.cache_info().currsize, 0)
 
 
 if __name__ == '__main__':

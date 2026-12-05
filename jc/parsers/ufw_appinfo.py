@@ -138,7 +138,7 @@ from bisect import bisect_right
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.4'
+    version = '1.5'
     description = '`ufw app info [application]` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -275,6 +275,25 @@ def _parse_port_range(data, range_list=None):
     return range_list
 
 
+def _is_port_header(lines, index):
+    """
+    Return True if the line at this index is the port header of a profile.
+
+    `ufw` wraps its output at 75 columns, so any word of a title or
+    description can start a line. The port header is the only `Port:` or
+    `Ports:` line that follows an empty line and is followed by a line that
+    starts with a space: the indented port entry, or a single space if a
+    long port entry was wrapped.
+    """
+    return (
+        lines[index] in ('Port:', 'Ports:')
+        and index > 0
+        and not lines[index - 1]
+        and index + 1 < len(lines)
+        and lines[index + 1].startswith(' ')
+    )
+
+
 def parse(data, raw=False, quiet=False):
     """
     Main text parsing function
@@ -298,8 +317,27 @@ def parse(data, raw=False, quiet=False):
     if jc.utils.has_data(data):
 
         ports = False
+        title = False
+        description = False
+        lines = jc.utils.splitlines(data)
 
-        for line in filter(None, jc.utils.splitlines(data)):
+        for index, line in enumerate(lines):
+
+            if not line:
+                continue
+
+            # the other lines of a wrapped title or description are not
+            # checked for keywords: the title ends at the description and
+            # the description ends at the port header
+            if title:
+                if not line.startswith('Description:'):
+                    continue
+                title = False
+
+            if description:
+                if not _is_port_header(lines, index):
+                    continue
+                description = False
 
             if line.startswith('--'):
                 if item_obj:
@@ -314,10 +352,12 @@ def parse(data, raw=False, quiet=False):
 
             if line.startswith('Title:'):
                 item_obj['title'] = line.split(': ')[1]
+                title = True
                 continue
 
             if line.startswith('Description:'):
                 item_obj['description'] = line.split(': ')[1]
+                description = True
                 continue
 
             if line.startswith('Port'):

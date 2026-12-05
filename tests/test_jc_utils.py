@@ -3,7 +3,9 @@ import io
 import os
 import contextlib
 import locale
+import threading
 import unittest
+from collections import abc
 from datetime import datetime
 from unittest import mock
 import jc.utils
@@ -365,10 +367,52 @@ class MyTests(unittest.TestCase):
 
         self.assertEqual(jc.utils.timestamp._parse_dt.cache_info().currsize, before)
 
+    def test_utils_timestamp_non_date_strings_with_digit(self):
+        """
+        Test 'timestamp' with non-date strings that have a digit. The formats
+        that cannot match are skipped, so only the `%c` format is tried.
+        """
+        no_match = (None, None, None, None)
+
+        for input_string in ('1 aaa', '7 17', 'Feb 7 23:32', '10.0.0.1', '1a2b@3c', 'x' * 99 + '1'):
+            with mock.patch('jc.utils.datetime', wraps=datetime) as mock_datetime:
+                ts = jc.utils.timestamp(input_string, format_hint=(1500,))
+
+            self.assertEqual((ts.format, ts.naive, ts.utc, ts.iso), no_match)
+            self.assertLessEqual(mock_datetime.strptime.call_count, 1)
+
+    def test_utils_timestamp_format_shape(self):
+        """
+        Test that the shape of a format matches what `strptime` accepts:
+        no zero padding, any case and locale names with spaces and digits
+        """
+        io_map = {
+            'tue mar 3 4:02:01 2021': (1000, '2021-03-03T04:02:01'),
+            '2021-3-3 4:2': (1500, '2021-03-03T04:02:00'),
+            '3/2/2021, 1:05:01 pm': (1700, '2021-03-02T13:05:01'),
+            'THURSDAY, JUNE 22, 2023 10:39:04 AM': (1720, '2023-06-22T10:39:04'),
+            '10/oct/2000:13:55:36 -0700': (1800, '2000-10-10T13:55:36'),
+            'Wed Mar 24 11:11:30 utc 2021': (7000, '2021-03-24T11:11:30'),
+            '2019-08-13 18:13:43.5 -0400': (7200, '2019-08-13T18:13:43.500000')
+        }
+
+        for input_string, expected_output in io_map.items():
+            ts = jc.utils.timestamp(input_string)
+            self.assertEqual((ts.format, ts.iso), expected_output)
+
+        shape = jc.utils.timestamp._format_shape('%A %d %B %Y, %H:%M:%S')
+        self.assertTrue(shape.fullmatch('Thứ Sáu 26 tháng 3 2021, 13:26:46'))
+        self.assertTrue(shape.fullmatch('vendredi 26 mars 2021, 13:26:46'))
+        self.assertFalse(shape.fullmatch('vendredi 26 mars 2021 13:26:46'))
+        self.assertFalse(shape.fullmatch('1 aaa'))
+
     def test_utils_timestamp_long_strings_that_normalize_short(self):
         """
         Test 'timestamp' with long strings that are short after normalization
         """
+        # hits and misses are compared too, since the cache can be full
+        before = jc.utils.timestamp._parse_dt.cache_info()
+
         ts = jc.utils.timestamp('Wed Mar 24 11:11:30 ' + 'EST ' * 40 + '2021')
         self.assertEqual((ts.format, ts.iso), (1000, '2021-03-24T11:11:30'))
 
@@ -377,6 +421,24 @@ class MyTests(unittest.TestCase):
 
         ts = jc.utils.timestamp('2021-03-23' + ' ' * 200 + '00:14')
         self.assertEqual((ts.format, ts.iso), (1500, '2021-03-23T00:14:00'))
+
+        # the long strings are converted but are not kept in the cache
+        self.assertEqual(jc.utils.timestamp._parse_dt.cache_info(), before)
+
+    def test_utils_timestamp_cache_key_length(self):
+        """
+        Test that 'timestamp' only caches strings of up to 100 characters
+        """
+        date = 'Wed, 21 Oct 2015 07:28:00'
+        parse_dt = jc.utils.timestamp._parse_dt
+
+        for length, cached in ((100, True), (101, False)):
+            input_string = date + ' ' * (length - len(date) - 3) + 'GMT'
+            before = parse_dt.cache_info()
+            ts = jc.utils.timestamp(input_string, format_hint=(3500,))
+            self.assertEqual(len(input_string), length)
+            self.assertEqual((ts.format, ts.utc), (3500, 1445412480))
+            self.assertEqual(parse_dt.cache_info() != before, cached)
 
     def test_utils_timestamp_does_not_change_locale(self):
         """
@@ -414,6 +476,59 @@ class MyTests(unittest.TestCase):
 
         finally:
             locale.setlocale(locale.LC_TIME, original)
+
+
+    def test_utils_timestamp_locale_threads(self):
+        """
+        Test that concurrent timestamp conversions do not save the LC_TIME
+        locale that another thread has temporarily set
+        """
+        # simulated process-wide LC_TIME, so no extra locales are needed
+        lc_time = ['C']
+        switched = threading.Event()
+        queried = threading.Event()
+        first_done = threading.Event()
+        first = threading.current_thread()
+
+        def fake_setlocale(category, new_locale=None):
+            if threading.current_thread() is first:
+                if new_locale == '' and not switched.is_set():
+                    # the first thread is now in the environment locale. Give
+                    # the second thread the chance to save LC_TIME.
+                    lc_time[0] = 'environment'
+                    switched.set()
+                    queried.wait(0.5)
+                    return lc_time[0]
+            elif new_locale is None and not queried.is_set():
+                # the second thread saves LC_TIME and restores it after the
+                # first thread has restored its own.
+                original_lc_time = lc_time[0]
+                queried.set()
+                first_done.wait(5)
+                return original_lc_time
+
+            if new_locale is not None:
+                lc_time[0] = 'environment' if new_locale == '' else new_locale
+
+            return lc_time[0]
+
+        def second_thread():
+            switched.wait(5)
+            jc.utils.timestamp('second unparsable timestamp 1-1')
+
+        second = threading.Thread(target=second_thread)
+
+        # a cached conversion does not reach setlocale
+        jc.utils.timestamp._parse_dt.cache_clear()
+
+        with mock.patch('jc.utils.locale.setlocale', side_effect=fake_setlocale):
+            second.start()
+            jc.utils.timestamp('first unparsable timestamp 1-1')
+            first_done.set()
+            second.join()
+
+        self.assertTrue(switched.is_set())
+        self.assertEqual(lc_time[0], 'C')
 
 
     def test_utils_has_data_nodata(self):
@@ -650,6 +765,53 @@ line5
         self.assertRaises(ParseError, jc.utils.expansion_check, [shared] * 60, 100)
         self.assertRaises(ParseError, jc.utils.expansion_check, {'a': [shared] * 60}, 100)
 
+    def test_utils_expansion_check_escaped_characters(self):
+        """
+        Test that expansion_check counts characters as they are written in JSON
+        """
+        # 40,000 references to 1,000 characters: 40 MB of JSON for letters,
+        # 80 MB or 240 MB when each character is written as an escape
+        self.assertIsNone(jc.utils.expansion_check(['x' * 1000] * 40000, 100))
+        self.assertIsNone(jc.utils.expansion_check([{'x' * 1000: 1}] * 40000, 100))
+        for char in ('\x00', '\x1f', '\x7f', '\x85', '\ud800', '"', '\\', '\n'):
+            shared = char * 1000
+            self.assertRaises(ParseError, jc.utils.expansion_check, [shared] * 40000, 100)
+            self.assertRaises(ParseError, jc.utils.expansion_check, [{shared: 1}] * 40000, 100)
+
+    def test_utils_expansion_check_escape_boundary(self):
+        """
+        Test expansion_check at the size limit with escaped characters
+        """
+        widths = (
+            ('x', 1), ('\xe9', 1), ('\xa0', 1), ('\u2028', 1), ('\U0001f600', 1),
+            ('"', 2), ('\\', 2), ('\b', 2), ('\t', 2), ('\n', 2), ('\f', 2), ('\r', 2),
+            ('\x00', 6), ('\x0b', 6), ('\x1f', 6), ('\x7f', 6), ('\x80', 6), ('\x9f', 6),
+            ('\ud800', 6), ('\udfff', 6)
+        )
+        with mock.patch.object(jc.utils, '_EXPANSION_ALLOWANCE', 1000):
+            limit = jc.utils.expansion_limit(0)
+            # each item is the string as it is written, two quotes and a
+            # separator. Short strings are sized on each reference and long
+            # strings only once.
+            for char, width in widths:
+                for count in (10, 100):
+                    items = (limit - 1) // (width * count + 3)
+                    pad = 'p' * (limit - 1 - items * (width * count + 3) - 3)
+                    data = [char * count] * items + [pad]
+                    self.assertIsNone(jc.utils.expansion_check(data, 0))
+                    data = [char * count] * items + [pad + 'p']
+                    self.assertRaises(ParseError, jc.utils.expansion_check, data, 0)
+
+    def test_utils_expansion_check_long_string_scanned_once(self):
+        """
+        Test that expansion_check scans a long shared string only once
+        """
+        shared = 'x' * 1000
+        data = [[shared] * 100, {shared: shared}, [{shared: 1}, {shared: 2}]]
+        with mock.patch.object(jc.utils, '_scalar_json_size', wraps=jc.utils._scalar_json_size) as sized:
+            self.assertIsNone(jc.utils.expansion_check(data, 0))
+        self.assertEqual(len([c for c in sized.call_args_list if c[0][0] is shared]), 1)
+
     def test_utils_expansion_check_nested_references(self):
         """
         Test expansion_check with nested shared references
@@ -685,6 +847,65 @@ line5
         data.append(data)
         self.assertIsNone(jc.utils.expansion_check(data, 0))
 
+    def test_utils_expansion_check_sets_and_container_keys(self):
+        """
+        Test that expansion_check counts the items of sets and of containers
+        used as dictionary keys once per reference, without building the
+        text of the container
+        """
+        class NoText:
+            def __repr__(self):
+                raise AssertionError('the text of the container was built')
+
+        class KeySeq(NoText, tuple):
+            pass
+
+        class KeySet(NoText, frozenset):
+            pass
+
+        class KeyMap(NoText, abc.Mapping):
+            def __init__(self, data):
+                self._data = data
+
+            def __getitem__(self, key):
+                return self._data[key]
+
+            def __iter__(self):
+                return iter(self._data)
+
+            def __len__(self):
+                return len(self._data)
+
+            def __hash__(self):
+                return id(self)
+
+        shared = 'x' * 998      # 1,000 characters with its quotes
+        for items in (40000, 60000):
+            containers = (
+                KeySeq([shared] * items),
+                KeySet([KeySeq([shared] * items)]),
+                KeyMap(dict.fromkeys(range(items), shared))
+            )
+            for container in containers:
+                for data in ({container: 1}, {'a': container}, [[container]], container):
+                    with self.subTest(items=items, container=type(container), data=type(data)):
+                        if items == 40000:
+                            self.assertIsNone(jc.utils.expansion_check(data, 100))
+                        else:
+                            self.assertRaises(ParseError, jc.utils.expansion_check, data, 100)
+
+        # a sequence used as a key has the size of the same list as a value
+        key = KeySeq(['x' * 998] * 1000)
+        key_size = 2 + 1000 * 1000 + 999
+        limit = jc.utils.expansion_limit(100)
+        # [{key:1},{key:1},...,{key:"ppp...p"}]
+        base_size = 1 + 49 * (key_size + 5) + key_size + 4 + 2
+        pad = 'p' * (limit - base_size)
+        data = [{key: 1}] * 49 + [{key: pad}]
+        self.assertIsNone(jc.utils.expansion_check(data, 100))
+        data = [{key: 1}] * 49 + [{key: pad + 'p'}]
+        self.assertRaises(ParseError, jc.utils.expansion_check, data, 100)
+
     def test_utils_xml_defaults_check(self):
         """
         Test xml_defaults_check with documents under the limit
@@ -694,6 +915,9 @@ line5
         self.assertIsNone(jc.utils.xml_defaults_check(doc.encode()))
         self.assertIsNone(jc.utils.xml_defaults_check('<a><b x="1"/></a>'))
         self.assertIsNone(jc.utils.xml_defaults_check('<!DOCTYPE a [<!ATTLIST b x CDATA "1">]><a><b>'))
+        # UTF-16 documents: bytes with a byte order mark, or a string that holds the UTF-16 bytes
+        self.assertIsNone(jc.utils.xml_defaults_check(doc.encode('utf-16')))
+        self.assertIsNone(jc.utils.xml_defaults_check(doc.encode('utf-16-le').decode('utf-8')))
 
     def test_utils_xml_defaults_check_limit(self):
         """
@@ -702,8 +926,39 @@ line5
         doc = '<!DOCTYPE a [<!ATTLIST b x CDATA "' + 'v' * 100000 + '">]><a>' + '<b/>' * 2000 + '</a>'
         self.assertRaises(ParseError, jc.utils.xml_defaults_check, doc)
         self.assertRaises(ParseError, jc.utils.xml_defaults_check, doc.encode())
+        # UTF-16 documents: bytes with a byte order mark, or a string that holds the UTF-16 bytes
+        doc = '<!DOCTYPE a [<!ATTLIST b x CDATA "' + 'v' * 100000 + '">]><a>' + '<b/>' * 4000 + '</a>'
+        for encoding in ('utf-16-le', 'utf-16-be'):
+            self.assertRaises(ParseError, jc.utils.xml_defaults_check, '\ufeff'.encode(encoding) + doc.encode(encoding))
+            self.assertRaises(ParseError, jc.utils.xml_defaults_check, doc.encode(encoding).decode('utf-8'))
         # attributes given in the document are not defaulted
         doc = '<!DOCTYPE a [<!ATTLIST b x CDATA "' + 'v' * 100000 + '">]><a>' + '<b x=""/>' * 2000 + '</a>'
+        self.assertIsNone(jc.utils.xml_defaults_check(doc))
+
+    def test_utils_xml_defaults_check_escaped_characters(self):
+        """
+        Test that xml_defaults_check counts characters as they are written in JSON
+        """
+        # 1,500 defaults of 30,000 characters: 45 MB of JSON for letters, 90 MB
+        # or 270 MB when each character is written as an escape
+        doc = '<!DOCTYPE a [<!ATTLIST b x CDATA "%s">]><a>' + '<b/>' * 1500 + '</a>'
+        self.assertIsNone(jc.utils.xml_defaults_check(doc % ('v' * 30000)))
+        for default in ('\x7f' * 30000, '\x85' * 30000, '\\' * 30000):
+            self.assertRaises(ParseError, jc.utils.xml_defaults_check, doc % default)
+            self.assertRaises(ParseError, jc.utils.xml_defaults_check, (doc % default).encode())
+
+    def test_utils_xml_defaults_check_long_element_name(self):
+        """
+        Test that xml_defaults_check raises ParseError when the element names
+        passed with the attribute declarations exceed the limit
+        """
+        doc = '<!DOCTYPE a [<!ATTLIST ' + 'b' * 50000 + " c ID ''" * 6250 + '>]><a/>'
+        self.assertRaises(ParseError, jc.utils.xml_defaults_check, doc)
+        self.assertRaises(ParseError, jc.utils.xml_defaults_check, doc.encode())
+        # a long element name with few attributes and a short one with many are accepted
+        doc = '<!DOCTYPE a [<!ATTLIST ' + 'b' * 50000 + " c ID ''" * 100 + '>]><a/>'
+        self.assertIsNone(jc.utils.xml_defaults_check(doc))
+        doc = '<!DOCTYPE a [<!ATTLIST b' + " c ID ''" * 6250 + '>]><a/>'
         self.assertIsNone(jc.utils.xml_defaults_check(doc))
 
     def _stderr_of(self, func, message_lines):
@@ -869,6 +1124,74 @@ line5
 
     #     self.assertEqual(f.getvalue(), expected + '\n')
 
+    def test_utils_shell_split_matches_shlex(self):
+        """
+        Test that shell_split() gives the same words and errors as
+        shlex.split() for strings of quotes, backslashes and blanks
+        """
+        import random
+        import shlex
+        rand = random.Random(4)
+        chars = ['a', 'b', ' ', '\t', '\n', '\r', '"', "'", '\\', '$', '`', '#', '=', '\xa0']
+
+        for _ in range(5000):
+            data = ''.join(rand.choice(chars) for _ in range(rand.randint(0, 14)))
+            try:
+                expected = shlex.split(data)
+            except ValueError as e:
+                with self.assertRaises(ValueError, msg=repr(data)) as cm:
+                    jc.utils.shell_split(data)
+                self.assertEqual(str(cm.exception), str(e), msg=repr(data))
+            else:
+                self.assertEqual(jc.utils.shell_split(data), expected, msg=repr(data))
+
+    def test_utils_shell_split_bash_escapes(self):
+        """
+        Test shell_split() with bash_escapes, where a backslash in double
+        quotes also escapes $, a backtick and a newline (which is removed)
+        """
+        data = 'a "x\\$y" "\\`z\\`" "l1\\\nl2" "\\q" \'\\$\''
+        self.assertEqual(jc.utils.shell_split(data), ['a', 'x\\$y', '\\`z\\`', 'l1\\\nl2', '\\q', '\\$'])
+        self.assertEqual(jc.utils.shell_split(data, bash_escapes=True), ['a', 'x$y', '`z`', 'l1l2', '\\q', '\\$'])
+
+    def test_utils_shell_split_keep_quotes(self):
+        """
+        Test shell_split() with keep_quotes, and shell_unquote() on its words
+        """
+        data = ' one "two words" th\'r\'ee \\  '
+        words = jc.utils.shell_split(data, keep_quotes=True)
+        self.assertEqual(words, ['one', '"two words"', "th'r'ee", '\\ '])
+        self.assertEqual([jc.utils.shell_unquote(w) for w in words], ['one', 'two words', 'three', ' '])
+
+    def test_utils_shell_split_long_word(self):
+        """
+        Test shell_split() on long words, which take shlex.split() quadratic time
+        """
+        word = 'a' * 200000
+        self.assertEqual(jc.utils.shell_split(f'{word} "{word}" \'{word}\''), [word] * 3)
+        self.assertEqual(jc.utils.shell_split('\\a' * 100000), ['a' * 100000])
+
+    def test_utils_urlsplit_nocache(self):
+        """
+        Test urlsplit_nocache() gives the same result as urlsplit() and
+        leaves a long URL out of its cache
+        """
+        import urllib.parse
+        urls = ['https://user:pw@example.com:8080/a/b?c=d#e', 'file:////etc/hosts', 'mailto:a@example.com',
+                '//example.com/path', 'relative/path', '', 'http://[::1]:80/']
+        for url in urls:
+            self.assertEqual(jc.utils.urlsplit_nocache(url), urllib.parse.urlsplit(url), msg=url)
+
+        long_url = 'http://example.com/' + 'a' * 2000
+        urllib.parse.clear_cache()
+        self.assertEqual(jc.utils.urlsplit_nocache(long_url).path, '/' + 'a' * 2000)
+        if hasattr(urllib.parse.urlsplit, 'cache_info'):
+            self.assertEqual(urllib.parse.urlsplit.cache_info().currsize, 0)
+        else:
+            self.assertEqual(len(urllib.parse._parse_cache), 0)
+
+        with self.assertRaises(ValueError):
+            jc.utils.urlsplit_nocache('http://[::1/')
 
 
 if __name__ == '__main__':

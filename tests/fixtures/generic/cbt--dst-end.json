@@ -1,0 +1,11 @@
+[
+  {
+    "key": "user1",
+    "cells": {
+      "acct": {
+        "callback": "https://new.example/",
+        "email": "new@corp.example"
+      }
+    }
+  }
+]

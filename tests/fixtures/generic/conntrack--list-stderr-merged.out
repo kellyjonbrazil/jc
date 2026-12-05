@@ -1,0 +1,31 @@
+tcp      6 430585 ESTABLISHED src=192.168.1.84 dst=198.51.100.23 sport=54097 dport=22 src=198.51.100.23 dst=192.168.1.84 sport=22 dport=54097 [ASSURED] mark=0 use=1
+tcp      6 19659 ESTABLISHED src=192.168.1.139 dst=198.51.100.23 sport=51864 dport=22 src=198.51.100.23 dst=192.168.1.139 sport=22 dport=51864 [ASSURED] mark=0 use=1
+udp      17 8 src=192.168.1.24 dst=10.0.0.53 sport=35057 dport=53 src=10.0.0.53 dst=192.168.1.24 sport=53 dport=35057 mark=0 use=1
+icmp     1 2 src=192.168.1.25 dst=192.0.2.1 type=8 code=0 id=55 src=192.0.2.1 dst=192.168.1.25 type=0 code=0 id=55 mark=0 use=1
+icmp     1 8 src=192.168.1.213 dst=192.0.2.1 type=8 code=0 id=16 src=192.0.2.1 dst=192.168.1.213 type=0 code=0 id=16 mark=0 use=1
+icmp     1 19 src=192.168.1.163 dst=192.0.2.1 type=8 code=0 id=8 src=192.0.2.1 dst=192.168.1.163 type=0 code=0 id=8 mark=0 use=1
+udp      17 2 src=192.168.1.151 dst=192.0.2.53 sport=40012 dport=53 src=192.0.2.53 dst=192.168.1.151 sport=53 dport=40012 mark=0 use=1
+tcp      6 299324 ESTABLISHED src=192.168.1.144 dst=198.51.100.23 sport=46502 dport=80 src=198.51.100.23 dst=192.168.1.144 sport=80 dport=46502 [ASSURED] mark=0 use=1
+icmp     1 6 src=192.168.1.80 dst=192.0.2.1 type=8 code=0 id=88 src=192.0.2.1 dst=192.168.1.80 type=0 code=0 id=88 mark=0 use=1
+icmp     1 21 src=192.168.1.28 dst=192.0.2.1 type=8 code=0 id=74 src=192.0.2.1 dst=192.168.1.28 type=0 code=0 id=74 mark=0 use=1
+tcp      6 324540 ESTABLISHED src=192.168.1.50 dst=203.0.113.10 sport=50716 dport=22 src=203.0.113.10 dst=192.168.1.50 sport=22 dport=50716 [ASSURED] mark=0 use=1
+udp      17 11 src=192.168.1.54 dst=10.0.0.53 sport=58236 dport=53 src=10.0.0.53 dst=192.168.1.54 sport=53 dport=58236 mark=0 use=1
+icmp     1 12 src=192.168.1.121 dst=192.0.2.1 type=8 code=0 id=59 src=192.0.2.1 dst=192.168.1.121 type=0 code=0 id=59 mark=0 use=1
+tcp      6 301164 ESTABLISHED src=192.168.1.78 dst=203.0.113.10 sport=55672 dport=80 src=203.0.113.10 dst=192.168.1.78 sport=80 dport=55672 [ASSURED] mark=0 use=1
+icmp     1 29 src=192.168.1.78 dst=192.0.2.1 type=8 code=0 id=64 src=192.0.2.1 dst=192.168.1.78 type=0 code=0 id=64 mark=0 use=1
+udp      17 3 src=192.168.1.89 dst=10.0.0.53 sport=52722 dport=53 src=10.0.0.53 dst=192.168.1.89 sport=53 dport=52722 mark=0 use=1
+icmp     1 6 src=192.168.1.32 dst=192.0.2.1 type=8 code=0 id=54 src=192.0.2.1 dst=192.168.1.32 type=0 code=0 id=54 mark=0 use=1
+tcp      6 350338 ESTABLISHED src=192.168.1.195 dst=203.0.113.10 sport=48790 dport=8080 src=203.0.113.10 dst=192.168.1.195 sport=8080 dport=48790 [ASSURED] mark=0 use=1
+icmp     1 26 src=192.168.1.21 dst=192.0.2.1 type=8 code=0 id=74 src=192.0.2.1 dst=192.168.1.21 type=0 code=0 id=74 mark=0 use=1
+tcp      6 304033 CLOSE_WAIT src=192.168.1.226 dst=198.51.100.23 sport=55551 dport=443 src=198.51.100.23 dst=192.168.1.226 sport=443 dport=55551 [ASSURED] mark=0 use=1
+udp      17 3 src=192.168.1.206 dst=192.0.2.53 sport=60292 dport=53 src=192.0.2.53 dst=192.168.1.206 sport=53 dport=60292 mark=0 use=1
+tcp      6 383339 ESTABLISHED src=192.168.1.243 dst=198.51.100.23 sport=55608 dport=22 src=198.51.100.23 dst=192.168.1.243 sport=22 dport=55608 [ASSURED] mark=0 use=1
+tcp      6 375720 TIME_WAIT src=192.168.1.181 dst=10.0.0.5 sport=51706 dport=8080 src=10.0.0.5 dst=192.168.1.181 sport=8080 dport=51706 [ASSURED] mark=0 use=1
+tcp      6 320298 ESTABLISHED src=192.168.1.100 dst=203.0.113.10 sport=47896 dport=443 src=203.0.113.10 dst=192.168.1.100 sport=443 dport=47896 [ASSURED] mark=0 use=1
+udp      17 25 src=192.168.1.31 dst=192.0.2.53 sport=39918 dport=53 src=192.0.2.53 dst=192.168.1.31 sport=53 dport=39918 mark=0 use=1
+tcp      6 260313 CLOSE_WAIT src=192.168.1.75 dst=10.0.0.5 sport=40881 dport=8080 src=10.0.0.5 dst=192.168.1.75 sport=8080 dport=40881 [ASSURED] mark=0 use=1
+tcp      6 429539 ESTABLISHED src=192.168.1.22 dst=198.51.100.23 sport=45929 dport=443 src=198.51.100.23 dst=192.168.1.22 sport=443 dport=45929 [ASSURED] mark=0 use=1
+icmp     1 23 src=192.168.1.112 dst=192.0.2.1 type=8 code=0 id=36 src=192.0.2.1 dst=192.168.1.112 type=0 code=0 id=36 mark=0 use=1
+tcp      6 43508 ESTABLISHEconntrack v1.4.9 (conntrack-tools): 30 flow entries have been shown.
+D src=192.168.1.108 dst=10.0.0.5 sport=45234 dport=80 src=10.0.0.5 dst=192.168.1.108 sport=80 dport=45234 [ASSURED] mark=0 use=1
+tcp      6 254261 ESTABLISHED src=192.168.1.47 dst=203.0.113.10 sport=54346 dport=80 src=203.0.113.10 dst=192.168.1.47 sport=80 dport=54346 [ASSURED] mark=0 use=1

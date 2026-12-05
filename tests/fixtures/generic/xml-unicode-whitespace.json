@@ -1,0 +1,1 @@
+{"accounts":{"account":[{"@id":"1","name":"admin","role":"administrator"},{"@id":"2","name":"admin\u00a0","role":"\u2028guest\u0085"},{"@id":"3","name":"\u3000","role":"guest"},{"@id":"4\u00a0","name":[{"@lang":"en","#text":"\u00a0"},{"@lang":"en\u3000","#text":"\u00a0admin\u00a0"},{"@lang":"en"}],"role":null}]}}

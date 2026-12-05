@@ -34,6 +34,9 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ufw-appinfo-multiline-description.out'), 'r', encoding='utf-8') as f:
         generic_ufw_appinfo_multiline_description = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ufw-appinfo-wrapped-description.out'), 'r', encoding='utf-8') as f:
+        generic_ufw_appinfo_wrapped_description = f.read()
+
     # output
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/ubuntu-18.04/ufw-appinfo-all.json'), 'r', encoding='utf-8') as f:
         ubuntu_18_04_ufw_appinfo_all_json = json.loads(f.read())
@@ -52,6 +55,9 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ufw-appinfo-multiline-description.json'), 'r', encoding='utf-8') as f:
         generic_ufw_appinfo_multiline_description_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ufw-appinfo-wrapped-description.json'), 'r', encoding='utf-8') as f:
+        generic_ufw_appinfo_wrapped_description_json = json.loads(f.read())
 
 
     def test_ufw_appinfo_line_separators(self):
@@ -105,6 +111,34 @@ class MyTests(unittest.TestCase):
         Test 'ufw app info all' with mult-line description field
         """
         self.assertEqual(jc.parsers.ufw_appinfo.parse(self.generic_ufw_appinfo_multiline_description, quiet=True), self.generic_ufw_appinfo_multiline_description_json)
+
+    def test_ufw_appinfo_generic_wrapped_description(self):
+        """
+        Test 'ufw app info all' with keywords at the start of wrapped title and description lines
+        """
+        self.assertEqual(jc.parsers.ufw_appinfo.parse(self.generic_ufw_appinfo_wrapped_description, quiet=True), self.generic_ufw_appinfo_wrapped_description_json)
+        self.assertEqual(
+            [p['profile'] for p in self.generic_ufw_appinfo_wrapped_description_json],
+            ['Mail Relay', 'Mail Relay Legacy', 'OpenSSH', 'Relay', 'Relay Control', 'Relay Plane', 'Sync', 'WWW']
+        )
+
+    def test_ufw_appinfo_wrapped_port_entry(self):
+        """
+        Test 'ufw app info' with a long port entry that is wrapped after the first space of its indentation
+        """
+        data = (
+            'Profile: Media Relay\n'
+            'Title: Media relay\n'
+            'Description: Media relay listeners\n'
+            '\n'
+            'Ports:\n'
+            ' \n'
+            '50000,50001,50002,50003,50004,50005,50006,50007,50008,50009,50010,50011,50012/tcp\n'
+            '  3478/udp\n'
+        )
+        result = jc.parsers.ufw_appinfo.parse(data, quiet=True)
+        self.assertEqual(result[0]['tcp_list'], list(range(50000, 50013)))
+        self.assertEqual(result[0]['udp_list'], [3478])
 
     def test_ufw_appinfo_many_profiles(self):
         """

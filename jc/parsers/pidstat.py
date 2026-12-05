@@ -131,7 +131,7 @@ from jc.exceptions import ParseError
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.4'
+    version = '1.5'
     description = '`pidstat -H` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -207,7 +207,7 @@ def normalize_header(header: str) -> str:
                  .lower()
 
 
-def _check_row(header: str, line: str) -> None:
+def _check_row(header_list: List[str], line: str) -> None:
     """
     The last column (Command) takes the rest of the line, so a row can have
     more fields than the header, and may have no Command at all, but it
@@ -215,7 +215,7 @@ def _check_row(header: str, line: str) -> None:
     always an epoch integer.
     """
     fields = line.split()
-    if len(fields) < len(header.split()) - 1 or not fields[0].isdecimal():
+    if len(fields) < len(header_list) - 1 or not fields[0].isdecimal():
         raise ParseError('Not pidstat data')
 
 
@@ -242,6 +242,7 @@ def parse(
 
     raw_output: List = []
     table_list: List = []
+    header_list: List[str] = []
     header_found = False
 
     if jc.utils.has_data(data):
@@ -256,11 +257,13 @@ def parse(
                 if len(table_list) > 1:
                     raw_output.extend(simple_table_parse(table_list))
                 table_list = [normalize_header(line)]
+                # split the header once per table, not once per data row
+                header_list = table_list[0].split()
                 continue
 
             # a data row never starts with '#'
             if header_found and not line.startswith('#'):
-                _check_row(table_list[0], line)
+                _check_row(header_list, line)
                 table_list.append(line)
 
         if len(table_list) > 1:

@@ -4,6 +4,7 @@ import json
 import os
 import sys
 import unittest
+from unittest import mock
 sys.path.append(os.getcwd())
 from tests import utils_for_test as test_utils
 sys.path.pop()
@@ -46,7 +47,7 @@ class MyTests(unittest.TestCase):
             expected = json.loads(f.read())
 
         stderr = io.StringIO()
-        with contextlib.redirect_stderr(stderr):
+        with mock.patch('sys.platform', 'linux'), contextlib.redirect_stderr(stderr):
             result = jc.parse('nftables', data)
 
         self.assertEqual(result, expected)
@@ -54,31 +55,32 @@ class MyTests(unittest.TestCase):
 
     def test_nftables_skipped_input_warns(self):
         """
-        Test 'nftables' warns for plain text, a chain outside any table, and an
-        unclosed block
+        Test 'nftables' warns for plain text, a chain outside any table, an
+        unbalanced statement, and an unclosed block
         """
         empty_cases = {
             'plain text': 'not nft output at all\n',
-            'chain outside a table': 'chain orphan {\n\ttcp dport 80 accept\n}\n'
+            'chain outside a table': 'chain orphan {\n\ttcp dport 80 accept\n}\n',
+            'unbalanced statement': 'elements = { 1, 2\n'
         }
 
         for name, data in empty_cases.items():
             with self.subTest(name):
                 stderr = io.StringIO()
-                with contextlib.redirect_stderr(stderr):
+                with mock.patch('sys.platform', 'linux'), contextlib.redirect_stderr(stderr):
                     result = jc.parse('nftables', data)
 
                 self.assertEqual(result, [])
                 self.assertIn('Some input was skipped', stderr.getvalue())
 
         stderr = io.StringIO()
-        with contextlib.redirect_stderr(stderr):
+        with mock.patch('sys.platform', 'linux'), contextlib.redirect_stderr(stderr):
             jc.parse('nftables', 'table inet broken {\n\tchain input {\n\t\ttcp dport 22 accept\n')
 
         self.assertIn('Some input was skipped', stderr.getvalue())
 
         stderr = io.StringIO()
-        with contextlib.redirect_stderr(stderr):
+        with mock.patch('sys.platform', 'linux'), contextlib.redirect_stderr(stderr):
             jc.parse('nftables', 'not nft output at all\n', quiet=True)
 
         self.assertEqual(stderr.getvalue(), '')
@@ -123,6 +125,9 @@ class MyTests(unittest.TestCase):
             'type filter hook input; priority 0': (None, [], None),
             'type filter hook input priority priority 0; policy drop;': ('priority 0', [], 'drop'),
             'type filter hook input ' + 'priority ' * 200 + '0': (None, [], None),
+            'type filter hook input priority "a\nb"; policy drop;': ('"a\nb"', [], 'drop'),
+            'type filter hook input priority' + ' ' * 5000 + '"\n";': ('"\n"', [], None),
+            'type filter hook input ' + 'priority ' * 200 + '"\n";': ('priority ' * 199 + '"\n"', [], None),
             'type filter hook ingress device eth0 priority 0;': ('0', ['eth0'], None),
             'type filter hook ingress device = "eth0" priority 0;': ('0', ['eth0'], None),
             'type filter hook ingress devices   =   { "eth0", "eth1" } priority 0;': ('0', ['eth0', 'eth1'], None)
@@ -194,7 +199,7 @@ class MyTests(unittest.TestCase):
                      'table ip t {\n}\ncomment "x\n'):
             with self.subTest(data=data):
                 stderr = io.StringIO()
-                with contextlib.redirect_stderr(stderr):
+                with mock.patch('sys.platform', 'linux'), contextlib.redirect_stderr(stderr):
                     result = jc.parse('nftables', data)
                 self.assertEqual(result[0]['name'], 't')
                 self.assertIn('Some input was skipped', stderr.getvalue())
@@ -217,6 +222,66 @@ class MyTests(unittest.TestCase):
         chains = jc.parse('nftables', data, quiet=True)[0]['chains']
         self.assertEqual([(x['name'], x['devices']) for x in chains], [('c1', ['a}b', 'eth0']), ('c2', ['a}b'])])
         self.assertEqual([(x['priority'], x['policy']) for x in chains], [('filter', 'accept'), ('filter', 'accept')])
+
+    def test_nftables_table_owner(self):
+        """
+        Test 'nftables' with tables that have an owner. `nft` prints the
+        owner's process name, which can be any text, after the table's `{`
+        """
+        body = ('\tflags owner\n\n\tchain c {\n\t\ttype filter hook input priority filter; policy accept;\n'
+                '\t\ttcp dport 22 accept\n\t}\n}\n')
+        other = 'table ip other {\n\tchain c {\n\t\tdrop\n\t}\n}\n'
+        expected = jc.parse('nftables', 'table inet t {\n' + body + other, quiet=True)
+        self.assertEqual([(t['name'], t['flags'], len(t['chains'][0]['rules'])) for t in expected],
+                         [('t', ['owner'], 1), ('other', [], 1)])
+
+        for owner in ('firewalld', 'a{', 'a}', 'a}}', 'a"', 'a b', 'a # handle 9', 'progname', ''):
+            for handle in (None, 5):
+                with self.subTest(owner=owner, handle=handle):
+                    comment = '#' + (f' handle {handle}' if handle else '') + ' progname ' + owner
+                    stderr = io.StringIO()
+                    with mock.patch('sys.platform', 'linux'), contextlib.redirect_stderr(stderr):
+                        result = jc.parse('nftables', 'table inet t { ' + comment + '\n' + body + other)
+
+                    self.assertEqual(result, [dict(expected[0], handle=handle), expected[1]])
+                    self.assertEqual(stderr.getvalue(), '')
+
+    def test_nftables_stateless_anonymous_chain(self):
+        """
+        Test 'nftables' keeps a rule that `nft -s` prints as `counter jump {`
+        or `counter goto {` together with its anonymous chain, without a
+        warning, and still skips a named counter block in the table
+        """
+        base_dir = os.path.dirname(os.path.abspath(__file__))
+        with open(os.path.join(base_dir, 'fixtures/generic/nftables--stateless-anonymous-chain.out'), encoding='utf-8') as f:
+            data = f.read()
+        with open(os.path.join(base_dir, 'fixtures/generic/nftables--stateless-anonymous-chain.json'), encoding='utf-8') as f:
+            expected = json.loads(f.read())
+
+        stderr = io.StringIO()
+        with mock.patch('sys.platform', 'linux'), contextlib.redirect_stderr(stderr):
+            result = jc.parse('nftables', data)
+
+        self.assertEqual(result, expected)
+        self.assertEqual(stderr.getvalue(), '')
+
+    def test_nftables_stateless_anonymous_chain_handles(self):
+        """
+        Test 'nftables' with a `counter jump {` or `counter goto {` rule that
+        has a comment and a handle, and a named counter called `jump`
+        """
+        for verdict in ('jump', 'goto'):
+            with self.subTest(verdict):
+                data = ('table inet filter { # handle 1\n\tcounter jump { # handle 7\n\t\tpackets 0 bytes 0\n\t}\n'
+                        '\tchain input { # handle 2\n'
+                        '\t\tcounter ' + verdict + ' {\n\t\t\ttcp dport 23 accept\n\t\t} comment "telnet" # handle 4\n'
+                        '\t\ttcp dport 443 accept # handle 5\n\t}\n'
+                        '\tchain forward { # handle 3\n\t\tdrop # handle 6\n\t}\n}\n')
+                chains = jc.parse('nftables', data, quiet=True)[0]['chains']
+                self.assertEqual([(c['name'], c['handle']) for c in chains], [('input', 2), ('forward', 3)])
+                self.assertEqual([(r['rule'], r['handle']) for r in chains[0]['rules']],
+                                 [('counter ' + verdict + ' { tcp dport 23 accept } comment "telnet"', 4), ('tcp dport 443 accept', 5)])
+                self.assertEqual([(r['rule'], r['handle']) for r in chains[1]['rules']], [('drop', 6)])
 
 
 if __name__ == '__main__':

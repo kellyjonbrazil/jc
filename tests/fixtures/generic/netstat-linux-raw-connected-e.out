@@ -1,0 +1,9 @@
+Active Internet connections (servers and established)
+Proto Recv-Q Send-Q Local Address           Foreign Address         State       User       Inode      PID/Program name    
+tcp        0      0 0.0.0.0:22              0.0.0.0:*               LISTEN      0          20817      600/sshd: /usr/sbin 
+udp        0      0 0.0.0.0:68              0.0.0.0:*                           0          20818      700/dhclient        
+udp        0      0 0.0.0.0:5353            0.0.0.0:*                           1          20823      701/avahi-daemon: r 
+raw        0      0 0.0.0.0:1               0.0.0.0:*               7           1000       20819      4242/ping           
+raw        0      0 192.0.2.10:1            192.0.2.1:*             1           1000       20820      4242/ping           
+raw6       0      0 :::58                   :::*                    7           0          20821      865/NetworkManager  
+raw6       0      0 2001:db8::10:58         2001:db8::1:*           1           1000       20822      4243/ping6          

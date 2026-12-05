@@ -1,0 +1,40 @@
+
+; <<>> DiG 9.18.28-0ubuntu0.22.04.1-Ubuntu <<>> @203.0.113.66 corp.example axfr
+; (1 server found)
+;; global options: +cmd
+mail.corp.example.	3600	IN	A	203.0.113.99
+vpn.corp.example.	3600	IN	A	203.0.113.99
+; Transfer failed.  Didn't start with SOA answer.
+
+; <<>> DiG 9.18.28-0ubuntu0.22.04.1-Ubuntu <<>> @192.0.2.53 corp.example axfr
+; (1 server found)
+;; global options: +cmd
+corp.example.		3600	IN	SOA	ns1.corp.example. hostmaster.corp.example. 2024030101 7200 900 1209600 3600
+corp.example.		3600	IN	NS	ns1.corp.example.
+vpn.corp.example.	3600	IN	A	192.0.2.10
+corp.example.		3600	IN	SOA	ns1.corp.example. hostmaster.corp.example. 2024030101 7200 900 1209600 3600
+;; Query time: 3 msec
+;; SERVER: 192.0.2.53#53(192.0.2.53) (TCP)
+;; WHEN: Fri Mar 01 10:00:00 UTC 2024
+;; XFR size: 4 records (messages 1, bytes 188)
+
+
+; <<>> DiG 9.18.28-0ubuntu0.22.04.1-Ubuntu <<>> @192.0.2.53 vpn.corp.example
+; (1 server found)
+;; global options: +cmd
+;; Got answer:
+;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 31524
+;; flags: qr aa rd ra; QUERY: 1, ANSWER: 1, AUTHORITY: 0, ADDITIONAL: 1
+
+;; OPT PSEUDOSECTION:
+; EDNS: version: 0, flags:; udp: 1232
+;; QUESTION SECTION:
+;vpn.corp.example.		IN	A
+
+;; ANSWER SECTION:
+vpn.corp.example.	3600	IN	A	192.0.2.10
+
+;; Query time: 2 msec
+;; SERVER: 192.0.2.53#53(192.0.2.53) (UDP)
+;; WHEN: Fri Mar 01 10:00:01 UTC 2024
+;; MSG SIZE  rcvd: 61

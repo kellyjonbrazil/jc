@@ -4,8 +4,9 @@ import re
 import math
 import locale
 import shutil
-from itertools import islice
-from collections import namedtuple
+import threading
+from itertools import chain, islice
+from collections import abc, namedtuple
 from numbers import Number
 from datetime import datetime, timezone
 from textwrap import TextWrapper
@@ -676,14 +677,31 @@ def expansion_limit(input_size: int) -> int:
     return _EXPANSION_RATIO * input_size + _EXPANSION_ALLOWANCE
 
 
+# Characters that are escaped in JSON output. json.dumps() writes U+0000-
+# U+001F and the CLI writes DEL, the C1 controls and lone surrogates as a
+# six character \uXXXX escape. Only \b \t \n \f \r, the double quote and
+# the backslash are written as two characters.
+_JSON_ESCAPE_RE = re.compile('["\\\\\x00-\x1f\x7f-\x9f\ud800-\udfff]')
+_JSON_SHORT_ESCAPES = '"\\\b\t\n\f\r'
+
+# `expansion_check()` scans a string longer than this only once, however
+# many times it is referenced.
+_EXPANSION_SHORT_STR = 64
+
+
 def _scalar_json_size(obj: object) -> int:
-    """Estimate the JSON size of a value that is not a list or dict."""
+    """Estimate the JSON size of a value that is not a container."""
     if obj is None or obj is True:
         return 4
     if obj is False:
         return 5
     if isinstance(obj, str):
-        return len(obj) + 2
+        size = len(obj) + 2
+        if _JSON_ESCAPE_RE.search(obj) is None:
+            return size
+        for match in _JSON_ESCAPE_RE.finditer(obj):
+            size += 1 if match.group() in _JSON_SHORT_ESCAPES else 5
+        return size
     if isinstance(obj, int):
         if obj.bit_length() <= 64:
             return len(int.__repr__(obj))
@@ -691,8 +709,9 @@ def _scalar_json_size(obj: object) -> int:
     if isinstance(obj, float):
         return len(float.__repr__(obj))
     if isinstance(obj, (bytes, bytearray)):
-        return 4 * len(obj) + 3
-    return len(str(obj)) + 2
+        # written as str(obj): up to \xNN per byte, with the backslash escaped
+        return 5 * len(obj) + 5
+    return _scalar_json_size(str(obj))
 
 
 def expansion_check(data: object, input_size: int) -> None:
@@ -728,33 +747,51 @@ def expansion_check(data: object, input_size: int) -> None:
     sizes: Dict[int, Tuple[object, int]] = {}
     in_progress: Set[int] = set()
 
-    def known_size(obj: object) -> Optional[int]:
-        """Return the size of a scalar or an already walked object, else None"""
-        if isinstance(obj, (dict, list, tuple)):
-            obj_id = id(obj)
-            if obj_id in sizes:
-                return sizes[obj_id][1]
-            if obj_id in in_progress:
-                # circular reference: cannot be serialized, so not counted
-                return 0
-            return None
-        if obj is None or isinstance(obj, (str, int, float, bytes)):
+    escape_search = _JSON_ESCAPE_RE.search
+
+    def str_size(obj: str) -> int:
+        """Return the size of a string. A long string is only scanned once."""
+        if len(obj) <= _EXPANSION_SHORT_STR:
+            if escape_search(obj) is None:
+                return len(obj) + 2
             return _scalar_json_size(obj)
         obj_id = id(obj)
         if obj_id not in sizes:
             sizes[obj_id] = (obj, _scalar_json_size(obj))
         return sizes[obj_id][1]
 
-    def new_frame(obj: Any) -> List[Any]:
-        """[object, is_dict, iterator, running size]
+    def known_size(obj: object) -> Optional[int]:
+        """Return the size of a scalar or an already walked object, else None"""
+        if isinstance(obj, str):
+            return str_size(obj)
+        if obj is None or isinstance(obj, (int, float, bytes)):
+            return _scalar_json_size(obj)
+        obj_id = id(obj)
+        if obj_id in sizes:
+            return sizes[obj_id][1]
+        # sets and mappings or sequences used as keys (e.g. in YAML) are
+        # walked like lists and dictionaries. They are not measured with
+        # str(), which writes out every shared item in full.
+        if isinstance(obj, (dict, list, tuple, abc.Mapping, abc.Set)):
+            if obj_id in in_progress:
+                # circular reference: cannot be serialized, so not counted
+                return 0
+            return None
+        sizes[obj_id] = (obj, _scalar_json_size(obj))
+        return sizes[obj_id][1]
 
-        Each item adds one separator (the opening bracket counts as the
-        first), so an empty container is fixed up when it is finished.
+    def new_frame(obj: Any) -> List[Any]:
+        """[object, iterator, running size]
+
+        A dictionary is walked as its keys and values in turn, since a key
+        can be a container too. Each item adds one separator (the opening
+        bracket counts as the first), so an empty container is fixed up
+        when it is finished.
         """
         in_progress.add(id(obj))
-        if isinstance(obj, dict):
-            return [obj, True, iter(obj.items()), 1]
-        return [obj, False, iter(obj), 1]
+        if isinstance(obj, (dict, abc.Mapping)):
+            return [obj, chain.from_iterable(obj.items()), 1]
+        return [obj, iter(obj), 1]
 
     size = known_size(data)
     if size is not None:
@@ -768,22 +805,17 @@ def expansion_check(data: object, input_size: int) -> None:
         frame = stack[-1]
         descend = False
 
-        for item in frame[2]:
-            if frame[1]:
-                key, value = item
-                frame[3] += _scalar_json_size(key) + 2
-            else:
-                value = item
-                frame[3] += 1
+        for item in frame[1]:
+            frame[2] += 1
 
-            size = known_size(value)
+            size = known_size(item)
             if size is None:
-                stack.append(new_frame(value))
+                stack.append(new_frame(item))
                 descend = True
                 break
 
-            frame[3] += size
-            if frame[3] > limit:
+            frame[2] += size
+            if frame[2] > limit:
                 raise too_large()
 
         if descend:
@@ -792,15 +824,15 @@ def expansion_check(data: object, input_size: int) -> None:
         stack.pop()
         obj = frame[0]
         if not obj:
-            frame[3] += 1
+            frame[2] += 1
         in_progress.discard(id(obj))
-        sizes[id(obj)] = (obj, frame[3])
+        sizes[id(obj)] = (obj, frame[2])
 
         if stack:
-            stack[-1][3] += frame[3]
-            if stack[-1][3] > limit:
+            stack[-1][2] += frame[2]
+            if stack[-1][2] > limit:
                 raise too_large()
-        elif frame[3] > limit:
+        elif frame[2] > limit:
             raise too_large()
 
 
@@ -815,8 +847,10 @@ def xml_defaults_check(data: Union[str, bytes]) -> None:
     XML parser adds the defaults to every matching element, so they are
     counted with a separate pass that keeps no per-element data. Raises
     `ParseError` if they would add more than `expansion_limit(len(data))`
-    characters. Malformed documents and documents with entity declarations
-    are left for the XML library to report.
+    characters. The same limit applies to the element names this pass is
+    given with the declarations, since the whole name is passed again for
+    each attribute declared for it. Malformed documents and documents with
+    entity declarations are left for the XML library to report.
 
     Parameters:
 
@@ -827,8 +861,15 @@ def xml_defaults_check(data: Union[str, bytes]) -> None:
 
         None         raises `ParseError` if the output would be too large
     """
-    marker = '<!ATTLIST' if isinstance(data, str) else b'<!ATTLIST'
-    if marker not in data:  # type: ignore
+    # the XML parser also reads UTF-16, where each of these characters has a
+    # NUL byte next to it. It detects UTF-16 in the UTF-8 bytes of a string too.
+    markers = ('<!ATTLIST', '\x00'.join('<!ATTLIST'))
+    if isinstance(data, str):
+        found = any(m in data for m in markers)
+    else:
+        found = any(m.encode('ascii') in data for m in markers)
+
+    if not found:
         return
 
     from xml.parsers import expat
@@ -836,6 +877,7 @@ def xml_defaults_check(data: Union[str, bytes]) -> None:
 
     limit = expansion_limit(len(data))
     added = 0
+    name_chars = 0
 
     # element name -> {attribute name: output size of its default or 0}
     # the first declaration of an attribute is the one that applies
@@ -843,10 +885,21 @@ def xml_defaults_check(data: Union[str, bytes]) -> None:
     element_size: Dict[str, int] = {}
 
     def attlist_decl(elname, attname, attr_type, default, required):
+        # the XML parser builds the whole element name again for each
+        # attribute declared for it, so a long name with many attributes
+        # takes far more time than the size of the document suggests
+        nonlocal name_chars
+        name_chars += len(elname)
+        if name_chars > limit:
+            raise ParseError(
+                'Unable to check attribute default values: too many '
+                'attributes are declared for long element names.'
+            )
+
         attrs = declared.setdefault(elname, {})
         if attname not in attrs:
             # "@name":"value", plus a separator
-            attrs[attname] = 0 if default is None else len(attname) + len(default) + 7
+            attrs[attname] = 0 if default is None else len(attname) + _scalar_json_size(default) + 5
             element_size.pop(elname, None)
 
     def start_element(name, attrs):
@@ -973,6 +1026,149 @@ def _lazy_splitlines(text: str) -> Iterable[str]:
         yield text[start:]
 
 
+# shell words: runs of plain characters, quoted strings and escaped characters
+_SHELL_WORD_RE = re.compile(r"""(?:[^ \t\r\n'"\\]+|'[^']*'|"(?:[^"\\]|\\.)*"|\\.)+""", re.DOTALL)
+_SHELL_PART_RE = re.compile(r"""[^'"\\]+|'([^']*)'|"((?:[^"\\]|\\.)*)"|\\(.)""", re.DOTALL)
+_SHELL_DQ_TAIL_RE = re.compile(r'(?:[^"\\]|\\.)*\\', re.DOTALL)
+# inside double quotes shlex only treats a backslash before `\` and `"` as an
+# escape. bash also does before `$`, a backtick and a newline (which it removes)
+_SHELL_DQ_ESCAPE_RE = re.compile(r'\\([\\"])')
+_BASH_DQ_ESCAPE_RE = re.compile(r'\\([\\"$`\n])')
+
+
+def _bash_dq_unescape(match) -> str:
+    char = match.group(1)
+    return '' if char == '\n' else char
+
+
+def shell_unquote(word: str, bash_escapes: bool = False) -> str:
+    """
+    Remove the quotes and backslash escapes from one shell word, as
+    `shlex.split()` does in POSIX mode.
+
+    Parameters:
+
+        word:          (string)  a word as returned by
+                                 `shell_split(data, keep_quotes=True)`
+        bash_escapes:  (boolean) inside double quotes, also treat a
+                                 backslash before `$`, a backtick or a
+                                 newline as an escape, as bash does
+
+    Returns:
+
+        string
+    """
+    dq_escape = _BASH_DQ_ESCAPE_RE if bash_escapes else _SHELL_DQ_ESCAPE_RE
+    dq_unescape = _bash_dq_unescape if bash_escapes else (lambda m: m.group(1))
+    result = []
+
+    for part in _SHELL_PART_RE.finditer(word):
+        single, double, escaped = part.groups()
+        if single is not None:
+            result.append(single)
+        elif double is not None:
+            result.append(dq_escape.sub(dq_unescape, double))
+        elif escaped is not None:
+            result.append(escaped)
+        else:
+            result.append(part.group(0))
+
+    return ''.join(result)
+
+
+def shell_split(
+    data: str,
+    bash_escapes: bool = False,
+    keep_quotes: bool = False
+) -> List[str]:
+    """
+    Split a string into shell words with the same result as `shlex.split()`
+    (POSIX mode, no comments), in linear time. (`shlex` takes quadratic time
+    on a long word.)
+
+    Words are separated by spaces, tabs, CRs and LFs outside of quotes.
+    Raises `ValueError` for an unclosed quote or a trailing backslash, like
+    `shlex.split()`.
+
+    Parameters:
+
+        data:          (string)  text to split
+        bash_escapes:  (boolean) inside double quotes, also treat a
+                                 backslash before `$`, a backtick or a
+                                 newline as an escape, as bash does
+        keep_quotes:   (boolean) return the words as written, with their
+                                 quotes and escapes (see `shell_unquote()`)
+
+    Returns:
+
+        List of strings
+    """
+    words: List[str] = []
+    pos = 0
+    end = len(data)
+
+    while True:
+        while pos < end and data[pos] in ' \t\r\n':
+            pos += 1
+
+        if pos >= end:
+            break
+
+        match = _SHELL_WORD_RE.match(data, pos)
+        stop = match.end() if match else pos
+
+        if stop < end and data[stop] not in ' \t\r\n':
+            # the same errors as shlex: the input ends after a backslash
+            # (outside of single quotes) or inside quotes
+            if data[stop] == '\\' or (data[stop] == '"' and _SHELL_DQ_TAIL_RE.fullmatch(data, stop + 1)):
+                raise ValueError('No escaped character')
+            raise ValueError('No closing quotation')
+
+        words.append(data[pos:stop])
+        pos = stop
+
+    if keep_quotes:
+        return words
+
+    return [shell_unquote(word, bash_escapes=bash_escapes) for word in words]
+
+
+# a URL longer than this is removed from the urlsplit() cache of Python 3.6-3.10
+_URLSPLIT_CACHE_MAX_LENGTH = 1000
+
+
+def urlsplit_nocache(url: str) -> Any:
+    """
+    Call `urllib.parse.urlsplit()` without keeping the URL in its cache.
+
+    `urlsplit()` caches its arguments and results whatever their size: the
+    last 128 calls since Python 3.11 (an `lru_cache`), and up to 20 in
+    Python 3.6-3.10. A large URL would then stay in memory after it was
+    parsed. Since Python 3.11 this calls the function underneath the cache.
+    On older versions it clears the cache with `urllib.parse.clear_cache()`
+    after a URL longer than 1000 characters.
+
+    Parameters:
+
+        url:         (string)  URL to split
+
+    Returns:
+
+        urllib.parse.SplitResult, the same result as `urlsplit(url)`
+    """
+    import urllib.parse
+
+    wrapped = getattr(urllib.parse.urlsplit, '__wrapped__', None)
+    if wrapped is not None:
+        return wrapped(url)
+
+    try:
+        return urllib.parse.urlsplit(url)
+    finally:
+        if len(url) > _URLSPLIT_CACHE_MAX_LENGTH:
+            urllib.parse.clear_cache()
+
+
 def line_slice(
         data: Union[str, Iterable[str], TextIO, bytes, None],
         slice_start: Optional[int] = None,
@@ -1040,6 +1236,9 @@ class timestamp:
     _MAX_LENGTH = 100
     _DIGIT = re.compile(r'\d')
 
+    # LC_TIME is process-wide, so only one thread at a time may change it
+    _LC_TIME_LOCK = threading.Lock()
+
     def __init__(self,
                  datetime_string: Optional[str],
                  format_hint: Optional[Iterable[int]] = None
@@ -1084,7 +1283,14 @@ class timestamp:
             format_hint = tuple(format_hint)
 
         if self._may_match(self.string):
-            dt = self._parse_dt(self.string, format_hint=format_hint)
+            parse_dt = self._parse_dt
+
+            # a long string can still be short after normalization. Convert
+            # it without the cache, which would keep the whole string as a key
+            if isinstance(self.string, str) and len(self.string) > self._MAX_LENGTH:
+                parse_dt = self._parse_dt.__wrapped__
+
+            dt = parse_dt(self.string, format_hint=format_hint)
         else:
             dt = {
                 'format': None,
@@ -1118,6 +1324,40 @@ class timestamp:
 
         normalized_datetime, _ = timestamp._normalize_dt_string(dt_string)
         return len(normalized_datetime) <= timestamp._MAX_LENGTH
+
+    @staticmethod
+    @lru_cache(maxsize=None)
+    def _format_shape(fmt: str) -> Any:
+        """
+        Return a compiled regex for the rough shape of a `strptime` format.
+        It matches every normalized string that `strptime` accepts for the
+        format (and more), so a format that cannot match a string is ruled
+        out without the cost of a `strptime` call.
+        """
+        # day, month and AM/PM names depend on the locale: they can be empty,
+        # have digits or be up to six words. Timezone names depend on the
+        # platform and the offset syntax on the python version, so both are
+        # left open.
+        name = r'(?:\S+(?: \S+){0,5})?'
+        number = r' ?\d{1,2}'
+        directives: Dict[str, str] = {
+            '%a': name, '%A': name, '%b': name, '%B': name, '%p': name,
+            '%Z': r'.*', '%z': r'\S*', '%Y': r'\d{4}', '%f': r'\d{1,6}',
+            '%d': number, '%m': number, '%H': number, '%I': number,
+            '%M': number, '%S': number
+        }
+        shape: str = ''
+
+        for token in re.findall(r'%.|\s+|[^%\s]+', fmt):
+            if token.startswith('%'):
+                # any other directive (e.g. `%c`) could be anything
+                shape += directives.get(token, '.+')
+            elif token.isspace():
+                shape += r'\s+'
+            else:
+                shape += re.escape(token)
+
+        return re.compile(shape, re.IGNORECASE)
 
     @staticmethod
     def _normalize_dt_string(dt_string: Optional[str]) -> Tuple[str, bool]:
@@ -1345,23 +1585,31 @@ class timestamp:
         remaining_formats = [fmt for fmt in formats if not fmt['id'] in format_hint]
         optimized_formats = hint_obj_list + remaining_formats
 
-        # save the original LC_TIME so it can be restored on every exit path.
-        # (setlocale with None is a query and does not restore anything)
-        original_lc_time = locale.setlocale(locale.LC_TIME)
+        # hold the lock from the query to the restore. Otherwise a concurrent
+        # thread can save the locale this thread has temporarily set and
+        # restore it last, or try the C locale formats while it is set.
+        with timestamp._LC_TIME_LOCK:
+            # save the original LC_TIME so it can be restored on every exit path.
+            # (setlocale with None is a query and does not restore anything)
+            original_lc_time = locale.setlocale(locale.LC_TIME)
 
-        try:
-            for fmt in optimized_formats:
-                try:
-                    locale.setlocale(locale.LC_TIME, fmt['locale'])
-                    dt = datetime.strptime(normalized_datetime, fmt['format'])
-                    timestamp_obj['format'] = fmt['id']
-                    timestamp_naive = int(dt.replace(tzinfo=None).timestamp())
-                    iso_string = dt.replace(tzinfo=None).isoformat()
-                    break
-                except Exception:
-                    continue
-        finally:
-            locale.setlocale(locale.LC_TIME, original_lc_time)
+            try:
+                for fmt in optimized_formats:
+                    # strptime is slow, so skip the formats that cannot match
+                    if not timestamp._format_shape(fmt['format']).fullmatch(normalized_datetime):
+                        continue
+
+                    try:
+                        locale.setlocale(locale.LC_TIME, fmt['locale'])
+                        dt = datetime.strptime(normalized_datetime, fmt['format'])
+                        timestamp_obj['format'] = fmt['id']
+                        timestamp_naive = int(dt.replace(tzinfo=None).timestamp())
+                        iso_string = dt.replace(tzinfo=None).isoformat()
+                        break
+                    except Exception:
+                        continue
+            finally:
+                locale.setlocale(locale.LC_TIME, original_lc_time)
 
         if dt and utc_tz:
             dt_utc = dt.replace(tzinfo=timezone.utc)

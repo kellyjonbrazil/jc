@@ -105,7 +105,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.9'
+    version = '1.10'
     description = '`id` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -190,10 +190,15 @@ def _name_ends(data, pos, keys, comma):
     return any(data.startswith(key + '=', blank_end) for key in keys)
 
 
-def _id_name(data, pos, keys, comma=False):
+def _id_name(data, pos, keys, comma=False, closed=True):
     """
     Parse 'N' or 'N(name)' starting at pos. The name may contain any text up
-    to the ')' that ends the item (see _name_ends). Returns (id, name, end).
+    to the ')' that ends the item (see _name_ends). Returns (id, name, end,
+    closed).
+
+    closed is False when no ')' up to the end of the string ends a name.
+    That also holds for the items that follow, so pass it back in for the
+    next item of a list and the string is searched only once.
     """
     stop_chars = '(, ' if comma else '( '
     end = pos
@@ -203,20 +208,22 @@ def _id_name(data, pos, keys, comma=False):
     item_id = data[pos:end]
 
     if end == len(data) or data[end] != '(':
-        return item_id, None, end
+        return item_id, None, end, closed
 
-    close = data.find(')', end + 1)
-    while close != -1 and not _name_ends(data, close + 1, keys, comma):
-        close = data.find(')', close + 1)
+    close = -1
+    if closed:
+        close = data.find(')', end + 1)
+        while close != -1 and not _name_ends(data, close + 1, keys, comma):
+            close = data.find(')', close + 1)
 
     if close == -1:
         # no closing parenthesis: the name is the rest of the item
         name_end = end + 1
         while name_end < len(data) and data[name_end] not in stop_chars[1:]:
             name_end += 1
-        return item_id, data[end + 1:name_end], name_end
+        return item_id, data[end + 1:name_end], name_end, False
 
-    return item_id, data[end + 1:close], close + 1
+    return item_id, data[end + 1:close], close + 1, True
 
 
 def parse(data, raw=False, quiet=False):
@@ -257,8 +264,9 @@ def parse(data, raw=False, quiet=False):
 
             if key == 'groups':
                 raw_output['groups'] = []
+                closed = True
                 while True:
-                    group_id, group_name, pos = _id_name(data, pos, remaining, comma=True)
+                    group_id, group_name, pos, closed = _id_name(data, pos, remaining, comma=True, closed=closed)
                     raw_output['groups'].append({'id': group_id, 'name': group_name})
                     if pos < len(data) and data[pos] == ',':
                         pos += 1
@@ -266,7 +274,7 @@ def parse(data, raw=False, quiet=False):
                     break
 
             else:
-                item_id, item_name, pos = _id_name(data, pos, remaining)
+                item_id, item_name, pos, _ = _id_name(data, pos, remaining)
                 if key in ('uid', 'gid'):
                     raw_output[key] = {'id': item_id, 'name': item_name}
 

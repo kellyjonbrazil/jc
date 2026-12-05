@@ -173,7 +173,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.14'
+    version = '1.15'
     description = '`iptables` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -195,12 +195,15 @@ _HEADER_WORDS = {
 chain_pkt_byte_pattern = re.compile(
     r'''
         \s\(policy\s
-        (?P<policy_name>\S+)
-        \s
-        (?P<packets>\S+)
-        \spackets,\s
-        (?P<bytes>\S+)
-        \sbytes\)
+        (?P<policy_name>[^\s)]+)
+        (?:
+            \s
+            (?P<packets>\S+)
+            \spackets,\s
+            (?P<bytes>\S+)
+            \sbytes
+        )?
+        \)
     ''', re.VERBOSE
 )
 
@@ -279,6 +282,7 @@ def parse(data, raw=False, quiet=False):
     raw_output = []
     chain = {}
     headers = []
+    t_idx = -1    # position of the target column in the current header
 
     if jc.utils.has_data(data):
 
@@ -290,6 +294,7 @@ def parse(data, raw=False, quiet=False):
 
                 chain = {}
                 headers = []
+                t_idx = -1
 
                 parsed_line = line.split()
 
@@ -299,8 +304,11 @@ def parse(data, raw=False, quiet=False):
                 if stats_match:
                     stats = stats_match.groupdict()
                     chain['default_policy'] = stats['policy_name']
-                    chain['default_packets'] = stats['packets']
-                    chain['default_bytes'] = stats['bytes']
+
+                    # the counters are only printed with -v
+                    if stats['packets'] is not None:
+                        chain['default_packets'] = stats['packets']
+                        chain['default_bytes'] = stats['bytes']
 
                 chain['rules'] = []
 
@@ -311,6 +319,9 @@ def parse(data, raw=False, quiet=False):
                 headers = [h for h in ' '.join(line.lower().strip().split()).split() if h]
                 headers.append("options")
 
+                # find the target column once per header, not for every rule
+                t_idx = headers.index('target')
+
                 continue
 
             else:
@@ -318,7 +329,6 @@ def parse(data, raw=False, quiet=False):
                 opt_values = {'--', '-f', '!f'}
                 line_split = line.split()
                 blank_target = False
-                t_idx = headers.index('target') if 'target' in headers else -1
 
                 if t_idx == 0:                                    # standard output
                     if line.startswith(' '):
@@ -327,9 +337,10 @@ def parse(data, raw=False, quiet=False):
 
                 elif t_idx > 0:                                   # verbose and/or line numbers
                     if len(line_split) > t_idx + 1 and line_split[t_idx + 1] in opt_values:
-                        first_section = line_split[:t_idx]
-                        second_section = line_split[t_idx:]
-                        line = ' '.join(first_section) + ' \u2063 ' + ' '.join(second_section)
+                        # only split off the columns before the target so the
+                        # rest of the line (incl. options text) is left as-is
+                        *first_section, second_section = line.split(maxsplit=t_idx)
+                        line = ' '.join(first_section) + ' \u2063 ' + second_section
                         blank_target = True
 
                 rule = line.split(maxsplit=len(headers) - 1)

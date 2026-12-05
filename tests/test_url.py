@@ -1,9 +1,23 @@
+import os
 import unittest
 import json
+import urllib.parse
 import jc.parsers.url
+
+THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
 class MyTests(unittest.TestCase):
+
+    # input
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/url-empty-netloc.out'), 'r', encoding='utf-8') as f:
+        generic_url_empty_netloc = f.read()
+
+    # output
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/url-empty-netloc.json'), 'r', encoding='utf-8') as f:
+        generic_url_empty_netloc_json = json.loads(f.read())
+
+
     def test_url_nodata(self):
         """
         Test 'url' with no data
@@ -158,6 +172,120 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result['netloc'], 'a%5Bb')
         self.assertEqual(result['decoded']['netloc'], 'a[b')
         self.assertEqual(result['decoded']['url'], 'http://a[b/')
+
+    def test_url_relative_path(self):
+        """
+        Test that the segments of a path with no leading '/' stay separate in path_list
+        """
+        result = jc.parsers.url.parse(r'../admin/delete', quiet=True)
+        self.assertEqual(result['path'], '../admin/delete')
+        self.assertEqual(result['path_list'], ['..', 'admin', 'delete'])
+        self.assertEqual(result['encoded']['path_list'], ['..', 'admin', 'delete'])
+        self.assertEqual(result['decoded']['path_list'], ['..', 'admin', 'delete'])
+
+        result = jc.parsers.url.parse(r'a b/c/', quiet=True)
+        self.assertEqual(result['path_list'], ['a b', 'c'])
+        self.assertEqual(result['encoded']['path_list'], ['a%20b', 'c'])
+        self.assertEqual(result['decoded']['path_list'], ['a b', 'c'])
+
+    def test_url_scheme_path_no_netloc(self):
+        """
+        Test that the path segments of a URL with a scheme and no netloc stay separate in path_list
+        """
+        result = jc.parsers.url.parse(r'data:text/html,x', quiet=True)
+        self.assertEqual(result['path'], 'text/html,x')
+        self.assertEqual(result['path_list'], ['text', 'html,x'])
+        self.assertEqual(result['encoded']['path_list'], ['text', 'html,x'])
+        self.assertEqual(result['decoded']['path_list'], ['text', 'html,x'])
+
+    def test_url_encoded_slash_in_path_segment(self):
+        """
+        Test that an encoded '/' (%2F) stays inside its segment in decoded path_list
+        """
+        result = jc.parsers.url.parse(r'/api/queues/%2F/orders/2026%2Fq1', quiet=True)
+        self.assertEqual(result['path_list'], ['api', 'queues', '%2F', 'orders', '2026%2Fq1'])
+        self.assertEqual(result['encoded']['path_list'], ['api', 'queues', '%252F', 'orders', '2026%252Fq1'])
+        self.assertEqual(result['decoded']['path_list'], ['api', 'queues', '/', 'orders', '2026/q1'])
+
+    def test_url_encoded_at_sign_in_port(self):
+        """
+        Test that an encoded '@' in the port does not make the text after it the port
+        """
+        result = jc.parsers.url.parse(r'http://trusted.example:80%40other.example:22/', quiet=True)
+        self.assertEqual(result['hostname'], 'trusted.example')
+        self.assertEqual(result['port'], None)
+        self.assertEqual(result['encoded']['port'], None)
+        self.assertEqual(result['decoded']['port'], None)
+
+        result = jc.parsers.url.parse(r'http://u@[::1]:%38%30/', quiet=True)
+        self.assertEqual(result['port'], 80)
+        self.assertEqual(result['encoded']['port'], 80)
+        self.assertEqual(result['decoded']['port'], 80)
+
+    def test_url_empty_netloc_double_slash_path(self):
+        """
+        Test URL with an empty netloc and a path that starts with '//' does not
+        turn the first path segment into the netloc
+        """
+        self.assertEqual(jc.parsers.url.parse(self.generic_url_empty_netloc, quiet=True), self.generic_url_empty_netloc_json)
+
+        result = jc.parsers.url.parse(r'file:////root:x@h:22/a?b=c#d', quiet=True)
+        self.assertEqual(result['url'], 'file:////root:x@h:22/a?b=c#d')
+        self.assertEqual(result['netloc'], None)
+        self.assertEqual(result['username'], None)
+        self.assertEqual(result['password'], None)
+        self.assertEqual(result['hostname'], None)
+        self.assertEqual(result['port'], None)
+        self.assertEqual(result['path'], '/root:x@h:22/a')
+        self.assertEqual(result['query'], 'b=c')
+        self.assertEqual(result['fragment'], 'd')
+
+        result = jc.parsers.url.parse(r'////example.com/x', quiet=True)
+        self.assertEqual(result['url'], '////example.com/x')
+        self.assertEqual(result['netloc'], None)
+        self.assertEqual(result['hostname'], None)
+        self.assertEqual(result['path'], '/example.com/x')
+
+        # the decoded path starts with '//' but the path does not
+        result = jc.parsers.url.parse(r'file:///%2Fetc/passwd', quiet=True)
+        self.assertEqual(result['url'], 'file:///%2Fetc/passwd')
+        self.assertEqual(result['decoded']['url'], 'file:////etc/passwd')
+        self.assertEqual(result['decoded']['netloc'], None)
+        self.assertEqual(result['decoded']['path'], '/etc/passwd')
+
+        # a netloc is still read as the netloc
+        result = jc.parsers.url.parse(r'file://etc/passwd', quiet=True)
+        self.assertEqual(result['url'], 'file://etc/passwd')
+        self.assertEqual(result['hostname'], 'etc')
+        self.assertEqual(result['path'], '/passwd')
+
+    def test_url_not_kept_in_urlsplit_cache(self):
+        """
+        Test the URL is not left behind in the cache of urlsplit(), which
+        keeps its last arguments and results whatever their size
+        """
+        if not hasattr(urllib.parse.urlsplit, 'cache_info'):
+            self.skipTest('urlsplit() is not an lru_cache function')
+
+        urllib.parse.clear_cache()
+        result = jc.parsers.url.parse('http://example.com/a%20b?c=d#e', quiet=True)
+        self.assertEqual(result['decoded']['path'], '/a b')
+        self.assertEqual(urllib.parse.urlsplit.cache_info().currsize, 0)
+
+    def test_url_not_kept_in_urlsplit_cache(self):
+        """
+        Test a long URL is not left behind in the cache of urlsplit(), which
+        keeps its last arguments and results whatever their size
+        """
+        url = 'https://example.com/' + 'a' * 5000 + '?q=1'
+        urllib.parse.clear_cache()
+        result = jc.parsers.url.parse(url, quiet=True)
+        self.assertEqual(result['path'], '/' + 'a' * 5000)
+        self.assertEqual(result['query'], 'q=1')
+        if hasattr(urllib.parse.urlsplit, 'cache_info'):
+            self.assertEqual(urllib.parse.urlsplit.cache_info().currsize, 0)
+        else:
+            self.assertEqual(len(urllib.parse._parse_cache), 0)
 
 
 if __name__ == '__main__':

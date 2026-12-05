@@ -20,9 +20,12 @@ from ._types import type_name
 from urllib.parse import (
     quote as urlquote,
     unquote_to_bytes,
-    urlsplit,
     urlunsplit,
 )
+
+# urlsplit() caches its arguments and results whatever their size, so a large
+# URI would stay in memory after it was parsed
+from jc.utils import urlsplit_nocache as _urlsplit
 
 
 def iri_to_uri(value, normalize=False):
@@ -48,7 +51,7 @@ def iri_to_uri(value, normalize=False):
         ))
 
     scheme = None
-    parsed = urlsplit(value)
+    parsed = _urlsplit(value)
 
     if scheme is None:
         scheme = _urlquote(parsed.scheme)
@@ -115,7 +118,7 @@ def uri_to_iri(value):
             type_name(value)
         ))
 
-    parsed = urlsplit(value)
+    parsed = _urlsplit(value)
 
     scheme = parsed.scheme
     if scheme is not None:

@@ -33,6 +33,18 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/http_headers--header-names.json'), 'r', encoding='utf-8') as f:
         header_names_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/http_headers--non-ascii-names.out'), 'r', encoding='utf-8') as f:
+        non_ascii_names_in = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/http_headers--non-ascii-names.json'), 'r', encoding='utf-8') as f:
+        non_ascii_names_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/http_headers--padded-dates.out'), 'r', encoding='utf-8') as f:
+        padded_dates_in = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/http_headers--padded-dates.json'), 'r', encoding='utf-8') as f:
+        padded_dates_json = json.loads(f.read())
+
     def test_http_headers_nodata(self):
         """
         Test 'http_headers' with no data
@@ -130,6 +142,33 @@ class MyTests(unittest.TestCase):
             result = jc.parsers.http_headers.parse(data, raw=raw, quiet=True)
             self.assertEqual(['Not Found', None], [x['_response_reason'] for x in result])
             self.assertEqual(['nginx', 'nginx'], [x['server'][0] for x in result])
+
+    def test_http_headers_non_ascii_names(self):
+        """
+        Test 'http_headers' lower-cases ASCII letters only, so a header name with U+212A (Kelvin sign) is not another name
+        """
+        result = jc.parsers.http_headers.parse(self.non_ascii_names_in, quiet=True)
+        self.assertEqual(result, self.non_ascii_names_json)
+        self.assertEqual(result[0]['set-cookie'], ['theme=dark'])
+        self.assertEqual(result[0]['set-coo\u212aie'], 'session=second')
+        self.assertEqual(result[0]['x-auth-token'], 'real')
+
+    def test_http_headers_non_ascii_names_request(self):
+        """
+        Test 'http_headers' does not report a request header name with U+212A (Kelvin sign) as `cookie`
+        """
+        data = 'GET / HTTP/1.1\r\nHost: example.com\r\nCookie: a=1\r\nCoo\u212aie: b=2\r\n\r\n'
+        result = jc.parsers.http_headers.parse(data, quiet=True)
+        self.assertEqual(result[0]['cookie'], ['a=1'])
+        self.assertEqual(result[0]['coo\u212aie'], 'b=2')
+
+    def test_http_headers_padded_dates(self):
+        """
+        Test 'http_headers' converts dates padded to more than 100 characters and does not keep them in the timestamp cache
+        """
+        before = jc.utils.timestamp._parse_dt.cache_info()
+        self.assertEqual(jc.parsers.http_headers.parse(self.padded_dates_in, quiet=True), self.padded_dates_json)
+        self.assertEqual(jc.utils.timestamp._parse_dt.cache_info(), before)
 
 
 if __name__ == '__main__':

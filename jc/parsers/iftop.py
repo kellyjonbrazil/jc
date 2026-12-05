@@ -193,7 +193,7 @@ import jc.utils
 
 class info:
     """Provides parser metadata (version, author, etc.)"""
-    version = "1.2"
+    version = "1.3"
     description = "`iftop` command parser"
     author = "Ron Green"
     author_email = "11993626+georgettica@users.noreply.github.com"
@@ -371,11 +371,17 @@ def parse(data: str, raw: bool = False, quiet: bool = False) -> List[JSONDictTyp
         return raw_output if raw else _process(raw_output, quiet=quiet)
 
     for line in filter(None, jc.utils.splitlines(data)):
+        # the arrow is a field of its own and only the rate columns follow it:
+        # a host name can contain the same characters
+        arrow = [field for field in line.split() if field in ("=>", "<=")][-1:]
+        is_send = arrow == ["=>"]
+        is_receive = arrow == ["<="]
+
         has_port = False
-        if "=>" in line or "<=" in line:
+        if is_send or is_receive:
             line = _aggregated_host(line)
             fields = line.split(None, 2)
-            if "=>" in line and len(fields) > 1:
+            if is_send and len(fields) > 1:
                 has_port = _has_port(fields[1])
             elif fields:
                 has_port = _has_port(fields[0])
@@ -420,11 +426,11 @@ def parse(data: str, raw: bool = False, quiet: bool = False) -> List[JSONDictTyp
         ):
             interface_item = _header_only(interface_item)
 
-        elif "=>" in line and is_previous_line_interface and has_port:
+        elif is_send and is_previous_line_interface and has_port:
             # should not happen
             pass
 
-        elif "=>" in line and not is_previous_line_interface and has_port:
+        elif is_send and not is_previous_line_interface and has_port:
             # Example:
             #    1 ubuntu-2004-clean-01:ssh                 =>       448b       448b       448b       112B
             match_raw = re_linux_clients_before_newline.match(line)
@@ -451,11 +457,11 @@ def parse(data: str, raw: bool = False, quiet: bool = False) -> List[JSONDictTyp
             current_client["connections"].append(current_client_send)
             # not adding yet as the receive part is not yet parsed
 
-        elif "=>" in line and is_previous_line_interface and not has_port:
+        elif is_send and is_previous_line_interface and not has_port:
             # should not happen
             pass
 
-        elif "=>" in line and not is_previous_line_interface and not has_port:
+        elif is_send and not is_previous_line_interface and not has_port:
             # Example:
             #    1 ubuntu-2004-clean-01                     =>     4.82KB     4.82KB     4.82KB     9.63KB
             match_raw = re_linux_clients_before_newline_no_port.match(line)
@@ -481,11 +487,11 @@ def parse(data: str, raw: bool = False, quiet: bool = False) -> List[JSONDictTyp
             current_client["connections"].append(current_client_send)
             # not adding yet as the receive part is not yet parsed
 
-        elif "<=" in line and not is_previous_line_interface and has_port:
+        elif is_receive and not is_previous_line_interface and has_port:
             # should not happen
             pass
 
-        elif "<=" in line and is_previous_line_interface and has_port:
+        elif is_receive and is_previous_line_interface and has_port:
             # Example:
             #      10.10.15.72:40876                        <=       208b       208b       208b        52B
             is_previous_line_interface = False
@@ -509,11 +515,11 @@ def parse(data: str, raw: bool = False, quiet: bool = False) -> List[JSONDictTyp
             current_client["connections"].append(current_client_receive)
             clients.append(current_client)
 
-        elif "<=" in line and not is_previous_line_interface and not has_port:
+        elif is_receive and not is_previous_line_interface and not has_port:
             # should not happen
             pass
 
-        elif "<=" in line and is_previous_line_interface and not has_port:
+        elif is_receive and is_previous_line_interface and not has_port:
             # Example:
             #      10.10.15.72                              <=     14.5KB     14.5KB     14.5KB     29.1KB
             is_previous_line_interface = False

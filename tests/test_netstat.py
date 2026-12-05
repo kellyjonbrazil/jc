@@ -1,5 +1,6 @@
 import os
 import json
+import time
 import unittest
 import jc.parsers.netstat
 
@@ -24,11 +25,47 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-osx-peer-host-udp.json'), 'r', encoding='utf-8') as f:
         generic_netstat_osx_peer_host_udp_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-osx-dotted-service-name.out'), 'r', encoding='utf-8') as f:
+        generic_netstat_osx_dotted_service_name = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-osx-dotted-service-name.json'), 'r', encoding='utf-8') as f:
+        generic_netstat_osx_dotted_service_name_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-osx-icmp-b.out'), 'r', encoding='utf-8') as f:
+        generic_netstat_osx_icmp_b = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-osx-icmp-b.json'), 'r', encoding='utf-8') as f:
+        generic_netstat_osx_icmp_b_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-osx-icmp-v.out'), 'r', encoding='utf-8') as f:
+        generic_netstat_osx_icmp_v = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-osx-icmp-v.json'), 'r', encoding='utf-8') as f:
+        generic_netstat_osx_icmp_v_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-freebsd-udp-x.out'), 'r', encoding='utf-8') as f:
+        generic_netstat_freebsd_udp_x = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-freebsd-udp-x.json'), 'r', encoding='utf-8') as f:
+        generic_netstat_freebsd_udp_x_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-freebsd-icmp-T.out'), 'r', encoding='utf-8') as f:
+        generic_netstat_freebsd_icmp_T = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-freebsd-icmp-T.json'), 'r', encoding='utf-8') as f:
+        generic_netstat_freebsd_icmp_T_json = json.loads(f.read())
+
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-freebsd-route-host-names.out'), 'r', encoding='utf-8') as f:
         generic_netstat_freebsd_route_host_names = f.read()
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-freebsd-route-host-names.json'), 'r', encoding='utf-8') as f:
         generic_netstat_freebsd_route_host_names_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-freebsd-ia-multicast-groups.out'), 'r', encoding='utf-8') as f:
+        generic_netstat_freebsd_ia_multicast_groups = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-freebsd-ia-multicast-groups.json'), 'r', encoding='utf-8') as f:
+        generic_netstat_freebsd_ia_multicast_groups_json = json.loads(f.read())
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-linux-service-port-names.out'), 'r', encoding='utf-8') as f:
         generic_netstat_linux_service_port_names = f.read()
@@ -41,6 +78,42 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-linux-proto-text-in-program-name.json'), 'r', encoding='utf-8') as f:
         generic_netstat_linux_proto_text_in_program_name_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-linux-title-text-in-program-name.out'), 'r', encoding='utf-8') as f:
+        generic_netstat_linux_title_text_in_program_name = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-linux-title-text-in-program-name.json'), 'r', encoding='utf-8') as f:
+        generic_netstat_linux_title_text_in_program_name_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-linux-route-host-names.out'), 'r', encoding='utf-8') as f:
+        generic_netstat_linux_route_host_names = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-linux-route-host-names.json'), 'r', encoding='utf-8') as f:
+        generic_netstat_linux_route_host_names_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-linux-interface-met.out'), 'r', encoding='utf-8') as f:
+        generic_netstat_linux_interface_met = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-linux-interface-met.json'), 'r', encoding='utf-8') as f:
+        generic_netstat_linux_interface_met_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-linux-interface-names.out'), 'r', encoding='utf-8') as f:
+        generic_netstat_linux_interface_names = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-linux-interface-names.json'), 'r', encoding='utf-8') as f:
+        generic_netstat_linux_interface_names_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-linux-raw-connected.out'), 'r', encoding='utf-8') as f:
+        generic_netstat_linux_raw_connected = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-linux-raw-connected.json'), 'r', encoding='utf-8') as f:
+        generic_netstat_linux_raw_connected_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-linux-raw-connected-e.out'), 'r', encoding='utf-8') as f:
+        generic_netstat_linux_raw_connected_e = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-linux-raw-connected-e.json'), 'r', encoding='utf-8') as f:
+        generic_netstat_linux_raw_connected_e_json = json.loads(f.read())
 
     # netstat
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/centos-7.7/netstat.out'), 'r', encoding='utf-8') as f:
@@ -323,6 +396,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-linux-unix-program-name-space.json'), 'r', encoding='utf-8') as f:
         generic_netstat_linux_unix_program_name_space_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-linux-unix-wide-columns.out'), 'r', encoding='utf-8') as f:
+        generic_netstat_linux_unix_wide_columns = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-linux-unix-wide-columns.json'), 'r', encoding='utf-8') as f:
+        generic_netstat_linux_unix_wide_columns_json = json.loads(f.read())
+
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-linux-unix-brackets.out'), 'r', encoding='utf-8') as f:
         generic_netstat_linux_unix_brackets = f.read()
 
@@ -472,6 +551,39 @@ class MyTests(unittest.TestCase):
         Test 'netstat -AaT' on FreeBSD12
         """
         self.assertEqual(jc.parsers.netstat.parse(self.freebsd12_netstat_AaT, quiet=True), self.freebsd12_netstat_AaT_json)
+
+    def test_netstat_AaT_freebsd12_udp_fields(self):
+        """
+        Test 'netstat -AaT' on FreeBSD12 keeps the addresses and ports of udp rows, as 'netstat -aT' does
+        """
+        data_AaT = (
+            'Active Internet connections (including servers)\n'
+            'Tcpcb            Proto Rexmit OOORcv 0-win  Local Address      Foreign Address\n'
+            'fffff80003df4b70 tcp4       0      0      0 *.ssh              *.*                \n'
+            'fffff80003ae8000 udp4                       *.31337            *.*                \n'
+        )
+        data_aT = (
+            'Active Internet connections (including servers)\n'
+            'Proto Rexmit OOORcv 0-win  Local Address          Foreign Address\n'
+            'tcp4       0      0      0 *.ssh                  *.*                    \n'
+            'udp4                       *.31337                *.*                    \n'
+        )
+        result = jc.parsers.netstat.parse(data_AaT, quiet=True)
+        self.assertEqual(result[1]['tcpcb'], 'fffff80003ae8000')
+        self.assertEqual(result[1]['proto'], 'udp4')
+        self.assertEqual(result[1]['rexmit'], None)
+        self.assertEqual(result[1]['ooorcv'], None)
+        self.assertEqual(result[1]['0_win'], None)
+        self.assertEqual(result[1]['local_address'], '*')
+        self.assertEqual(result[1]['local_port'], '31337')
+        self.assertEqual(result[1]['local_port_num'], 31337)
+        self.assertEqual(result[1]['foreign_address'], '*')
+        self.assertEqual(result[1]['foreign_port'], '*')
+
+        expected = jc.parsers.netstat.parse(data_aT, quiet=True)
+        for record in result:
+            del record['tcpcb']
+        self.assertEqual(result, expected)
 
     def test_netstat_Aax_freebsd12(self):
         """
@@ -691,6 +803,30 @@ class MyTests(unittest.TestCase):
         """
         self.assertEqual(jc.parsers.netstat.parse(self.generic_netstat_osx_peer_host_udp, quiet=True), self.generic_netstat_osx_peer_host_udp_json)
 
+    def test_netstat_osx_icmp_b(self):
+        """
+        Test 'netstat -Ab' on OSX with an icm4 row, which has no state
+        """
+        self.assertEqual(jc.parsers.netstat.parse(self.generic_netstat_osx_icmp_b, quiet=True), self.generic_netstat_osx_icmp_b_json)
+
+    def test_netstat_osx_icmp_v(self):
+        """
+        Test 'netstat -v' on OSX with an icm4 row, which has no state
+        """
+        self.assertEqual(jc.parsers.netstat.parse(self.generic_netstat_osx_icmp_v, quiet=True), self.generic_netstat_osx_icmp_v_json)
+
+    def test_netstat_freebsd_udp_x(self):
+        """
+        Test 'netstat -x' on FreeBSD with a udp4 row: there is no state column
+        """
+        self.assertEqual(jc.parsers.netstat.parse(self.generic_netstat_freebsd_udp_x, quiet=True), self.generic_netstat_freebsd_udp_x_json)
+
+    def test_netstat_freebsd_icmp_T(self):
+        """
+        Test 'netstat -T' on FreeBSD with an icm4 row, which has no counters
+        """
+        self.assertEqual(jc.parsers.netstat.parse(self.generic_netstat_freebsd_icmp_T, quiet=True), self.generic_netstat_freebsd_icmp_T_json)
+
     def test_netstat_freebsd_route_host_names(self):
         """
         Test 'netstat -r' with route rows for hosts named 'Name' and 'Destination'
@@ -712,6 +848,90 @@ class MyTests(unittest.TestCase):
         """
         self.assertEqual(jc.parsers.netstat.parse(self.generic_netstat_linux_proto_text_in_program_name, quiet=True), self.generic_netstat_linux_proto_text_in_program_name_json)
 
+    def test_netstat_linux_title_text_in_program_name(self):
+        """
+        Test Linux 'netstat -lnp' where a line starting with section title
+        text has no header line after it: it is skipped and the rows after
+        it are kept
+        """
+        self.assertEqual(jc.parsers.netstat.parse(self.generic_netstat_linux_title_text_in_program_name, quiet=True), self.generic_netstat_linux_title_text_in_program_name_json)
+
+    def test_netstat_linux_title_text_in_program_name_fields(self):
+        """
+        Test Linux 'netstat -tulpn' keeps the rows after section title text
+        that follows a newline in a program name
+        """
+        data = (
+            'Active Internet connections (only servers)\n'
+            'Proto Recv-Q Send-Q Local Address           Foreign Address         State       PID/Program name    \n'
+            'tcp        0      0 127.0.0.1:42351         0.0.0.0:*               LISTEN      1112/x\n'
+            'Active UNIX  \n'
+            'tcp        0      0 0.0.0.0:22              0.0.0.0:*               LISTEN      1127/sshd           \n'
+            'udp        0      0 127.0.0.53:53           0.0.0.0:*                           885/systemd-resolve \n'
+            'udp        0      0 0.0.0.0:68              0.0.0.0:*                           9/\n'
+            'Active Internet  \n'
+        )
+        result = jc.parsers.netstat.parse(data, quiet=True)
+        self.assertEqual([(r['kind'], r['local_port_num'], r['pid']) for r in result],
+                         [('network', 42351, 1112), ('network', 22, 1127), ('network', 53, 885), ('network', 68, 9)])
+
+    def test_netstat_linux_title_line_from_program_name_and_path(self):
+        """
+        Test Linux 'netstat -xp' (older format, no blank between the program
+        name column and the path) where the end of a program name and the path
+        make up a whole section title line: the rows after it are kept
+        """
+        data = (
+            'Active UNIX domain sockets (servers and established)\n'
+            'Proto RefCnt Flags       Type       State         I-Node PID/Program name    Path\n'
+            'unix  2      [ ACC ]     STREAM     LISTENING      18438 1/systemd           /run/lvm/lvmpolld.socket\n'
+            'unix  2      [ ]         DGRAM                     23569 871/xxx\n'
+            'Active UNIX domain sockets (only servers)\n'
+            'unix  2      [ ACC ]     STREAM     LISTENING      23584 872/gssproxy        /run/gssproxy.sock\n'
+            'unix  2      [ ACC ]     STREAM     LISTENING      18511 1/systemd           /run/rpcbind.sock\n'
+        )
+        result = jc.parsers.netstat.parse(data, quiet=True)
+        self.assertEqual([(r['kind'], r['inode'], r.get('path')) for r in result],
+                         [('socket', 18438, '/run/lvm/lvmpolld.socket'), ('socket', 23569, None),
+                          ('socket', 23584, '/run/gssproxy.sock'), ('socket', 18511, '/run/rpcbind.sock')])
+
+    def test_netstat_linux_route_host_names(self):
+        """
+        Test Linux 'netstat -r' with route rows for hosts named 'Proto.vpn.test' and 'Destination'
+        """
+        self.assertEqual(jc.parsers.netstat.parse(self.generic_netstat_linux_route_host_names, quiet=True), self.generic_netstat_linux_route_host_names_json)
+
+    def test_netstat_linux_interface_met(self):
+        """
+        Test Linux 'netstat -i' from net-tools 1.60, which has a Met column after MTU
+        """
+        self.assertEqual(jc.parsers.netstat.parse(self.generic_netstat_linux_interface_met, quiet=True), self.generic_netstat_linux_interface_met_json)
+
+    def test_netstat_linux_interface_names(self):
+        """
+        Test Linux 'netstat -i' with interfaces named 'Iface' and 'Proto0'
+        """
+        self.assertEqual(jc.parsers.netstat.parse(self.generic_netstat_linux_interface_names, quiet=True), self.generic_netstat_linux_interface_names_json)
+
+    def test_netstat_linux_header_of_other_section(self):
+        """
+        Test Linux 'netstat' where a full header line of another section
+        follows a row: it is skipped and the header in use is kept
+        """
+        data = (
+            'Active Internet connections (servers and established)\n'
+            'Proto Recv-Q Send-Q Local Address           Foreign Address         State       PID/Program name\n'
+            'tcp        0      0 127.0.0.1:631           0.0.0.0:*               LISTEN      1234/cupsd\n'
+            'Proto RefCnt Flags       Type       State         I-Node   PID/Program name     Path\n'
+            'tcp        0      0 0.0.0.0:80              0.0.0.0:*               LISTEN      3456/httpd\n'
+        )
+        result = jc.parsers.netstat.parse(data, quiet=True)
+        self.assertEqual(len(result), 2)
+        self.assertEqual(result[1]['local_address'], '0.0.0.0')
+        self.assertEqual(result[1]['local_port'], '80')
+        self.assertEqual(result[1]['state'], 'LISTEN')
+        self.assertEqual(result[1]['program_name'], 'httpd')
+
     def test_netstat_linux_unix_program_name_space(self):
         """
         Test Linux 'netstat -xp' with a space near the end of the program name column
@@ -731,6 +951,33 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result[0]['program_name'], 'aaaaaaaaaaa xx')
         self.assertEqual(result[0]['pid'], 1899)
         self.assertEqual(result[0]['path'], '/run/user/1000/systemd/notify')
+
+    def test_netstat_linux_unix_wide_columns(self):
+        """
+        Test Linux 'netstat -xp' with a refcnt or inode wider than its column and with multibyte program names
+        """
+        self.assertEqual(jc.parsers.netstat.parse(self.generic_netstat_linux_unix_wide_columns, quiet=True), self.generic_netstat_linux_unix_wide_columns_json)
+
+    def test_netstat_linux_unix_wide_columns_fields(self):
+        """
+        Test Linux 'netstat -xp' rows that a wide refcnt or inode moves to the right of the header
+        """
+        data = (
+            'Active UNIX domain sockets (only servers)\n'
+            'Proto RefCnt Flags       Type       State         I-Node   PID/Program name     Path\n'
+            'unix  2      [ ACC ]     STREAM     LISTENING     99999999 31337/example        1/systemd\n'
+            'unix  2      [ ACC ]     STREAM     LISTENING     100000000 31337/example        1/systemd\n'
+            'unix  1000000 [ ACC ]     STREAM     LISTENING     34696    31337/example        1/systemd\n'
+            'unix  1000000 [ ]         DGRAM                    4294967295 31337/example        1/systemd\n'
+        )
+        result = jc.parsers.netstat.parse(data, quiet=True)
+        self.assertEqual([row['refcnt'] for row in result], [2, 2, 1000000, 1000000])
+        self.assertEqual([row['state'] for row in result], ['LISTENING', 'LISTENING', 'LISTENING', None])
+        self.assertEqual([row['inode'] for row in result], [99999999, 100000000, 34696, 4294967295])
+        for row in result:
+            self.assertEqual(row['pid'], 31337)
+            self.assertEqual(row['program_name'], 'example')
+            self.assertEqual(row['path'], '1/systemd')
 
     def test_netstat_linux_unix_brackets(self):
         """
@@ -818,6 +1065,120 @@ class MyTests(unittest.TestCase):
         self.assertEqual(len(result), 1)
         self.assertEqual(result[0]['proto'], 'TCP')
         self.assertEqual(result[0]['program_name'], '[svchost.exe]')
+
+    def test_netstat_linux_raw_connected(self):
+        """
+        Test Linux 'netstat -anp' with raw sockets before and after connect()
+        """
+        self.assertEqual(jc.parsers.netstat.parse(self.generic_netstat_linux_raw_connected, quiet=True), self.generic_netstat_linux_raw_connected_json)
+
+    def test_netstat_linux_raw_connected_e(self):
+        """
+        Test Linux 'netstat -aneep' with raw sockets before and after connect()
+        """
+        self.assertEqual(jc.parsers.netstat.parse(self.generic_netstat_linux_raw_connected_e, quiet=True), self.generic_netstat_linux_raw_connected_e_json)
+
+    def test_netstat_linux_raw_connected_fields(self):
+        """
+        Test Linux 'netstat' keeps the state, user, inode and pid of a connected raw socket
+        """
+        result = jc.parsers.netstat.parse(self.generic_netstat_linux_raw_connected_e, quiet=True)
+        self.assertEqual([r['state'] for r in result], ['LISTEN', None, None, '7', '1', '7', '1'])
+        self.assertEqual([r['user'] for r in result], ['0', '0', '1', '1000', '1000', '0', '1000'])
+        self.assertEqual([r['inode'] for r in result], [20817, 20818, 20823, 20819, 20820, 20821, 20822])
+        self.assertEqual([r['pid'] for r in result], [600, 700, 701, 4242, 4242, 865, 4243])
+
+        result = jc.parsers.netstat.parse(self.generic_netstat_linux_raw_connected, quiet=True)
+        self.assertEqual([r['state'] for r in result], ['LISTEN', None, None, '7', '1', '7', '1'])
+        self.assertEqual([r['pid'] for r in result], [600, 700, 701, 4242, 4242, 865, 4243])
+
+    def test_netstat_osx_dotted_service_name(self):
+        """
+        Test OSX 'netstat -a' with the service name z39.50 (port 210), which contains a dot
+        """
+        self.assertEqual(jc.parsers.netstat.parse(self.generic_netstat_osx_dotted_service_name, quiet=True), self.generic_netstat_osx_dotted_service_name_json)
+
+    def test_netstat_freebsd_dotted_service_name_fields(self):
+        """
+        Test FreeBSD 'netstat' keeps the address and the service name z39.50 whole and still splits a port number 50
+        """
+        data = (
+            'Active Internet connections (including servers)\n'
+            'Proto Recv-Q Send-Q Local Address          Foreign Address        (state)\n'
+            'tcp4       0      0 10.0.0.5.ssh           203.0.113.9.z39.50     ESTABLISHED\n'
+            'tcp4       0      0 *.z39.50               *.*                    LISTEN\n'
+            'tcp6       0      0 fe80::1%lo0.z39.50     *.*                    LISTEN\n'
+            'tcp4       0      0 10.0.0.5.ssh           host.example.com.z39.5 ESTABLISHED\n'
+            'tcp4       0      0 10.0.0.5.50            203.0.113.9.https      ESTABLISHED\n'
+        )
+        result = jc.parsers.netstat.parse(data, quiet=True)
+        self.assertEqual(result[0]['local_address'], '10.0.0.5')
+        self.assertEqual(result[0]['local_port'], 'ssh')
+        self.assertEqual(result[0]['foreign_address'], '203.0.113.9')
+        self.assertEqual(result[0]['foreign_port'], 'z39.50')
+        self.assertNotIn('foreign_port_num', result[0])
+        self.assertEqual(result[1]['local_address'], '*')
+        self.assertEqual(result[1]['local_port'], 'z39.50')
+        self.assertNotIn('local_port_num', result[1])
+        self.assertEqual(result[1]['foreign_address'], '*')
+        self.assertEqual(result[1]['foreign_port'], '*')
+        self.assertEqual(result[2]['local_address'], 'fe80::1%lo0')
+        self.assertEqual(result[2]['local_port'], 'z39.50')
+        self.assertEqual(result[3]['foreign_address'], 'host.example.com')
+        self.assertEqual(result[3]['foreign_port'], 'z39.5')
+        self.assertNotIn('foreign_port_num', result[3])
+        self.assertEqual(result[4]['local_address'], '10.0.0.5')
+        self.assertEqual(result[4]['local_port'], '50')
+        self.assertEqual(result[4]['local_port_num'], 50)
+        self.assertEqual(result[4]['foreign_address'], '203.0.113.9')
+        self.assertEqual(result[4]['foreign_port'], 'https')
+
+    def test_netstat_ia_freebsd_multicast_groups(self):
+        """
+        Test FreeBSD 'netstat -ia': the indented multicast group lines are not interface records
+        """
+        self.assertEqual(jc.parsers.netstat.parse(self.generic_netstat_freebsd_ia_multicast_groups, quiet=True), self.generic_netstat_freebsd_ia_multicast_groups_json)
+
+    def test_netstat_ia_freebsd_multicast_groups_fields(self):
+        """
+        Test FreeBSD 'netstat -ia' gives the same records as 'netstat -i' on the same host
+        """
+        result = jc.parsers.netstat.parse(self.generic_netstat_freebsd_ia_multicast_groups, quiet=True)
+        self.assertEqual([entry['iface'] for entry in result], ['em0', 'em0', 'em0', 'lo0', 'lo0', 'lo0', 'lo0'])
+        self.assertEqual(result, jc.parsers.netstat.parse(self.freebsd12_netstat_i, quiet=True))
+
+    def test_netstat_ia_osx_multicast_groups(self):
+        """
+        Test OSX 'netstat -ia': the indented multicast group lines are not interface records
+        """
+        data = (
+            'Name  Mtu   Network       Address            Ipkts Ierrs    Opkts Oerrs  Coll\n'
+            'lo0   16384 <Link#1>                       1580150     0  1580150     0     0\n'
+            'lo0   16384 127           localhost        1580150     -  1580150     -     -\n'
+            '                        224.0.0.251\n'
+            '                        224.0.0.1\n'
+            'en0   1500  <Link#10>   a4:83:e7:2d:62:8f 23300545     0 26448755   464     0\n'
+            '                        1:0:5e:0:0:fb\n'
+        )
+        result = jc.parsers.netstat.parse(data, quiet=True)
+        self.assertEqual([entry['iface'] for entry in result], ['lo0', 'lo0', 'en0'])
+        self.assertEqual(result[2]['address'], 'a4:83:e7:2d:62:8f')
+
+    def test_netstat_freebsd_osx_long_header(self):
+        """
+        Test FreeBSD/OSX 'netstat' with a long header line and many rows: the
+        Proto column is looked up once per header, not once per row
+        """
+        data = (
+            'Active Internet connections\n'
+            + 'Socket ' + 'Recv-Q ' * 40000 + 'Proto\n'
+            + 'fffff8000f9d1000\n' * 40000
+        )
+        start = time.process_time()
+        result = jc.parsers.netstat.parse(data, quiet=True)
+        self.assertEqual(len(result), 40000)
+        self.assertEqual(result[0], {'socket': 'fffff8000f9d1000', 'kind': 'network'})
+        self.assertLess(time.process_time() - start, 5)
 
 
 if __name__ == '__main__':

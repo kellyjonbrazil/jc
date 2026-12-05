@@ -1,0 +1,19 @@
+Chain INPUT (policy ACCEPT)
+target     prot opt source               destination
+           all  --  10.0.0.0/8           0.0.0.0/0
+ACCEPT     tcp  --  0.0.0.0/0            0.0.0.0/0            tcp dpt:22
+
+Chain FORWARD (policy ACCEPT)
+num  target     prot opt source               destination
+1               all  --  10.0.0.0/8           0.0.0.0/0
+2    ACCEPT     tcp  --  0.0.0.0/0            0.0.0.0/0            tcp dpt:22
+
+Chain OUTPUT (policy ACCEPT 0 packets, 0 bytes)
+num   pkts bytes target     prot opt in     out     source               destination
+1       10   840            all  --  *      *       10.0.0.0/8           0.0.0.0/0
+2        5   300 ACCEPT     tcp  --  *      *       0.0.0.0/0            0.0.0.0/0            tcp dpt:22
+
+Chain DOCKER (1 references)
+target     prot opt source               destination
+           all  --  172.17.0.0/16        0.0.0.0/0
+RETURN     all  --  0.0.0.0/0            0.0.0.0/0

@@ -1,0 +1,16 @@
+OpenVPN CLIENT LIST
+Updated,Thu Jun 18 08:12:15 2015
+Common Name,Real Address,Bytes Received,Bytes Sent,Connected Since
+alice@example.com,10.10.10.10:49502,334948,1973012,Thu Jun 18 04:23:03 2015
+admin,192.168.0.5:1194,0,0,Thu Jun 18 04:00:00 2015,203.0.113.66:40000,3512,3801,Thu Jun 18 08:08:06 2015
+Doe, John,198.51.100.7:51820,1817262,28981224,Thu Jun 18 04:08:39 2015
+Common Name,Real Address,x,198.51.100.8:51821,111183,1202203,Thu Jun 18 07:57:25 2015
+ROUTING TABLE
+Virtual Address,Common Name,Real Address,Last Ref
+192.168.255.118,alice@example.com,10.10.10.10:49502,Thu Jun 18 08:12:09 2015
+192.168.255.119,admin,192.168.0.5:1194,0,0,Thu Jun 18 04:00:00 2015,203.0.113.66:40000,Thu Jun 18 08:12:10 2015
+192.168.255.120,Doe, John,198.51.100.7:51820,Thu Jun 18 08:11:55 2015
+10.200.0.0/16,Common Name,Real Address,x,198.51.100.8:51821,Thu Jun 18 08:12:09 2015
+GLOBAL STATS
+Max bcast/mcast queue length,0
+END

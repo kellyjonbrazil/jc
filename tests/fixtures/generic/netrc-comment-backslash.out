@@ -1,0 +1,8 @@
+machine a.example login alice password s1
+#\
+  machine b.example
+  login maureen
+  password s2xyz
+#old\
+machine c.example login carol password s3 #x\
+  machine d.example login dave password s4

@@ -171,7 +171,7 @@ import jc.parsers.universal
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.13'
+    version = '1.14'
     description = '`crontab` file parser with user support'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -184,6 +184,9 @@ __version__ = info.version
 # a variable line: NAME=value or NAME = value, where NAME has no spaces (or
 # is quoted). A job line has its schedule fields before any '='.
 _VAR_RE = re.compile(r'''\s*(?:"[^"]*"|'[^']*'|[^\s=]+)\s*=''')
+
+# cron separates the fields of a job line with spaces and tabs only
+_BLANKS_RE = re.compile('[ \t]+')
 
 
 def _process(proc_data):
@@ -204,16 +207,12 @@ def _process(proc_data):
         if len(value) >= 2 and value[0] == value[-1] and value[0] in ('"', "'"):
             var['value'] = value[1:-1]
 
-    # put items in lists
-    try:
-        for entry in proc_data['schedule']:
-            entry['minute'] = entry['minute'].split(',')
-            entry['hour'] = entry['hour'].split(',')
-            entry['day_of_month'] = entry['day_of_month'].split(',')
-            entry['month'] = entry['month'].split(',')
-            entry['day_of_week'] = entry['day_of_week'].split(',')
-    except (KeyError):
-        pass
+    # put items in lists. Shortcut entries and incomplete lines do not have
+    # all of the fields.
+    for entry in proc_data.get('schedule') or []:
+        for key in ('minute', 'hour', 'day_of_month', 'month', 'day_of_week'):
+            if key in entry:
+                entry[key] = entry[key].split(',')
 
     return proc_data
 
@@ -256,8 +255,8 @@ def parse(data, raw=False, quiet=False):
                 and not line.strip()[0] == '*':
 
                 var_line = line
-                var_name = var_line.split('=', maxsplit=1)[0].strip()
-                var_value = var_line.split('=', maxsplit=1)[1].strip()
+                var_name = var_line.split('=', maxsplit=1)[0].strip(' \t')
+                var_value = var_line.split('=', maxsplit=1)[1].strip(' \t')
                 cron_var.append({'name': var_name,
                                  'value': var_value})
             else:
@@ -271,17 +270,13 @@ def parse(data, raw=False, quiet=False):
         shortcut_list = []
         remaining = []
         for line in reversed(cleandata):
-            if line.strip().startswith('@'):
-                shortcut_line = line
-                occurrence = shortcut_line.split(maxsplit=1)[0].strip().lstrip('@')
+            if line.lstrip(' \t').startswith('@'):
                 # a run cut short can end the file on the shortcut token
                 # itself, or after the user, before the command was written
-                shortcut_parts = shortcut_line.split(maxsplit=2)
-                usr = shortcut_parts[1].strip() if len(shortcut_parts) > 1 else None
-                cmd = shortcut_parts[2].strip() if len(shortcut_parts) > 2 else None
-                shortcut_list.append({'occurrence': occurrence,
-                                      'user': usr,
-                                      'command': cmd})
+                fields = _BLANKS_RE.split(line.strip(' \t'), maxsplit=2)
+                shortcut_list.append({'occurrence': fields[0].lstrip('@'),
+                                      'user': fields[1] if len(fields) > 1 else None,
+                                      'command': fields[2] if len(fields) > 2 else None})
             else:
                 remaining.append(line)
 

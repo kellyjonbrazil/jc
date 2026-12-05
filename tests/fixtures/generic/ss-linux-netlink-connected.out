@@ -1,0 +1,11 @@
+Netid State  Recv-Q Send-Q Local Address:Port             Peer Address:Port  Process
+nl    UNCONN 0      0               rtnl:systemd/1                    *
+nl    UNCONN 0      0               rtnl:systemd/1 x/4242            0:0
+nl    UNCONN 0      0               rtnl:systemd/1 x/4243             *
+nl    UNCONN 0      0               rtnl:a/1 0:0 b/77                1:-4097
+nl    UNCONN 0      0               rtnl:a/1 * b/78        -2147483648:12
+nl    UNCONN 0      0               rtnl:tmux: server/55             0:0
+nl    UNCONN 0      0               rtnl:kernel x/4244               0:0
+nl    UNCONN 0      0               rtnl:plain/9                     0:0
+nl    UNCONN 0      0               rtnl:kernel                      0:0
+nl    UNCONN 0      0               rtnl:-4097                       0:0

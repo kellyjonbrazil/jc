@@ -232,7 +232,7 @@ Examples:
 import pathlib
 import re
 from urllib.parse import (
-    urlsplit, unwrap, parse_qs, urlunsplit, quote, quote_plus, unquote, unquote_plus
+    unwrap, parse_qs, urlunsplit, quote, quote_plus, unquote, unquote_plus
 )
 from typing import Dict
 import jc.utils
@@ -240,7 +240,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.3'
+    version = '1.4'
     description = 'URL string parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -249,6 +249,33 @@ class info():
 
 
 __version__ = info.version
+
+
+def _urlunsplit(parts) -> str:
+    """
+    Join the split URL parts like `urlunsplit()`, but keep an empty netloc in
+    front of a path that starts with `//`.
+
+    Depending on the python version, `urlunsplit()` drops it and the first
+    path segment is then read as the netloc when the URL is split again.
+    """
+    scheme, netloc, path, query, fragment = parts
+
+    if netloc or path[:2] != '//':
+        return urlunsplit(parts)
+
+    url = '//' + path
+
+    if scheme:
+        url = scheme + ':' + url
+
+    if query:
+        url = url + '?' + query
+
+    if fragment:
+        url = url + '#' + fragment
+
+    return url
 
 
 def _process(proc_data: Dict) -> Dict:
@@ -274,7 +301,7 @@ def _urlsplit(url: str):
     still reported (as null) in the output.
     """
     try:
-        return urlsplit(url)
+        return jc.utils.urlsplit_nocache(url)
     except ValueError:
         m = re.match(r'\s*(?:[a-zA-Z][a-zA-Z0-9+.-]*:)?//([^/?#]*)', url)
         if m is None:
@@ -283,7 +310,22 @@ def _urlsplit(url: str):
         host, sep, _ = netloc.rpartition(':')
         if not sep or not host:
             raise
-        return urlsplit(url.replace(netloc, host, 1))._replace(netloc=netloc)
+        return jc.utils.urlsplit_nocache(url.replace(netloc, host, 1))._replace(netloc=netloc)
+
+
+def _port_text(netloc: str) -> str:
+    """
+    Return the port text of a netloc, the same part urlsplit() reads the
+    port from. Returns an empty string if there is no port.
+    """
+    hostinfo = netloc.rpartition('@')[2]
+    _, have_open_br, bracketed = hostinfo.partition('[')
+    if have_open_br:
+        _, _, port = bracketed.partition(']')
+        _, _, port = port.partition(':')
+    else:
+        _, _, port = hostinfo.partition(':')
+    return port
 
 
 def parse(
@@ -332,7 +374,7 @@ def parse(
 
     if jc.utils.has_data(data):
         parts = _urlsplit(unwrap(data))
-        normalized = _urlsplit(urlunsplit(parts))
+        normalized = _urlsplit(_urlunsplit(parts))
 
         # Encode or decode each component of the already split URL. The
         # results are used as they are and are not joined and split again,
@@ -348,8 +390,8 @@ def parse(
                                              path=unquote(normalized.path),
                                              query=unquote_plus(normalized.query),
                                              fragment=unquote(normalized.fragment))
-        quoted = quoted_parts.geturl()
-        unquoted = unquoted_parts.geturl()
+        quoted = _urlunsplit(quoted_parts)
+        unquoted = _urlunsplit(unquoted_parts)
 
         my_path = None
         encoded_path = None
@@ -403,10 +445,9 @@ def parse(
             encoded_extension = str(pathlib.PurePosixPath(encoded_path).suffix)[1:]
             decoded_extension = str(pathlib.PurePosixPath(decoded_path).suffix)[1:]
 
-            # remove first '/' and split
-            path_list = my_path.replace('/', '', 1).split('/')
-            encoded_path_list = encoded_path.replace('/', '', 1).split('/')
-            decoded_path_list = decoded_path.replace('/', '', 1).split('/')
+            # remove the leading '/', if there is one, and split
+            path_list = my_path.lstrip('/').split('/')
+            encoded_path_list = encoded_path.lstrip('/').split('/')
 
             if path_list[-1] == '':
                 path_list.pop()
@@ -414,8 +455,9 @@ def parse(
             if encoded_path_list[-1] == '':
                 encoded_path_list.pop()
 
-            if decoded_path_list[-1] == '':
-                decoded_path_list.pop()
+            # decode each segment of the split path, so a decoded `/` (%2F)
+            # stays part of its segment and is not a separator
+            decoded_path_list = [unquote(x) for x in path_list]
 
         if normalized.query:
             query_obj = parse_qs(normalized.query)
@@ -440,13 +482,20 @@ def parse(
                 decoded_port = int(unquote(str(normalized.port)))
 
         except ValueError:
-            # Non-integer decoded port values can also cause a ValueError
-            # try unquoting, otherwise set to None if it can't be converted
+            # The port may be percent-encoded: decode the port text taken
+            # from the original netloc, otherwise set to None if it can't be
+            # converted. The decoded netloc is not split again, since a
+            # decoded `@` or `:` would move a different part of it into the
+            # port.
             try:
-                if unquoted_parts.port:
-                    normalized_port = int(unquote(str(unquoted_parts.port)))
-                    encoded_port = int(quote(str(unquoted_parts.port), safe=NETLOC_SAFE))
-                    decoded_port = int(unquote(str(unquoted_parts.port)))
+                port_text = unquote(_port_text(normalized.netloc))
+                if port_text:
+                    if not re.fullmatch(r'[0-9]+', port_text) or int(port_text) > 65535:
+                        raise ValueError('invalid port')
+
+                    normalized_port = int(port_text)
+                    encoded_port = normalized_port
+                    decoded_port = normalized_port
 
             except ValueError:
                 if not quiet:
@@ -457,7 +506,7 @@ def parse(
                 decoded_port = None
 
         raw_output = {
-            'url': normalized.geturl() or None,
+            'url': _urlunsplit(normalized) or None,
             'scheme': normalized.scheme or None,
             'netloc': normalized.netloc or None,
             'path': my_path or None,

@@ -155,6 +155,49 @@ class MyTests(unittest.TestCase):
         self.assertEqual([r['file'] for r in result], ["'   '", '   ', 'ok'])
         self.assertEqual([r['inode'] for r in result], ['12', '12', '12'])
 
+    def _linux(self, f='x', acc='Access: (0644/-rw-r--r--)  Uid: ( 1000/    user)   Gid: ( 1000/    user)', atime='Access: 2021-08-13 15:03:52.000000000 -0700'):
+        return ('  File: ' + f + '\n'
+                '  Size: 0         \tBlocks: 0          IO Block: 4096   regular empty file\n'
+                'Device: 801h/2049d\tInode: 12          Links: 1\n'
+                + acc + '\n' + atime + '\n'
+                'Modify: 2021-08-13 15:03:52.000000000 -0700\n'
+                'Change: 2021-08-13 15:03:52.000000000 -0700\n'
+                ' Birth: -\n')
+
+    def test_stat_curly_quotes_one_pair(self):
+        """
+        Test only one pair of curly quotes is removed from a name
+        """
+        names = ['\u2018a\u2019', 'deploy.sh\u2019', '\u2018deploy.sh', '\u2018\u2018b\u2019\u2019']
+        data = ''.join(self._linux(f=n) for n in names)
+        result = jc.parsers.stat.parse(data, raw=True, quiet=True)
+        self.assertEqual([r['file'] for r in result], ['a', 'deploy.sh\u2019', '\u2018deploy.sh', '\u2018b\u2019'])
+
+    def test_stat_owner_names_with_blanks(self):
+        """
+        Test user and group names that contain blanks
+        """
+        acc = 'Access: (0644/-rw-r--r--)  Uid: ( 1000/ svc x 0 root)   Gid: ( 1001/sudo users)'
+        result = jc.parsers.stat.parse(self._linux(acc=acc), raw=True, quiet=True)
+        self.assertEqual((result[0]['uid'], result[0]['user'], result[0]['gid'], result[0]['group']), ('1000', 'svc x 0 root', '1001', 'sudo users'))
+        self.assertEqual(result[0]['flags'], '-rw-r--r--')
+
+    def test_stat_old_access_time(self):
+        """
+        Test an access time before the year 2000
+        """
+        result = jc.parsers.stat.parse(self._linux(atime='Access: 1996-02-03 04:05:06.000000000 -0700'), raw=True, quiet=True)
+        self.assertEqual(result[0]['access_time'], '1996-02-03 04:05:06.000000000 -0700')
+
+    def test_stat_long_word_linear(self):
+        """
+        Test a long name on a macOS/FreeBSD line is parsed quickly
+        """
+        name = 'a' * 200000
+        line = '1027739696 1155 -rw-r--r-- 1 u g 0 0 "Aug 13 15:03:52 2021" "Aug 13 15:03:52 2021" "Aug 13 15:03:52 2021" "Aug 13 15:03:52 2021" 4096 0 0 ' + name + '\n'
+        result = jc.parsers.stat.parse(line, raw=True, quiet=True)
+        self.assertEqual(result[0]['file'], name)
+
 
 if __name__ == '__main__':
     unittest.main()

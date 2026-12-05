@@ -1,0 +1,6 @@
+sysfs on /sys type sysfs (rw,nosuid,nodev,noexec,relatime)
+/dev/sdb1 on /media/usb type ext2 (rw,nosuid,nodev,relatime) [x,noexec) [y]
+/dev/sdc1 on /media/kbrazil/a) [b type ext4 (rw,nosuid,nodev,relatime) [a) [b]
+/dev/sdd1 on /mnt/data type ext4 (rw,relatime) [Data (old)]
+/dev/sde1 on /mnt/empty type ext4 (rw,relatime) [,nodev,nosuid) []
+overlay on /var/lib/jobs/merged type overlay (rw,relatime,lowerdir=/golden/a) [b],upperdir=/var/lib/jobs/up,workdir=/var/lib/jobs/work)

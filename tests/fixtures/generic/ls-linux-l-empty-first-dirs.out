@@ -1,0 +1,17 @@
+0:
+total 0
+
+1:
+total 0
+
+alice:
+total 4
+-rw------- 1 root root 4 Nov 19 11:38 id_rsa
+
+bob:
+total 4
+-rwsr-xr-x 1 root root 10 Nov 19 11:38 backup.sh
+lrwxrwxrwx 1 root root  9 Nov 19 11:38 latest -> backup.sh
+
+tmp:
+total 0

@@ -84,6 +84,15 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/dig-answer-no-section.out'), 'r', encoding='utf-8') as f:
         generic_dig_answer_no_section = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/dig-axfr-multiple.out'), 'r', encoding='utf-8') as f:
+        generic_dig_axfr_multiple = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/dig-multiple-commands.out'), 'r', encoding='utf-8') as f:
+        generic_dig_multiple_commands = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/dig-question-nostats.out'), 'r', encoding='utf-8') as f:
+        generic_dig_question_nostats = f.read()
+
     # output
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/centos-7.7/dig.json'), 'r', encoding='utf-8') as f:
         centos_7_7_dig_json = json.loads(f.read())
@@ -159,6 +168,15 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/dig-answer-no-section.json'), 'r', encoding='utf-8') as f:
         generic_dig_answer_no_section_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/dig-axfr-multiple.json'), 'r', encoding='utf-8') as f:
+        generic_dig_axfr_multiple_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/dig-multiple-commands.json'), 'r', encoding='utf-8') as f:
+        generic_dig_multiple_commands_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/dig-question-nostats.json'), 'r', encoding='utf-8') as f:
+        generic_dig_question_nostats_json = json.loads(f.read())
 
 
     def test_dig_nodata(self):
@@ -317,6 +335,50 @@ class MyTests(unittest.TestCase):
         ANSWER SECTION line (each entry should have its own answer list)
         """
         self.assertEqual(jc.parsers.dig.parse(self.generic_dig_answer_no_section, quiet=True), self.generic_dig_answer_no_section_json)
+
+
+    def test_dig_axfr_multiple(self):
+        """
+        Test 'dig axfr' run twice, where the second transfer fails after
+        sending records (each transfer should have its own entry)
+        """
+        self.assertEqual(jc.parsers.dig.parse(self.generic_dig_axfr_multiple, quiet=True), self.generic_dig_axfr_multiple_json)
+
+    def test_dig_multiple_commands(self):
+        """
+        Test the output of several 'dig' commands in one input: a failed
+        transfer, a transfer and a query (each should have its own entry)
+        """
+        self.assertEqual(jc.parsers.dig.parse(self.generic_dig_multiple_commands, quiet=True), self.generic_dig_multiple_commands_json)
+
+    def test_dig_question_nostats(self):
+        """
+        Test 'dig +nostats' with a reply that ends at the question section
+        (the lines of the next 'dig' output are not the question)
+        """
+        self.assertEqual(jc.parsers.dig.parse(self.generic_dig_question_nostats, quiet=True), self.generic_dig_question_nostats_json)
+
+    def test_dig_tsig_no_records(self):
+        """
+        Test 'dig' with a reply that has no records and a TSIG pseudosection:
+        its record is not the question
+        """
+        data = (
+            '; <<>> DiG 9.18.28 <<>> old.shop.example @203.0.113.66\n'
+            ';; Got answer:\n'
+            ';; ->>HEADER<<- opcode: QUERY, status: NXDOMAIN, id: 20881\n'
+            ';; flags: qr aa rd; QUERY: 1, ANSWER: 0, AUTHORITY: 0, ADDITIONAL: 1\n'
+            '\n'
+            ';; QUESTION SECTION:\n'
+            ';old.shop.example.\t\tIN\tA\n'
+            '\n'
+            ';; TSIG PSEUDOSECTION:\n'
+            'bank.example.\t\t0\tANY\tTSIG\thmac-sha256. 1709287200 300 32 abc= 20881 NOERROR 0\n'
+            '\n'
+            ';; Query time: 41 msec\n'
+        )
+        result = jc.parsers.dig.parse(data, quiet=True)
+        self.assertEqual(result[0]['question'], {'name': 'old.shop.example.', 'class': 'IN', 'type': 'A'})
 
 
 if __name__ == '__main__':

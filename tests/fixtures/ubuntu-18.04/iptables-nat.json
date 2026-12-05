@@ -1,1 +1,1 @@
-[{"chain": "PREROUTING", "rules": []}, {"chain": "INPUT", "rules": []}, {"chain": "OUTPUT", "rules": []}, {"chain": "POSTROUTING", "rules": []}]
+[{"chain": "PREROUTING", "default_policy": "ACCEPT", "rules": []}, {"chain": "INPUT", "default_policy": "ACCEPT", "rules": []}, {"chain": "OUTPUT", "default_policy": "ACCEPT", "rules": []}, {"chain": "POSTROUTING", "default_policy": "ACCEPT", "rules": []}]

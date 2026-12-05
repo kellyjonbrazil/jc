@@ -53,6 +53,23 @@ class MyTests(unittest.TestCase):
         """
         self.assertEqual(jc.parsers.finger.parse(self.osx_10_14_6_finger, quiet=True), self.osx_10_14_6_finger_json)
 
+    def test_finger_office_text_not_login_time(self):
+        """
+        Test date-like office text is not taken for the login time
+        """
+        data = (
+            'Login    Name                 TTY  Idle  Login  Time   Office  Phone\n'
+            'kbrazil  kbrazil              s00     8  Tue    09:04 Jan 1   2020 x41\n'
+            'kbrazil  kbrazil              s01     8  Mar 22 07:34 Jan 1   2020 x41\n'
+            'kbrazil  kbrazil              s02        No logins    Jan 1 2020 (192.168.1.22)\n'
+        )
+        result = jc.parsers.finger.parse(data, quiet=True)
+        self.assertNotIn('login_time', result[0])
+        self.assertNotIn('details', result[0])
+        self.assertEqual(result[1]['login_time'], 'Mar 22 07:34')
+        self.assertEqual(result[1]['details'], 'Jan 1   2020 x41')
+        self.assertNotIn('login_time', result[2])
+
 
 if __name__ == '__main__':
     unittest.main()

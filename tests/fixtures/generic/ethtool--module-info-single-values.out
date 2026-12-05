@@ -1,0 +1,25 @@
+        Identifier                                : 0x03 (SFP)
+        Extended identifier                       : 0x04 (GBIC/SFP defined by 2-wire interface ID)
+        Connector                                 : 0x22 (RJ45)
+        Transceiver codes                         : 0x00 0x00 0x00 0x08 0x00 0x00 0x00 0x00 0x00
+        Transceiver type                          : Ethernet: 1000BASE-T
+        Encoding                                  : 0x01 (8B/10B)
+        BR, Nominal                               : 1300MBd
+        Rate identifier                           : 0x00 (unspecified)
+        Length (SMF,km)                           : 0km
+        Length (SMF)                              : 0m
+        Length (50um)                             : 0m
+        Length (62.5um)                           : 0m
+        Length (Copper)                           : 100m
+        Length (OM3)                              : 0m
+        Laser wavelength                          : 0nm
+        Vendor name                               : EDGE
+        Vendor OUI                                : 00:1b:21
+        Vendor PN                                 : SFP-1G-T
+        Vendor rev                                : A
+        Option values                             : 0x00 0x10
+        Option                                    : TX_DISABLE implemented
+        BR margin, max                            : 0%
+        BR margin, min                            : 0%
+        Vendor SN                                 : EO22222222222
+        Date code                                 : 230619

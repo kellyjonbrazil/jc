@@ -1,0 +1,4 @@
+Netid State  Recv-Q Send-Q       Local Address:Port  Peer Address:PortProcess
+u_str LISTEN 0      4096    @/tmp/.X11-unix/X0 21507            * 0    users:(("Xorg",pid=1187,fd=5))
+u_str LISTEN 0      128    @/tmp/.X11-unix/X0  48213            * 0    users:(("python3",pid=6120,fd=3))
+u_dgr UNCONN 0      0               /tmp/a  b  48214            * 0    users:(("python3",pid=6120,fd=4))

@@ -37,6 +37,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/http_headers--header-names.json'), 'r', encoding='utf-8') as f:
         header_names_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/http_headers--non-ascii-names.out'), 'r', encoding='utf-8') as f:
+        non_ascii_names_in = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/http_headers--non-ascii-names.json'), 'r', encoding='utf-8') as f:
+        non_ascii_names_json = json.loads(f.read())
+
     def test_curl_head_nodata(self):
         """
         Test 'curl_head' with no data
@@ -105,6 +111,16 @@ class MyTests(unittest.TestCase):
         self.assertEqual(len(result), 2)
         self.assertEqual(result[0]['_type'], 'request')
         self.assertEqual(result[1], self.header_names_json[0])
+
+    def test_curl_head_non_ascii_names(self):
+        """
+        Test 'curl_head' lower-cases ASCII letters only, so a header name with U+212A (Kelvin sign) is not another name
+        """
+        data = '* Connected\n> HEAD / HTTP/1.1\n> Host: a\n> \n' + ''.join('< ' + x + '\n' for x in self.non_ascii_names_in.splitlines())
+        result = jc.parsers.curl_head.parse(data, quiet=True)
+        self.assertEqual(len(result), 2)
+        self.assertEqual(result[0]['_type'], 'request')
+        self.assertEqual(result[1], self.non_ascii_names_json[0])
 
 
 if __name__ == '__main__':

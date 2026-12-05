@@ -52,11 +52,20 @@ import sys
 
 # ugly hack because I accidentally shadowed the xml module from the
 # standard library with the xml parser. :(
-sys.path = [x for x in sys.path if 'jc/jc/parsers' not in x]
+# sys.path belongs to the whole process, so it is only filtered (in place)
+# for the import that needs it and then put back.
+_sys_path = sys.path[:]
+sys.path[:] = [x for x in sys.path if 'jc/jc/parsers' not in str(x)]
+
+try:
+    import plistlib
+finally:
+    sys.path[:] = _sys_path
+    del _sys_path
 
 import math
+import struct
 from typing import Dict, Union
-import plistlib
 import binascii
 from datetime import datetime
 import jc.utils
@@ -65,7 +74,7 @@ from jc.exceptions import ParseError
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.3'
+    version = '1.4'
     description = 'PLIST file parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -196,6 +205,73 @@ def _fix_objects(obj, _memo=None):
     return new_list
 
 
+def _binary_size_check(data: bytes) -> None:
+    """
+    Ensure the objects of a binary plist are not larger than the file in
+    total. plistlib creates a separate object for every entry of the offset
+    table, even if several entries point to the same or overlapping bytes,
+    so a small file could otherwise be loaded as objects many times its
+    size. Raises `ParseError` if they are. Files that are not binary plists
+    or have an unusable trailer are left for plistlib to report.
+    """
+    file_size = len(data)
+
+    # 8 byte header and 32 byte trailer
+    if data[:8] != b'bplist00' or file_size < 40:
+        return
+
+    offset_size, ref_size, num_objects, _, table_start = struct.unpack('>6xBBQQQ', data[-32:])
+    table_end = table_start + num_objects * offset_size
+
+    if not offset_size or table_end > file_size:
+        return
+
+    # bytes per item for the objects that have an item count:
+    # data, ASCII string, UTF-16 string, array, dictionary
+    item_sizes = {0x40: 1, 0x50: 1, 0x60: 2, 0xA0: ref_size, 0xD0: 2 * ref_size}
+    total = 0
+    offset_format = {1: '>B', 2: '>H', 4: '>L', 8: '>Q'}.get(offset_size)
+
+    if offset_format:
+        offsets = (x[0] for x in struct.iter_unpack(offset_format, data[table_start:table_end]))
+    else:
+        offsets = (
+            int.from_bytes(data[pos:pos + offset_size], 'big')
+            for pos in range(table_start, table_end, offset_size)
+        )
+
+    for offset in offsets:
+        if offset >= file_size:
+            continue
+
+        marker = data[offset]
+        kind = marker & 0xF0
+
+        if kind == 0x10:
+            # integer of 2 ** length bytes
+            size = 1 << (marker & 0x0F)
+
+        elif kind in item_sizes:
+            length = marker & 0x0F
+
+            if length == 0x0F and offset + 1 < file_size:
+                # the item count follows as an integer of 1, 2, 4 or 8 bytes
+                count_size = 1 << (data[offset + 1] & 0x03)
+                length = int.from_bytes(data[offset + 2:offset + 2 + count_size], 'big')
+
+            size = length * item_sizes[kind]
+
+        else:
+            # the other objects are 16 bytes or less
+            continue
+
+        # an object cannot use more bytes than follow its offset
+        total += min(size, file_size - offset)
+
+        if total > file_size:
+            raise ParseError('Binary plist objects overlap: their total size is larger than the file.')
+
+
 def parse(
     data: Union[str, bytes],
     raw: bool = False,
@@ -227,6 +303,11 @@ def parse(
         # added to every matching element by the XML parser, so limit how
         # much they can add
         jc.utils.xml_defaults_check(data)
+
+        # offset table entries of a binary plist that point to the same or
+        # overlapping bytes are loaded as separate objects, so check their
+        # total size before loading
+        _binary_size_check(data)
 
         try:
             raw_output = plistlib.loads(data)

@@ -119,7 +119,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.1'
+    version = '1.2'
     description = '`ldd` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -238,10 +238,11 @@ def parse(data, raw=False, quiet=False):
                 continue
 
             # a file header (only present when multiple FILEs are given)
-            # is the only content printed at zero indentation
-            indented = line[:1] in (' ', '\t')
-            if not indented:
-                file_match = _FILE_HEADER.match(stripped)
+            # is the only content that is not indented with a tab. The file
+            # name is printed as is, so whitespace at its start (e.g. a
+            # space) is part of the name and is not indentation.
+            if not line.startswith('\t'):
+                file_match = _FILE_HEADER.match(line.rstrip())
                 if file_match:
                     current_file = {
                         'file': file_match.group('file'),

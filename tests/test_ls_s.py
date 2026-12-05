@@ -141,6 +141,30 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-linux-l-arrows-streaming.json'), 'r', encoding='utf-8') as f:
         ls_l_arrows_streaming_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-linux-l-empty-first-dirs.out'), 'r', encoding='utf-8') as f:
+        ls_l_empty_first_dirs = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-linux-l-empty-first-dirs-streaming.json'), 'r', encoding='utf-8') as f:
+        ls_l_empty_first_dirs_streaming_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-osx-l-entry-like-empty-dirnames.out'), 'r', encoding='utf-8') as f:
+        ls_l_entry_like_empty_dirnames = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-osx-l-entry-like-empty-dirnames-streaming.json'), 'r', encoding='utf-8') as f:
+        ls_l_entry_like_empty_dirnames_streaming_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-linux-l-seconds-date.out'), 'r', encoding='utf-8') as f:
+        ls_l_seconds_date = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-linux-l-seconds-date-long-iso.out'), 'r', encoding='utf-8') as f:
+        ls_l_seconds_date_long_iso = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-linux-l-seconds-date-streaming.json'), 'r', encoding='utf-8') as f:
+        ls_l_seconds_date_streaming_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-linux-l-seconds-date-long-iso-streaming.json'), 'r', encoding='utf-8') as f:
+        ls_l_seconds_date_long_iso_streaming_json = json.loads(f.read())
+
     def test_ls_s_empty_dir(self):
         """
         Test plain 'ls' on an empty directory
@@ -266,6 +290,36 @@ class MyTests(unittest.TestCase):
         with self.assertRaises(ParseError):
             list(g)
 
+    def test_ls_s_l_total_units(self):
+        """
+        Test 'ls -l' 'total' lines with a unit, decimal point, or digit
+        grouping (e.g. -h, --si, --block-size=MiB), with and without line
+        endings
+        """
+        for total in ('total 4.0K', 'total 13k', 'total 12MiB', 'total 1,234,567'):
+            for ending in ('', '\n', '\r\n'):
+                data = ['d:' + ending, total + ending, '-rw-r--r-- 1 u g 0 Jan  1 10:00 a' + ending]
+                result = list(jc.parsers.ls_s.parse(data, raw=True, quiet=True))
+                self.assertEqual([(r['filename'], r['parent']) for r in result], [('a', 'd')])
+
+    def test_ls_s_total_like_name(self):
+        """
+        Test that a line that only starts like a 'total' line is not
+        skipped as one (raises ParseError)
+        """
+        for data in (['total 1.php'], ['total 1.php\n', '-rw-r--r-- 1 u g 0 Jan  1 10:00 a\n']):
+            with self.assertRaises(ParseError):
+                list(jc.parsers.ls_s.parse(data, quiet=True))
+
+    def test_ls_s_l_entry_like_dirname_crlf(self):
+        """
+        Test a directory header that looks like an entry line and is
+        followed by a 'total' line, with CRLF line endings
+        """
+        data = ['-rw-r--r-- 1 u g 0 Jan  1 10:00 d:\r\n', 'total 4.0K\r\n', '-rw-r--r-- 1 u g 0 Jan  1 10:00 a\r\n']
+        result = list(jc.parsers.ls_s.parse(data, raw=True, quiet=True))
+        self.assertEqual([(r['filename'], r['parent']) for r in result], [('a', '-rw-r--r-- 1 u g 0 Jan  1 10:00 d')])
+
     def test_ls_s_lazy(self):
         """
         Test that records are yielded while input is still being read
@@ -372,6 +426,70 @@ class MyTests(unittest.TestCase):
         result = list(jc.parsers.ls_s.parse(self.ls_l_arrows.splitlines(), raw=True, quiet=True))
         self.assertEqual([(r['filename'], r.get('link_to')) for r in result], [('arrowtarget', 'a -> b'), ('deploy.key', None), ('deploy.key -> old', None), ('dir -> y', None), ('lnk', 'x -> target'), ('normallnk', 'tgt')])
         self.assertEqual(result[2]['flags'], '-rw-r--r--.')
+
+    def test_ls_s_l_empty_first_dirs(self):
+        """
+        Test 'ls -l dir1 dir2 ...' where the first directories are empty
+        """
+        self.assertEqual(list(jc.parsers.ls_s.parse(self.ls_l_empty_first_dirs.splitlines(), quiet=True)), self.ls_l_empty_first_dirs_streaming_json)
+
+    def test_ls_s_l_entry_like_empty_dirnames(self):
+        """
+        Test 'ls -l -- *' in the macOS layout (no 'total' line for an
+        empty directory) where the names of empty directories look like
+        'ls -l' entry lines. Their headers are not entries of the
+        directory listed before them.
+        """
+        self.assertEqual(list(jc.parsers.ls_s.parse(self.ls_l_entry_like_empty_dirnames.splitlines(), quiet=True)), self.ls_l_entry_like_empty_dirnames_streaming_json)
+
+    def test_ls_s_l_entry_like_empty_dirnames_line_endings(self):
+        """
+        Test the same listing with the line endings kept, as read from STDIN
+        """
+        self.assertEqual(list(jc.parsers.ls_s.parse(self.ls_l_entry_like_empty_dirnames.splitlines(True), quiet=True)), self.ls_l_entry_like_empty_dirnames_streaming_json)
+
+    def test_ls_s_l_entry_like_filename_first_line(self):
+        """
+        Test 'ls -l' on a file whose name ends in ':' followed by a
+        directory. The first line is an entry, not a directory header.
+        """
+        data = '-rw-r--r--  1 root  wheel  0 Oct 21 07:24 notes:\n\nalpha:\n\nzeta:\ntotal 0\n-rw-r--r--  1 root  wheel  0 Oct 21 07:24 notes.txt\n'
+        result = list(jc.parsers.ls_s.parse(data.splitlines(), raw=True, quiet=True))
+        self.assertEqual([(r.get('parent'), r['filename']) for r in result], [(None, 'notes:'), ('zeta', 'notes.txt')])
+
+    def test_ls_s_l_seconds_date(self):
+        """
+        Test 'ls -l' with times that ls cannot convert to a date and prints as a number of seconds
+        """
+        self.assertEqual(list(jc.parsers.ls_s.parse(self.ls_l_seconds_date.splitlines(), quiet=True)), self.ls_l_seconds_date_streaming_json)
+
+    def test_ls_s_l_seconds_date_names(self):
+        """
+        Test that a date printed as a number of seconds does not take words from the filename
+        """
+        result = list(jc.parsers.ls_s.parse(self.ls_l_seconds_date.splitlines(), raw=True, quiet=True))
+        self.assertEqual([(r['filename'], r.get('link_to'), r['date']) for r in result], [('a b report.txt', None, '9223372036854775807'), ('k', '/etc/passwd', '9223372036854775807'), ('null', None, '9223372036854775807'), ('old notes', None, '-9223372036854775808'), ('report.txt', None, 'Oct 1 12:00'), ('run.sh', None, '9223372036854775807')])
+
+    def test_ls_s_l_seconds_date_long_iso(self):
+        """
+        Test 'ls -l --time-style=long-iso' where the date of the first entry is a number of seconds
+        """
+        self.assertEqual(list(jc.parsers.ls_s.parse(self.ls_l_seconds_date_long_iso.splitlines(), quiet=True)), self.ls_l_seconds_date_long_iso_streaming_json)
+
+    def test_ls_s_l_seconds_date_full_iso_device(self):
+        """
+        Test a character device entry of 'ls -l --time-style=full-iso' with a date printed as a number of seconds
+        """
+        result = list(jc.parsers.ls_s.parse(['crw-r--r-- 1 root root 1, 3                -9223372036854775808 two  sp'], quiet=True))
+        self.assertEqual(result, [{'filename': 'two  sp', 'flags': 'crw-r--r--', 'links': 1, 'owner': 'root', 'group': 'root', 'major_number': 1, 'minor_number': 3, 'date': '-9223372036854775808', 'epoch': None, 'epoch_utc': None}])
+
+    def test_ls_s_l_long_iso_year_not_four_digits(self):
+        """
+        Test 'ls -l --time-style=long-iso' where the first entry's year is not four digits
+        """
+        data = 'total 0\n-rw-r--r-- 1 u g 0 11476-08-14 10:00 a b\n-rw-r--r-- 1 u g 0 -002-12-31 10:00 c d\n-rw-r--r-- 1 u g 0 2024-01-01 10:00 e f\n'
+        result = list(jc.parsers.ls_s.parse(data.splitlines(), raw=True, quiet=True))
+        self.assertEqual([(r['date'], r['filename']) for r in result], [('11476-08-14 10:00', 'a b'), ('-002-12-31 10:00', 'c d'), ('2024-01-01 10:00', 'e f')])
 
 
 if __name__ == '__main__':

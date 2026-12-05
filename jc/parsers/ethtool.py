@@ -172,7 +172,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.2'
+    version = '1.3'
     description = '`ethtool` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -199,6 +199,11 @@ def _process(proc_data: JSONDictType) -> JSONDictType:
     bool_list = {'supports_auto_negotiation', 'advertised_auto_negotiation',
                  'auto_negotiation', 'link_detected', 'advertised_pause_frame_use'}
 
+    # free text that ethtool prints from the module EEPROM. These fields are
+    # always strings, even when the text looks like a reading with units.
+    text_list = {'vendor_name', 'vendor_pn', 'vendor_rev', 'vendor_sn', 'date_code',
+                 'clei_code'}
+
     if 'speed' in proc_data:
         proc_data['speed_bps'] = jc.utils.convert_size_to_int(proc_data['speed'])
 
@@ -208,12 +213,13 @@ def _process(proc_data: JSONDictType) -> JSONDictType:
 
     # find and convert units
     # "0.0468 mW / -13.30 dBm" or "-40.00 degrees C / -40.00 degrees F"
-    degrees_re = re.compile(r'(?P<deg_c>.*?) degrees C \/ (?P<deg_f>.*?) degrees F')
-    power_re = re.compile(r'(?P<pow_mw>.*?) mW \/ (?P<pow_dbm>.*?) dBm')
+    num = r'[-+]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+|inf)'
+    degrees_re = re.compile(r'(?P<deg_c>' + num + r') degrees C \/ (?P<deg_f>' + num + r') degrees F')
+    power_re = re.compile(r'(?P<pow_mw>' + num + r') mW \/ (?P<pow_dbm>' + num + r') dBm')
 
     for key, val in proc_data.copy().items():
-        if isinstance(val, str):
-            degrees_match = re.match(degrees_re, val)
+        if isinstance(val, str) and key not in text_list:
+            degrees_match = degrees_re.fullmatch(val)
             if degrees_match:
                 degrees_dict = degrees_match.groupdict()
                 proc_data[key + '_celsius'] = float(degrees_dict['deg_c'])
@@ -221,7 +227,7 @@ def _process(proc_data: JSONDictType) -> JSONDictType:
                 del proc_data[key]
                 continue
 
-            power_match = re.match(power_re, val)
+            power_match = power_re.fullmatch(val)
             if power_match:
                 power_dict = power_match.groupdict()
                 proc_data[key + '_mw'] = float(power_dict['pow_mw'])
@@ -381,6 +387,10 @@ def _parse_module_info(data: str) -> JSONDictType:
     previous_key: str = ''
     multi_value: List[str] = []
 
+    # ethtool prints one line per value for these keys, so they are always
+    # lists, even when there is only one value
+    list_keys = {'transceiver_type', 'option', 'extended_identifier_description'}
+
     for line in filter(None, jc.utils.splitlines(data)):
         key, val = line.strip().split(':', maxsplit=1)
         key = jc.utils.normalize_key(key)
@@ -391,7 +401,7 @@ def _parse_module_info(data: str) -> JSONDictType:
             continue
 
         else:
-            if len(multi_value) > 1:
+            if len(multi_value) > 1 or previous_key in list_keys:
                 raw_output[previous_key] = multi_value
                 multi_value = []
                 multi_value.append(val)
@@ -411,7 +421,7 @@ def _parse_module_info(data: str) -> JSONDictType:
                 previous_key = key
                 continue
 
-    if len(multi_value) > 1:
+    if len(multi_value) > 1 or key in list_keys:
         raw_output[key] = multi_value
 
     elif len(multi_value) == 1:

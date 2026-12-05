@@ -2,6 +2,7 @@ import os
 import unittest
 import json
 import jc.parsers.cksum
+from jc.exceptions import ParseError
 
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -21,6 +22,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/osx-10.14.6/sum.out'), 'r', encoding='utf-8') as f:
         osx_10_14_6_sum = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/cksum-newline-filename.out'), 'r', encoding='utf-8') as f:
+        generic_cksum_newline_filename = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/sum-newline-filename.out'), 'r', encoding='utf-8') as f:
+        generic_sum_newline_filename = f.read()
+
     # output
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/centos-7.7/cksum.json'), 'r', encoding='utf-8') as f:
         centos_7_7_cksum_json = json.loads(f.read())
@@ -33,6 +40,42 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/osx-10.14.6/sum.json'), 'r', encoding='utf-8') as f:
         osx_10_14_6_sum_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/cksum-newline-filename.json'), 'r', encoding='utf-8') as f:
+        generic_cksum_newline_filename_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/sum-newline-filename.json'), 'r', encoding='utf-8') as f:
+        generic_sum_newline_filename_json = json.loads(f.read())
+
+    def test_cksum_newline_filename(self):
+        """
+        Test 'cksum' with newlines in file names
+        """
+        self.assertEqual(jc.parsers.cksum.parse(self.generic_cksum_newline_filename, quiet=True), self.generic_cksum_newline_filename_json)
+
+    def test_sum_newline_filename(self):
+        """
+        Test 'sum' with newlines in file names
+        """
+        self.assertEqual(jc.parsers.cksum.parse(self.generic_sum_newline_filename, quiet=True), self.generic_sum_newline_filename_json)
+
+    def test_cksum_newline_filename_blank_lines(self):
+        """
+        Test 'cksum' with a file name that starts with a newline. Blank lines
+        after a record are not added to the file name.
+        """
+        data = '2797087131 5 \nnotes\n\n2797087131 5 report.txt\n\n'
+        self.assertEqual(
+            jc.parsers.cksum.parse(data, quiet=True),
+            [{'filename': '\nnotes', 'checksum': 2797087131, 'blocks': 5},
+             {'filename': 'report.txt', 'checksum': 2797087131, 'blocks': 5}]
+        )
+
+    def test_cksum_first_line_not_a_record(self):
+        """
+        Test 'cksum' with a first line that has no block count
+        """
+        self.assertRaises(ParseError, jc.parsers.cksum.parse, 'todo\n2797087131 5 report.txt\n', quiet=True)
 
     def test_cksum_line_separators(self):
         """

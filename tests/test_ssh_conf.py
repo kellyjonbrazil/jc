@@ -28,7 +28,13 @@ class MyTests(unittest.TestCase):
                 'fixtures/generic/ssh_config4.json'),
             'ssh_config5': (
                 'fixtures/generic/ssh_config5',
-                'fixtures/generic/ssh_config5.json')
+                'fixtures/generic/ssh_config5.json'),
+            'ssh_config6': (
+                'fixtures/generic/ssh_config6',
+                'fixtures/generic/ssh_config6.json'),
+            'ssh_config_generated_fields': (
+                'fixtures/generic/ssh_config-generated-fields',
+                'fixtures/generic/ssh_config-generated-fields.json')
         }
 
         for file, filepaths in fixtures.items():
@@ -98,6 +104,38 @@ class MyTests(unittest.TestCase):
             parse(self.f_in['ssh_config5'], quiet=True),
             self.f_json['ssh_config5']
         )
+
+    def test_ssh_config6(self):
+        """
+        Test 'ssh' config 6: CanonicalizePermittedCNAMEs and LogVerbose
+        arguments are separated by whitespace and keep their commas
+        """
+        self.assertEqual(
+            parse(self.f_in['ssh_config6'], quiet=True),
+            self.f_json['ssh_config6']
+        )
+
+    def test_ssh_conf_permitted_cnames_ssh_g(self):
+        """
+        Test 'ssh_conf' with `ssh -G` style canonicalizepermittedcnames and
+        logverbose lines
+        """
+        data = (
+            'canonicalizepermittedcnames *.a.example.com:*.b.example.com,* *.c.example.com:*.d.example.com\n'
+            'logverbose kex.c:*:1000,packet.c:* sshconnect.c:*\n'
+            'ciphers aes128-ctr,aes256-ctr\n'
+        )
+        expected = [
+            {
+                'canonicalizepermittedcnames': [
+                    '*.a.example.com:*.b.example.com,*',
+                    '*.c.example.com:*.d.example.com'
+                ],
+                'logverbose': ['kex.c:*:1000,packet.c:*', 'sshconnect.c:*'],
+                'ciphers': ['aes128-ctr', 'aes256-ctr']
+            }
+        ]
+        self.assertEqual(parse(data, quiet=True), expected)
 
     def test_ssh_conf_match_case_insensitive(self):
         """
@@ -328,6 +366,70 @@ class MyTests(unittest.TestCase):
         data = 'Host\nPort\nHost a\n    Port\n    User one\n    Compression\n'
         expected = [{'host': 'a', 'host_list': ['a'], 'user': 'one'}]
         self.assertEqual(parse(data, quiet=True), expected)
+
+    def test_ssh_conf_generated_field_keywords(self):
+        """
+        Test 'ssh_conf' with keywords that have the names of generated
+        fields. ssh skips these lines with IgnoreUnknown, so they can't
+        change the meaning of the real keywords.
+        """
+        self.assertEqual(
+            parse(self.f_in['ssh_config_generated_fields'], quiet=True),
+            self.f_json['ssh_config_generated_fields']
+        )
+
+        expected = [
+            {'ignoreunknown': '*_*'},
+            {
+                'host': '*',
+                'host_list': ['*'],
+                'kexalgorithms': 'diffie-hellman-group1-sha1',
+                'ciphers': '3des-cbc',
+                'macs': 'hmac-sha1',
+                'macs_strategy': '^',
+                'hostkeyalgorithms': 'ssh-rsa',
+                'hostkeyalgorithms_strategy': '-'
+            }
+        ]
+        self.assertEqual(
+            parse(self.f_in['ssh_config_generated_fields'], raw=True, quiet=True),
+            expected
+        )
+
+    def test_ssh_conf_strategy_keyword_without_modifier(self):
+        """
+        Test 'ssh_conf' where a '<keyword>_Strategy' line follows a list
+        with no modifier. The list replaces the defaults, so there is no
+        strategy field.
+        """
+        data = (
+            'IgnoreUnknown *_strategy\n'
+            'Host *\n'
+            '    KexAlgorithms diffie-hellman-group1-sha1\n'
+            '    KexAlgorithms_Strategy -\n'
+        )
+        expected = [
+            {'ignoreunknown': '*_strategy'},
+            {
+                'host': '*',
+                'host_list': ['*'],
+                'kexalgorithms': ['diffie-hellman-group1-sha1']
+            }
+        ]
+        self.assertEqual(parse(data, quiet=True), expected)
+
+    def test_ssh_conf_non_ascii_keyword(self):
+        """
+        Test 'ssh_conf' lower-cases ASCII letters only, so a keyword with
+        U+212A (Kelvin sign) is not the same as a real keyword
+        """
+        data = 'Host a\n    StrictHostKeyChec\u212aing yes\n    StrictHostKeyChecking no\n'
+        self.assertEqual(parse(data, quiet=True), [{
+            'host': 'a',
+            'host_list': ['a'],
+            'stricthostkeychec\u212aing': 'yes',
+            'stricthostkeychecking': 'no'
+        }])
 
 
 if __name__ == '__main__':

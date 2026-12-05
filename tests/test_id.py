@@ -120,5 +120,35 @@ class MyTests(unittest.TestCase):
         )
 
 
+    def test_id_unclosed_names(self):
+        """
+        Test 'id' with group names that have no closing parenthesis
+        """
+        data = 'uid=1000(joe) gid=1000(joe) groups=1000(joe),10(wheel),20(a,30(b,40(c))x'
+        expected = {
+            'uid': {'id': 1000, 'name': 'joe'},
+            'gid': {'id': 1000, 'name': 'joe'},
+            'groups': [
+                {'id': 1000, 'name': 'joe'},
+                {'id': 10, 'name': 'wheel'},
+                {'id': 20, 'name': 'a'},
+                {'id': 30, 'name': 'b'},
+                {'id': 40, 'name': 'c))x'}
+            ]
+        }
+        self.assertEqual(jc.parsers.id.parse(data, quiet=True), expected)
+
+    def test_id_many_unclosed_names(self):
+        """
+        Test that many group names with no closing parenthesis are parsed in
+        linear time
+        """
+        data = 'uid=1000(a) gid=1000(a) groups=' + '(x,' * 10000 + ')' * 30000 + 'x'
+        result = jc.parsers.id.parse(data, quiet=True)
+        self.assertEqual(len(result['groups']), 10001)
+        self.assertEqual(result['groups'][:10000], [{'id': None, 'name': 'x'}] * 10000)
+        self.assertEqual(result['groups'][-1], {'id': None, 'name': None})
+
+
 if __name__ == '__main__':
     unittest.main()

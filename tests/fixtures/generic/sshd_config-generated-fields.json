@@ -1,0 +1,1 @@
+{"ciphers":["3des-cbc"],"macs":["hmac-sha1"],"macs_strategy":"+","maxstartups":10,"rekeylimit":1073741824,"subsystem":"sftp"}

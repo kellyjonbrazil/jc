@@ -120,12 +120,12 @@ import re
 from functools import lru_cache
 from typing import List, Dict
 import jc.utils
-from jc.parsers.universal import sparse_table_parse
+from jc.parsers.universal import sparse_table_parse, _char_width
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.3'
+    version = '1.4'
     description = 'ASCII and Unicode table parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -173,6 +173,11 @@ def _remove_ansi(string: str) -> str:
     return _ansi_escape.sub('', string)
 
 
+def _display_width(string: str) -> int:
+    """number of terminal cells a string fills"""
+    return sum(1 if c < '\x80' else _char_width(c) for c in string)
+
+
 def _lstrip(string: str) -> str:
     """find the leftmost non-whitespace character and lstrip to that index"""
     lstrip_list = [x for x in jc.utils.splitlines(string) if not len(x.strip()) == 0]
@@ -182,12 +187,24 @@ def _lstrip(string: str) -> str:
     return '\n'.join(new_lstrip_list)
 
 
+def _cut_cells(line: str, cells: int) -> str:
+    """cut a line after the given number of display cells"""
+    width = 0
+    for i, char in enumerate(line):
+        # zero-width characters stay with the character before them
+        if width >= cells and _char_width(char) > 0:
+            return line[:i]
+        width += 1 if char < '\x80' else _char_width(char)
+
+    return line
+
+
 def _rstrip(string: str) -> str:
-    """find the rightmost non-whitespace character and rstrip to that index"""
+    """find the rightmost non-whitespace cell and rstrip to that position"""
     rstrip_list = [x for x in jc.utils.splitlines(string) if not len(x.strip()) == 0]
-    end_points = (len(x.rstrip()) for x in rstrip_list)
+    end_points = (_display_width(x.rstrip()) for x in rstrip_list)
     max_point = max(end_points)
-    new_rstrip_list = (x[:max_point] for x in rstrip_list)
+    new_rstrip_list = (_cut_cells(x, max_point) for x in rstrip_list)
     return '\n'.join(new_rstrip_list)
 
 
@@ -195,6 +212,7 @@ def _strip(string: str) -> str:
     string = _lstrip(string)
     string = _rstrip(string)
     return string
+
 
 @lru_cache(maxsize=32)
 def _is_separator(line: str) -> bool:
@@ -255,9 +273,23 @@ def _snake_case(line: str) -> str:
     """
     Replace spaces between words and special characters with an underscore.
     Ignore the replacement char (�) used for header padding.
+
+    The header names must stay at their display positions since
+    sparse_table_parse uses them to find the columns of the data rows. So a
+    special character is replaced with one underscore for each terminal cell
+    it fills (two for East Asian wide characters). Combining and zero-width
+    characters fill no cell: they are kept here and replaced in
+    _fixup_headers, which also removes the repeated underscores.
     """
-    line = re.sub(r'[^a-zA-Z0-9� ]', '_', line)  # special characters
-    line = re.sub(r'\b \b', '_', line)           # spaces between words
+    # special characters
+    line = re.sub(
+        r'[^a-zA-Z0-9� ]',
+        lambda m: '_' * _char_width(m.group()) or m.group(),
+        line
+    )
+    # spaces between words. Only letters, digits, underscores and zero-width
+    # special characters are left in the words.
+    line = re.sub(r'(?<=[^� ]) (?=[^� ])', '_', line)
     return line
 
 
@@ -270,7 +302,7 @@ def _normalize_rows(table: str) -> List[str]:
     """
     result: List[str] = []
     table_lines = jc.utils.splitlines(table)
-    max_len = max([len(x) for x in table_lines]) if table_lines else 0
+    max_len = max([_display_width(x) for x in table_lines]) if table_lines else 0
     for line in table_lines:
         # skip blank lines
         if not line.strip():
@@ -282,9 +314,10 @@ def _normalize_rows(table: str) -> List[str]:
 
         # header or data row found - remove column separators
         if not result:  # this is the header row
-            # pad the header to the table width. Data rows do not need to be
-            # padded since sparse_table_parse handles short lines.
-            line = line + ' ' * (max_len - len(line))
+            # pad the header to the table width in display cells. Data rows
+            # do not need to be padded since sparse_table_parse handles short
+            # lines.
+            line = line + ' ' * (max_len - _display_width(line))
 
             # normalize the separator
             line = line.replace('│', '|')\
@@ -336,6 +369,8 @@ def _fixup_headers(table: List[Dict]) -> List[Dict]:
             if k not in new_keys:
                 # remove replacement character
                 k_new = k.replace('�', '')
+                # replace zero-width special characters kept by _snake_case
+                k_new = re.sub(r'[^a-zA-Z0-9_]', '_', k_new)
                 # remove consecutive underscores
                 k_new = re.sub(r'__+', '_', k_new)
                 # remove trailing underscores

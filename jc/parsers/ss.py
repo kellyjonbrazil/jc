@@ -303,8 +303,9 @@ _USERS_BLOCK_RE = re.compile(r'users:\(\(.*?\)\)(?=\s|$)')
 #: The local field of a netlink row, `<proto>:<process name>/<pid>`. The name
 #: is read from /proc/<pid>/stat, so it can contain spaces and slashes. The
 #: field ends at the last `/<pid>` that is followed by the peer address,
-#: which is always `*` for netlink sockets.
-_NL_LOCAL_RE = re.compile(r'(nl\s+\S+\s+\d+\s+\d+\s+)([^\s:]+:.*/\d+)(?=\s+\*(?:\s|$))')
+#: which is `*`, or `<group>:<port id>` for a connected netlink socket. ss
+#: prints both numbers as signed integers.
+_NL_LOCAL_RE = re.compile(r'(nl\s+\S+\s+\d+\s+\d+\s+)([^\s:]+:.*/\d+)(?=\s+(?:\*|-?\d+:-?\d+)(?:\s|$))')
 
 #: Netids whose local address can carry a `%<interface>` suffix. Unix socket
 #: paths and netlink channels can contain a `%` that is not an interface.
@@ -331,12 +332,16 @@ _OPTS_FIELD_RE = re.compile(r'ino:|uid:|sk:|users:|timer:|cgroup:|v6only:')
 #: directory names, which can contain spaces and colons.
 _CGROUP_KEY_RE = re.compile(r'(?:^| )cgroup:')
 
-#: Tokens that can follow the cgroup path: `v6only:N`, `fwmark:0x...` and the
-#: shutdown marker (`<->`, `-->`, `<--` or `---`).
-_AFTER_CGROUP_RE = re.compile(r'(?:v6only:\d+|fwmark:0x[0-9a-fA-F]+|[<-]-[>-])\Z')
+#: The `v6only:N` token that follows the cgroup path of an IPv6 socket.
+_V6ONLY_RE = re.compile(r'v6only:\d+\Z')
 
-#: The shutdown marker printed after the -e details.
+#: The shutdown marker printed after the -e details (`<->`, `-->`, `<--` or
+#: `---`).
 _SHUTDOWN_RE = re.compile(r'[<-]-[>-]\Z')
+
+#: An IPv4 local address, with its `%<interface>` or `:<port>` suffix if it
+#: has one. ss prints an IPv6 address in brackets or as `*`.
+_IPV4_LOCAL_RE = re.compile(r'\d{1,3}(?:\.\d{1,3}){3}(?:[%:]|\Z)')
 
 #: Keys of the options region that ss prints before the shutdown marker. In
 #: one-line mode (-O) other tokens, such as `skmem:` and the -i fields, are
@@ -351,7 +356,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.11'
+    version = '1.12'
     description = '`ss` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -427,7 +432,10 @@ def _unix_columns(entry, tokens, local_sep, peer_sep):
     Split a unix socket row into its eight main columns, followed by the
     options region when the row has one. The socket name can contain spaces,
     so the row is split at the header's `:` columns when the row lines up
-    with them, else around the `<inode> * <peer inode>` tokens.
+    with them, else around the `<inode> * <peer inode>` tokens. ss prints
+    one space between the name and the inode: the spaces before that one are
+    part of the name. Spaces at the start of a name can't be told from the
+    padding of the column and are not kept.
 
     Parameters:
 
@@ -447,7 +455,7 @@ def _unix_columns(entry, tokens, local_sep, peer_sep):
             and entry[local_sep] == ' ' and entry[peer_sep] == ' '
             and entry[local_sep - 1] != ' ' and entry[peer_sep - 1] != ' '
             and entry[local_sep + 1] != ' ' and entry[peer_sep + 1] != ' '):
-        front = re.split(r'[ ]+', entry[:local_sep].strip(), maxsplit=4)
+        front = re.split(r'[ ]+', entry[:local_sep].lstrip(), maxsplit=4)
         local_port, _, peer_address = entry[local_sep + 1:peer_sep].partition(' ')
         peer_address = peer_address.strip()
         peer_port, _, opts = entry[peer_sep + 1:].partition(' ')
@@ -456,11 +464,16 @@ def _unix_columns(entry, tokens, local_sep, peer_sep):
             columns = front + [local_port, peer_address, peer_port]
 
     if columns is None:
-        # the name ends before the last `<inode> * <peer inode>` tokens
+        # the name ends one space before the last `<inode> * <peer inode>`
+        # tokens. It is copied from the row text: joining its tokens would
+        # drop the spaces at its end and shorten runs of spaces inside it.
         for i in range(len(tokens) - 3, 4, -1):
             if (tokens[i + 1] == '*' and _is_port_number(tokens[i])
                     and _is_port_number(tokens[i + 2])):
-                columns = tokens[:4] + [' '.join(tokens[4:i]), tokens[i], '*', tokens[i + 2]]
+                row = entry.strip()
+                starts = [token.start() for token in re.finditer(r'[^ ]+', row)]
+                name = row[starts[4]:starts[i] - 1]
+                columns = tokens[:4] + [name, tokens[i], '*', tokens[i + 2]]
                 opts = ' '.join(tokens[i + 3:])
                 break
 
@@ -474,12 +487,14 @@ def _unix_columns(entry, tokens, local_sep, peer_sep):
 
     return columns
 
-def _parse_opts(proc_data):
+def _parse_opts(proc_data, ipv6=True):
     """ Process extra options -e, -o, -p
 
     Parameters:
 
         proc_data:   (List of Dictionaries) raw structured data to process
+        ipv6:        (boolean) False if the row has an IPv4 local address.
+                               ss prints `v6only:` for IPv6 sockets only
 
     Returns:
 
@@ -535,8 +550,14 @@ def _parse_opts(proc_data):
             trailing = cgroup_field[:marker:-1]
             del cgroup_field[marker + 1:]
 
-        while len(cgroup_field) > 1 and _AFTER_CGROUP_RE.match(cgroup_field[-1]):
-            trailing.append(cgroup_field.pop())
+        # ss ends the -e details with one shutdown marker, and prints one
+        # `v6only:N` before it for an IPv6 socket only. More text of this
+        # form to the left of them is part of the path, as is `fwmark:`,
+        # which ss prints before `cgroup:`.
+        after_cgroup = (_SHUTDOWN_RE, _V6ONLY_RE) if ipv6 else (_SHUTDOWN_RE,)
+        for pattern in after_cgroup:
+            if len(cgroup_field) > 1 and pattern.match(cgroup_field[-1]):
+                trailing.append(cgroup_field.pop())
         o_field.append(' '.join(cgroup_field))
         o_field.extend(reversed(trailing))
     else:
@@ -583,7 +604,7 @@ def parse(data, raw=False, quiet=False):
     jc.utils.compatibility(__name__, info.compatible, quiet)
     jc.utils.input_type_check(data)
 
-    contains_colon = ['nl', 'p_raw', 'p_dgr', 'raw', 'udp', 'tcp', 'v_str', 'icmp6']
+    contains_colon = {'nl', 'v_str', 'v_dgr'} | _PACKET_NETIDS | _INTERFACE_NETIDS
     raw_output = []
     ONE_OR_MORE_SPACE_PATTERN = r'[ ]{1,}'
     TWO_OR_MORE_SPACES_PATTERN = r'[ ]{2,}'
@@ -626,7 +647,6 @@ def parse(data, raw=False, quiet=False):
 
         for entry in cleandata[1:]:
             output_line = {}
-            row_header = list(header_list)
             if entry[0] not in string.whitespace:
                 if not has_netid:
                     # a unix socket's local address is a path, an abstract
@@ -667,11 +687,14 @@ def parse(data, raw=False, quiet=False):
                 entry_list = re.split(ONE_OR_MORE_SPACE_PATTERN, entry.strip())
                 main_columns = None
 
-                if header_list[0] == 'netid' and len(entry_list) > 8:
+                if header_list[0] == 'netid' and len(entry_list) >= 8:
                     if entry_list[0].startswith('u_'):
+                        # also for a row of eight tokens: splitting it on
+                        # spaces drops the spaces at the end of the name
                         main_columns = _unix_columns(entry, entry_list, local_sep, peer_sep)
 
-                    elif (entry_list[0] in contains_colon and entry_list[0] != 'nl'
+                    elif (len(entry_list) > 8
+                            and entry_list[0] in contains_colon and entry_list[0] != 'nl'
                             and ':' in entry_list[4] and ':' in entry_list[5]):
                         # the address columns have no spaces, so the options
                         # region starts at the seventh token, even when a full
@@ -683,8 +706,16 @@ def parse(data, raw=False, quiet=False):
                 # the header does not change how the rows after it are split
                 if main_columns:
                     entry_list = main_columns
-                elif len(entry_list) > len(row_header):
+                elif len(entry_list) > len(header_list):
                     entry_list = re.split(TWO_OR_MORE_SPACES_PATTERN, entry.strip())
+
+                # each row gets its own header names, since a row can drop
+                # `peer_port` or add `opts` below. Only the names the row can
+                # reach are copied, so a long header line is not copied again
+                # for every line: splitting the ports off the addresses adds
+                # up to two fields, and one more name keeps a header that is
+                # longer than the row longer than it
+                row_header = header_list[:len(entry_list) + 3]
 
                 if entry_list[0] in contains_colon and ':' in entry_list[4]:
                     l_field = entry_list[4].rsplit(':', maxsplit=1)
@@ -693,7 +724,7 @@ def parse(data, raw=False, quiet=False):
                     entry_list[4] = l_address
                     entry_list.insert(5, l_port)
 
-                if entry_list[0] in contains_colon and ':' in entry_list[6]:
+                if entry_list[0] in contains_colon and len(entry_list) > 6 and ':' in entry_list[6]:
                     p_field = entry_list[6].rsplit(':', maxsplit=1)
                     p_address = p_field[0]
                     p_port = p_field[1]
@@ -721,7 +752,10 @@ def parse(data, raw=False, quiet=False):
                 if _OPTS_FIELD_RE.search(entry_list[-1]):
                     if row_header[-1] != 'opts':
                         row_header.append('opts')
-                    entry_list[-1] = _parse_opts(entry_list[-1])
+
+                    # only an IPv6 socket has `v6only:N` after its cgroup path
+                    ipv6 = not (len(entry_list) > 4 and _IPV4_LOCAL_RE.match(entry_list[4]))
+                    entry_list[-1] = _parse_opts(entry_list[-1], ipv6)
 
             else:
                 # -e, -i and -m print socket details on indented lines below

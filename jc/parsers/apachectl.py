@@ -144,7 +144,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.1'
+    version = '1.2'
     description = '`apachectl -S` command parser'
     author = 'Tung Lam'
     author_email = '53996158+tunglambk@users.noreply.github.com'
@@ -160,20 +160,22 @@ _vhost_marker = re.compile(r'^VirtualHost configuration:\s*$')
 
 _vhost_header = re.compile(
     r'^(?P<address>\S+)\s+'
-    r'(?:is a NameVirtualHost|(?P<name>\S+)\s+\((?P<path>.+):(?P<line>\d+)\))\s*$'
+    r'(?:is a NameVirtualHost|(?P<name>[^ \t]+)[ \t]+\((?P<path>.+):(?P<line>\d+)\))\s*$'
 )
 
 _default_server = re.compile(
-    r'^\s*default server\s+(?P<name>\S+)\s+\((?P<path>.+):(?P<line>\d+)\)\s*$'
+    r'^\s*default server\s+(?P<name>[^ \t]+)[ \t]+\((?P<path>.+):(?P<line>\d+)\)\s*$'
 )
 
 _name_vhost = re.compile(
-    r'^\s*port\s+(?P<port>\S+)\s+namevhost\s+(?P<name>\S+)\s+'
+    r'^\s*port\s+(?P<port>\S+)\s+namevhost\s+(?P<name>[^ \t]+)[ \t]+'
     r'\((?P<path>.+):(?P<line>\d+)\)\s*$'
 )
 
-_wild_alias = re.compile(r'^\s*wild alias\s+(?P<name>\S.*?)\s*$')
-_alias = re.compile(r'^\s*alias\s+(?P<name>\S.*?)\s*$')
+# trailing blanks are stripped from the name after matching. Apache separates
+# the fields with spaces, so other whitespace (NBSP, U+3000) is part of a name.
+_wild_alias = re.compile(r'^\s*wild alias[ \t]+(?P<name>[^ \t].*)$')
+_alias = re.compile(r'^\s*alias[ \t]+(?P<name>[^ \t].*)$')
 
 _quoted_value = re.compile(
     r'^[A-Za-z][A-Za-z ]*:\s*"(?P<value>[^"]*)"(?P<not_used>\s+not_used)?\s*$'
@@ -454,14 +456,14 @@ def parse(
 
                 if wild_alias_match:
                     if current_vhost is not None:
-                        current_vhost['wild_aliases'].append(wild_alias_match.group('name'))
+                        current_vhost['wild_aliases'].append(wild_alias_match.group('name').rstrip(' \t'))
                     continue
 
                 alias_match = _alias.match(line)
 
                 if alias_match:
                     if current_vhost is not None:
-                        current_vhost['aliases'].append(alias_match.group('name'))
+                        current_vhost['aliases'].append(alias_match.group('name').rstrip(' \t'))
                     continue
 
                 header_match = _vhost_header.match(line)

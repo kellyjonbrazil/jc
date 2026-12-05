@@ -32,6 +32,9 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ics-apple.ics'), 'r', encoding='utf-8', newline='') as f:
         generic_ics_apple_export = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ics-non-text.ics'), 'r', encoding='utf-8') as f:
+        generic_ics_non_text = f.read()
+
     # output
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ics-test.json'), 'r', encoding='utf-8') as f:
         generic_ics_test_json = json.loads(f.read())
@@ -56,6 +59,9 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ics-google.json'), 'r', encoding='utf-8') as f:
         generic_ics_google_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ics-non-text.json'), 'r', encoding='utf-8') as f:
+        generic_ics_non_text_json = json.loads(f.read())
 
 
     def test_ics_nodata(self):
@@ -605,6 +611,21 @@ class MyTests(unittest.TestCase):
         self.assertEqual(
             jc.parsers.ics.parse(data, raw=True, quiet=True),
             [{'type': 'VEVENT', 'uid': '0', 'dtstart': '20261220T170000Z'}]
+        )
+
+    def test_ics_non_text_values_not_unescaped(self):
+        """
+        Test that the TEXT escapes are only resolved in TEXT values: a
+        backslash in a URL, GEO or DURATION value is kept, with and
+        without raw=True
+        """
+        self.assertEqual(
+            jc.parsers.ics.parse(self.generic_ics_non_text, quiet=True),
+            self.generic_ics_non_text_json
+        )
+        self.assertEqual(
+            jc.parsers.ics.parse(self.generic_ics_non_text, raw=True, quiet=True),
+            self.generic_ics_non_text_json
         )
 
 

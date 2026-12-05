@@ -161,7 +161,7 @@ from jc.exceptions import ParseError
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.2'
+    version = '1.3'
     description = '`iostat` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -219,9 +219,9 @@ def _create_obj_list(section_list, section_name):
     return output_list
 
 
-def _check_row(header, line):
+def _check_row(header_list, line):
     # iostat values never contain spaces: one value per header column
-    if len(line.split()) != len(header.split()):
+    if len(line.split()) != len(header_list):
         raise ParseError('Not iostat data')
 
 
@@ -247,6 +247,7 @@ def parse(data, raw=False, quiet=False):
     if jc.utils.has_data(data):
         section = ''  # either 'cpu' or 'device'
         headers = ''
+        header_list = []  # headers split once per header line, not once per data line
         cpu_list = []
         device_list = []
 
@@ -268,6 +269,7 @@ def parse(data, raw=False, quiet=False):
                 headers = _normalize_headers(line)
                 headers = headers.strip().split(':', maxsplit=1)[1:]
                 headers = ' '.join(headers)
+                header_list = headers.split()
                 cpu_list.append(headers)
                 continue
 
@@ -283,15 +285,16 @@ def parse(data, raw=False, quiet=False):
                 section = 'device'
                 headers = _normalize_headers(line)
                 headers = headers.replace(':', ' ')
+                header_list = headers.split()
                 device_list.append(headers)
                 continue
 
             if section == 'cpu':
-                _check_row(headers, line)
+                _check_row(header_list, line)
                 cpu_list.append(line)
 
             if section == 'device':
-                _check_row(headers, line)
+                _check_row(header_list, line)
                 device_list.append(line)
 
         if cpu_list:

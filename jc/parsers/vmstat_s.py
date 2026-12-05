@@ -100,11 +100,12 @@ from jc.exceptions import ParseError
 
 PROCS_HEADER_RE = re.compile(r'^-*procs-* ')
 DISK_HEADER_RE = re.compile(r'^-*disk-* ')
+COUNTER_RE = re.compile(r'-?[0-9]+$')
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.3'
+    version = '1.4'
     description = '`vmstat` command streaming parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -149,6 +150,19 @@ def _process(proc_data):
     return proc_data
 
 
+def _split_row(line, columns, first_counter, tstamp):
+    """
+    vmstat values never contain spaces: a row has one value per header
+    column, plus the date and time with `-t`, and the counters are integers.
+    """
+    row = line.split()
+    if (len(row) != columns + (2 if tstamp else 0)
+            or not all(COUNTER_RE.match(x) for x in row[first_counter:columns])):
+        raise ParseError('Not vmstat data')
+
+    return row
+
+
 @add_jc_meta
 def parse(data, raw=False, quiet=False, ignore_exceptions=False):
     """
@@ -175,6 +189,7 @@ def parse(data, raw=False, quiet=False, ignore_exceptions=False):
     disk = None
     tstamp = None
     tz = None
+    columns = 17    # newer vmstat versions print more cpu columns (gu)
 
     for line in data:
         try:
@@ -203,11 +218,13 @@ def parse(data, raw=False, quiet=False, ignore_exceptions=False):
             if 'swpd' in line and 'free' in line and 'buff' in line and 'cache' in line:
                 buff_cache = True
                 tz = line.strip().split()[-1] if tstamp else None
+                columns = max(17, len(line.split()) - (1 if tstamp else 0))
                 continue
 
             if 'swpd' in line and 'free' in line and 'inact' in line and 'active' in line:
                 buff_cache = False
                 tz = line.strip().split()[-1] if tstamp else None
+                columns = max(17, len(line.split()) - (1 if tstamp else 0))
                 continue
 
             if 'total' in line and 'merged' in line and 'sectors' in line:
@@ -216,7 +233,7 @@ def parse(data, raw=False, quiet=False, ignore_exceptions=False):
 
             # line parsing
             if procs:
-                line_list = line.strip().split(maxsplit=17)
+                line_list = _split_row(line, columns, 0, tstamp)
 
                 output_line = {
                     'runnable_procs': line_list[0],
@@ -238,12 +255,12 @@ def parse(data, raw=False, quiet=False, ignore_exceptions=False):
                     'idle_time': line_list[14],
                     'io_wait_time': line_list[15],
                     'stolen_time': line_list[16],
-                    'timestamp': line_list[17] if tstamp else None,
+                    'timestamp': ' '.join(line_list[-2:]) if tstamp else None,
                     'timezone': tz or None
                 }
 
             if disk:
-                line_list = line.strip().split(maxsplit=11)
+                line_list = _split_row(line, 11, 1, tstamp)
 
                 output_line = {
                     'disk': line_list[0],
@@ -257,7 +274,7 @@ def parse(data, raw=False, quiet=False, ignore_exceptions=False):
                     'writing_ms': line_list[8],
                     'current_io': line_list[9],
                     'io_seconds': line_list[10],
-                    'timestamp': line_list[11] if tstamp else None,
+                    'timestamp': ' '.join(line_list[-2:]) if tstamp else None,
                     'timezone': tz or None
                 }
 

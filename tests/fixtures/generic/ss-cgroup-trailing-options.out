@@ -1,0 +1,8 @@
+Netid State  Recv-Q Send-Q Local Address:Port  Peer Address:PortProcess
+tcp   LISTEN 0      128          0.0.0.0:8080       0.0.0.0:*    users:(("httpd",pid=3201,fd=3)) uid:1000 ino:320100 sk:3201 cgroup:/user.slice/user-1000.slice/user@1000.service/app.slice/web <->
+tcp   LISTEN 0      128          0.0.0.0:9090       0.0.0.0:*    users:(("httpd",pid=4242,fd=3)) uid:1000 ino:424200 sk:4242 cgroup:/user.slice/user-1000.slice/user@1000.service/app.slice/web v6only:1 fwmark:0x1 <-> <->
+tcp   LISTEN 0      128          0.0.0.0:9091       0.0.0.0:*    users:(("httpd",pid=4243,fd=3)) uid:1000 ino:424300 sk:4243 fwmark:0x2a cgroup:/user.slice/user-1000.slice/user@1000.service/app.slice/web fwmark:0x1 <->
+udp   UNCONN 0      0      10.0.0.5%eth0:68         0.0.0.0:*    users:(("dhcp",pid=4244,fd=5)) uid:1000 ino:424400 sk:4244 cgroup:/user.slice/user-1000.slice/user@1000.service/app.slice/web v6only:1 <->
+tcp   LISTEN 0      128             [::]:9092          [::]:*    users:(("httpd",pid=4245,fd=3)) uid:1000 ino:424500 sk:4245 cgroup:/user.slice/user-1000.slice/user@1000.service/app.slice/web v6only:0 fwmark:0x1 <-> v6only:1 <->
+tcp   LISTEN 0      128                *:9093             *:*    users:(("httpd",pid=4246,fd=3)) uid:1000 ino:424600 sk:4246 cgroup:/user.slice/user-1000.slice/user@1000.service/app.slice/web v6only:1 v6only:0 <->
+tcp   LISTEN 0      128             [::]:9094          [::]:*    users:(("httpd",pid=4247,fd=3)) uid:1000 ino:424700 sk:4247 cgroup:/user.slice/user-1000.slice/user@1000.service/app.slice/web v6only:1 <->
