@@ -4,6 +4,7 @@ import json
 import os
 import sys
 import unittest
+from unittest import mock
 sys.path.append(os.getcwd())
 from tests import utils_for_test as test_utils
 sys.path.pop()
@@ -46,7 +47,7 @@ class MyTests(unittest.TestCase):
             expected = json.loads(f.read())
 
         stderr = io.StringIO()
-        with contextlib.redirect_stderr(stderr):
+        with mock.patch('sys.platform', 'linux'), contextlib.redirect_stderr(stderr):
             result = jc.parse('nftables', data)
 
         self.assertEqual(result, expected)
@@ -66,20 +67,20 @@ class MyTests(unittest.TestCase):
         for name, data in empty_cases.items():
             with self.subTest(name):
                 stderr = io.StringIO()
-                with contextlib.redirect_stderr(stderr):
+                with mock.patch('sys.platform', 'linux'), contextlib.redirect_stderr(stderr):
                     result = jc.parse('nftables', data)
 
                 self.assertEqual(result, [])
                 self.assertIn('Some input was skipped', stderr.getvalue())
 
         stderr = io.StringIO()
-        with contextlib.redirect_stderr(stderr):
+        with mock.patch('sys.platform', 'linux'), contextlib.redirect_stderr(stderr):
             jc.parse('nftables', 'table inet broken {\n\tchain input {\n\t\ttcp dport 22 accept\n')
 
         self.assertIn('Some input was skipped', stderr.getvalue())
 
         stderr = io.StringIO()
-        with contextlib.redirect_stderr(stderr):
+        with mock.patch('sys.platform', 'linux'), contextlib.redirect_stderr(stderr):
             jc.parse('nftables', 'not nft output at all\n', quiet=True)
 
         self.assertEqual(stderr.getvalue(), '')
@@ -198,7 +199,7 @@ class MyTests(unittest.TestCase):
                      'table ip t {\n}\ncomment "x\n'):
             with self.subTest(data=data):
                 stderr = io.StringIO()
-                with contextlib.redirect_stderr(stderr):
+                with mock.patch('sys.platform', 'linux'), contextlib.redirect_stderr(stderr):
                     result = jc.parse('nftables', data)
                 self.assertEqual(result[0]['name'], 't')
                 self.assertIn('Some input was skipped', stderr.getvalue())
@@ -239,7 +240,7 @@ class MyTests(unittest.TestCase):
                 with self.subTest(owner=owner, handle=handle):
                     comment = '#' + (f' handle {handle}' if handle else '') + ' progname ' + owner
                     stderr = io.StringIO()
-                    with contextlib.redirect_stderr(stderr):
+                    with mock.patch('sys.platform', 'linux'), contextlib.redirect_stderr(stderr):
                         result = jc.parse('nftables', 'table inet t { ' + comment + '\n' + body + other)
 
                     self.assertEqual(result, [dict(expected[0], handle=handle), expected[1]])
@@ -258,7 +259,7 @@ class MyTests(unittest.TestCase):
             expected = json.loads(f.read())
 
         stderr = io.StringIO()
-        with contextlib.redirect_stderr(stderr):
+        with mock.patch('sys.platform', 'linux'), contextlib.redirect_stderr(stderr):
             result = jc.parse('nftables', data)
 
         self.assertEqual(result, expected)

@@ -3,6 +3,7 @@ import io
 import os
 import sys
 import unittest
+from unittest import mock
 sys.path.append(os.getcwd())
 from tests import utils_for_test as test_utils
 sys.path.pop()
@@ -29,7 +30,7 @@ class MyTests(unittest.TestCase):
         parsed
         """
         stderr = io.StringIO()
-        with contextlib.redirect_stderr(stderr):
+        with mock.patch('sys.platform', 'linux'), contextlib.redirect_stderr(stderr):
             result = jc.parse('conntrack', 'this is not conntrack output\n')
 
         self.assertEqual(result, [])
@@ -49,7 +50,7 @@ class MyTests(unittest.TestCase):
             data = f.read()
 
         stderr = io.StringIO()
-        with contextlib.redirect_stderr(stderr):
+        with mock.patch('sys.platform', 'linux'), contextlib.redirect_stderr(stderr):
             result = jc.parse('conntrack', data)
 
         self.assertEqual(len(result), 2)
@@ -68,7 +69,7 @@ class MyTests(unittest.TestCase):
         for summary in summaries:
             with self.subTest(summary):
                 stderr = io.StringIO()
-                with contextlib.redirect_stderr(stderr):
+                with mock.patch('sys.platform', 'linux'), contextlib.redirect_stderr(stderr):
                     result = jc.parse('conntrack', summary)
 
                 self.assertEqual(result, [])
@@ -85,7 +86,7 @@ class MyTests(unittest.TestCase):
             data = f.read()
 
         stderr = io.StringIO()
-        with contextlib.redirect_stderr(stderr):
+        with mock.patch('sys.platform', 'linux'), contextlib.redirect_stderr(stderr):
             result = jc.parse('conntrack', data)
 
         self.assertEqual(len(result), 6)
@@ -97,7 +98,7 @@ class MyTests(unittest.TestCase):
         set
         """
         stderr = io.StringIO()
-        with contextlib.redirect_stderr(stderr):
+        with mock.patch('sys.platform', 'linux'), contextlib.redirect_stderr(stderr):
             result = jc.parse('conntrack', 'this is not conntrack output\n', quiet=True)
 
         self.assertEqual(result, [])
@@ -148,7 +149,7 @@ class MyTests(unittest.TestCase):
             data = f.read()
 
         stderr = io.StringIO()
-        with contextlib.redirect_stderr(stderr):
+        with mock.patch('sys.platform', 'linux'), contextlib.redirect_stderr(stderr):
             result = jc.parse('conntrack', data)
 
         self.assertEqual(len(result), 30)
@@ -172,7 +173,7 @@ class MyTests(unittest.TestCase):
         for position in range(len(flow), 2 * len(flow) + 1):
             with self.subTest(position=position):
                 stderr = io.StringIO()
-                with contextlib.redirect_stderr(stderr):
+                with mock.patch('sys.platform', 'linux'), contextlib.redirect_stderr(stderr):
                     result = jc.parse('conntrack', stdout[:position] + summary + stdout[position:])
 
                 self.assertEqual(result, expected)
@@ -187,7 +188,7 @@ class MyTests(unittest.TestCase):
                 'src=10.0.0.2 dst=10.0.0.1 sport=2 dport=1 mark=0 use=1 '
                 '2 flow entries have been shown\n')
         stderr = io.StringIO()
-        with contextlib.redirect_stderr(stderr):
+        with mock.patch('sys.platform', 'linux'), contextlib.redirect_stderr(stderr):
             result = jc.parse('conntrack', data)
 
         self.assertEqual(result, [])
