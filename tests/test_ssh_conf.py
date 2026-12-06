@@ -329,6 +329,44 @@ class MyTests(unittest.TestCase):
         expected = [{'host': 'a', 'host_list': ['a'], 'user': 'one'}]
         self.assertEqual(parse(data, quiet=True), expected)
 
+    def test_ssh_conf_equals_separator(self):
+        """
+        Test 'ssh_conf' with keywords separated from their arguments by `=`
+        """
+        data = '''Host=*
+    ForwardAgent=yes
+    StrictHostKeyChecking = no
+    User= one
+    ProxyCommand=nc %h %p
+'''
+        expected = [
+            {
+                'host': '*',
+                'host_list': ['*'],
+                'forwardagent': 'yes',
+                'stricthostkeychecking': 'no',
+                'user': 'one',
+                'proxycommand': 'nc %h %p'
+            }
+        ]
+        self.assertEqual(parse(data, quiet=True), expected)
+
+    def test_ssh_conf_equals_match_block(self):
+        """
+        Test 'ssh_conf' with a Match block that uses the `=` separator
+        """
+        data = '''Host a
+    User one
+Match=exec true
+    ForwardAgent yes
+Match all
+    Port 2222
+'''
+        expected = [
+            {'host': 'a', 'host_list': ['a'], 'user': 'one', 'port': 2222}
+        ]
+        self.assertEqual(parse(data, quiet=True), expected)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -477,7 +477,7 @@ Examples:
     }
 """
 import re
-from typing import Set, List, Dict, Optional
+from typing import Set, List, Dict, Optional, Tuple
 from jc.jc_types import JSONDictType
 import jc.utils
 
@@ -533,9 +533,41 @@ def _convert_size(value: Optional[str]) -> Optional[int]:
     return jc.utils.convert_size_to_int(words[0], posix_mode=True)
 
 
+def _split_option(line: str) -> Tuple[str, str]:
+    """
+    Split a configuration line into its lower-case keyword and its
+    arguments. As in `ssh` and `sshd`, the keyword ends at the first `=` or
+    whitespace character and exactly one `=` is dropped from the separator,
+    so `Keyword value`, `Keyword=value`, `Keyword = value` and
+    `Keyword =value` all give the same arguments. A line that holds only a
+    keyword gives empty arguments. A `=` in the arguments is left alone.
+    """
+    line = line.lstrip()
+    end = len(line)
+
+    for index, char in enumerate(line):
+        if char == '=' or char.isspace():
+            end = index
+            break
+
+    key = line[:end].lower()
+    rest = line[end:]
+    separator_seen = rest.startswith('=')
+
+    if separator_seen:
+        rest = rest[1:]
+
+    rest = rest.lstrip()
+
+    if not separator_seen and rest.startswith('='):
+        rest = rest[1:].lstrip()
+
+    return key, rest
+
+
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.2'
+    version = '1.3'
     description = '`sshd` config file and `sshd -T` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -605,9 +637,9 @@ def _process(proc_data: JSONDictType) -> JSONDictType:
             continue
 
         if key == 'port':
-            port_list: List[int] = []
+            port_list: List[Optional[int]] = []
             for item in val:
-                port_list.append(int(item))
+                port_list.append(jc.utils.convert_to_int(item))
             proc_data[key] = port_list
             continue
 
@@ -696,26 +728,22 @@ def parse(
             if line.strip().startswith('#'):
                 continue
 
+            # keywords are case-insensitive and are separated from their
+            # arguments by whitespace or by exactly one `=`
+            key, val = _split_option(line)
+
             # support configuration file by ignoring all lines between
-            # Match xxx and Match all. Keywords are case-insensitive.
-            tokens = line.split()
-            if tokens[0].lower() == 'match':
-                match_block_found = not (
-                    len(tokens) == 2 and tokens[1].lower() == 'all'
-                )
+            # Match xxx and Match all
+            if key == 'match':
+                match_block_found = val.strip().lower() != 'all'
                 continue
 
             if match_block_found:
                 continue
 
             # skip keywords with no value
-            if len(tokens) < 2:
+            if not val:
                 continue
-
-            key, val = line.split(maxsplit=1)
-
-            # support configuration file by converting to lower case
-            key = key.lower()
 
             if key in multi_fields:
                 if key not in raw_output:

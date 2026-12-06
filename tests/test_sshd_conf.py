@@ -234,6 +234,38 @@ class MyTests(unittest.TestCase):
         data = 'Port\nBanner\nPermitRootLogin no\nAllowUsers\n'
         self.assertEqual(jc.parsers.sshd_conf.parse(data, quiet=True), {'permitrootlogin': 'no'})
 
+    def test_sshd_conf_equals_separator(self):
+        """
+        Test 'sshd_conf' with keywords separated from their arguments by `=`
+        """
+        cases = [
+            ('PermitRootLogin=yes', {'permitrootlogin': 'yes'}),
+            ('PermitRootLogin =yes', {'permitrootlogin': 'yes'}),
+            ('PermitRootLogin= yes', {'permitrootlogin': 'yes'}),
+            ('PermitRootLogin = yes', {'permitrootlogin': 'yes'}),
+            ('PermitRootLogin==yes', {'permitrootlogin': '=yes'}),
+            ('Banner=/etc/issue=net', {'banner': '/etc/issue=net'}),
+            ('PermitRootLogin=', {})
+        ]
+        for data, expected in cases:
+            with self.subTest(data=data):
+                self.assertEqual(
+                    jc.parsers.sshd_conf.parse(data, quiet=True), expected
+                )
+
+    def test_sshd_conf_equals_match_block(self):
+        """
+        Test 'sshd_conf' with Match blocks that use the `=` separator
+        """
+        data = '''PasswordAuthentication no
+Match=User backup
+    PermitRootLogin yes
+Match=all
+    Banner /etc/issue
+'''
+        expected = {'passwordauthentication': 'no', 'banner': '/etc/issue'}
+        self.assertEqual(jc.parsers.sshd_conf.parse(data, quiet=True), expected)
+
 
 if __name__ == '__main__':
     unittest.main()
