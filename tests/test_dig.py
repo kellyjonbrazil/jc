@@ -318,6 +318,28 @@ class MyTests(unittest.TestCase):
         """
         self.assertEqual(jc.parsers.dig.parse(self.generic_dig_answer_no_section, quiet=True), self.generic_dig_answer_no_section_json)
 
+    def test_dig_txt_strings(self):
+        """
+        Test 'dig' TXT answers whose data is split into several quoted strings
+        or contains backslash escapes (the data is the decoded record text)
+        """
+        data = (
+            'example.com.\t\t300\tIN\tTXT\t"v=spf1 include:_spf.example.com" " -all"\n'
+            'example.com.\t\t300\tIN\tTXT\t"one \\"two\\" \\\\ three\\032four"\n'
+            'example.com.\t\t300\tIN\tSPF\t"v=spf1 " "mx -all"\n'
+            'example.com.\t\t300\tIN\tHINFO\t"PC" "Linux"\n'
+        )
+        result = jc.parsers.dig.parse(data, quiet=True)
+        self.assertEqual(
+            [x['data'] for x in result[0]['answer']],
+            [
+                'v=spf1 include:_spf.example.com -all',
+                'one "two" \\ three four',
+                'v=spf1 mx -all',
+                'PC" "Linux'
+            ]
+        )
+
 
 if __name__ == '__main__':
     unittest.main()

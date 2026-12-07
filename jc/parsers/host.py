@@ -2,6 +2,9 @@ r"""jc - JSON Convert `host` command output parser
 
 Supports parsing of the most commonly used RR types (A, AAAA, MX, TXT)
 
+Each `text` item is the text of one TXT record: its quoted strings are
+concatenated and the `\DDD` and `\X` escapes are decoded.
+
 Usage (cli):
 
     $ host google.com | jc --host
@@ -88,7 +91,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.2'
+    version = '1.3'
     description = '`host` command parser'
     author = 'Pettai'
     author_email = 'pettai@sunet.se'
@@ -164,7 +167,7 @@ def parse(data: str, raw: bool = False, quiet: bool = False):
             if rrtype.startswith('descriptive text '):
                 linedata = line.split(' ', maxsplit=3)
                 hostname = linedata[0]
-                txt = linedata[3].strip('"')
+                txt = jc.utils.unquote_dns_text(linedata[3])
                 text.append(txt)
                 rrdata.update({'hostname': hostname})
                 rrdata.update({'text': text})

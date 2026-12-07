@@ -122,6 +122,24 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result[1]['serial'], 2024010101)
 
 
+    def test_host_txt_strings(self):
+        """
+        Test 'host -t txt' with TXT data split into several quoted strings
+        or containing backslash escapes (each text item is the record text)
+        """
+        data = (
+            'example.net descriptive text "v=DKIM1; k=rsa; p=MIIBIjANBg" "kqhkiG9w0BAQEFAAOCAQ8A"\n'
+            'example.net descriptive text "one \\"two\\" \\\\ three\\032four"\n'
+        )
+        result = parse(data, quiet=True)
+        self.assertEqual(
+            result[0]['text'],
+            [
+                'v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A',
+                'one "two" \\ three four'
+            ]
+        )
+
     def test_host_truncated_soa(self):
         """
         Test a `has SOA record` line that was cut off before its fields (e.g.
