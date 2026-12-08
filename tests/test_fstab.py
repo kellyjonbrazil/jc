@@ -2,6 +2,7 @@ import os
 import json
 import unittest
 import jc.parsers.fstab
+from jc.exceptions import ParseError
 
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -27,6 +28,12 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/fstab-optional-fields.json'), 'r', encoding='utf-8') as f:
         generic_fstab_optional_fields_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/fstab--missing-mntops.out'), 'r', encoding='utf-8') as f:
+        generic_fstab_missing_mntops = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/fstab--missing-mntops.json'), 'r', encoding='utf-8') as f:
+        generic_fstab_missing_mntops_json = json.loads(f.read())
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/fstab-octal-escapes.out'), 'r', encoding='utf-8') as f:
         generic_fstab_octal_escapes = f.read()
@@ -67,6 +74,30 @@ class MyTests(unittest.TestCase):
         """
         self.assertEqual(jc.parsers.fstab.parse(self.generic_fstab_optional_fields, quiet=True),
                          self.generic_fstab_optional_fields_json)
+
+
+    def test_fstab_missing_mntops(self):
+        """
+        Test 'cat /etc/fstab' with the optional fs_mntops field omitted
+        """
+        self.assertEqual(jc.parsers.fstab.parse(self.generic_fstab_missing_mntops, quiet=True),
+                         self.generic_fstab_missing_mntops_json)
+
+    def test_fstab_missing_mntops_raw(self):
+        """
+        Test 'fstab' with the optional fs_mntops field omitted in raw output
+        """
+        data = '/dev/sdb1 /mnt xfs\n'
+        expected = [{'fs_spec': '/dev/sdb1', 'fs_file': '/mnt', 'fs_vfstype': 'xfs', 'fs_mntops': None, 'fs_freq': '0', 'fs_passno': '0'}]
+        self.assertEqual(jc.parsers.fstab.parse(data, raw=True, quiet=True), expected)
+
+    def test_fstab_too_few_fields(self):
+        """
+        Test 'fstab' raises ParseError instead of IndexError when a required
+        field is missing
+        """
+        data = '/dev/sdb1 /mnt\n'
+        self.assertRaises(ParseError, jc.parsers.fstab.parse, data, quiet=True)
 
 
     def test_fstab_line_separator(self):
