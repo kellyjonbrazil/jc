@@ -73,11 +73,12 @@ Examples:
 """
 import re
 import jc.utils
+from jc.exceptions import ParseError
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.4'
+    version = '1.5'
     description = '`zipinfo` command parser'
     author = 'Matt J'
     author_email = 'https://github.com/listuser'
@@ -174,6 +175,11 @@ def parse(data, raw=False, quiet=False):
         # iterate through list of archives and parse
         for archive_item in archives:
             archive_info = {}
+
+            if len(archive_item) < 3:
+                raise ParseError(
+                    'Incomplete zipinfo archive: expected header, size and summary lines.'
+                )
 
             # 1st line
             # Archive:  log4j-core-2.16.0.jar
