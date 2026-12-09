@@ -432,6 +432,12 @@ def parse(data, raw=False, quiet=False):
 
                 parsed_line, filename = _split_entry(entry, fixed_width)
 
+                # a listing cut short mid-line (e.g. output truncated by a
+                # dropped connection) leaves fewer fields than a complete
+                # entry; skip the partial entry instead of raising IndexError
+                if len(parsed_line) < fixed_width:
+                    continue
+
                 # split filenames and links
                 if filename is None:
                     # in case of filenames starting with a newline character

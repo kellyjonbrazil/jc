@@ -660,6 +660,27 @@ class MyTests(unittest.TestCase):
         self.assertEqual([(r['filename'], r.get('link_to')) for r in result], [('arrowtarget', 'a -> b'), ('deploy.key', None), ('deploy.key -> old', None), ('dir -> y', None), ('lnk', 'x -> target'), ('normallnk', 'tgt')])
         self.assertEqual(result[2]['flags'], '-rw-r--r--.')
 
+    def test_ls_l_truncated_last_line(self):
+        """
+        Test 'ls -l' output whose last line is cut short mid-line, e.g. a
+        listing truncated by a dropped connection or a killed command. The
+        intact entries are returned and the partial last line is skipped
+        instead of raising an IndexError.
+        """
+        data = 'total 20\ndr-xr-xr-x.  17 root root  224 Aug 15 10:56 .\ndr-xr-xr-x.  17 root roo\n'
+        result = jc.parsers.ls.parse(data, quiet=True)
+        self.assertEqual(result, [{'filename': '.', 'flags': 'dr-xr-xr-x.', 'links': 17, 'owner': 'root', 'group': 'root', 'size': 224, 'date': 'Aug 15 10:56'}])
+
+    def test_ls_l_truncated_last_line_fewer_fields(self):
+        """
+        Test 'ls -l' output whose last line is cut even shorter, leaving too
+        few fields to report the owner and group (the earlier of the two
+        IndexError sites)
+        """
+        data = 'total 20\ndr-xr-xr-x.  17 root root  224 Aug 15 10:56 .\ndr-xr-xr-x.  17 \n'
+        result = jc.parsers.ls.parse(data, quiet=True)
+        self.assertEqual([r['filename'] for r in result], ['.'])
+
 
 if __name__ == '__main__':
     unittest.main()
