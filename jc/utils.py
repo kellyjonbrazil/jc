@@ -335,6 +335,58 @@ def unquote_git_path(data: str) -> str:
     return data
 
 
+def unquote_dns_text(data: str) -> str:
+    r"""
+    Decode TXT record data from the presentation format that `dig` and
+    `host` print (RFC 1035 section 5.1): one or more `<character-string>`s
+    separated by white space, each normally enclosed in double quotes, where
+    `\DDD` (three decimal digits) stands for the byte with that value and
+    `\X` for the literal character `X`. The strings are concatenated, which
+    is how SPF, DKIM and DMARC read a record that was split into several
+    strings. The bytes are read as UTF-8 and invalid UTF-8 is shown as
+    backslash escapes.
+
+    Parameters:
+
+        data:        (string) record data, e.g. `"v=spf1 include:a" " -all"`
+
+    Returns:
+
+        string
+    """
+    result = bytearray()
+    in_quotes = False
+    idx = 0
+
+    while idx < len(data):
+        char = data[idx]
+
+        if char == '"':
+            in_quotes = not in_quotes
+            idx += 1
+            continue
+
+        if char == '\\' and idx + 1 < len(data):
+            digits = data[idx + 1:idx + 4]
+            if (len(digits) == 3 and all(d in '0123456789' for d in digits)
+                    and int(digits) < 256):
+                result.append(int(digits))
+                idx += 4
+                continue
+            result.extend(data[idx + 1].encode('utf-8', 'surrogateescape'))
+            idx += 2
+            continue
+
+        if not in_quotes and char in ' \t':
+            idx += 1
+            continue
+
+        result.extend(char.encode('utf-8', 'surrogateescape'))
+        idx += 1
+
+    return result.decode('utf-8', 'backslashreplace')
+
+
 def normalize_key(data: str) -> str:
     r"""
     Normalize a key name by shifting to lower-case and converting special

@@ -12,6 +12,10 @@ local time of the system the parser is run on)
 The `when_epoch_utc` calculated timestamp field is timezone-aware and is
 only available if the timezone field is UTC.
 
+The `data` field of a `TXT` or `SPF` record in the answer, authority and
+additional sections is the text of the record: its quoted strings are
+concatenated and the `\DDD` and `\X` escapes are decoded.
+
 Usage (cli):
 
     $ dig example.com | jc --dig
@@ -323,7 +327,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '2.6'
+    version = '2.7'
     description = '`dig` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -479,8 +483,14 @@ def _parse_answer(answer):
     answer_ttl = answer[1]
     answer_data = answer[4]
 
+    # TXT data is one or more quoted strings with backslash escapes. Decode
+    # them into the text of the record so a record split into several
+    # strings (DKIM keys, long SPF records) is not left with `" "` inside.
+    if answer_type in ('TXT', 'SPF'):
+        answer_data = jc.utils.unquote_dns_text(answer_data)
+
     # remove surrounding quotation marks from answer_data if they exist
-    if answer_data.startswith('"') and answer_data.endswith('"'):
+    elif answer_data.startswith('"') and answer_data.endswith('"'):
         answer_data = answer_data[1:-1]
 
     return {'name': answer_name,

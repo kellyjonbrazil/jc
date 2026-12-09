@@ -849,6 +849,35 @@ line5
                     jc.utils.unescape_backslashes(escaped, octal_chars, escapes),
                     expected)
 
+    def test_utils_unquote_dns_text(self):
+        """
+        Test unquote_dns_text decoding TXT record strings as dig and host print them
+        """
+        cases = {
+            '': '',
+            '"v=spf1 mx -all"': 'v=spf1 mx -all',
+            # several strings are concatenated
+            '"v=DKIM1; k=rsa; p=MIIBIjANBg" "kqhkiG9w0BAQEFAAOCAQ8A"':
+                'v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A',
+            '"a"\t"b"   "c"': 'abc',
+            # quotes, backslashes and \DDD decimal escapes inside a string
+            r'"say \"hi\" \\ there"': 'say "hi" \\ there',
+            r'"tab\009here\032and\255\256"': 'tab\there and\\xff256',
+            r'"caf\195\169"': 'café',
+            # an unquoted string ends at white space, as in a zone file
+            'abc def': 'abcdef',
+            r'a\032b': 'a b',
+            # white space and quote characters inside the string are kept
+            '"; ls"': '; ls',
+            '"() { :]}; echo"': '() { :]}; echo',
+            # a lone trailing backslash is kept
+            '"abc\\': 'abc\\',
+        }
+
+        for data, expected in cases.items():
+            with self.subTest(data):
+                self.assertEqual(jc.utils.unquote_dns_text(data), expected)
+
     # def test_utils_warning_message(self):
     #     msg = [
     #         'this is a long first line that will be wrapped yada yada yada yada yada yada yada.',
