@@ -608,6 +608,22 @@ def parse(data, raw=False, quiet=False):
 
                 parsed_line, filename = _split_entry(entry, fixed_width)
 
+                # a line that has too few fields, or no filename on the last
+                # line, is either a truncated last line or the continuation of
+                # a filename containing a newline. A killed ls stops mid-line
+                # without a trailing newline, while complete output always
+                # ends with one: only skip such a line at the end of input
+                # that does not end with a newline. Otherwise it belongs to
+                # the previous filename, as other non-entry lines do.
+                if len(parsed_line) < fixed_width \
+                   or (not filename and next_line is None):
+                    if next_line is None and not data.endswith('\n'):
+                        continue
+                    if not raw_output:
+                        raise IndexError('list index out of range')
+                    filename_extra.append(entry)
+                    continue
+
                 # split filenames and links
                 if filename is None:
                     # in case of filenames starting with a newline character

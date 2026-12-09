@@ -964,6 +964,55 @@ class MyTests(unittest.TestCase):
         self.assertEqual([(e['filename'], e['date']) for e in output], [('2020', 'Dec 26 05:20'), ('2021', 'Dec 26 2020')])
         self.assertNotIn('epoch', output[0])
 
+    def test_ls_l_truncated_last_line(self):
+        """
+        Test 'ls -l' output whose last line is cut short mid-line without a
+        trailing newline, e.g. a listing truncated by a dropped connection
+        or a killed command. The intact entries are returned and the partial
+        last line is skipped instead of raising an IndexError or returning
+        an empty filename.
+        """
+        data = 'total 20\ndr-xr-xr-x.  17 root root  224 Aug 15 10:56 .\n-rw-r--r--. 1 root root  12'
+        result = jc.parsers.ls.parse(data, quiet=True)
+        self.assertEqual([r['filename'] for r in result], ['.'])
+        self.assertEqual(result[0]['flags'], 'dr-xr-xr-x.')
+        self.assertEqual(result[0]['size'], 224)
+
+        data = 'total 20\ndr-xr-xr-x.  17 root root  224 Aug 15 10:56 .\ndr-xr-xr-x.  17 root root  224 Aug 15 10:5'
+        result = jc.parsers.ls.parse(data, quiet=True)
+        self.assertEqual([r['filename'] for r in result], ['.'])
+
+    def test_ls_l_short_line_is_part_of_previous_filename(self):
+        """
+        Test 'ls -l' for a filename containing a newline followed by text
+        that looks like the start of an entry line. That line is not the
+        last line, so it belongs to the previous filename instead of being
+        skipped or parsed as a new entry.
+        """
+        data = (
+            'total 0\n'
+            '-rw-r--r--. 1 user user 0 Dec 21 16:11 a\n'
+            'drwxr-xr-x 1 z\n'
+            '-rw-r--r--. 1 user user 0 Dec 21 16:11 b\n'
+        )
+        result = jc.parsers.ls.parse(data, quiet=True)
+        self.assertEqual([r['filename'] for r in result], ['a\ndrwxr-xr-x 1 z', 'b'])
+        self.assertEqual(result[0]['size'], 0)
+
+    def test_ls_l_short_last_line_with_newline_is_part_of_filename(self):
+        """
+        Test 'ls -l' for a filename whose last line looks like the start of
+        an entry line. Complete ls output ends with a newline, so the last
+        line is part of the filename and is not treated as truncated.
+        """
+        data = (
+            'total 0\n'
+            '-rw-r--r--. 1 user user 0 Dec 21 16:11 a\n'
+            'drwxr-xr-x 1 z\n'
+        )
+        result = jc.parsers.ls.parse(data, raw=True, quiet=True)
+        self.assertEqual([r['filename'] for r in result], ['a\ndrwxr-xr-x 1 z'])
+
 
 if __name__ == '__main__':
     unittest.main()
