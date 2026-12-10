@@ -84,6 +84,9 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/dig-answer-no-section.out'), 'r', encoding='utf-8') as f:
         generic_dig_answer_no_section = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/dig-question-cut-short.out'), 'r', encoding='utf-8') as f:
+        generic_dig_question_cut_short = f.read()
+
     # output
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/centos-7.7/dig.json'), 'r', encoding='utf-8') as f:
         centos_7_7_dig_json = json.loads(f.read())
@@ -159,6 +162,9 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/dig-answer-no-section.json'), 'r', encoding='utf-8') as f:
         generic_dig_answer_no_section_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/dig-question-cut-short.json'), 'r', encoding='utf-8') as f:
+        generic_dig_question_cut_short_json = json.loads(f.read())
 
 
     def test_dig_nodata(self):
@@ -317,6 +323,15 @@ class MyTests(unittest.TestCase):
         ANSWER SECTION line (each entry should have its own answer list)
         """
         self.assertEqual(jc.parsers.dig.parse(self.generic_dig_answer_no_section, quiet=True), self.generic_dig_answer_no_section_json)
+
+    def test_dig_question_cut_short(self):
+        """
+        Test 'dig' with a QUESTION line cut short before the type field
+        (e.g. truncated `dig` output). The parser used to raise IndexError
+        while indexing the question fields; it should skip the incomplete
+        question instead of crashing.
+        """
+        self.assertEqual(jc.parsers.dig.parse(self.generic_dig_question_cut_short, quiet=True), self.generic_dig_question_cut_short_json)
 
 
 if __name__ == '__main__':

@@ -323,7 +323,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '2.6'
+    version = '2.7'
     description = '`dig` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -461,6 +461,9 @@ def _parse_opt_pseudosection(optline):
 def _parse_question(question):
     # ;www.cnn.com.           IN  A
     question = question.split()
+    # a run cut short can end the QUESTION line before its class/type fields
+    if len(question) < 3:
+        return {}
     dns_name = question[0].lstrip(';')
     dns_class = question[1]
     dns_type = question[2]
@@ -631,7 +634,9 @@ def parse(data, raw=False, quiet=False):
                 continue
 
             if section == 'question':
-                output_entry['question'] = _parse_question(line)
+                parsed_question = _parse_question(line)
+                if parsed_question:
+                    output_entry['question'] = parsed_question
                 continue
 
             if not line.startswith(';') and section == 'authority':
