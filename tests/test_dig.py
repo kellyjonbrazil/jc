@@ -318,6 +318,25 @@ class MyTests(unittest.TestCase):
         """
         self.assertEqual(jc.parsers.dig.parse(self.generic_dig_answer_no_section, quiet=True), self.generic_dig_answer_no_section_json)
 
+    def test_dig_question_cut_short(self):
+        """
+        Test 'dig' output cut short on the question line, before the
+        question's class or type
+        """
+        data = (';; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 44295\n'
+                ';; QUESTION SECTION:\n'
+                ';www.cnn.com.            IN\n')
+        expected = [{'opcode': 'QUERY', 'status': 'NOERROR', 'id': 44295,
+                     'question': {'name': 'www.cnn.com.', 'class': 'IN', 'type': None}}]
+        self.assertEqual(jc.parsers.dig.parse(data, quiet=True), expected)
+
+        data = (';; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 44295\n'
+                ';; QUESTION SECTION:\n'
+                ';www.cnn.com.\n')
+        expected = [{'opcode': 'QUERY', 'status': 'NOERROR', 'id': 44295,
+                     'question': {'name': 'www.cnn.com.', 'class': None, 'type': None}}]
+        self.assertEqual(jc.parsers.dig.parse(data, quiet=True), expected)
+
 
 if __name__ == '__main__':
     unittest.main()
