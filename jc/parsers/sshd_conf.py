@@ -486,6 +486,26 @@ _TIME_UNITS = {'': 1, 's': 1, 'm': 60, 'h': 3600, 'd': 86400, 'w': 604800}
 _TIME_TERM = re.compile(r'([0-9]+)([smhdwSMHDW]?)')
 _SIZE_VALUE = re.compile(r'[0-9]+(?:\.[0-9]+)?[kmgKMG]?')
 
+# a keyword is separated from its arguments by spaces or tabs, or by exactly
+# one `=` that may be surrounded by spaces or tabs
+_KEYWORD_SEP = re.compile(r'[ \t]*=[ \t]*|[ \t]+')
+
+
+def _split_keyword(line: str) -> List[str]:
+    """
+    Split a configuration line into its keyword and the text of its
+    arguments. `Port=22`, `Port =22` and `Port = 22` all mean `Port 22`.
+    Only the separator `=` is removed, so a value that contains one (e.g.
+    `SetEnv FOO=bar`) is kept whole. Returns an empty list for a line with
+    no keyword and a one item list for a keyword with no arguments.
+    """
+    tokens = _KEYWORD_SEP.split(line.lstrip(' \t'), maxsplit=1)
+
+    if not tokens[0]:
+        return []
+
+    return tokens if len(tokens) > 1 and tokens[1] else tokens[:1]
+
 
 def _convert_time(value: Optional[str]) -> Optional[int]:
     """
@@ -535,7 +555,7 @@ def _convert_size(value: Optional[str]) -> Optional[int]:
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.2'
+    version = '1.3'
     description = '`sshd` config file and `sshd -T` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -696,12 +716,18 @@ def parse(
             if line.strip().startswith('#'):
                 continue
 
+            tokens = _split_keyword(line)
+            if not tokens:
+                continue
+
+            # support configuration file by converting to lower case
+            key = tokens[0].lower()
+
             # support configuration file by ignoring all lines between
             # Match xxx and Match all. Keywords are case-insensitive.
-            tokens = line.split()
-            if tokens[0].lower() == 'match':
+            if key == 'match':
                 match_block_found = not (
-                    len(tokens) == 2 and tokens[1].lower() == 'all'
+                    len(tokens) == 2 and tokens[1].lower().split() == ['all']
                 )
                 continue
 
@@ -712,10 +738,7 @@ def parse(
             if len(tokens) < 2:
                 continue
 
-            key, val = line.split(maxsplit=1)
-
-            # support configuration file by converting to lower case
-            key = key.lower()
+            val = tokens[1]
 
             if key in multi_fields:
                 if key not in raw_output:

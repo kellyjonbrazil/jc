@@ -528,13 +528,13 @@ Examples:
 """
 from typing import Set, List, Dict
 from jc.jc_types import JSONDictType
-from jc.parsers.sshd_conf import _convert_time, _convert_size
+from jc.parsers.sshd_conf import _convert_time, _convert_size, _split_keyword
 import jc.utils
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.1'
+    version = '1.2'
     description = '`ssh` config file and `ssh -G` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -674,14 +674,19 @@ def parse(
             if line.strip().startswith('#'):
                 continue
 
-            tokens = line.split()
+            tokens = _split_keyword(line)
+            if not tokens:
+                continue
+
+            # support configuration file by converting to lower case
+            key = tokens[0].lower()
 
             # a Host line starts a new block and ends any Match block
-            if tokens[0].lower() == 'host' and len(tokens) > 1:
+            if key == 'host' and len(tokens) > 1:
                 if host:
                     raw_output.append(host)
 
-                hostnames = line.split(maxsplit=1)[1]
+                hostnames = tokens[1]
                 host = {
                     'host': hostnames,
                     'host_list': hostnames.split()
@@ -691,9 +696,9 @@ def parse(
 
             # support configuration file by ignoring all lines between
             # Match xxx and Match all. Keywords are case-insensitive.
-            if tokens[0].lower() == 'match':
+            if key == 'match':
                 match_block_found = not (
-                    len(tokens) == 2 and tokens[1].lower() == 'all'
+                    len(tokens) == 2 and tokens[1].lower().split() == ['all']
                 )
                 continue
 
@@ -704,10 +709,7 @@ def parse(
             if len(tokens) < 2:
                 continue
 
-            key, val = line.split(maxsplit=1)
-
-            # support configuration file by converting to lower case
-            key = key.lower()
+            val = tokens[1]
 
             if key in multi_fields:
                 if key not in host:

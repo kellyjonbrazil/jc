@@ -137,6 +137,33 @@ class MyTests(unittest.TestCase):
         }
         self.assertEqual(jc.parsers.sshd_conf.parse(data, quiet=True), expected)
 
+    def test_sshd_conf_equals_separator(self):
+        """
+        Test 'sshd_conf' with keywords separated from their arguments by '='
+        """
+        data = (
+            'PermitRootLogin=yes\n'
+            'PermitRootLogin no\n'
+            'PasswordAuthentication = yes\n'
+            'X11Forwarding =no\n'
+            'Port=22\n'
+            'Port = 2222\n'
+            'SetEnv FOO=bar\n'
+            'Match=user nobody\n'
+            '    Banner /etc/nobody\n'
+            'Match All\n'
+            'LoginGraceTime==2m\n'
+        )
+        expected = {
+            'permitrootlogin': 'yes',
+            'passwordauthentication': 'yes',
+            'x11forwarding': 'no',
+            'port': [22, 2222],
+            'setenv': 'FOO=bar',
+            'logingracetime': None
+        }
+        self.assertEqual(jc.parsers.sshd_conf.parse(data, quiet=True), expected)
+
     def test_sshd_conf_sshd_T_repeated_allow_deny(self):
         """
         Test 'sshd -T' output with one AllowUsers line per user

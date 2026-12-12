@@ -199,6 +199,39 @@ class MyTests(unittest.TestCase):
         ]
         self.assertEqual(parse(data, quiet=True), expected)
 
+    def test_ssh_conf_equals_separator(self):
+        """
+        Test 'ssh_conf' with keywords separated from their arguments by '='
+        """
+        data = (
+            'Host=locked\n'
+            '    StrictHostKeyChecking yes\n'
+            'Host = open\n'
+            '    StrictHostKeyChecking no\n'
+            '    Port = 2222\n'
+            '    SetEnv FOO=bar\n'
+            'Match=host bastion\n'
+            '    User hidden\n'
+            'Match all\n'
+            '    Compression=yes\n'
+        )
+        expected = [
+            {
+                'host': 'locked',
+                'host_list': ['locked'],
+                'stricthostkeychecking': 'yes'
+            },
+            {
+                'host': 'open',
+                'host_list': ['open'],
+                'stricthostkeychecking': 'no',
+                'port': 2222,
+                'setenv': ['FOO=bar'],
+                'compression': 'yes'
+            }
+        ]
+        self.assertEqual(parse(data, quiet=True), expected)
+
     def test_ssh_conf_time_suffixes(self):
         """
         Test 'ssh_conf' with time suffixes
