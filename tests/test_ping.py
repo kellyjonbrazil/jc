@@ -1250,6 +1250,13 @@ class MyTests(unittest.TestCase):
             self.assertEqual(result['responses'], [{'type': 'unparsable_line', 'unparsed_line': line}], line)
             self.assertEqual(result['packets_transmitted'], 1)
 
+    def test_ping_linux_missing_header_does_not_crash(self):
+        """
+        Test Linux 'ping' output missing the 'PING ' header line does not raise IndexError
+        """
+        data = '1 packets transmitted, 0 received, 100% packet loss, time 0ms\n'
+        self.assertEqual(jc.parsers.ping.parse(data, quiet=True), {})
+
 
 if __name__ == '__main__':
     unittest.main()
