@@ -149,11 +149,18 @@ def parse(
         for line in filter(None, jc.utils.splitlines(data)):
 
             split_line = re.split(r',|:', line)
+            if len(split_line) < 2:
+                continue
+
             register = split_line.pop(0)
             type_ = None
             key_vals: list = []
 
-            base, base_mb = split_line.pop(0).split(maxsplit=1)
+            base_parts = split_line.pop(0).split(maxsplit=1)
+            if len(base_parts) < 2 or '=' not in base_parts[0]:
+                continue
+
+            base, base_mb = base_parts
             key_vals.append(base)
 
             base_mb = base_mb.replace('(', '').replace(')', '').replace('MB', '').strip()
