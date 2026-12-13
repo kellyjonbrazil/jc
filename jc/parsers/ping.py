@@ -401,11 +401,14 @@ def _linux_parse(data):
     linedata = jc.utils.splitlines(data)
 
     # check for PATTERN
-    if linedata[0].startswith('PATTERN: '):
+    if linedata and linedata[0].startswith('PATTERN: '):
         pattern = linedata.pop(0).split(': ')[1]
 
-    while not linedata[0].startswith('PING '):
+    while linedata and not linedata[0].startswith('PING '):
         linedata.pop(0)
+
+    if not linedata:
+        return raw_output
 
     ipv4 = True if 'bytes of data' in linedata[0] else False
 
