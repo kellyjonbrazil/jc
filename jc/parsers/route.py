@@ -216,9 +216,10 @@ def parse(data, raw=False, quiet=False):
            raw_output = jc.parsers.route_windows.parse(cleandata)
         else:
           cleandata.pop(0)  # Removing "Kernel IP routing table".
-          cleandata[0] = normalize_headers(cleandata[0])
-          import jc.parsers.universal
-          raw_output = jc.parsers.universal.simple_table_parse(cleandata)
+          if cleandata:
+            cleandata[0] = normalize_headers(cleandata[0])
+            import jc.parsers.universal
+            raw_output = jc.parsers.universal.simple_table_parse(cleandata)
 
     if raw:
         return raw_output

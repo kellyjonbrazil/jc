@@ -112,6 +112,12 @@ class MyTests(unittest.TestCase):
         """
         self.assertEqual(jc.parsers.route.parse(self.windows_route, quiet=True), self.windows_route_route_json)
 
+    def test_route_truncated_header(self):
+        """
+        Test 'route' output truncated right after the header line
+        """
+        self.assertEqual(jc.parsers.route.parse('Kernel IP routing table\n', quiet=True), [])
+
 
 if __name__ == '__main__':
     unittest.main()
