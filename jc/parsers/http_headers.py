@@ -4,6 +4,8 @@ Converts HTTP request and response headers into a list of dictionaries.
 Well-known headers are processed to allow multiple instances which are
 aggregated into an array along with any comma-separated values. Integer,
 float, and datetimes are converted where defined in the specifications.
+A header value that is continued on the next line is folded back into the
+header it belongs to.
 
 https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers
 https://datatracker.ietf.org/doc/html/rfc2616
@@ -308,7 +310,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.2'
+    version = '1.3'
     description = 'HTTP headers parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -465,10 +467,44 @@ def _process(proc_data: List[JSONDictType]) -> List[JSONDictType]:
     return proc_data
 
 
+def _is_start_line(line: str) -> bool:
+    """
+    Return True if the line is a request or response start line. A start
+    line never has a colon in its first word (the method or the HTTP
+    version), so a line that has one is always a header.
+    """
+    first_word = line.split(maxsplit=1)[0].lower()
+    return ':' not in first_word \
+        and (first_word in METHODS or first_word.startswith('http/'))
+
+
+def _unfold(lines: List[str]) -> List[str]:
+    """
+    Replace each obs-fold of RFC 7230 section 3.2.4 with a single space.
+    A header value that is continued on the next line starts with a space
+    or a tab, and a recipient has to fold it back into the value before
+    the value is read. A start line is never folded.
+    """
+    unfolded: List[str] = []
+
+    for line in lines:
+        if unfolded and line[:1] in (' ', '\t') \
+           and not _is_start_line(unfolded[-1]):
+            unfolded[-1] = unfolded[-1].rstrip(' \t') + ' ' + line.strip(' \t')
+            continue
+
+        unfolded.append(line)
+
+    return unfolded
+
+
 def _split_header(line: str) -> Tuple[str, str]:
-    """Split a header line at the first ':' into a lower-case name and value"""
+    """
+    Split a header line at the first ':' into a lower-case name and value.
+    Whitespace between the name and the ':' is not part of the name.
+    """
     key, value = line.split(':', maxsplit=1)
-    return key.lower(), value.strip()
+    return key.strip(' \t').lower(), value.strip()
 
 
 def parse(
@@ -497,17 +533,16 @@ def parse(
 
     if jc.utils.has_data(data):
 
-        # Clear any blank lines
-        cleandata = [line for line in jc.utils.splitlines(data) if line.strip()]
+        # Clear any blank lines, then fold each continued header value back
+        # into the header it belongs to
+        cleandata = _unfold(
+            [line for line in jc.utils.splitlines(data) if line.strip()]
+        )
 
         for line in cleandata:
 
-            first_word = line.split(maxsplit=1)[0]
-
-            # a start line never has a colon in its first word (the method or
-            # the HTTP version), so such a line is always a header
-            if ':' not in first_word:
-                first_word = first_word.lower()
+            if _is_start_line(line):
+                first_word = line.split(maxsplit=1)[0].lower()
 
                 if first_word in METHODS:
                     if output_object:
@@ -536,9 +571,8 @@ def parse(
 
             # headers: the name ends at the first ':'
             key, value = _split_header(line)
-            header_name = key.strip()
 
-            if header_name in SPLIT_AND_MULTI_HEADERS:
+            if key in SPLIT_AND_MULTI_HEADERS:
                 value_list = value.split(',')
                 value_list = [x.strip() for x in value_list]
                 if key in output_object:
@@ -548,7 +582,7 @@ def parse(
                     output_object[key].extend(value_list)
                 continue
 
-            if header_name in MULTI_HEADERS:
+            if key in MULTI_HEADERS:
                 if key in output_object:
                     output_object[key].append(value)
                 else:

@@ -121,6 +121,37 @@ class MyTests(unittest.TestCase):
         """
         self.assertEqual(jc.parsers.http_headers.parse(self.header_names_in, quiet=True), self.header_names_json)
 
+    def test_http_headers_folded_value(self):
+        """
+        Test 'http_headers' with header values continued on the next line
+        """
+        data = 'HTTP/1.1 200 OK\r\nContent-Security-Policy: default-src \'self\';\r\n\tscript-src \'self\'\r\nX-Note: hello\r\n content-security-policy: default-src *\r\nContent-Length: 0\r\n\r\n'
+        expected = [{
+            '_type': 'response',
+            '_response_version': 'HTTP/1.1',
+            '_response_status': 200,
+            '_response_reason': ['OK'],
+            'content-security-policy': ["default-src 'self'; script-src 'self'"],
+            'x-note': 'hello content-security-policy: default-src *',
+            'content-length': 0,
+        }]
+        self.assertEqual(jc.parsers.http_headers.parse(data, quiet=True), expected)
+
+    def test_http_headers_whitespace_before_colon(self):
+        """
+        Test 'http_headers' with whitespace between a header name and the colon
+        """
+        data = 'HTTP/1.1 200 OK\r\nX-Cache-Hits : 1, 2\r\nX-Note\t: hello\r\n'
+        expected = [{
+            '_type': 'response',
+            '_response_version': 'HTTP/1.1',
+            '_response_status': 200,
+            '_response_reason': ['OK'],
+            'x-cache-hits': [1, 2],
+            'x-note': 'hello',
+        }]
+        self.assertEqual(jc.parsers.http_headers.parse(data, quiet=True), expected)
+
 
 if __name__ == '__main__':
     unittest.main()

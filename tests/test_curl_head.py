@@ -106,6 +106,15 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result[0]['_type'], 'request')
         self.assertEqual(result[1], self.header_names_json[0])
 
+    def test_curl_head_folded_value(self):
+        """
+        Test 'curl_head' with a header value continued on the next line
+        """
+        data = '* Connected\n> HEAD / HTTP/1.1\n> Host: a\n> \n< HTTP/1.1 200 OK\n< Content-Type: text/html;\n<  charset=utf-8\n< \n'
+        result = jc.parsers.curl_head.parse(data, quiet=True)
+        self.assertEqual(len(result), 2)
+        self.assertEqual(result[1]['content-type'], 'text/html; charset=utf-8')
+
 
 if __name__ == '__main__':
     unittest.main()
