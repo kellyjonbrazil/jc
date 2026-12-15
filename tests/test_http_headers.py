@@ -57,6 +57,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/http_headers--folded-header.json'), 'r', encoding='utf-8') as f:
         folded_header_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/http_headers--repeated-header.out'), 'r', encoding='utf-8') as f:
+        repeated_in = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/http_headers--repeated-header.json'), 'r', encoding='utf-8') as f:
+        repeated_json = json.loads(f.read())
+
     def test_http_headers_nodata(self):
         """
         Test 'http_headers' with no data
@@ -258,6 +264,34 @@ class MyTests(unittest.TestCase):
             'x-note': 'a POST /b HTTP/1.1',
         }]
         self.assertEqual(jc.parsers.http_headers.parse(data, quiet=True), expected)
+
+    def test_http_headers_repeated_header_warning(self):
+        """
+        Test 'http_headers' keeps one value of a repeated single-value header and warns, and keeps every value of a list header
+        """
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            result = jc.parsers.http_headers.parse(self.repeated_in)
+        self.assertEqual(result, self.repeated_json)
+        self.assertEqual(result[0]['x-forwarded-for'], ['10.0.0.1', '192.0.2.10', '198.51.100.7'])
+        self.assertEqual(result[0]['te'], ['trailers', 'deflate'])
+        self.assertEqual(result[0]['x-note'], 'a')
+        self.assertEqual(result[1]['location'], 'https://a.example/')
+        self.assertEqual(result[1]['content-disposition'], 'attachment; filename="a.txt"')
+        self.assertEqual(result[1]['content-type'], 'text/html')
+        self.assertIn('only the first value is kept: location', err.getvalue())
+        self.assertIn('only the last value is kept: content-type', err.getvalue())
+        self.assertNotIn('x-note', err.getvalue())
+
+    def test_http_headers_repeated_header_quiet(self):
+        """
+        Test 'http_headers' keeps one value of a repeated single-value header silently when quiet
+        """
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            result = jc.parsers.http_headers.parse(self.repeated_in, quiet=True)
+        self.assertEqual(result, self.repeated_json)
+        self.assertEqual(err.getvalue(), '')
 
 
 if __name__ == '__main__':

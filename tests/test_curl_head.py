@@ -61,6 +61,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/http_headers--folded-header.json'), 'r', encoding='utf-8') as f:
         folded_header_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/http_headers--repeated-header.out'), 'r', encoding='utf-8') as f:
+        repeated_in = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/http_headers--repeated-header.json'), 'r', encoding='utf-8') as f:
+        repeated_json = json.loads(f.read())
+
     def test_curl_head_nodata(self):
         """
         Test 'curl_head' with no data
@@ -258,6 +264,15 @@ class MyTests(unittest.TestCase):
         self.assertEqual([x['_type'] for x in result], ['request', 'response'])
         self.assertEqual(result[0]['host'], 'b')
         self.assertEqual(result[1]['c'], 'd')
+
+    def test_curl_head_repeated_header(self):
+        """
+        Test 'curl_head' keeps the first Location of a response in verbose output
+        """
+        data = '* Connected\n' + ''.join(('> ' if i < 9 else '< ') + x + '\n' for i, x in enumerate(self.repeated_in.splitlines()))
+        result = jc.parsers.curl_head.parse(data, quiet=True)
+        self.assertEqual(result, self.repeated_json)
+        self.assertEqual(result[1]['location'], 'https://a.example/')
 
 
 if __name__ == '__main__':
