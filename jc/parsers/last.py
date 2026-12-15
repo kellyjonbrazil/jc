@@ -24,8 +24,8 @@ Schema:
     [
       {
         "user":             string,
-        "tty":              string,
-        "hostname":         string,
+        "tty":              string/null,
+        "hostname":         string/null,
         "login":            string,
         "logout":           string,
         "duration":         string,
@@ -159,7 +159,7 @@ def _process(proc_data):
         if isinstance(entry, _BootTimeRow) and entry.get('user') == 'boot_time':
             entry['user'] = 'boot time'
 
-        if 'tty' in entry and entry['tty'] == '~':
+        if 'tty' in entry and entry['tty'] in ('~', ''):
             entry['tty'] = None
 
         if 'hostname' in entry and entry['hostname'] == '-':
@@ -266,6 +266,13 @@ def _linux_columns(entry):
     tail = entry[login_start:]
     length = len(prefix)
 
+    # 8 + 1 + 12 + 1 + 16 characters: the user name has up to 8 and the
+    # hostname up to 16 characters, so the columns are at fixed positions
+    # whatever they contain (e.g. a blank tty or a hostname that starts with
+    # a space).
+    if length == 38 and prefix[8] == ' ' and prefix[21] == ' ':
+        return (prefix[:8].rstrip(' '), prefix[9:21].rstrip(' '), prefix[22:].rstrip(' '), tail)
+
     # The hostname column is 16 wide, or wider with -w for a longer name.
     # Try that first so that spaces in the user name do not move it.
     last_word = prefix[prefix.rfind(' ') + 1:]
@@ -282,20 +289,23 @@ def _linux_columns(entry):
         right = (prefix[:tty_start - 1].rstrip(' '), tty, prefix[host_start:].rstrip(' '), tail)
 
     # Read from the left: a user name without spaces and a long hostname with
-    # spaces. Such a row can also pass the checks above when the cut falls
-    # inside of the hostname and the 12 characters in front of it fill the tty
-    # column (e.g. `192.168.1.20 via mosh [12345]`). This reading wins unless
-    # its hostname has a run of spaces or ends with a space: that is the
-    # padding of the tty or hostname column, so the cut above is the right one.
+    # spaces (also one that starts with a space), or a blank tty. Such a row
+    # can also pass the checks above when the cut falls inside of the
+    # hostname and the 12 characters in front of it fill the tty column (e.g.
+    # `192.168.1.20 via mosh [12345]`). This reading wins unless its hostname
+    # has a run of spaces or ends with a space: that is the padding of the
+    # tty or hostname column, so the cut above is the right one.
     user_end = prefix.find(' ')
     if user_end == -1:
         return None
     user_end = max(user_end, 8)
     tty_start = user_end + 1
     host_start = tty_start + 13
+    blank_tty = not prefix[tty_start:host_start].strip(' ')
 
-    if length - host_start >= 16 and prefix[user_end] == ' ' and prefix[tty_start] != ' ' \
-            and prefix[host_start - 1] == ' ' and prefix[host_start] != ' ':
+    if length - host_start >= 16 and prefix[user_end] == ' ' \
+            and (prefix[tty_start] != ' ' or blank_tty) and prefix[host_start - 1] == ' ' \
+            and (prefix[host_start:].strip(' ') or blank_tty):
         host = prefix[host_start:]
         if right is None or ('  ' not in host and not host.endswith(' ')):
             return (prefix[:user_end].rstrip(' '), prefix[tty_start:host_start - 1].rstrip(' '),

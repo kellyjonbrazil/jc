@@ -206,6 +206,63 @@ class MyTests(unittest.TestCase):
             expected = json.loads(f.read())
         self.assertEqual(jc.parsers.last.parse(data, quiet=True), expected)
 
+    def test_last_hostname_leading_blank(self):
+        """
+        Test 'last' with hostnames that start with a space
+        """
+        with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/last-linux-hostname-leading-blank.out'), 'r', encoding='utf-8') as f:
+            data = f.read()
+        with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/last-linux-hostname-leading-blank.json'), 'r', encoding='utf-8') as f:
+            expected = json.loads(f.read())
+        self.assertEqual(jc.parsers.last.parse(data, quiet=True), expected)
+
+    def test_last_w_hostname_leading_blank(self):
+        """
+        Test 'last -w' with hostnames that start with a space
+        """
+        with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/last-linux-w-hostname-leading-blank.out'), 'r', encoding='utf-8') as f:
+            data = f.read()
+        with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/last-linux-w-hostname-leading-blank.json'), 'r', encoding='utf-8') as f:
+            expected = json.loads(f.read())
+        self.assertEqual(jc.parsers.last.parse(data, quiet=True), expected)
+
+    def test_last_wF_hostname_leading_blank(self):
+        """
+        Test 'last -w -F' row where the hostname starts with a space and
+        contains a login and logout time
+        """
+        data = 'kbrazil  pts/1         10.0.0.5 Mon Nov  2 09:00:00 2026 - Mon Nov  2 09:05:00 2026  (00:05) Mon Nov  2 08:39:00 2026   gone - no logout\n'
+        result = jc.parsers.last.parse(data, quiet=True)
+        self.assertEqual(result[0]['user'], 'kbrazil')
+        self.assertEqual(result[0]['tty'], 'pts/1')
+        self.assertEqual(result[0]['hostname'], ' 10.0.0.5 Mon Nov  2 09:00:00 2026 - Mon Nov  2 09:05:00 2026  (00:05)')
+        self.assertEqual(result[0]['login'], 'Mon Nov 2 08:39:00 2026')
+        self.assertEqual(result[0]['logout'], 'gone - no logout')
+        self.assertNotIn('duration', result[0])
+
+    def test_last_w_blank_tty(self):
+        """
+        Test 'lastb -w' with a blank tty column
+        """
+        with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/last-linux-w-blank-tty.out'), 'r', encoding='utf-8') as f:
+            data = f.read()
+        with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/last-linux-w-blank-tty.json'), 'r', encoding='utf-8') as f:
+            expected = json.loads(f.read())
+        self.assertEqual(jc.parsers.last.parse(data, quiet=True), expected)
+
+    def test_last_F_blank_tty(self):
+        """
+        Test 'lastb -F' row with a blank tty and hostname
+        """
+        data = 'root                                   Tue Nov 14 22:14:01 2023 - Tue Nov 14 22:14:05 2023  (00:00)\n'
+        result = jc.parsers.last.parse(data, quiet=True)
+        self.assertEqual(result[0]['user'], 'root')
+        self.assertEqual(result[0]['tty'], None)
+        self.assertEqual(result[0]['hostname'], None)
+        self.assertEqual(result[0]['login'], 'Tue Nov 14 22:14:01 2023')
+        self.assertEqual(result[0]['logout'], 'Tue Nov 14 22:14:05 2023')
+        self.assertEqual(result[0]['duration_seconds'], 4)
+
     def test_last_user_with_blanks_and_address(self):
         """
         Test 'lastb -w' row where the user name contains a tty and an address
