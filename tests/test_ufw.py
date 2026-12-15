@@ -1,3 +1,5 @@
+import contextlib
+import io
 import os
 import json
 import unittest
@@ -180,6 +182,36 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result[1]['to_interface'], 'eth1')
         self.assertEqual(result[2]['to_service'], 'eth0Anywhere')
         self.assertEqual(result[2]['to_interface'], 'any')
+
+    def test_ufw_ipv6_from_address_to_anywhere(self):
+        """
+        Test an IPv6 From address with Anywhere on the To side: the To side
+        is the IPv6 any address
+        """
+        result = self._rules(
+            '22                         ALLOW IN    2001:db8::/32\n'
+            'OpenSSH                    ALLOW IN    2001:db8::/32\n'
+            '80/tcp                     ALLOW IN    10.0.0.0/8\n'
+        )
+        self.assertEqual([(r['network_protocol'], r['to_ip'], r['to_ip_prefix']) for r in result],
+                         [('ipv6', '::', 0), ('ipv6', '::', 0), ('ipv4', '0.0.0.0', 0)])
+        self.assertEqual(result[0]['from_ip'], '2001:db8::')
+
+    def test_ufw_line_without_action_warns(self):
+        """
+        Test a rule line without an action is skipped with a warning
+        """
+        data = self.HEADER + '22/tcp                     ALLOW IN    Anywhere\nnot a rule line\n'
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr):
+            result = jc.parsers.ufw.parse(data)
+        self.assertEqual(len(result['rules']), 1)
+        self.assertIn('1 rule line(s) without an action were skipped', stderr.getvalue())
+
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr):
+            jc.parsers.ufw.parse(data, quiet=True)
+        self.assertEqual(stderr.getvalue(), '')
 
 
 if __name__ == '__main__':

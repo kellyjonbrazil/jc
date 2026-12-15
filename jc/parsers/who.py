@@ -176,6 +176,7 @@ def _process(proc_data):
 
 
 _MONTH_RE = re.compile(r'[JFMASOND][aepuco][nbrynlgptvc]')
+_RUN_LEVEL_RE = re.compile(r'[0-6Ss]')
 
 
 def _time_end(linedata, start):
@@ -214,7 +215,7 @@ def parse(data, raw=False, quiet=False):
 
     if jc.utils.has_data(data):
 
-        for line in cleandata:
+        for line_num, line in enumerate(cleandata):
             output_line = {}
             linedata = line.split()
 
@@ -223,6 +224,13 @@ def parse(data, raw=False, quiet=False):
 
             # the NAME column is blank for some events: the line starts with a blank
             blank_name = line[0] in ' \t'
+
+            # input that was stripped (e.g. with .strip()) loses the blanks of
+            # its first line only, which is often the `system boot` row. A user
+            # row there has a tty after the name, never a run level.
+            first_line = line_num == 0 and len(linedata) > 1
+            boot_row = blank_name or first_line
+            run_level_row = blank_name or (first_line and _RUN_LEVEL_RE.fullmatch(linedata[1]))
 
             # clear headers, if they exist
             if ''.join(linedata[0:3]) == 'NAMELINETIME' \
@@ -239,7 +247,7 @@ def parse(data, raw=False, quiet=False):
                 continue
 
             # linux reboot line
-            if blank_name and ''.join(linedata[0:2]) == 'systemboot':
+            if boot_row and ''.join(linedata[0:2]) == 'systemboot':
                 output_line['event'] = 'reboot'
                 output_line['time'] = ' '.join(linedata[2:_time_end(linedata, 2)])
                 raw_output.append(output_line)
@@ -259,7 +267,7 @@ def parse(data, raw=False, quiet=False):
                     continue
 
             # linux run-level
-            if blank_name and linedata[0] == 'run-level':
+            if run_level_row and linedata[0] == 'run-level':
                 output_line['event'] = ' '.join(linedata[0:2])
                 output_line['time'] = ' '.join(linedata[2:_time_end(linedata, 2)])
                 raw_output.append(output_line)

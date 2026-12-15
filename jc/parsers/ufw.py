@@ -433,6 +433,7 @@ def parse(data, raw=False, quiet=False):
 
         rule_lines = False
         action_col = None
+        skipped = 0
 
         for line in filter(None, jc.utils.splitlines(data)):
 
@@ -475,6 +476,7 @@ def parse(data, raw=False, quiet=False):
                 if not action_match:
                     action_match = RE_ACTION.search(line)
                 if not action_match:
+                    skipped += 1
                     continue
 
                 to_line = line[:action_match.start()]
@@ -483,11 +485,21 @@ def parse(data, raw=False, quiet=False):
                 rule_obj['action'] = action_match.group(1)
                 rule_obj['action_direction'] = action_match.group(2)
                 rule_obj.update(_parse_to_from(to_line, 'to'))
+                to_is_default = 'to_ip' in rule_obj and rule_obj['to_ip'] == '0.0.0.0' \
+                    and rule_obj['to_ip_prefix'] == '0'
                 rule_obj.update(_parse_to_from(from_line, 'from', rule_obj))
+
+                # an IPv6 From address makes the rule IPv6 after the To side
+                # got the IPv4 default (ufw prints `Anywhere` for both)
+                if to_is_default and rule_obj['network_protocol'] == 'ipv6':
+                    rule_obj['to_ip'] = '::'
 
                 rules_list.append(rule_obj)
 
         raw_output['rules'] = rules_list
+
+        if skipped and not quiet:
+            jc.utils.warning_message([f'{skipped} rule line(s) without an action were skipped.'])
 
     if raw:
         return raw_output

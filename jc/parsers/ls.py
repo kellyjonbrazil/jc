@@ -162,6 +162,8 @@ _NO_STAT_RE = re.compile(r'[-dclpsbDCMnP?]\?{9}')
 # the block count can have a decimal point, digit grouping, and a unit
 # (e.g. 'total 4.0K' with -h or 'total 12MiB' with --block-size=MiB)
 _TOTAL_RE = re.compile(r"total [0-9]+([.,'\u2019\u00a0\u202f][0-9]+)*[kKMGTPEZYRQ]?(iB|B)?\Z")
+# an entry that starts with a block count (-s) or an inode number (-i)
+_COUNT_FIRST_RE = re.compile(r"[ ]*[0-9]+([.,'\u2019\u00a0\u202f][0-9]+)*[kKMGTPEZYRQ]?(iB|B)? ")
 _LONG_ISO_DATE_RE = re.compile(r'^-?\d{3,}-\d{2}-\d{2}$')
 _LONG_ISO_TIME_RE = re.compile(r'^\d{2}:\d{2}$')
 # a time `ls` cannot convert to a date (the year does not fit in an int) is
@@ -562,8 +564,11 @@ def parse(data, raw=False, quiet=False):
                 raw_output[-1]['filename'] += '\n' + '\n'.join(filename_extra)
         else:
             # plain `ls` does not print a 'total 1234' line, so the line
-            # skipped above is a filename if another filename follows it
-            if has_total and start < line_count and linedata[start] != '':
+            # skipped above is a filename if another filename follows it.
+            # `ls -s` and `ls -i` (not supported) print a 'total' line too,
+            # and their entries start with a number.
+            if has_total and start < line_count and linedata[start] != '' \
+                    and not _COUNT_FIRST_RE.match(linedata[start]):
                 start -= 1
 
             for entry in linedata[start:]:
