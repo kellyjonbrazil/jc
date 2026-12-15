@@ -170,6 +170,7 @@ Schema:
         ],
         "retry-after":                          string,
         "retry-after_epoch_utc":                integer,
+        "retry-after_seconds":                  integer,
         "rtt":                                  integer,
         "sec-ch-ua": [
                                                 string

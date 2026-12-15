@@ -293,6 +293,27 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result, self.repeated_json)
         self.assertEqual(err.getvalue(), '')
 
+    def test_http_headers_retry_after_expires(self):
+        """
+        Test 'http_headers' keeps Retry-After and Expires as strings and adds retry-after_seconds for a number of seconds
+        """
+        data = (
+            'HTTP/1.1 503 Service Unavailable\r\nRetry-After: 120\r\nExpires: 0\r\n\r\n'
+            'HTTP/1.1 503 Service Unavailable\r\nRetry-After: 1\u00b20\r\nExpires: -1\r\n\r\n'
+            'HTTP/1.1 503 Service Unavailable\r\nRetry-After: Wed, 21 Oct 2026 07:28:00 GMT\r\nExpires: Wed, 21 Oct 2026 07:28:00 GMT\r\nRetry-After_seconds: 5\r\n\r\n'
+        )
+        result = jc.parsers.http_headers.parse(data, quiet=True)
+        self.assertEqual([x['retry-after'] for x in result], ['120', '1\u00b20', 'Wed, 21 Oct 2026 07:28:00 GMT'])
+        self.assertEqual([x['expires'] for x in result], ['0', '-1', 'Wed, 21 Oct 2026 07:28:00 GMT'])
+        self.assertEqual([x.get('retry-after_seconds') for x in result], [120, None, None])
+        self.assertEqual(result[2]['retry-after_epoch_utc'], 1792567680)
+        self.assertEqual(result[2]['expires_epoch_utc'], 1792567680)
+        self.assertNotIn('expires_epoch_utc', result[0])
+
+        result = jc.parsers.http_headers.parse(data, raw=True, quiet=True)
+        self.assertEqual(result[0]['retry-after'], '120')
+        self.assertNotIn('retry-after_seconds', result[2])
+
 
 if __name__ == '__main__':
     unittest.main()

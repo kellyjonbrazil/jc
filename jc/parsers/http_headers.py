@@ -174,6 +174,7 @@ Schema:
         ],
         "retry-after":                          string,
         "retry-after_epoch_utc":                integer,
+        "retry-after_seconds":                  integer,
         "rtt":                                  integer,
         "sec-ch-ua": [
                                                 string
@@ -360,14 +361,15 @@ FLOAT_HEADERS = {
 
 DT_HEADERS = {
     'date',
+    'expires',
     'if-modified-since',
     'if-unmodified-since',
     'last-modified',
     'memento-datetime'
 }
 
+# a date or a number of seconds
 DT_OR_INT_HEADERS = {
-    'expires',
     'retry-after'
 }
 
@@ -454,6 +456,9 @@ GENERATED_KEYS = {
 for _name in DT_HEADERS | DT_OR_INT_HEADERS | DT_OR_STR_HEADERS:
     GENERATED_KEYS.add(_name + '_epoch_utc')
 
+for _name in DT_OR_INT_HEADERS:
+    GENERATED_KEYS.add(_name + '_seconds')
+
 
 def _process(proc_data: List[JSONDictType]) -> List[JSONDictType]:
     """
@@ -485,8 +490,10 @@ def _process(proc_data: List[JSONDictType]) -> List[JSONDictType]:
                 timestamp = jc.utils.timestamp(item[key], format_hint=(3500,)).utc
                 if timestamp:
                     item[key + '_epoch_utc'] = timestamp
-                if item[key].isnumeric():
-                    item[key] = jc.utils.convert_to_int(item[key])
+                # the header text stays a string. A number of seconds goes
+                # in its own field
+                if re.fullmatch(r'[0-9]+', item[key]):
+                    item[key + '_seconds'] = int(item[key])
 
         # special handling
         if 'x-cache-hits' in item:
