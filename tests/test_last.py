@@ -284,6 +284,63 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result[0]['hostname'], '203.0.113.5')
         self.assertEqual(result[0]['duration_seconds'], 4)
 
+    def test_last_line_feed_in_user(self):
+        """
+        Test 'lastb -w' with line feeds in user names. Such a row is spread
+        over several lines and is still one record.
+        """
+        with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/last-linux-line-feed-in-user.out'), 'r', encoding='utf-8') as f:
+            data = f.read()
+        with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/last-linux-line-feed-in-user.json'), 'r', encoding='utf-8') as f:
+            expected = json.loads(f.read())
+        self.assertEqual(jc.parsers.last.parse(data, quiet=True), expected)
+
+        # the same output with CRLF line endings
+        for entry in expected:
+            entry['user'] = entry['user'].replace('\n', '\r\n')
+        self.assertEqual(jc.parsers.last.parse(data.replace('\n', '\r\n'), quiet=True), expected)
+
+    def test_last_F_line_feed_in_user(self):
+        """
+        Test 'lastb -F' row with a line feed in the user name
+        """
+        data = 'x\ny      ssh:notty    203.0.113.5      Tue Nov 14 22:14:01 2023 - Tue Nov 14 22:14:05 2023  (00:00)\n'
+        result = jc.parsers.last.parse(data, quiet=True)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]['user'], 'x\ny')
+        self.assertEqual(result[0]['tty'], 'ssh:notty')
+        self.assertEqual(result[0]['hostname'], '203.0.113.5')
+        self.assertEqual(result[0]['duration_seconds'], 4)
+
+    def test_last_blank_line_before_row(self):
+        """
+        Test 'lastb -f btmp -f btmp': the blank line and the closing line of
+        the first file are not part of the user name in the row after them
+        """
+        data = '''
+root     ssh:notty    203.0.113.5      Tue Nov 14 22:13 - 22:13  (00:00)
+
+btmp begins Tue Nov 14 22:13:20 2023
+guest    ssh:notty    203.0.113.7      Tue Nov 14 22:11 - 22:11  (00:00)
+
+btmp begins Tue Nov 14 22:11:20 2023
+'''
+        result = jc.parsers.last.parse(data, quiet=True)
+        self.assertEqual([entry['user'] for entry in result], ['root', 'guest'])
+        self.assertEqual([entry['hostname'] for entry in result], ['203.0.113.5', '203.0.113.7'])
+
+    def test_last_short_line_skipped(self):
+        """
+        Test 'last' with a line of fewer than three words that is not part
+        of a row: it is skipped
+        """
+        data = 'root     ssh:notty    203.0.113.5      Tue Nov 14 22:14 - 22:14  (00:00)\nx\n'
+        result = jc.parsers.last.parse(data, quiet=True)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]['user'], 'root')
+        self.assertEqual(result[0]['tty'], 'ssh:notty')
+        self.assertEqual(result[0]['hostname'], '203.0.113.5')
+
     def test_last_ipv6_hostname(self):
         """
         Test 'last' with IPv6 addresses and X displays as the hostname

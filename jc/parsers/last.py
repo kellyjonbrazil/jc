@@ -122,6 +122,7 @@ _YEAR_RE = re.compile(r'\d{4}\Z')
 _DURATION_RE = re.compile(r'\([^()\s]+\)\Z')
 _LOGOUT_WORDS = (['still', 'logged', 'in'], ['gone', '-', 'no', 'logout'], ['still', 'running'])
 _MAX_TAIL_WORDS = 12  # full login time, '-', full logout time, duration
+_UT_USER_LEN = 32  # bytes of a user name in utmp, wtmp and btmp
 
 
 class info():
@@ -314,6 +315,65 @@ def _linux_columns(entry):
     return right
 
 
+def _fits_user(lines):
+    """True if lines, with a line feed after each, fit in a user name"""
+    # util-linux prints a byte as it is, as 2 characters (e.g. `*A`) or as
+    # 4 characters (e.g. `\377`)
+    text = '\n'.join(lines)
+    size = len(text) + 1
+    return size <= 4 * _UT_USER_LEN \
+        and size - text.count('*') - 3 * text.count('\\') <= _UT_USER_LEN
+
+
+def _rows(data):
+    """
+    Split data into rows. Returns a list of (row, columns) tuples, where
+    columns is the result of `_linux_columns()`.
+
+    util-linux prints a line feed in a user name (e.g. the user name of a
+    failed login in lastb output) as it is, so such a row is spread over
+    several lines. The lines before the one with the login time are the
+    start of the user name, whatever their text looks like, and are joined
+    to that line again.
+    """
+    rows = []
+    held = []   # lines after the last row that can be the start of a user name
+    start = ''  # the same lines with their line endings
+    lines = jc.utils.splitlines(data)
+
+    for line, raw_line in zip(lines, jc.utils.splitlines(data, keepends=True)):
+        columns = _linux_columns(line) if line else None
+
+        # empty lines before a complete row are not part of its user name.
+        # An empty line does not complete a row.
+        if line and held and (any(held) or not columns):
+            row_columns = _linux_columns(start + line)
+
+            if row_columns and '\n' not in row_columns[1] + row_columns[2]:
+                rows.append((start + line, row_columns))
+                held, start = [], ''
+                continue
+
+        if not columns:
+            held.append(line)
+            start += raw_line
+
+            if _fits_user(held):
+                continue
+
+        # otherwise the held lines are rows of their own. Clear any blank
+        # lines
+        rows.extend((entry, None) for entry in held if entry)
+        held, start = [], ''
+
+        if columns:
+            rows.append((line, columns))
+
+    rows.extend((entry, None) for entry in held if entry)
+
+    return rows
+
+
 def parse(data, raw=False, quiet=False):
     """
     Main text parsing function
@@ -333,20 +393,17 @@ def parse(data, raw=False, quiet=False):
 
     raw_output = []
 
-    # Clear any blank lines
-    cleandata = list(filter(None, jc.utils.splitlines(data)))
+    cleandata = _rows(data)
 
     if not jc.utils.has_data(data):
         return []
 
-    for entry in cleandata:
+    for entry, linux_columns in cleandata:
         output_line = {}
         bsd_boot_time = False
 
         # util-linux rows: the user and hostname columns can contain spaces
         # (e.g. the user name of a failed login in lastb output)
-        linux_columns = _linux_columns(entry)
-
         if linux_columns:
             user, tty, hostname, entry = linux_columns
             entry = entry.replace('  still logged in', '- still_logged_in')
@@ -365,6 +422,13 @@ def parse(data, raw=False, quiet=False):
             entry = entry.replace('  gone - no logout', '- gone_-_no_logout')
 
             linedata = entry.split()
+
+            # e.g. the start of a user name with a line feed whose row
+            # could not be read
+            if len(linedata) < 3:
+                if not quiet:
+                    jc.utils.warning_message([f'Skipping line that is not a last row: {entry}'])
+                continue
 
             # Adding "-" before the date part.
             if DATE_RE.match(' '.join(linedata[2:4])):
