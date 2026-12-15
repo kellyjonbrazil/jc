@@ -31,7 +31,10 @@ class MyTests(unittest.TestCase):
                 'fixtures/generic/host-C-refused.json'),
             'concatenated': (
                 'fixtures/generic/host-concatenated.out',
-                'fixtures/generic/host-concatenated.json')
+                'fixtures/generic/host-concatenated.json'),
+            'txt_strings': (
+                'fixtures/generic/host-txt-strings.out',
+                'fixtures/generic/host-txt-strings.json')
         }
 
         for file, filepaths in fixtures.items():
@@ -287,6 +290,30 @@ class MyTests(unittest.TestCase):
             {'hostname': 'b.example.com', 'address': ['192.0.2.2'], 'v6-address': ['2001:db8::2']}
         ]
         self.assertEqual(parse(data, quiet=True), expected)
+
+    def test_host_txt_strings(self):
+        """
+        Test 'host' with TXT records of several strings, empty strings and
+        escaped quotes (only the outer quotes are removed)
+        """
+        self.assertEqual(
+            parse(self.f_in['txt_strings'], quiet=True),
+            self.f_json['txt_strings']
+        )
+
+    def test_host_txt_quotes(self):
+        """
+        Test 'host' TXT values that start or end with quotes or escapes
+        """
+        data = (
+            'example.net descriptive text "v=spf1 +a" "ll"\n'
+            'example.net descriptive text "" "v=spf1 -all"\n'
+            'example.net descriptive text "say \\"hi\\""\n'
+        )
+        self.assertEqual(
+            parse(data, quiet=True)[0]['text'],
+            ['v=spf1 +a" "ll', '" "v=spf1 -all', 'say \\"hi\\"']
+        )
 
 
 if __name__ == '__main__':

@@ -28,13 +28,16 @@ Schema:
         ],
         "mail": [
                         string
+        ],
+        "text": [
+                        string          # [1]
         ]
       }
     ]
 
     [
       {
-        "nameserver":   string,         # [1]
+        "nameserver":   string,         # [2]
         "zone":         string,
         "mname":        string,
         "rname":        string,
@@ -48,7 +51,9 @@ Schema:
 
     [0] one record per owner name, in order of first appearance. Names
         are compared case-insensitively and the first spelling is kept
-    [1] with `host -C`, a nameserver that did not answer with an SOA
+    [1] a TXT record of several strings keeps the separators between
+        them, e.g. `v=spf1 include:a.example" "-all`
+    [2] with `host -C`, a nameserver that did not answer with an SOA
         record (e.g. `not found: 5(REFUSED)`) has only this field
 
 Examples:
@@ -184,7 +189,12 @@ def parse(data: str, raw: bool = False, quiet: bool = False):
             if rrtype.startswith('descriptive text '):
                 linedata = line.split(' ', maxsplit=3)
                 hostname = linedata[0]
-                txt = linedata[3].strip('"')
+                txt = linedata[3]
+
+                # remove only the outer quotes. A record with several strings
+                # keeps the separators between them: "v=spf1 " "-all"
+                if len(txt) > 1 and txt.startswith('"') and txt.endswith('"'):
+                    txt = txt[1:-1]
                 record = _owner_record(hosts, raw_output, hostname)
                 record.setdefault('hostname', hostname)
                 record.setdefault('text', []).append(txt)
