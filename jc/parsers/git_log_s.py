@@ -101,7 +101,7 @@ from jc.streaming import (
 from jc.exceptions import ParseError
 
 
-hash_pattern = re.compile(r'(?:[0-9]|[a-f]){40}')
+hash_pattern = re.compile(r'(?:[0-9a-f]{40}|[0-9a-f]{64})')
 changes_pattern = re.compile(r'^\s*(?P<files>\d+) files? changed(?:, (?P<insertions>\d+) insertions?\(\+\))?(?:, (?P<deletions>\d+) deletions?\(-\))?\s*$')
 numstat_pattern = re.compile(r'^(?P<insertions>\d+|-)\t(?P<deletions>\d+|-)\t(?P<name>.+)$')
 patch_start_pattern = re.compile(r'^diff --(?:git|cc|combined) ')
@@ -109,7 +109,7 @@ patch_start_pattern = re.compile(r'^diff --(?:git|cc|combined) ')
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.8'
+    version = '1.9'
     description = '`git log` command streaming parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -156,11 +156,12 @@ def _process(proc_data: Dict) -> Dict:
 
 
 def _is_commit_hash(hash_string: str) -> bool:
-    # 0c55240e9da30ac4293dc324f1094de2abd3da91
-    if len(hash_string) != 40:
+    # SHA-1:   0c55240e9da30ac4293dc324f1094de2abd3da91
+    # SHA-256: 64 hex digits (repos created with --object-format=sha256)
+    if len(hash_string) not in (40, 64):
         return False
 
-    if hash_pattern.match(hash_string):
+    if hash_pattern.fullmatch(hash_string):
         return True
 
     return False
@@ -232,38 +233,43 @@ def parse(
 
             # oneline style
             if not line.startswith(' ') and line_list and _is_commit_hash(line_list[0]):
-                if output_line:
-                    # reset the per-record state before processing so a
-                    # failed record does not carry into the next one
-                    finished = (output_line, message_lines, file_list, file_stats_list, patch_lines)
-                    output_line = {}
-                    message_lines = []
-                    file_list = []
-                    file_stats_list = []
-                    numstat_found = False
-                    patch_lines = []
+                # reset the per-record state before processing so a failed
+                # record does not carry into the next one. This is also done
+                # when no record is open: lines collected after a commit
+                # line that failed do not belong to this commit.
+                finished = (output_line, message_lines, file_list, file_stats_list, patch_lines)
+                output_line = {}
+                message_lines = []
+                file_list = []
+                file_stats_list = []
+                numstat_found = False
+                patch_lines = []
+                if finished[0]:
                     try:
                         yield _finish_record(*finished, use_message=False, raw=raw)
                     except Exception as e:
                         yield raise_or_yield(ignore_exceptions, e, line)
+                # the subject of a commit can be empty
                 output_line = {
                     'commit': line_list[0],
-                    'message': line_list[1]
+                    'message': line_list[1] if len(line_list) > 1 else ''
                 }
                 continue
 
             # all other styles
             if line.startswith('commit '):
-                if output_line:
-                    # reset the per-record state before processing so a
-                    # failed record does not carry into the next one
-                    finished = (output_line, message_lines, file_list, file_stats_list, patch_lines)
-                    output_line = {}
-                    message_lines = []
-                    file_list = []
-                    file_stats_list = []
-                    numstat_found = False
-                    patch_lines = []
+                # reset the per-record state before processing so a failed
+                # record does not carry into the next one. This is also done
+                # when no record is open: lines collected after a commit
+                # line that failed do not belong to this commit.
+                finished = (output_line, message_lines, file_list, file_stats_list, patch_lines)
+                output_line = {}
+                message_lines = []
+                file_list = []
+                file_stats_list = []
+                numstat_found = False
+                patch_lines = []
+                if finished[0]:
                     try:
                         yield _finish_record(*finished, use_message=True, raw=raw)
                     except Exception as e:
@@ -276,7 +282,7 @@ def parse(
                 continue
 
             if line.startswith('Author: '):
-                output_line['author'], output_line['author_email'] = _parse_name_email(line_list[1])
+                output_line['author'], output_line['author_email'] = _parse_name_email(line.split(':', maxsplit=1)[1])
                 continue
 
             if line.startswith('Date: '):
@@ -292,7 +298,7 @@ def parse(
                 continue
 
             if line.startswith('Commit: '):
-                output_line['commit_by'], output_line['commit_by_email'] = _parse_name_email(line_list[1])
+                output_line['commit_by'], output_line['commit_by_email'] = _parse_name_email(line.split(':', maxsplit=1)[1])
                 continue
 
             if patch_start_pattern.match(line) or patch_lines:
@@ -303,7 +309,10 @@ def parse(
                 continue
 
             if line.startswith('    '):
-                message_lines.append(line.strip())
+                # only remove the 4-space indent added by git. Any other
+                # whitespace belongs to the message (e.g. a leading space
+                # continues the previous trailer)
+                message_lines.append(line[4:].rstrip('\n'))
                 continue
 
             numstat = numstat_pattern.match(line)

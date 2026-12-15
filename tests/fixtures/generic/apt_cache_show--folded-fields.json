@@ -1,0 +1,49 @@
+[
+  {
+    "package": "pretty-themes",
+    "version": "0.1-1",
+    "architecture": "all",
+    "maintainer": "Theme Team <themes@example.com>",
+    "installed_size": 12,
+    "depends": [
+      "libc6 (>= 2.34)",
+      "libgtk-3-0",
+      "telnetd"
+    ],
+    "recommends": [
+      "fonts-dejavu",
+      "gnome-themes-extra"
+    ],
+    "conflicts": [
+      "old-themes",
+      "fail2ban"
+    ],
+    "tag": [
+      "role::app-data",
+      "uitoolkit::gtk",
+      "x11::theme"
+    ],
+    "section": "misc",
+    "filename": "pool/main/p/pretty-themes/pretty-themes_0.1-1_all.deb",
+    "size": 740,
+    "sha256": "5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef",
+    "description": "Some desktop themes",
+    "description_md5": "b53b8858ab063e1b220ab06dbba268b5"
+  },
+  {
+    "package": "plain-themes",
+    "version": "0.2-1",
+    "architecture": "all",
+    "maintainer": "Theme Team <themes@example.com>",
+    "installed_size": 8,
+    "depends": [
+      "libc6"
+    ],
+    "section": "misc",
+    "filename": "pool/main/p/plain-themes/plain-themes_0.2-1_all.deb",
+    "size": 512,
+    "sha256": "0263829989b6fd954f72baaf2fc64bc2e2f01d692d4de72986ea808f6e99813f",
+    "description": "Some plain themes",
+    "description_md5": "1aca5534e28d9b49198b8bd85b7e562c"
+  }
+]

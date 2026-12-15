@@ -155,7 +155,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.4'
+    version = '1.5'
     description = '`rsync` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -300,6 +300,7 @@ def parse(
 
     modification_time_different = {
         't': True,
+        'T': True,
         '.': False,
         '+': None,
         ' ': None,
@@ -346,28 +347,40 @@ def parse(
         '?': None
     }
 
-    file_line_re = re.compile(r'(?P<meta>[<>ch.*][fdlDS][c.+ ?][s.+ ?][t.+ ?][p.+ ?][o.+ ?][g.+ ?][u.+ ?][a.+ ?][x.+ ?]) (?P<name>.+)')
-    file_line_mac_re = re.compile(r'(?P<meta>[<>ch.*][fdlDS][c.+ ?][s.+ ?][t.+ ?][p.+ ?][o.+ ?][g.+ ?][x.+ ?]) (?P<name>.+)')
+    # rsync only blanks the attribute flags when all of them are unchanged,
+    # so spaces are accepted for the whole flag area or not at all. Otherwise
+    # a 9 column (macOS) line with a filename like "x file" also matches the
+    # 11 column pattern with the first part of the name taken as flags.
+    file_line_re = re.compile(r'(?P<meta>[<>ch.*][fdLDS](?:[c.+?][s.+?][tT.+?][p.+?][o.+?][g.+?][uUnb.+?][a.+?][x.+?]|[ ]{9})) (?P<name>.+)')
+    file_line_mac_re = re.compile(r'(?P<meta>[<>ch.*][fdLDS](?:[c.+?][s.+?][tT.+?][p.+?][o.+?][g.+?][x.+?]|[ ]{7})) (?P<name>.+)')
     stat1_line_re = re.compile(r'(sent)\s+(?P<sent>[0-9,]+)\s+(bytes)\s+(received)\s+(?P<received>[0-9,]+)\s+(bytes)\s+(?P<bytes_sec>[0-9,.]+)\s+(bytes/sec)')
     stat2_line_re = re.compile(r'(total size is)\s+(?P<total_size>[0-9,]+)\s+(speedup is)\s+(?P<speedup>[0-9,.]+)')
 
     stat1_line_simple_re = re.compile(r'(sent)\s+(?P<sent>[0-9,.TGMK]+)\s+(bytes)\s+(received)\s+(?P<received>[0-9,.TGMK]+)\s+(bytes)\s+(?P<bytes_sec>[0-9,.TGMK]+)\s+(bytes/sec)')
     stat2_line_simple_re = re.compile(r'(total\s+size\s+is)\s+(?P<total_size>[0-9,.TGMK]+)\s+(speedup\s+is)\s+(?P<speedup>[0-9,.TGMK]+)')
 
-    file_line_log_re = re.compile(r'(?P<date>\d\d\d\d/\d\d/\d\d)\s+(?P<time>\d\d:\d\d:\d\d)\s+\[(?P<process>\d+)\]\s+(?P<meta>[<>ch.*][fdlDS][c.+ ?][s.+ ?][t.+ ?][p.+ ?][o.+ ?][g.+ ?][u.+ ?][a.+ ?][x.+ ?]) (?P<name>.+)')
-    file_line_log_mac_re = re.compile(r'(?P<date>\d\d\d\d/\d\d/\d\d)\s+(?P<time>\d\d:\d\d:\d\d)\s+\[(?P<process>\d+)\]\s+(?P<meta>[<>ch.*][fdlDS][c.+ ?][s.+ ?][t.+ ?][p.+ ?][o.+ ?][g.+ ?][x.+ ?]) (?P<name>.+)')
-    # a "*" in the first position means the rest of the 11 character itemized
-    # area is a message instead of attribute flags (e.g. "*deleting  ")
-    message_line_re = re.compile(r'(?:(?P<date>\d\d\d\d/\d\d/\d\d)\s+(?P<time>\d\d:\d\d:\d\d)\s+\[(?P<process>\d+)\]\s+)?(?P<meta>\*[a-z][a-z ]{9}) (?P<name>.+)')
+    file_line_log_re = re.compile(r'(?P<date>\d\d\d\d/\d\d/\d\d)\s+(?P<time>\d\d:\d\d:\d\d)\s+\[(?P<process>\d+)\]\s+(?P<meta>[<>ch.*][fdLDS](?:[c.+?][s.+?][tT.+?][p.+?][o.+?][g.+?][uUnb.+?][a.+?][x.+?]|[ ]{9})) (?P<name>.+)')
+    file_line_log_mac_re = re.compile(r'(?P<date>\d\d\d\d/\d\d/\d\d)\s+(?P<time>\d\d:\d\d:\d\d)\s+\[(?P<process>\d+)\]\s+(?P<meta>[<>ch.*][fdLDS](?:[c.+?][s.+?][tT.+?][p.+?][o.+?][g.+?][x.+?]|[ ]{7})) (?P<name>.+)')
+    # a "*" in the first position means the itemized area is a message instead
+    # of attribute flags. "*deleting" is padded to the 11 character area
+    # ("*deleting  ") and is not padded when the area is 9 characters (macOS),
+    # so the padding is optional and is never taken from the start of the name.
+    message_line_re = re.compile(r'(?:(?P<date>\d\d\d\d/\d\d/\d\d)\s+(?P<time>\d\d:\d\d:\d\d)\s+\[(?P<process>\d+)\]\s+)?(?P<meta>\*deleting(?:  )?) (?P<name>.+)')
     stat_line_log_re = re.compile(r'(?P<date>\d\d\d\d/\d\d/\d\d)\s+(?P<time>\d\d:\d\d:\d\d)\s+\[(?P<process>\d+)\]\s+sent\s+(?P<sent>[\d,]+)\s+bytes\s+received\s+(?P<received>[\d,]+)\s+bytes\s+total\s+size\s+(?P<total_size>[\d,]+)')
 
     stat1_line_log_v_re = re.compile(r'(?P<date>\d\d\d\d/\d\d/\d\d)\s+(?P<time>\d\d:\d\d:\d\d)\s+\[(?P<process>\d+)]\s+total:\s+matches=(?P<matches>[\d,]+)\s+hash_hits=(?P<hash_hits>[\d,]+)\s+false_alarms=(?P<false_alarms>[\d,]+)\s+data=(?P<data>[\d,]+)')
     stat2_line_log_v_re = re.compile(r'(?P<date>\d\d\d\d/\d\d/\d\d)\s+(?P<time>\d\d:\d\d:\d\d)\s+\[(?P<process>\d+)\]\s+sent\s+(?P<sent>[\d,]+)\s+bytes\s+received\s+(?P<received>[\d,]+)\s+bytes\s+(?P<bytes_sec>[\d,.]+)\s+bytes/sec')
     stat3_line_log_v_re = re.compile(r'(?P<date>\d\d\d\d/\d\d/\d\d)\s+(?P<time>\d\d:\d\d:\d\d)\s+\[(?P<process>\d+)]\s+total\s+size\s+is\s+(?P<total_size>[\d,]+)\s+speedup\s+is\s+(?P<speedup>[\d,.]+)')
 
-    stat_ex_files_number_re = re.compile(r'Number\sof\sfiles:\s(?P<files_total>[,0123456789]+)\s\(reg:\s(?P<files_regular>[,0123456789]+),\sdir:\s(?P<files_dir>[,0123456789]+)\)$')
-    stat_ex_files_created_re = re.compile(r'Number\sof\screated\sfiles:\s(?P<files_created_total>[,0123456789]+)\s\(reg:\s(?P<files_created_regular>[,0123456789]+),\sdir:\s(?P<files_created_dir>[,0123456789]+)\)$')
-    stat_ex_files_deleted_re = re.compile(r'Number\sof\sdeleted\sfiles:\s(?P<files_deleted>[,0123456789]+)$')
+    # a non-zero count is followed by the counts by file type. Only the types
+    # that occur are listed: (reg: 5, dir: 3, link: 2, dev: 1, special: 1)
+    # rsync versions before 3.1.0 only print the count.
+    stat_ex_files_type = r'([a-z]+):\s([0123456789]+(?:,[0123456789]+)*)'
+    stat_ex_files_types = r'(?:\s\((?P<files_types>' + stat_ex_files_type + r'(?:,\s' + stat_ex_files_type + r')*)\))?$'
+    stat_ex_files_type_re = re.compile(stat_ex_files_type)
+    stat_ex_files_number_re = re.compile(r'Number\sof\sfiles:\s(?P<files_total>[,0123456789]+)' + stat_ex_files_types)
+    stat_ex_files_created_re = re.compile(r'Number\sof\screated\sfiles:\s(?P<files_created_total>[,0123456789]+)' + stat_ex_files_types)
+    stat_ex_files_deleted_re = re.compile(r'Number\sof\sdeleted\sfiles:\s(?P<files_deleted>[,0123456789]+)' + stat_ex_files_types)
     stat_ex_files_transferred_re = re.compile(r'Number\sof\sregular\sfiles\stransferred:\s(?P<files_transferred>[,0123456789]+)$')
     stat_ex_files_transferred_size_re = re.compile(r'Total\sfile\ssize:\s(?P<files_transferred_size>[,.0123456789]+\S?)\sbytes$')
     stat_ex_literal_data_re = re.compile(r'Literal\sdata:\s(?P<literal_data>[,.0123456789]+\S?)\sbytes$')
@@ -536,6 +549,11 @@ def parse(
             if stat2_line:
                 rsync_run['summary']['total_size'] = stat2_line.group('total_size')
                 rsync_run['summary']['speedup'] = stat2_line.group('speedup')
+
+                # this is the last line of a run on STDOUT: the lines that
+                # follow belong to a new run
+                raw_output.append(rsync_run)
+                rsync_run = deepcopy(rsync_run_new)
                 continue
 
             stat1_line_simple = stat1_line_simple_re.match(line)
@@ -551,6 +569,11 @@ def parse(
             if stat2_line_simple:
                 rsync_run['summary']['total_size'] = stat2_line_simple.group('total_size')
                 rsync_run['summary']['speedup'] = stat2_line_simple.group('speedup')
+
+                # this is the last line of a run on STDOUT: the lines that
+                # follow belong to a new run
+                raw_output.append(rsync_run)
+                rsync_run = deepcopy(rsync_run_new)
                 continue
 
             stat_line_log = stat_line_log_re.match(line)
@@ -615,16 +638,24 @@ def parse(
             # extra stats lines when using rsync --stats or --info=stats[1-3]
             stat_ex_files_number_v = stat_ex_files_number_re.match(line)
             if stat_ex_files_number_v:
-                rsync_run['summary']['total_files'] = stat_ex_files_number_v.group('files_total')
-                rsync_run['summary']['regular_files'] = stat_ex_files_number_v.group('files_regular')
-                rsync_run['summary']['dir_files'] = stat_ex_files_number_v.group('files_dir')
+                files_total = stat_ex_files_number_v.group('files_total')
+                files_types = stat_ex_files_number_v.group('files_types')
+                rsync_run['summary']['total_files'] = files_total
+                if files_types is not None or files_total == '0':
+                    files_counts = dict(stat_ex_files_type_re.findall(files_types or ''))
+                    rsync_run['summary']['regular_files'] = files_counts.get('reg', '0')
+                    rsync_run['summary']['dir_files'] = files_counts.get('dir', '0')
                 continue
 
             stat_ex_files_created_v = stat_ex_files_created_re.match(line)
             if stat_ex_files_created_v:
-                rsync_run['summary']['total_created_files'] = stat_ex_files_created_v.group('files_created_total')
-                rsync_run['summary']['created_regular_files'] = stat_ex_files_created_v.group('files_created_regular')
-                rsync_run['summary']['created_dir_files'] = stat_ex_files_created_v.group('files_created_dir')
+                files_total = stat_ex_files_created_v.group('files_created_total')
+                files_types = stat_ex_files_created_v.group('files_types')
+                rsync_run['summary']['total_created_files'] = files_total
+                if files_types is not None or files_total == '0':
+                    files_counts = dict(stat_ex_files_type_re.findall(files_types or ''))
+                    rsync_run['summary']['created_regular_files'] = files_counts.get('reg', '0')
+                    rsync_run['summary']['created_dir_files'] = files_counts.get('dir', '0')
                 continue
 
             stat_ex_files_deleted_v = stat_ex_files_deleted_re.match(line)

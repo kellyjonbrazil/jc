@@ -1,0 +1,9 @@
+traceroute to 192.0.2.10 (192.0.2.10), 30 hops max, 60 byte packets
+ 1  gw.example.net (10.0.0.1)  0.412 ms  0.390 ms  0.385 ms
+ 2  a.example.org (192.0.2.10)  9.812 ms  9.790 ms
+    b.example.org (192.0.2.11)  9.801 ms
+traceroute to 198.51.100.30 (198.51.100.30), 30 hops max, 60 byte packets
+traceroute to 203.0.113.20 (203.0.113.20), 30 hops max, 60 byte packets
+ 1  gw.example.net (10.0.0.1)  0.402 ms  0.397 ms  0.391 ms
+ 2  core.example.net (203.0.113.1)  4.100 ms  4.085 ms  4.079 ms
+ 3  bank.example.com (203.0.113.20)  5.310 ms  5.301 ms  5.298 ms

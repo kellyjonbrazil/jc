@@ -1,0 +1,1 @@
+[{"target": "/mnt/a", "source": null, "fstype": "tmpfs", "options": ["rw", "nosuid"]}, {"target": "/mnt/b", "source": "/dev/a", "fstype": "ext4", "options": ["rw", "relatime"]}]

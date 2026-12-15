@@ -1,23 +1,10 @@
 r"""jc - JSON Convert universal parsers"""
 import re
-import unicodedata
-from functools import lru_cache
 from typing import Iterable, List, Dict
+import jc.utils
 
 
 _NON_ASCII = re.compile('[^\x00-\x7f]')
-
-
-@lru_cache(maxsize=4096)
-def _char_width(char: str) -> int:
-    """Number of terminal cells a character fills."""
-    if unicodedata.combining(char) or unicodedata.category(char) == 'Cf':
-        return 0
-
-    if unicodedata.east_asian_width(char) in ('W', 'F'):
-        return 2
-
-    return 1
 
 
 def _cell_starts(text: str) -> List[int]:
@@ -26,7 +13,7 @@ def _cell_starts(text: str) -> List[int]:
     cell = 0
     for char in text:
         cell_at_char.append(cell)
-        cell += 1 if char < '\x80' else _char_width(char)
+        cell += 1 if char < '\x80' else jc.utils.char_width(char)
 
     return cell_at_char
 
@@ -38,7 +25,7 @@ def _cell_chars(text: str) -> List[int]:
         if char < '\x80':
             char_at_cell.append(i)
         else:
-            char_at_cell.extend([i] * _char_width(char))
+            char_at_cell.extend([i] * jc.utils.char_width(char))
 
     return char_at_cell
 

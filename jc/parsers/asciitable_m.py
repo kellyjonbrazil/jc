@@ -105,7 +105,7 @@ import re
 from functools import lru_cache
 from typing import Iterable, Tuple, List, Dict, Optional
 import jc.utils
-from jc.parsers.universal import _char_width
+from jc.utils import char_width
 from jc.exceptions import ParseError
 
 
@@ -173,14 +173,14 @@ def _lstrip(string: str) -> str:
 
 def _display_width(string: str) -> int:
     """number of terminal cells a string fills"""
-    return sum(1 if c < '\x80' else _char_width(c) for c in string)
+    return sum(1 if c < '\x80' else char_width(c) for c in string)
 
 
 def _cut_cells(string: str, cells: int) -> str:
     """return the leading characters of a string that fit in the given cells"""
     used = 0
     for i, char in enumerate(string):
-        used += 1 if char < '\x80' else _char_width(char)
+        used += 1 if char < '\x80' else char_width(char)
         if used > cells:
             return string[:i]
 

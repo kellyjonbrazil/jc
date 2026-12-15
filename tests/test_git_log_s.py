@@ -465,6 +465,66 @@ class MyTests(unittest.TestCase):
         """
         self.assertEqual(list(jc.parsers.git_log_s.parse(self.generic_git_log_stat_no_bar.splitlines(), quiet=True)), self.generic_git_log_stat_no_bar_json)
 
+    def test_git_log_s_oneline_empty_subject(self):
+        """
+        Test oneline output with an empty subject and a 64 digit (sha256) hash
+        """
+        h1 = '0123456789abcdef' * 4
+        h2 = 'a' * 40
+        data = h1 + ' first\n' + h2 + ' \n' + 'b' * 40 + ' last\n'
+        result = list(jc.parsers.git_log_s.parse(data.splitlines(), quiet=True))
+        self.assertEqual([(r['commit'], r['message']) for r in result], [(h1, 'first'), (h2, ''), ('b' * 40, 'last')])
+
+    def test_git_log_s_author_email_forms(self):
+        """
+        Test names and emails that are not in the plain 'name <email>' form
+        """
+        data = (
+            'commit ' + 'a' * 40 + '\n'
+            'Author: Jane <user at example.com>\n'
+            'Date:   Sat Aug 13 15:03:52 2021 -0700\n\n'
+            '    one\n'
+            'commit ' + 'b' * 40 + '\n'
+            'Author: Jane Q. Doe <jane@example.com>\n'
+            'Commit: <only@example.com>\n'
+            'Date:   Sat Aug 13 15:03:52 2021 -0700\n\n'
+            '    two\n'
+        )
+        result = list(jc.parsers.git_log_s.parse(data.splitlines(), quiet=True))
+        self.assertEqual([(r['author'], r['author_email']) for r in result], [('Jane', 'user at example.com'), ('Jane Q. Doe', 'jane@example.com')])
+        self.assertEqual((result[1]['commit_by'], result[1]['commit_by_email']), (None, 'only@example.com'))
+
+    def test_git_log_s_message_indentation(self):
+        """
+        Test only the 4 space indent is removed from message lines
+        """
+        data = (
+            'commit ' + 'a' * 40 + '\n'
+            'Author: Jane <jane@example.com>\n'
+            'Date:   Sat Aug 13 15:03:52 2021 -0700\n\n'
+            '    subject\n'
+            '      indented  \n'
+            '    \n'
+            '    tail\n'
+        )
+        result = list(jc.parsers.git_log_s.parse(data.splitlines(), quiet=True))
+        self.assertEqual(result[0]['message'], 'subject\n  indented  \n\ntail')
+
+    def test_git_log_s_oneline_empty_subject_resets_state(self):
+        """
+        Test lines after an unparsable oneline record do not leak into the next commit
+        """
+        data = [
+            'a' * 40 + ' one',
+            'diff --git a/x b/x',
+            '+leak',
+            'b' * 40 + ' ',
+            'c' * 40 + ' next',
+        ]
+        result = list(jc.parsers.git_log_s.parse(data, quiet=True, ignore_exceptions=True))
+        self.assertEqual([(r['commit'], r['message']) for r in result], [('a' * 40, 'one'), ('b' * 40, ''), ('c' * 40, 'next')])
+        self.assertNotIn('patch', result[2])
+
 
 if __name__ == '__main__':
     unittest.main()

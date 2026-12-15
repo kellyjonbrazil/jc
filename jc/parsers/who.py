@@ -137,7 +137,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.10'
+    version = '1.11'
     description = '`who` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -175,6 +175,21 @@ def _process(proc_data):
     return proc_data
 
 
+_MONTH_RE = re.compile(r'[JFMASOND][aepuco][nbrynlgptvc]')
+
+
+def _time_end(linedata, start):
+    """
+    Returns the index of the field that follows the time starting at
+    linedata[start]. The time is three fields in the C/POSIX locale
+    (Feb  7 23:31) and two fields in other locales (2020-02-29 12:13).
+    """
+    if len(linedata) > start and _MONTH_RE.match(linedata[start]):
+        return start + 3
+
+    return start + 2
+
+
 def parse(data, raw=False, quiet=False):
     """
     Main text parsing function
@@ -203,55 +218,71 @@ def parse(data, raw=False, quiet=False):
             output_line = {}
             linedata = line.split()
 
+            if not linedata:
+                continue
+
+            # the NAME column is blank for some events: the line starts with a blank
+            blank_name = line[0] in ' \t'
+
             # clear headers, if they exist
             if ''.join(linedata[0:3]) == 'NAMELINETIME' \
                or ''.join(linedata[0:3]) == 'USERLINEWHEN':
-                linedata.pop(0)
                 continue
 
             # mac reboot line
-            if linedata[0] == 'reboot':
+            if linedata[0] == 'reboot' and len(linedata) > 1 and linedata[1] == '~':
                 output_line['event'] = 'reboot'
                 output_line['time'] = ' '.join(linedata[2:5])
-                output_line['pid'] = linedata[6]
+                if len(linedata) > 6:
+                    output_line['pid'] = linedata[6]
                 raw_output.append(output_line)
                 continue
 
             # linux reboot line
-            if ''.join(linedata[0:2]) == 'systemboot':
+            if blank_name and ''.join(linedata[0:2]) == 'systemboot':
                 output_line['event'] = 'reboot'
-                output_line['time'] = ' '.join(linedata[2:4])
+                output_line['time'] = ' '.join(linedata[2:_time_end(linedata, 2)])
                 raw_output.append(output_line)
                 continue
 
             # linux login line
-            if linedata[0] == 'LOGIN':
-                output_line['event'] = 'login'
-                output_line['tty'] = linedata[1]
-                output_line['time'] = ' '.join(linedata[2:4])
-                output_line['pid'] = linedata[4]
-                if len(linedata) > 5:
-                    output_line['comment'] = ' '.join(linedata[5:])
-                raw_output.append(output_line)
-                continue
+            if linedata[0] == 'LOGIN' and any(x.startswith('id=') for x in linedata[2:]):
+                time_end = _time_end(linedata, 2)
+                if len(linedata) > time_end:
+                    output_line['event'] = 'login'
+                    output_line['tty'] = linedata[1]
+                    output_line['time'] = ' '.join(linedata[2:time_end])
+                    output_line['pid'] = linedata[time_end]
+                    if len(linedata) > time_end + 1:
+                        output_line['comment'] = ' '.join(linedata[time_end + 1:])
+                    raw_output.append(output_line)
+                    continue
 
             # linux run-level
-            if linedata[0] == 'run-level':
+            if blank_name and linedata[0] == 'run-level':
                 output_line['event'] = ' '.join(linedata[0:2])
-                output_line['time'] = ' '.join(linedata[2:4])
+                output_line['time'] = ' '.join(linedata[2:_time_end(linedata, 2)])
                 raw_output.append(output_line)
                 continue
 
             # mac run-level (ignore because not enough useful info)
-            if linedata[1] == 'run-level':
+            if blank_name and len(linedata) > 1 and linedata[1] == 'run-level':
                 continue
 
-            # pts lines with no user information
-            if linedata[0].startswith('pts/'):
-                output_line['tty'] = linedata[0]
-                output_line['time'] = ' '.join(linedata[1:3])
-                output_line['pid'] = linedata[3]
-                output_line['comment'] = ' '.join(linedata[4:])
+            # lines with no user information: blank NAME column or pts lines
+            if blank_name or linedata[0].startswith('pts/'):
+                if _MONTH_RE.match(linedata[0]) or re.match(r'\d{4}-\d\d-\d\d$', linedata[0]):
+                    # blank LINE column, too
+                    tty_end = 0
+                else:
+                    output_line['tty'] = linedata[0]
+                    tty_end = 1
+
+                time_end = _time_end(linedata, tty_end)
+                output_line['time'] = ' '.join(linedata[tty_end:time_end])
+                if len(linedata) > time_end:
+                    output_line['pid'] = linedata[time_end]
+                output_line['comment'] = ' '.join(linedata[time_end + 1:])
                 raw_output.append(output_line)
                 continue
 

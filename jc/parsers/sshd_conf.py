@@ -535,7 +535,7 @@ def _convert_size(value: Optional[str]) -> Optional[int]:
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.2'
+    version = '1.3'
     description = '`sshd` config file and `sshd -T` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -699,9 +699,9 @@ def parse(
             # support configuration file by ignoring all lines between
             # Match xxx and Match all. Keywords are case-insensitive.
             tokens = line.split()
-            if tokens[0].lower() == 'match':
+            if jc.utils.ascii_lower(tokens[0]) == 'match':
                 match_block_found = not (
-                    len(tokens) == 2 and tokens[1].lower() == 'all'
+                    len(tokens) == 2 and jc.utils.ascii_lower(tokens[1]) == 'all'
                 )
                 continue
 
@@ -715,7 +715,7 @@ def parse(
             key, val = line.split(maxsplit=1)
 
             # support configuration file by converting to lower case
-            key = key.lower()
+            key = jc.utils.ascii_lower(key)
 
             if key in multi_fields:
                 if key not in raw_output:

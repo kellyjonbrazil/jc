@@ -25,7 +25,10 @@ class MyTests(unittest.TestCase):
                 'fixtures/generic/host-soa.json'),
             'txt': (
                 'fixtures/generic/host-txt.out',
-                'fixtures/generic/host-txt.json')
+                'fixtures/generic/host-txt.json'),
+            'c_refused': (
+                'fixtures/generic/host-C-refused.out',
+                'fixtures/generic/host-C-refused.json')
         }
 
         for file, filepaths in fixtures.items():
@@ -121,6 +124,44 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result[1]['zone'], 'example.net')
         self.assertEqual(result[1]['serial'], 2024010101)
 
+    def test_host_C_nameserver_without_soa(self):
+        """
+        Test 'host -C' with a nameserver that does not answer with an SOA
+        record (one record per Nameserver line)
+        """
+        self.assertEqual(
+            parse(self.f_in['c_refused'], quiet=True),
+            self.f_json['c_refused']
+        )
+
+    def test_host_C_nameserver_without_soa_first_last(self):
+        """
+        Test 'host -C' where the first and last nameservers, or all of them,
+        do not answer with an SOA record
+        """
+        soa = '\texample.net has SOA record ns1.example.net. hostmaster.example.net. 2024010101 7200 3600 1209600 300\n'
+        refused = '\texample.net not found: 5(REFUSED)\n'
+
+        data = (
+            'Nameserver 192.0.2.1:\n' + refused
+            + 'Nameserver 192.0.2.2:\n' + soa
+            + 'Nameserver 192.0.2.3:\n' + refused
+        )
+        result = parse(data, quiet=True)
+        self.assertEqual([x['nameserver'] for x in result], ['192.0.2.1', '192.0.2.2', '192.0.2.3'])
+        self.assertEqual(result[0], {'nameserver': '192.0.2.1'})
+        self.assertEqual(result[1]['serial'], 2024010101)
+        self.assertEqual(result[2], {'nameserver': '192.0.2.3'})
+
+        data = (
+            'Nameserver 192.0.2.1:\n' + refused
+            + 'Nameserver 192.0.2.2:\n' + refused
+        )
+        self.assertEqual(
+            parse(data, quiet=True),
+            [{'nameserver': '192.0.2.1'}, {'nameserver': '192.0.2.2'}]
+        )
+
 
     def test_host_truncated_soa(self):
         """
@@ -131,6 +172,25 @@ class MyTests(unittest.TestCase):
         """
         data = 'example.com has SOA record ns1.example.com\n'
         self.assertEqual(parse(data, quiet=True), [{}])
+
+    def test_host_records_do_not_share_lists(self):
+        """
+        Test 'host' with SOA lines and address lines: each record has its own lists
+        """
+        data = (
+            'example.com has SOA record ns1.example.com. admin.example.com. 1 7200 3600 1209600 3600\n'
+            'example.com has address 192.0.2.1\n'
+            'example.com has SOA record ns2.example.com. admin.example.com. 2 7200 3600 1209600 3600\n'
+            'example.com has address 192.0.2.2\n'
+            'example.com has IPv6 address 2001:db8::2\n'
+        )
+        result = parse(data, quiet=True)
+        self.assertEqual(len(result), 2)
+        self.assertEqual(result[0]['address'], ['192.0.2.1'])
+        self.assertEqual(result[1]['address'], ['192.0.2.2'])
+        self.assertNotIn('v6-address', result[0])
+        self.assertEqual(result[1]['v6-address'], ['2001:db8::2'])
+        self.assertIsNot(result[0]['address'], result[1]['address'])
 
 
 if __name__ == '__main__':

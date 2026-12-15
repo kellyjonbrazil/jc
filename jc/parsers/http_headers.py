@@ -464,7 +464,7 @@ def _process(proc_data: List[JSONDictType]) -> List[JSONDictType]:
 def _split_header(line: str) -> Tuple[str, str]:
     """Split a header line at the first ':' into a lower-case name and value"""
     key, value = line.split(':', maxsplit=1)
-    return key.lower(), value.strip()
+    return jc.utils.ascii_lower(key), value.strip()
 
 
 def parse(
@@ -503,7 +503,7 @@ def parse(
             # a start line never has a colon in its first word (the method or
             # the HTTP version), so such a line is always a header
             if ':' not in first_word:
-                first_word = first_word.lower()
+                first_word = jc.utils.ascii_lower(first_word)
 
                 if first_word in METHODS:
                     if output_object:

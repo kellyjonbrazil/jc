@@ -231,14 +231,14 @@ import re
 from typing import List, Dict, Any
 import jc.utils
 
-hash_pattern = re.compile(r'(?:[0-9]|[a-f]){40}')
+hash_pattern = re.compile(r'(?:[0-9a-f]{40}|[0-9a-f]{64})')
 changes_pattern = re.compile(r'^\s*(?P<files>\d+) files? changed(?:, (?P<insertions>\d+) insertions?\(\+\))?(?:, (?P<deletions>\d+) deletions?\(-\))?\s*$')
 numstat_pattern = re.compile(r'^(?P<insertions>\d+|-)\t(?P<deletions>\d+|-)\t(?P<name>.+)$')
 patch_start_pattern = re.compile(r'^diff --(?:git|cc|combined) ')
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.8'
+    version = '1.9'
     description = '`git log` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -286,29 +286,28 @@ def _process(proc_data: List[Dict]) -> List[Dict]:
 
 
 def _is_commit_hash(hash_string: str) -> bool:
-    # 0c55240e9da30ac4293dc324f1094de2abd3da91
-    if len(hash_string) != 40:
+    # SHA-1:   0c55240e9da30ac4293dc324f1094de2abd3da91
+    # SHA-256: 64 hex digits (repos created with --object-format=sha256)
+    if len(hash_string) not in (40, 64):
         return False
 
-    if hash_pattern.match(hash_string):
+    if hash_pattern.fullmatch(hash_string):
         return True
 
     return False
 
 def _parse_name_email(line):
-    values = line.rsplit(maxsplit=1)
-    name = None
-    email = None
+    # git prints an identity as `name <email>` and reads the email as the
+    # text from the first `<` to the next `>`. A name cannot contain `<` and
+    # an email cannot contain `>`, but both can contain whitespace.
+    line = line.strip(' \t\r\n')
+    name, _, rest = line.partition('<')
+    email, email_end, _ = rest.partition('>')
 
-    if len(values) == 2:
-        name = values[0]
-        if values[1].startswith('<') and values[1].endswith('>'):
-            email = values[1][1:-1]
-    else:
-        if values[0].lstrip().startswith('<') and values[0].endswith('>'):
-            email = values[0].lstrip()[1:-1]
-        else:
-            name = values[0]
+    if not email_end:
+        name, email = line, None
+
+    name = name.rstrip(' \t')
 
     if not name:
         name = None
@@ -371,9 +370,10 @@ def parse(
                     file_stats_list = []
                     numstat_found = False
                     patch_lines = []
+                # the subject of a commit can be empty
                 output_line = {
                     'commit': line_list[0],
-                    'message': line_list[1]
+                    'message': line_list[1] if len(line_list) > 1 else ''
                 }
                 continue
 
@@ -407,7 +407,7 @@ def parse(
                 continue
 
             if line.startswith('Author: '):
-                output_line['author'], output_line['author_email'] = _parse_name_email(line_list[1])
+                output_line['author'], output_line['author_email'] = _parse_name_email(line.split(':', maxsplit=1)[1])
                 continue
 
             if line.startswith('Date: '):
@@ -423,7 +423,7 @@ def parse(
                 continue
 
             if line.startswith('Commit: '):
-                output_line['commit_by'], output_line['commit_by_email'] = _parse_name_email(line_list[1])
+                output_line['commit_by'], output_line['commit_by_email'] = _parse_name_email(line.split(':', maxsplit=1)[1])
                 continue
 
             if patch_start_pattern.match(line) or patch_lines:
@@ -436,7 +436,10 @@ def parse(
                 continue
 
             if line.startswith('    '):
-                message_lines.append(line.strip())
+                # only remove the 4-space indent added by git. Any other
+                # whitespace belongs to the message (e.g. a leading space
+                # continues the previous trailer)
+                message_lines.append(line[4:])
                 continue
 
             numstat = numstat_pattern.match(line)

@@ -59,14 +59,14 @@ Examples:
       }
     ]
 """
-import shlex
+import re
 from typing import List, Dict, Tuple
 import jc.utils
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.1'
+    version = '1.2'
     description = 'M3U and M3U8 file parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -75,6 +75,13 @@ class info():
 
 
 __version__ = info.version
+
+# a word of the attributes: runs of plain characters, double-quoted strings
+# and escaped characters. As in shlex, a backslash inside quotes only escapes
+# a double quote or a backslash.
+_ATTR_WORD = re.compile(r'(?:[^ ,"#\\]+|"(?:[^"\\]|\\.)*"|\\.)+', re.DOTALL)
+_ATTR_PART = re.compile(r'[^"\\]+|"((?:[^"\\]|\\.)*)"|\\(.)', re.DOTALL)
+_DQ_ESCAPE = re.compile(r'\\([\\"])')
 
 
 def _process(proc_data: List[Dict]) -> List[Dict]:
@@ -129,6 +136,46 @@ def _split_extinf(info_str: str) -> Tuple[str, str]:
     return info_str, ''
 
 
+def _split_attributes(attributes: str) -> List[str]:
+    """
+    Split the duration/attributes part into words at the spaces and commas
+    that are not quoted or escaped, and remove the quotes and escapes. An
+    unquoted '#' ends the text. Raises ValueError if a quote is not closed
+    or the text ends with a backslash.
+
+    Same result as shlex in POSIX mode with double quotes only and comma
+    as whitespace, which takes quadratic time on a long word.
+    """
+    words = []
+    pos = 0
+    end = len(attributes)
+
+    while pos < end and attributes[pos] != '#':
+        if attributes[pos] in ' ,':
+            pos += 1
+            continue
+
+        match = _ATTR_WORD.match(attributes, pos)
+        stop = match.end() if match else pos
+        if stop < end and attributes[stop] not in ' ,#':
+            raise ValueError('No closing quotation or escaped character')
+
+        word = []
+        for part in _ATTR_PART.finditer(attributes, pos, stop):
+            quoted, escaped = part.groups()
+            if quoted is not None:
+                word.append(_DQ_ESCAPE.sub(r'\1', quoted))
+            elif escaped is not None:
+                word.append(escaped)
+            else:
+                word.append(part.group(0))
+
+        words.append(''.join(word))
+        pos = stop
+
+    return words
+
+
 def parse(
     data: str,
     raw: bool = False,
@@ -172,11 +219,7 @@ def parse(
                 # printed to STDERR and `unparsed_info` added
                 try:
                     attributes, title = _split_extinf(splitline[1])
-                    extline = shlex.shlex(attributes, posix=True)
-                    extline.whitespace_split = True
-                    extline.whitespace = ', '  # add comma to whitespace detection
-                    extline.quotes = '"'  # remove single quotes
-                    extline_list = list(extline)
+                    extline_list = _split_attributes(attributes)
                     runtime = extline_list.pop(0) if extline_list else ''
                     display_list = []
 

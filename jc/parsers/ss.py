@@ -303,8 +303,9 @@ _USERS_BLOCK_RE = re.compile(r'users:\(\(.*?\)\)(?=\s|$)')
 #: The local field of a netlink row, `<proto>:<process name>/<pid>`. The name
 #: is read from /proc/<pid>/stat, so it can contain spaces and slashes. The
 #: field ends at the last `/<pid>` that is followed by the peer address,
-#: which is always `*` for netlink sockets.
-_NL_LOCAL_RE = re.compile(r'(nl\s+\S+\s+\d+\s+\d+\s+)([^\s:]+:.*/\d+)(?=\s+\*(?:\s|$))')
+#: which is `*`, or `<group>:<port id>` for a connected netlink socket. ss
+#: prints both numbers as signed integers.
+_NL_LOCAL_RE = re.compile(r'(nl\s+\S+\s+\d+\s+\d+\s+)([^\s:]+:.*/\d+)(?=\s+(?:\*|-?\d+:-?\d+)(?:\s|$))')
 
 #: Netids whose local address can carry a `%<interface>` suffix. Unix socket
 #: paths and netlink channels can contain a `%` that is not an interface.
@@ -351,7 +352,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.11'
+    version = '1.12'
     description = '`ss` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -427,7 +428,10 @@ def _unix_columns(entry, tokens, local_sep, peer_sep):
     Split a unix socket row into its eight main columns, followed by the
     options region when the row has one. The socket name can contain spaces,
     so the row is split at the header's `:` columns when the row lines up
-    with them, else around the `<inode> * <peer inode>` tokens.
+    with them, else around the `<inode> * <peer inode>` tokens. ss prints
+    one space between the name and the inode: the spaces before that one are
+    part of the name. Spaces at the start of a name can't be told from the
+    padding of the column and are not kept.
 
     Parameters:
 
@@ -447,7 +451,7 @@ def _unix_columns(entry, tokens, local_sep, peer_sep):
             and entry[local_sep] == ' ' and entry[peer_sep] == ' '
             and entry[local_sep - 1] != ' ' and entry[peer_sep - 1] != ' '
             and entry[local_sep + 1] != ' ' and entry[peer_sep + 1] != ' '):
-        front = re.split(r'[ ]+', entry[:local_sep].strip(), maxsplit=4)
+        front = re.split(r'[ ]+', entry[:local_sep].lstrip(), maxsplit=4)
         local_port, _, peer_address = entry[local_sep + 1:peer_sep].partition(' ')
         peer_address = peer_address.strip()
         peer_port, _, opts = entry[peer_sep + 1:].partition(' ')
@@ -456,11 +460,16 @@ def _unix_columns(entry, tokens, local_sep, peer_sep):
             columns = front + [local_port, peer_address, peer_port]
 
     if columns is None:
-        # the name ends before the last `<inode> * <peer inode>` tokens
+        # the name ends one space before the last `<inode> * <peer inode>`
+        # tokens. It is copied from the row text: joining its tokens would
+        # drop the spaces at its end and shorten runs of spaces inside it.
         for i in range(len(tokens) - 3, 4, -1):
             if (tokens[i + 1] == '*' and _is_port_number(tokens[i])
                     and _is_port_number(tokens[i + 2])):
-                columns = tokens[:4] + [' '.join(tokens[4:i]), tokens[i], '*', tokens[i + 2]]
+                row = entry.strip()
+                starts = [token.start() for token in re.finditer(r'[^ ]+', row)]
+                name = row[starts[4]:starts[i] - 1]
+                columns = tokens[:4] + [name, tokens[i], '*', tokens[i + 2]]
                 opts = ' '.join(tokens[i + 3:])
                 break
 
@@ -583,7 +592,7 @@ def parse(data, raw=False, quiet=False):
     jc.utils.compatibility(__name__, info.compatible, quiet)
     jc.utils.input_type_check(data)
 
-    contains_colon = ['nl', 'p_raw', 'p_dgr', 'raw', 'udp', 'tcp', 'v_str', 'icmp6']
+    contains_colon = {'nl', 'v_str', 'v_dgr'} | _PACKET_NETIDS | _INTERFACE_NETIDS
     raw_output = []
     ONE_OR_MORE_SPACE_PATTERN = r'[ ]{1,}'
     TWO_OR_MORE_SPACES_PATTERN = r'[ ]{2,}'
@@ -667,11 +676,14 @@ def parse(data, raw=False, quiet=False):
                 entry_list = re.split(ONE_OR_MORE_SPACE_PATTERN, entry.strip())
                 main_columns = None
 
-                if header_list[0] == 'netid' and len(entry_list) > 8:
+                if header_list[0] == 'netid' and len(entry_list) >= 8:
                     if entry_list[0].startswith('u_'):
+                        # also for a row of eight tokens: splitting it on
+                        # spaces drops the spaces at the end of the name
                         main_columns = _unix_columns(entry, entry_list, local_sep, peer_sep)
 
-                    elif (entry_list[0] in contains_colon and entry_list[0] != 'nl'
+                    elif (len(entry_list) > 8
+                            and entry_list[0] in contains_colon and entry_list[0] != 'nl'
                             and ':' in entry_list[4] and ':' in entry_list[5]):
                         # the address columns have no spaces, so the options
                         # region starts at the seventh token, even when a full
@@ -693,7 +705,7 @@ def parse(data, raw=False, quiet=False):
                     entry_list[4] = l_address
                     entry_list.insert(5, l_port)
 
-                if entry_list[0] in contains_colon and ':' in entry_list[6]:
+                if entry_list[0] in contains_colon and len(entry_list) > 6 and ':' in entry_list[6]:
                     p_field = entry_list[6].rsplit(':', maxsplit=1)
                     p_address = p_field[0]
                     p_port = p_field[1]

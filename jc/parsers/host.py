@@ -34,7 +34,7 @@ Schema:
 
     [
       {
-        "nameserver":   string,
+        "nameserver":   string,         # [0]
         "zone":         string,
         "mname":        string,
         "rname":        string,
@@ -45,6 +45,9 @@ Schema:
         "minimum":      integer
       }
     ]
+
+    [0] with `host -C`, a nameserver that did not answer with an SOA
+        record (e.g. `not found: 5(REFUSED)`) has only this field
 
 Examples:
 
@@ -88,7 +91,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.2'
+    version = '1.3'
     description = '`host` command parser'
     author = 'Pettai'
     author_email = 'pettai@sunet.se'
@@ -146,10 +149,6 @@ def parse(data: str, raw: bool = False, quiet: bool = False):
 
     if jc.utils.has_data(data):
 
-        addresses = []
-        v6addresses = []
-        mail = []
-        text = []
         rrdata = {}
         soaparse = False
 
@@ -165,9 +164,8 @@ def parse(data: str, raw: bool = False, quiet: bool = False):
                 linedata = line.split(' ', maxsplit=3)
                 hostname = linedata[0]
                 txt = linedata[3].strip('"')
-                text.append(txt)
                 rrdata.update({'hostname': hostname})
-                rrdata.update({'text': text})
+                rrdata.setdefault('text', []).append(txt)
                 continue
 
             # default
@@ -175,31 +173,34 @@ def parse(data: str, raw: bool = False, quiet: bool = False):
                 linedata = line.split(' ', maxsplit=3)
                 hostname = linedata[0]
                 address = linedata[3]
-                addresses.append(address)
                 rrdata.update({'hostname': hostname})
-                rrdata.update({'address': addresses})
+                rrdata.setdefault('address', []).append(address)
                 continue
 
             if rrtype.startswith('has IPv6 address '):
                 linedata = line.split(' ', maxsplit=4)
                 hostname = linedata[0]
                 v6address = linedata[4]
-                v6addresses.append(v6address)
                 rrdata.update({'hostname': hostname})
-                rrdata.update({'v6-address': v6addresses})
+                rrdata.setdefault('v6-address', []).append(v6address)
                 continue
 
             if rrtype.startswith('mail is handled by '):
                 linedata = line.split(' ', maxsplit=6)
                 hostname = linedata[0]
                 mx = linedata[6]
-                mail.append(mx)
                 rrdata.update({'hostname': hostname})
-                rrdata.update({'mail': mail})
+                rrdata.setdefault('mail', []).append(mx)
                 continue
 
             # -C / SOA parsing
             if line.startswith('Nameserver '):
+                # each Nameserver line starts a new record. The record of the
+                # nameserver before it is still pending if that nameserver did
+                # not answer with an SOA record. (e.g. 'not found: 5(REFUSED)')
+                if rrdata:
+                    raw_output.append(rrdata)
+
                 soaparse = True
                 rrdata = {}
                 linedata = line.split(' ', maxsplit=1)
@@ -256,7 +257,8 @@ def parse(data: str, raw: bool = False, quiet: bool = False):
                         jc.utils.warning_message(['Unknown format detected.'])
                         warned = True
 
-        if not soaparse:
+        # with -C, this is the last nameserver if it had no SOA record
+        if rrdata or not soaparse:
             raw_output.append(rrdata)
 
     return raw_output if raw else _process(raw_output)

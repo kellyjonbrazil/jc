@@ -4,8 +4,10 @@ import re
 import math
 import locale
 import shutil
-from itertools import islice
-from collections import namedtuple
+import string
+import unicodedata
+from itertools import chain, islice
+from collections import abc, namedtuple
 from numbers import Number
 from datetime import datetime, timezone
 from textwrap import TextWrapper
@@ -335,6 +337,28 @@ def unquote_git_path(data: str) -> str:
     return data
 
 
+_ASCII_LOWER = str.maketrans(string.ascii_uppercase, string.ascii_lowercase)
+
+
+def ascii_lower(text: str) -> str:
+    """
+    Lower-case only the ASCII letters A-Z. Use this for names that are
+    case-insensitive for ASCII letters only, like HTTP header names and
+    OpenSSH keywords: `str.lower()` also maps other characters, e.g. U+212A
+    (Kelvin sign) to `k`, which would make a different name equal to a real
+    one.
+
+    Parameters:
+
+        text:          (string) Input text
+
+    Returns:
+
+        string         The text with A-Z lower-cased
+    """
+    return text.translate(_ASCII_LOWER)
+
+
 def normalize_key(data: str) -> str:
     r"""
     Normalize a key name by shifting to lower-case and converting special
@@ -646,6 +670,31 @@ def convert_size_to_int(
     return None
 
 
+# a counter shortened to at most five characters with a unit suffix: 1.21K, 12.5K, 3M
+_SHORT_COUNT = re.compile(r'[0-9]{1,4}(?:\.[0-9]{1,2})?[KMGTPE]')
+
+
+def convert_count_to_int(value: object) -> Optional[int]:
+    """
+    Convert a counter that may be shortened with a 1024-based unit suffix
+    (230, 1.21K, 12.5K, 3M), as `zpool` prints them without `-p`, to an
+    integer. The unit is applied, so 12.5K is 12800 and not 12. Any other
+    value is converted with `convert_to_int()`.
+
+    Parameters:
+
+        value:         (string/float) Input value
+
+    Returns:
+
+        integer/None   Integer if successful conversion, otherwise None
+    """
+    if isinstance(value, str) and _SHORT_COUNT.fullmatch(value):
+        return convert_size_to_int(value, binary=True)
+
+    return convert_to_int(value)
+
+
 def input_type_check(data: object) -> None:
     """Ensure input data is a string. Raises `TypeError` if not."""
     if not isinstance(data, str):
@@ -676,14 +725,31 @@ def expansion_limit(input_size: int) -> int:
     return _EXPANSION_RATIO * input_size + _EXPANSION_ALLOWANCE
 
 
+# Characters that are escaped in JSON output. json.dumps() writes U+0000-
+# U+001F and the CLI writes DEL, the C1 controls and lone surrogates as a
+# six character \uXXXX escape. Only \b \t \n \f \r, the double quote and
+# the backslash are written as two characters.
+_JSON_ESCAPE_RE = re.compile('["\\\\\x00-\x1f\x7f-\x9f\ud800-\udfff]')
+_JSON_SHORT_ESCAPES = '"\\\b\t\n\f\r'
+
+# `expansion_check()` scans a string longer than this only once, however
+# many times it is referenced.
+_EXPANSION_SHORT_STR = 64
+
+
 def _scalar_json_size(obj: object) -> int:
-    """Estimate the JSON size of a value that is not a list or dict."""
+    """Estimate the JSON size of a value that is not a container."""
     if obj is None or obj is True:
         return 4
     if obj is False:
         return 5
     if isinstance(obj, str):
-        return len(obj) + 2
+        size = len(obj) + 2
+        if _JSON_ESCAPE_RE.search(obj) is None:
+            return size
+        for match in _JSON_ESCAPE_RE.finditer(obj):
+            size += 1 if match.group() in _JSON_SHORT_ESCAPES else 5
+        return size
     if isinstance(obj, int):
         if obj.bit_length() <= 64:
             return len(int.__repr__(obj))
@@ -691,8 +757,9 @@ def _scalar_json_size(obj: object) -> int:
     if isinstance(obj, float):
         return len(float.__repr__(obj))
     if isinstance(obj, (bytes, bytearray)):
-        return 4 * len(obj) + 3
-    return len(str(obj)) + 2
+        # written as str(obj): up to \xNN per byte, with the backslash escaped
+        return 5 * len(obj) + 5
+    return _scalar_json_size(str(obj))
 
 
 def expansion_check(data: object, input_size: int) -> None:
@@ -728,33 +795,51 @@ def expansion_check(data: object, input_size: int) -> None:
     sizes: Dict[int, Tuple[object, int]] = {}
     in_progress: Set[int] = set()
 
-    def known_size(obj: object) -> Optional[int]:
-        """Return the size of a scalar or an already walked object, else None"""
-        if isinstance(obj, (dict, list, tuple)):
-            obj_id = id(obj)
-            if obj_id in sizes:
-                return sizes[obj_id][1]
-            if obj_id in in_progress:
-                # circular reference: cannot be serialized, so not counted
-                return 0
-            return None
-        if obj is None or isinstance(obj, (str, int, float, bytes)):
+    escape_search = _JSON_ESCAPE_RE.search
+
+    def str_size(obj: str) -> int:
+        """Return the size of a string. A long string is only scanned once."""
+        if len(obj) <= _EXPANSION_SHORT_STR:
+            if escape_search(obj) is None:
+                return len(obj) + 2
             return _scalar_json_size(obj)
         obj_id = id(obj)
         if obj_id not in sizes:
             sizes[obj_id] = (obj, _scalar_json_size(obj))
         return sizes[obj_id][1]
 
-    def new_frame(obj: Any) -> List[Any]:
-        """[object, is_dict, iterator, running size]
+    def known_size(obj: object) -> Optional[int]:
+        """Return the size of a scalar or an already walked object, else None"""
+        if isinstance(obj, str):
+            return str_size(obj)
+        if obj is None or isinstance(obj, (int, float, bytes)):
+            return _scalar_json_size(obj)
+        obj_id = id(obj)
+        if obj_id in sizes:
+            return sizes[obj_id][1]
+        # sets and mappings or sequences used as keys (e.g. in YAML) are
+        # walked like lists and dictionaries. They are not measured with
+        # str(), which writes out every shared item in full.
+        if isinstance(obj, (dict, list, tuple, abc.Mapping, abc.Set)):
+            if obj_id in in_progress:
+                # circular reference: cannot be serialized, so not counted
+                return 0
+            return None
+        sizes[obj_id] = (obj, _scalar_json_size(obj))
+        return sizes[obj_id][1]
 
-        Each item adds one separator (the opening bracket counts as the
-        first), so an empty container is fixed up when it is finished.
+    def new_frame(obj: Any) -> List[Any]:
+        """[object, iterator, running size]
+
+        A dictionary is walked as its keys and values in turn, since a key
+        can be a container too. Each item adds one separator (the opening
+        bracket counts as the first), so an empty container is fixed up
+        when it is finished.
         """
         in_progress.add(id(obj))
-        if isinstance(obj, dict):
-            return [obj, True, iter(obj.items()), 1]
-        return [obj, False, iter(obj), 1]
+        if isinstance(obj, (dict, abc.Mapping)):
+            return [obj, chain.from_iterable(obj.items()), 1]
+        return [obj, iter(obj), 1]
 
     size = known_size(data)
     if size is not None:
@@ -768,22 +853,17 @@ def expansion_check(data: object, input_size: int) -> None:
         frame = stack[-1]
         descend = False
 
-        for item in frame[2]:
-            if frame[1]:
-                key, value = item
-                frame[3] += _scalar_json_size(key) + 2
-            else:
-                value = item
-                frame[3] += 1
+        for item in frame[1]:
+            frame[2] += 1
 
-            size = known_size(value)
+            size = known_size(item)
             if size is None:
-                stack.append(new_frame(value))
+                stack.append(new_frame(item))
                 descend = True
                 break
 
-            frame[3] += size
-            if frame[3] > limit:
+            frame[2] += size
+            if frame[2] > limit:
                 raise too_large()
 
         if descend:
@@ -792,15 +872,15 @@ def expansion_check(data: object, input_size: int) -> None:
         stack.pop()
         obj = frame[0]
         if not obj:
-            frame[3] += 1
+            frame[2] += 1
         in_progress.discard(id(obj))
-        sizes[id(obj)] = (obj, frame[3])
+        sizes[id(obj)] = (obj, frame[2])
 
         if stack:
-            stack[-1][3] += frame[3]
-            if stack[-1][3] > limit:
+            stack[-1][2] += frame[2]
+            if stack[-1][2] > limit:
                 raise too_large()
-        elif frame[3] > limit:
+        elif frame[2] > limit:
             raise too_large()
 
 
@@ -815,8 +895,10 @@ def xml_defaults_check(data: Union[str, bytes]) -> None:
     XML parser adds the defaults to every matching element, so they are
     counted with a separate pass that keeps no per-element data. Raises
     `ParseError` if they would add more than `expansion_limit(len(data))`
-    characters. Malformed documents and documents with entity declarations
-    are left for the XML library to report.
+    characters. The same limit applies to the element names this pass is
+    given with the declarations, since the whole name is passed again for
+    each attribute declared for it. Malformed documents and documents with
+    entity declarations are left for the XML library to report.
 
     Parameters:
 
@@ -827,8 +909,15 @@ def xml_defaults_check(data: Union[str, bytes]) -> None:
 
         None         raises `ParseError` if the output would be too large
     """
-    marker = '<!ATTLIST' if isinstance(data, str) else b'<!ATTLIST'
-    if marker not in data:  # type: ignore
+    # the XML parser also reads UTF-16, where each of these characters has a
+    # NUL byte next to it. It detects UTF-16 in the UTF-8 bytes of a string too.
+    markers = ('<!ATTLIST', '\x00'.join('<!ATTLIST'))
+    if isinstance(data, str):
+        found = any(m in data for m in markers)
+    else:
+        found = any(m.encode('ascii') in data for m in markers)
+
+    if not found:
         return
 
     from xml.parsers import expat
@@ -836,6 +925,7 @@ def xml_defaults_check(data: Union[str, bytes]) -> None:
 
     limit = expansion_limit(len(data))
     added = 0
+    name_chars = 0
 
     # element name -> {attribute name: output size of its default or 0}
     # the first declaration of an attribute is the one that applies
@@ -843,10 +933,21 @@ def xml_defaults_check(data: Union[str, bytes]) -> None:
     element_size: Dict[str, int] = {}
 
     def attlist_decl(elname, attname, attr_type, default, required):
+        # the XML parser builds the whole element name again for each
+        # attribute declared for it, so a long name with many attributes
+        # takes far more time than the size of the document suggests
+        nonlocal name_chars
+        name_chars += len(elname)
+        if name_chars > limit:
+            raise ParseError(
+                'Unable to check attribute default values: too many '
+                'attributes are declared for long element names.'
+            )
+
         attrs = declared.setdefault(elname, {})
         if attname not in attrs:
             # "@name":"value", plus a separator
-            attrs[attname] = 0 if default is None else len(attname) + len(default) + 7
+            attrs[attname] = 0 if default is None else len(attname) + _scalar_json_size(default) + 5
             element_size.pop(elname, None)
 
     def start_element(name, attrs):
@@ -897,6 +998,55 @@ def xml_defaults_check(data: Union[str, bytes]) -> None:
 
 _LF_LINE_END_RE = re.compile(r'\r?\n')
 _CR_LF_LINE_END_RE = re.compile(r'\r\n|\r|\n')
+
+
+# format characters (category Cf) that fill one cell: the soft hyphen and
+# the prepended concatenation marks (Arabic number signs and the like)
+_SPACING_FORMAT_CHARS = frozenset(
+    '\u00ad\u0600\u0601\u0602\u0603\u0604\u0605\u06dd\u070f\u0890\u0891\u08e2'
+    '\U000110bd\U000110cd'
+)
+
+
+@lru_cache(maxsize=4096)
+def char_width(char: str) -> int:
+    """
+    Number of terminal cells a character fills, as `wcwidth()` counts them:
+    0 for combining marks and most format characters, 2 for wide and
+    fullwidth East Asian characters, otherwise 1.
+
+    Parameters:
+
+        char:          (string) A single character
+
+    Returns:
+
+        integer        0, 1 or 2
+    """
+    category = unicodedata.category(char)
+
+    # nonspacing and enclosing marks. The canonical combining class is 0 for
+    # many of them (variation selectors, Thai and Devanagari vowel signs), so
+    # unicodedata.combining() can't be used to find them.
+    if category in ('Mn', 'Me'):
+        return 0
+
+    if category == 'Cf' and char not in _SPACING_FORMAT_CHARS:
+        return 0
+
+    # Hangul Jamo medial vowels and final consonants
+    if '\u1160' <= char <= '\u11ff' or '\ud7b0' <= char <= '\ud7ff':
+        return 0
+
+    # circled numbers on black squares and Yijing hexagram symbols, which
+    # glibc counts as wide
+    if '\u3248' <= char <= '\u324f' or '\u4dc0' <= char <= '\u4dff':
+        return 2
+
+    if unicodedata.east_asian_width(char) in ('W', 'F'):
+        return 2
+
+    return 1
 
 
 def splitlines(
@@ -971,6 +1121,113 @@ def _lazy_splitlines(text: str) -> Iterable[str]:
 
     if text[start:]:
         yield text[start:]
+
+
+# shell words: runs of plain characters, quoted strings and escaped characters
+_SHELL_WORD_RE = re.compile(r"""(?:[^ \t\r\n'"\\]+|'[^']*'|"(?:[^"\\]|\\.)*"|\\.)+""", re.DOTALL)
+_SHELL_PART_RE = re.compile(r"""[^'"\\]+|'([^']*)'|"((?:[^"\\]|\\.)*)"|\\(.)""", re.DOTALL)
+_SHELL_DQ_TAIL_RE = re.compile(r'(?:[^"\\]|\\.)*\\', re.DOTALL)
+# inside double quotes shlex only treats a backslash before `\` and `"` as an
+# escape. bash also does before `$`, a backtick and a newline (which it removes)
+_SHELL_DQ_ESCAPE_RE = re.compile(r'\\([\\"])')
+_BASH_DQ_ESCAPE_RE = re.compile(r'\\([\\"$`\n])')
+
+
+def _bash_dq_unescape(match) -> str:
+    char = match.group(1)
+    return '' if char == '\n' else char
+
+
+def shell_unquote(word: str, bash_escapes: bool = False) -> str:
+    """
+    Remove the quotes and backslash escapes from one shell word, as
+    `shlex.split()` does in POSIX mode.
+
+    Parameters:
+
+        word:          (string)  a word as returned by
+                                 `shell_split(data, keep_quotes=True)`
+        bash_escapes:  (boolean) inside double quotes, also treat a
+                                 backslash before `$`, a backtick or a
+                                 newline as an escape, as bash does
+
+    Returns:
+
+        string
+    """
+    dq_escape = _BASH_DQ_ESCAPE_RE if bash_escapes else _SHELL_DQ_ESCAPE_RE
+    dq_unescape = _bash_dq_unescape if bash_escapes else (lambda m: m.group(1))
+    result = []
+
+    for part in _SHELL_PART_RE.finditer(word):
+        single, double, escaped = part.groups()
+        if single is not None:
+            result.append(single)
+        elif double is not None:
+            result.append(dq_escape.sub(dq_unescape, double))
+        elif escaped is not None:
+            result.append(escaped)
+        else:
+            result.append(part.group(0))
+
+    return ''.join(result)
+
+
+def shell_split(
+    data: str,
+    bash_escapes: bool = False,
+    keep_quotes: bool = False
+) -> List[str]:
+    """
+    Split a string into shell words with the same result as `shlex.split()`
+    (POSIX mode, no comments), in linear time. (`shlex` takes quadratic time
+    on a long word.)
+
+    Words are separated by spaces, tabs, CRs and LFs outside of quotes.
+    Raises `ValueError` for an unclosed quote or a trailing backslash, like
+    `shlex.split()`.
+
+    Parameters:
+
+        data:          (string)  text to split
+        bash_escapes:  (boolean) inside double quotes, also treat a
+                                 backslash before `$`, a backtick or a
+                                 newline as an escape, as bash does
+        keep_quotes:   (boolean) return the words as written, with their
+                                 quotes and escapes (see `shell_unquote()`)
+
+    Returns:
+
+        List of strings
+    """
+    words: List[str] = []
+    pos = 0
+    end = len(data)
+
+    while True:
+        while pos < end and data[pos] in ' \t\r\n':
+            pos += 1
+
+        if pos >= end:
+            break
+
+        match = _SHELL_WORD_RE.match(data, pos)
+        stop = match.end() if match else pos
+
+        if stop < end and data[stop] not in ' \t\r\n':
+            # the same errors as shlex: the input ends after a backslash
+            # (outside of single quotes) or inside quotes
+            if data[stop] == '\\' or (data[stop] == '"' and _SHELL_DQ_TAIL_RE.fullmatch(data, stop + 1)):
+                raise ValueError('No escaped character')
+            raise ValueError('No closing quotation')
+
+        words.append(data[pos:stop])
+        pos = stop
+
+    if keep_quotes:
+        return words
+
+    return [shell_unquote(word, bash_escapes=bash_escapes) for word in words]
 
 
 def line_slice(

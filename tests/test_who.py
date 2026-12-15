@@ -124,6 +124,57 @@ class MyTests(unittest.TestCase):
         Test 'who' on Debian13
         """
         self.assertEqual(jc.parsers.who.parse(self.debian13_who, quiet=True), self.debian13_who_json)
+    def test_who_user_names_like_events(self):
+        """
+        Test users named like events are users, not events
+        """
+        data = (
+            'run-level pts/1        2020-02-29 18:28 (203.0.113.7)\n'
+            'LOGIN     pts/2        2020-02-29 18:28 (203.0.113.8)\n'
+            'reboot    pts/3        2020-02-29 18:28 (203.0.113.9)\n'
+        )
+        result = jc.parsers.who.parse(data, quiet=True)
+        self.assertEqual([x['user'] for x in result], ['run-level', 'LOGIN', 'reboot'])
+        self.assertEqual([x['tty'] for x in result], ['pts/1', 'pts/2', 'pts/3'])
+        self.assertEqual([x['from'] for x in result], ['203.0.113.7', '203.0.113.8', '203.0.113.9'])
+        self.assertTrue(all('event' not in x for x in result))
+
+    def test_who_c_locale_events(self):
+        """
+        Test events with a three field time (C locale)
+        """
+        data = (
+            '           system boot  Nov 19 18:33\n'
+            '           run-level 3  Nov 19 18:33\n'
+            'LOGIN      tty1         Nov 19 18:33               1833 id=tty1\n'
+            '           pts/3        Nov 19 18:33              1 id=ts/3  term=0 exit=0\n'
+        )
+        result = jc.parsers.who.parse(data, quiet=True)
+        self.assertEqual(result[0]['event'], 'reboot')
+        self.assertEqual(result[0]['time'], 'Nov 19 18:33')
+        self.assertEqual(result[1]['event'], 'run-level 3')
+        self.assertEqual(result[1]['time'], 'Nov 19 18:33')
+        self.assertEqual(result[2]['event'], 'login')
+        self.assertEqual(result[2]['time'], 'Nov 19 18:33')
+        self.assertEqual(result[2]['pid'], 1833)
+        self.assertEqual(result[2]['comment'], 'id=tty1')
+        self.assertEqual(result[3]['tty'], 'pts/3')
+        self.assertEqual(result[3]['time'], 'Nov 19 18:33')
+        self.assertEqual(result[3]['pid'], 1)
+        self.assertEqual(result[3]['comment'], 'id=ts/3 term=0 exit=0')
+
+    def test_who_blank_name_not_pts(self):
+        """
+        Test a row with a blank NAME column and a tty that is not pts
+        """
+        data = '           tty1         2023-11-14 10:00              0 id=1  term=0 exit=0\n'
+        result = jc.parsers.who.parse(data, quiet=True)
+        self.assertNotIn('user', result[0])
+        self.assertEqual(result[0]['tty'], 'tty1')
+        self.assertEqual(result[0]['time'], '2023-11-14 10:00')
+        self.assertEqual(result[0]['pid'], 0)
+        self.assertEqual(result[0]['comment'], 'id=1 term=0 exit=0')
+
 
 if __name__ == '__main__':
     unittest.main()

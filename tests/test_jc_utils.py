@@ -4,6 +4,7 @@ import os
 import contextlib
 import locale
 import unittest
+from collections import abc
 from datetime import datetime
 from unittest import mock
 import jc.utils
@@ -650,6 +651,53 @@ line5
         self.assertRaises(ParseError, jc.utils.expansion_check, [shared] * 60, 100)
         self.assertRaises(ParseError, jc.utils.expansion_check, {'a': [shared] * 60}, 100)
 
+    def test_utils_expansion_check_escaped_characters(self):
+        """
+        Test that expansion_check counts characters as they are written in JSON
+        """
+        # 40,000 references to 1,000 characters: 40 MB of JSON for letters,
+        # 80 MB or 240 MB when each character is written as an escape
+        self.assertIsNone(jc.utils.expansion_check(['x' * 1000] * 40000, 100))
+        self.assertIsNone(jc.utils.expansion_check([{'x' * 1000: 1}] * 40000, 100))
+        for char in ('\x00', '\x1f', '\x7f', '\x85', '\ud800', '"', '\\', '\n'):
+            shared = char * 1000
+            self.assertRaises(ParseError, jc.utils.expansion_check, [shared] * 40000, 100)
+            self.assertRaises(ParseError, jc.utils.expansion_check, [{shared: 1}] * 40000, 100)
+
+    def test_utils_expansion_check_escape_boundary(self):
+        """
+        Test expansion_check at the size limit with escaped characters
+        """
+        widths = (
+            ('x', 1), ('\xe9', 1), ('\xa0', 1), ('\u2028', 1), ('\U0001f600', 1),
+            ('"', 2), ('\\', 2), ('\b', 2), ('\t', 2), ('\n', 2), ('\f', 2), ('\r', 2),
+            ('\x00', 6), ('\x0b', 6), ('\x1f', 6), ('\x7f', 6), ('\x80', 6), ('\x9f', 6),
+            ('\ud800', 6), ('\udfff', 6)
+        )
+        with mock.patch.object(jc.utils, '_EXPANSION_ALLOWANCE', 1000):
+            limit = jc.utils.expansion_limit(0)
+            # each item is the string as it is written, two quotes and a
+            # separator. Short strings are sized on each reference and long
+            # strings only once.
+            for char, width in widths:
+                for count in (10, 100):
+                    items = (limit - 1) // (width * count + 3)
+                    pad = 'p' * (limit - 1 - items * (width * count + 3) - 3)
+                    data = [char * count] * items + [pad]
+                    self.assertIsNone(jc.utils.expansion_check(data, 0))
+                    data = [char * count] * items + [pad + 'p']
+                    self.assertRaises(ParseError, jc.utils.expansion_check, data, 0)
+
+    def test_utils_expansion_check_long_string_scanned_once(self):
+        """
+        Test that expansion_check scans a long shared string only once
+        """
+        shared = 'x' * 1000
+        data = [[shared] * 100, {shared: shared}, [{shared: 1}, {shared: 2}]]
+        with mock.patch.object(jc.utils, '_scalar_json_size', wraps=jc.utils._scalar_json_size) as sized:
+            self.assertIsNone(jc.utils.expansion_check(data, 0))
+        self.assertEqual(len([c for c in sized.call_args_list if c[0][0] is shared]), 1)
+
     def test_utils_expansion_check_nested_references(self):
         """
         Test expansion_check with nested shared references
@@ -685,6 +733,65 @@ line5
         data.append(data)
         self.assertIsNone(jc.utils.expansion_check(data, 0))
 
+    def test_utils_expansion_check_sets_and_container_keys(self):
+        """
+        Test that expansion_check counts the items of sets and of containers
+        used as dictionary keys once per reference, without building the
+        text of the container
+        """
+        class NoText:
+            def __repr__(self):
+                raise AssertionError('the text of the container was built')
+
+        class KeySeq(NoText, tuple):
+            pass
+
+        class KeySet(NoText, frozenset):
+            pass
+
+        class KeyMap(NoText, abc.Mapping):
+            def __init__(self, data):
+                self._data = data
+
+            def __getitem__(self, key):
+                return self._data[key]
+
+            def __iter__(self):
+                return iter(self._data)
+
+            def __len__(self):
+                return len(self._data)
+
+            def __hash__(self):
+                return id(self)
+
+        shared = 'x' * 998      # 1,000 characters with its quotes
+        for items in (40000, 60000):
+            containers = (
+                KeySeq([shared] * items),
+                KeySet([KeySeq([shared] * items)]),
+                KeyMap(dict.fromkeys(range(items), shared))
+            )
+            for container in containers:
+                for data in ({container: 1}, {'a': container}, [[container]], container):
+                    with self.subTest(items=items, container=type(container), data=type(data)):
+                        if items == 40000:
+                            self.assertIsNone(jc.utils.expansion_check(data, 100))
+                        else:
+                            self.assertRaises(ParseError, jc.utils.expansion_check, data, 100)
+
+        # a sequence used as a key has the size of the same list as a value
+        key = KeySeq(['x' * 998] * 1000)
+        key_size = 2 + 1000 * 1000 + 999
+        limit = jc.utils.expansion_limit(100)
+        # [{key:1},{key:1},...,{key:"ppp...p"}]
+        base_size = 1 + 49 * (key_size + 5) + key_size + 4 + 2
+        pad = 'p' * (limit - base_size)
+        data = [{key: 1}] * 49 + [{key: pad}]
+        self.assertIsNone(jc.utils.expansion_check(data, 100))
+        data = [{key: 1}] * 49 + [{key: pad + 'p'}]
+        self.assertRaises(ParseError, jc.utils.expansion_check, data, 100)
+
     def test_utils_xml_defaults_check(self):
         """
         Test xml_defaults_check with documents under the limit
@@ -694,6 +801,9 @@ line5
         self.assertIsNone(jc.utils.xml_defaults_check(doc.encode()))
         self.assertIsNone(jc.utils.xml_defaults_check('<a><b x="1"/></a>'))
         self.assertIsNone(jc.utils.xml_defaults_check('<!DOCTYPE a [<!ATTLIST b x CDATA "1">]><a><b>'))
+        # UTF-16 documents: bytes with a byte order mark, or a string that holds the UTF-16 bytes
+        self.assertIsNone(jc.utils.xml_defaults_check(doc.encode('utf-16')))
+        self.assertIsNone(jc.utils.xml_defaults_check(doc.encode('utf-16-le').decode('utf-8')))
 
     def test_utils_xml_defaults_check_limit(self):
         """
@@ -702,8 +812,39 @@ line5
         doc = '<!DOCTYPE a [<!ATTLIST b x CDATA "' + 'v' * 100000 + '">]><a>' + '<b/>' * 2000 + '</a>'
         self.assertRaises(ParseError, jc.utils.xml_defaults_check, doc)
         self.assertRaises(ParseError, jc.utils.xml_defaults_check, doc.encode())
+        # UTF-16 documents: bytes with a byte order mark, or a string that holds the UTF-16 bytes
+        doc = '<!DOCTYPE a [<!ATTLIST b x CDATA "' + 'v' * 100000 + '">]><a>' + '<b/>' * 4000 + '</a>'
+        for encoding in ('utf-16-le', 'utf-16-be'):
+            self.assertRaises(ParseError, jc.utils.xml_defaults_check, '\ufeff'.encode(encoding) + doc.encode(encoding))
+            self.assertRaises(ParseError, jc.utils.xml_defaults_check, doc.encode(encoding).decode('utf-8'))
         # attributes given in the document are not defaulted
         doc = '<!DOCTYPE a [<!ATTLIST b x CDATA "' + 'v' * 100000 + '">]><a>' + '<b x=""/>' * 2000 + '</a>'
+        self.assertIsNone(jc.utils.xml_defaults_check(doc))
+
+    def test_utils_xml_defaults_check_escaped_characters(self):
+        """
+        Test that xml_defaults_check counts characters as they are written in JSON
+        """
+        # 1,500 defaults of 30,000 characters: 45 MB of JSON for letters, 90 MB
+        # or 270 MB when each character is written as an escape
+        doc = '<!DOCTYPE a [<!ATTLIST b x CDATA "%s">]><a>' + '<b/>' * 1500 + '</a>'
+        self.assertIsNone(jc.utils.xml_defaults_check(doc % ('v' * 30000)))
+        for default in ('\x7f' * 30000, '\x85' * 30000, '\\' * 30000):
+            self.assertRaises(ParseError, jc.utils.xml_defaults_check, doc % default)
+            self.assertRaises(ParseError, jc.utils.xml_defaults_check, (doc % default).encode())
+
+    def test_utils_xml_defaults_check_long_element_name(self):
+        """
+        Test that xml_defaults_check raises ParseError when the element names
+        passed with the attribute declarations exceed the limit
+        """
+        doc = '<!DOCTYPE a [<!ATTLIST ' + 'b' * 50000 + " c ID ''" * 6250 + '>]><a/>'
+        self.assertRaises(ParseError, jc.utils.xml_defaults_check, doc)
+        self.assertRaises(ParseError, jc.utils.xml_defaults_check, doc.encode())
+        # a long element name with few attributes and a short one with many are accepted
+        doc = '<!DOCTYPE a [<!ATTLIST ' + 'b' * 50000 + " c ID ''" * 100 + '>]><a/>'
+        self.assertIsNone(jc.utils.xml_defaults_check(doc))
+        doc = '<!DOCTYPE a [<!ATTLIST b' + " c ID ''" * 6250 + '>]><a/>'
         self.assertIsNone(jc.utils.xml_defaults_check(doc))
 
     def _stderr_of(self, func, message_lines):
@@ -869,6 +1010,101 @@ line5
 
     #     self.assertEqual(f.getvalue(), expected + '\n')
 
+    def test_utils_shell_split_matches_shlex(self):
+        """
+        Test that shell_split() gives the same words and errors as
+        shlex.split() for strings of quotes, backslashes and blanks
+        """
+        import random
+        import shlex
+        rand = random.Random(4)
+        chars = ['a', 'b', ' ', '\t', '\n', '\r', '"', "'", '\\', '$', '`', '#', '=', '\xa0']
+
+        for _ in range(5000):
+            data = ''.join(rand.choice(chars) for _ in range(rand.randint(0, 14)))
+            try:
+                expected = shlex.split(data)
+            except ValueError as e:
+                with self.assertRaises(ValueError, msg=repr(data)) as cm:
+                    jc.utils.shell_split(data)
+                self.assertEqual(str(cm.exception), str(e), msg=repr(data))
+            else:
+                self.assertEqual(jc.utils.shell_split(data), expected, msg=repr(data))
+
+    def test_utils_shell_split_bash_escapes(self):
+        """
+        Test shell_split() with bash_escapes, where a backslash in double
+        quotes also escapes $, a backtick and a newline (which is removed)
+        """
+        data = 'a "x\\$y" "\\`z\\`" "l1\\\nl2" "\\q" \'\\$\''
+        self.assertEqual(jc.utils.shell_split(data), ['a', 'x\\$y', '\\`z\\`', 'l1\\\nl2', '\\q', '\\$'])
+        self.assertEqual(jc.utils.shell_split(data, bash_escapes=True), ['a', 'x$y', '`z`', 'l1l2', '\\q', '\\$'])
+
+    def test_utils_shell_split_keep_quotes(self):
+        """
+        Test shell_split() with keep_quotes, and shell_unquote() on its words
+        """
+        data = ' one "two words" th\'r\'ee \\  '
+        words = jc.utils.shell_split(data, keep_quotes=True)
+        self.assertEqual(words, ['one', '"two words"', "th'r'ee", '\\ '])
+        self.assertEqual([jc.utils.shell_unquote(w) for w in words], ['one', 'two words', 'three', ' '])
+
+    def test_utils_shell_split_long_word(self):
+        """
+        Test shell_split() on long words, which take shlex.split() quadratic time
+        """
+        word = 'a' * 200000
+        self.assertEqual(jc.utils.shell_split(f'{word} "{word}" \'{word}\''), [word] * 3)
+        self.assertEqual(jc.utils.shell_split('\\a' * 100000), ['a' * 100000])
+
+    def test_utils_ascii_lower(self):
+        """
+        Test ascii_lower() lower-cases A-Z only
+        """
+        self.assertEqual(jc.utils.ascii_lower('Set-Cookie'), 'set-cookie')
+        self.assertEqual(jc.utils.ascii_lower('Set-CooKie'), 'set-cooKie')
+        self.assertEqual(jc.utils.ascii_lower('ÉTÉ'), 'ÉtÉ')
+        self.assertEqual(jc.utils.ascii_lower(''), '')
+
+    def test_utils_convert_count_to_int(self):
+        """
+        Test convert_count_to_int() with plain and shortened counters
+        """
+        tests = {
+            '0': 0,
+            '230': 230,
+            '1.21K': 1239,
+            '12.5K': 12800,
+            '3M': 3145728,
+            '1023': 1023,
+            '12.5Q': 12,
+            '': None,
+            None: None
+        }
+        for value, expected in tests.items():
+            with self.subTest(value=value):
+                self.assertEqual(jc.utils.convert_count_to_int(value), expected)
+
+    def test_utils_char_width(self):
+        """
+        Test char_width() for narrow, wide, zero-width and spacing format characters
+        """
+        tests = {
+            'a': 1,
+            'é': 1,
+            '一': 2,
+            'Ａ': 2,
+            '́': 0,
+            '️': 0,
+            'ิ': 0,
+            '​': 0,
+            '­': 1,
+            'ᅠ': 0,
+            '䷀': 2
+        }
+        for char, expected in tests.items():
+            with self.subTest(char=char):
+                self.assertEqual(jc.utils.char_width(char), expected)
 
 
 if __name__ == '__main__':

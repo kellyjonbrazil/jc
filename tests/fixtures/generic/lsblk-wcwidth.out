@@ -1,0 +1,11 @@
+NAME   LABEL       FSTYPE MOUNTPOINTS
+sda
+├─sda1 boot        btrfs  /boot
+├─sda2 media️       btrfs  /data
+├─sda3 หนังสือ       btrfs  /srv/thai
+├─sda4 कुछ हूँ        btrfs  /srv/hindi
+├─sda5 한글        btrfs  /srv/hangul
+├─sda6 key1⃣        btrfs  /srv/keys
+├─sda7 ䷀䷁㉈      btrfs  /srv/symbols
+├─sda8 soft­hyphen btrfs  /srv/shy
+└─sda9 root        btrfs  /

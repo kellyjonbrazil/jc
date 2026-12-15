@@ -126,7 +126,7 @@ from jc.exceptions import ParseError
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.6'
+    version = '1.7'
     description = '`/proc/` file parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -171,7 +171,7 @@ def parse(
         iomem_p = re.compile(r'^00000000-[0-9a-f]{8} : .*\n[0-9a-f]{8}-[0-9a-f]{8} : ')
         ioports_p = re.compile(r'^0000-[0-9a-f]{4} : .*\n\s*0000-[0-9a-f]{4} : ')
         loadavg_p = re.compile(r'^\d+.\d\d \d+.\d\d \d+.\d\d \d+/\d+ \d+$')
-        locks_p = re.compile(r'^\d+: (?:POSIX|FLOCK|OFDLCK)\s+(?:ADVISORY|MANDATORY)\s+(?:READ|WRITE) ')
+        locks_p = re.compile(r'^\d+: (?:POSIX|FLOCK|OFDLCK|ACCESS|LEASE|DELEG)\s+(?:ADVISORY|MANDATORY|ACTIVE|BREAKING|BREAKER)\s+(?:READ|WRITE|UNLCK) ')
         meminfo_p = re.compile(r'^MemTotal:.*\nMemFree:.*\nMemAvailable:.*\n')
         modules_p = re.compile(r'^\w+ \d+ \d+ (?:-|\w+,).*0x[0-9a-f]{16}\n')
         mtrr_p = re.compile(r'^reg\d+: base=0x[0-9a-f]+ \(')
@@ -192,10 +192,10 @@ def parse(
         net_arp_p = re.compile(r'^IP address\s+HW type\s+Flags\s+HW address\s+Mask\s+Device\n')
         net_dev_p = re.compile(r'^Inter-\|\s+Receive\s+\|\s+Transmit\n')
         net_dev_mcast_p = re.compile(r'^\d+\s+\w+\s+\d+\s+\d+\s+[0-9a-f]{12}')
-        net_if_inet6_p = re.compile(r'^[0-9a-f]{32} \d\d \d\d \d\d \d\d\s+\w+')
+        net_if_inet6_p = re.compile(r'^[0-9a-f]{32} [0-9a-f]{2,} [0-9a-f]{2} [0-9a-f]{2} [0-9a-f]{2,}\s+\S+')
         net_igmp_p = re.compile(r'^Idx\tDevice\s+:\s+Count\s+Querier\tGroup\s+Users\s+Timer\tReporter\n')
         net_igmp6_p = re.compile(r'^\d+\s+\w+\s+[0-9a-f]{32}\s+\d+\s+[0-9A-F]{8}\s+\d+')
-        net_ipv6_route_p = re.compile(r'^[0-9a-f]{32} \d\d [0-9a-f]{32} \d\d [0-9a-f]{32} (?:[0-9a-f]{8} ){4}\s+\w+')
+        net_ipv6_route_p = re.compile(r'^[0-9a-f]{32} [0-9a-f]{2} [0-9a-f]{32} [0-9a-f]{2} [0-9a-f]{32} (?:[0-9a-f]{8} ){4}\s*\S+')
         net_netlink_p = re.compile(r'^sk\s+Eth Pid\s+Groups\s+Rmem\s+Wmem')
         net_netstat_p = re.compile(r'^TcpExt: SyncookiesSent SyncookiesRecv SyncookiesFailed')
         net_packet_p = re.compile(r'^sk +RefCnt Type Proto +Iface R Rmem +User +Inode\n')
@@ -208,13 +208,13 @@ def parse(
 
         pid_fdinfo_p = re.compile(r'^pos:\t\d+\nflags:\t\d+\nmnt_id:\t\d+\n')
         pid_io_p = re.compile(r'^rchar: \d+\nwchar: \d+\nsyscr: \d+\n')
-        pid_maps_p = re.compile(r'^[0-9a-f]{12}-[0-9a-f]{12} [rwxsp\-]{4} [0-9a-f]{8} [0-9a-f]{2}:[0-9a-f]{2} \d+ ')
+        pid_maps_p = re.compile(r'^[0-9a-f]{8,16}-[0-9a-f]{8,16} [rwxsp\-]{4} [0-9a-f]{8,16} [0-9a-f]{2,}:[0-9a-f]{2,} \d+ ')
         pid_mountinfo_p = re.compile(r'^\d+ \d+ \d+:\d+ /.+\n')
-        pid_numa_maps_p = re.compile(r'^[a-f0-9]{12} default [^\n]+\n')
-        pid_smaps_p = re.compile(r'^[0-9a-f]{12}-[0-9a-f]{12} [rwxsp\-]{4} [0-9a-f]{8} [0-9a-f]{2}:[0-9a-f]{2} \d+ [^\n]+\nSize:\s+\d+ \S\S\n')
-        pid_stat_p = re.compile(r'^\d+ \(.+\) \S \d+ \d+ \d+ \d+ -?\d+ (?:\d+ ){43}\d+$', re.DOTALL)
+        pid_numa_maps_p = re.compile(r'^[a-f0-9]{8,16} (?:default|local|prefer|bind|interleave|weighted interleave)[^\n]*\n')
+        pid_smaps_p = re.compile(r'^[0-9a-f]{8,16}-[0-9a-f]{8,16} [rwxsp\-]{4} [0-9a-f]{8,16} [0-9a-f]{2,}:[0-9a-f]{2,} \d+ [^\n]*\nSize:\s+\d+ \S\S\n')
+        pid_stat_p = re.compile(r'^\d+ \(.*\) \S \d+ \d+ \d+ \d+ -?\d+ (?:\d+ ){9}-?\d+ -?\d+ (?:\d+ ){18}-?\d+ (?:\d+ ){13}\d+$', re.DOTALL)
         pid_statm_p = re.compile(r'^\d+ \d+ \d+\s\d+\s\d+\s\d+\s\d+$')
-        pid_status_p = re.compile(r'^Name:\t.+\n(?:Umask:\t\d+\n)?State:\t.+\nTgid:\t\d+\n')
+        pid_status_p = re.compile(r'^Name:\t.*\n(?:Umask:\t\d+\n)?State:\t.+\nTgid:\t\d+\n')
 
         # scsi_device_info = re.compile(r"^'\w+' '.+' 0x\d+")
         # scsi_scsi_p = re.compile(r'^Attached devices:\nHost: \w+ ')

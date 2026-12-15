@@ -1,0 +1,6 @@
+traceroute to 8.8.8.8 (8.8.8.8), 64 hops max, 40 byte packets
+ 1  gw.office.example (192.168.1.1)  1.157 ms  1.084 ms  1.025 ms
+ 2  edge.isp.example (203.0.113.1)  10.100 ms
+    7 (203.0.113.66)  11.322 ms
+    r3.isp.example (203.0.113.67)  10.522 ms
+ 3  dns.google (8.8.8.8)  12.548 ms  12.112 ms  12.301 ms

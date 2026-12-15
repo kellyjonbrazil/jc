@@ -24,6 +24,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/lsattr-e2fsprogs-1.47.out'), 'r', encoding='utf-8') as f:
         generic_lsattr_e2fsprogs_1_47 = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/lsattr-e2fsprogs-1.44.out'), 'r', encoding='utf-8') as f:
+        generic_lsattr_e2fsprogs_1_44 = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/lsattr-e2fsprogs-1.42.out'), 'r', encoding='utf-8') as f:
+        generic_lsattr_e2fsprogs_1_42 = f.read()
+
     # output
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/ubuntu-20.04/lsattr-error.json'), 'r', encoding='utf-8') as f:
         ubuntu_20_4_lsattr_error_json = json.loads(f.read())
@@ -39,6 +45,12 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/lsattr-e2fsprogs-1.47.json'), 'r', encoding='utf-8') as f:
         generic_lsattr_e2fsprogs_1_47_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/lsattr-e2fsprogs-1.44.json'), 'r', encoding='utf-8') as f:
+        generic_lsattr_e2fsprogs_1_44_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/lsattr-e2fsprogs-1.42.json'), 'r', encoding='utf-8') as f:
+        generic_lsattr_e2fsprogs_1_42_json = json.loads(f.read())
 
     def test_lsattr_line_separators(self):
         """
@@ -84,6 +96,30 @@ class MyTests(unittest.TestCase):
         Test 'lsattr' with 22-character attribute field (e2fsprogs 1.47+)
         """
         self.assertEqual(jc.parsers.lsattr.parse(self.generic_lsattr_e2fsprogs_1_47, quiet=True), self.generic_lsattr_e2fsprogs_1_47_json)
+
+    def test_lsattr_e2fsprogs_1_44(self):
+        """
+        Test 'lsattr' with 18-character attribute field (e2fsprogs 1.44)
+        """
+        self.assertEqual(jc.parsers.lsattr.parse(self.generic_lsattr_e2fsprogs_1_44, quiet=True), self.generic_lsattr_e2fsprogs_1_44_json)
+
+    def test_lsattr_e2fsprogs_1_42(self):
+        """
+        Test 'lsattr' with 16-character attribute field (e2fsprogs 1.42)
+        """
+        self.assertEqual(jc.parsers.lsattr.parse(self.generic_lsattr_e2fsprogs_1_42, quiet=True), self.generic_lsattr_e2fsprogs_1_42_json)
+
+    def test_lsattr_short_attribute_field(self):
+        """
+        Test 'lsattr' with 13-character attribute field (old e2fsprogs) and
+        with the huge file letter of e2fsprogs 1.42
+        """
+        data = '----i-------- /etc/ld.so.preload\n-------------eh- ./huge file\n'
+        expected = [
+            {'file': '/etc/ld.so.preload', 'immutable': True},
+            {'file': './huge file', 'extents': True}
+        ]
+        self.assertEqual(jc.parsers.lsattr.parse(data, quiet=True), expected)
 
 
 if __name__ == '__main__':

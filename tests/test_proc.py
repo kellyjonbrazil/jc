@@ -4,10 +4,15 @@ import unittest.mock
 import json
 from typing import Dict
 import jc.parsers.proc
+import jc.parsers.proc_locks
+import jc.parsers.proc_net_ipv6_route
 import jc.parsers.proc_net_tcp
 import jc.parsers.proc_net_udp
 import jc.parsers.proc_pid_fdinfo
+import jc.parsers.proc_pid_maps
 import jc.parsers.proc_pid_mountinfo
+import jc.parsers.proc_pid_numa_maps
+import jc.parsers.proc_pid_smaps
 import jc.parsers.proc_version
 from jc.exceptions import ParseError
 
@@ -71,6 +76,9 @@ class MyTests(unittest.TestCase):
             'proc_locks': (
                 'fixtures/linux-proc/locks',
                 'fixtures/linux-proc/locks.json'),
+            'proc_locks_lease': (
+                'fixtures/linux-proc/locks_lease',
+                'fixtures/linux-proc/locks_lease.json'),
             'proc_meminfo': (
                 'fixtures/linux-proc/meminfo',
                 'fixtures/linux-proc/meminfo.json'),
@@ -142,6 +150,9 @@ class MyTests(unittest.TestCase):
             'proc_net_if_inet6': (
                 'fixtures/linux-proc/net_if_inet6',
                 'fixtures/linux-proc/net_if_inet6.json'),
+            'proc_net_if_inet6_hex_prefix': (
+                'fixtures/linux-proc/net_if_inet6_hex_prefix',
+                'fixtures/linux-proc/net_if_inet6_hex_prefix.json'),
             'proc_net_igmp': (
                 'fixtures/linux-proc/net_igmp',
                 'fixtures/linux-proc/net_igmp.json'),
@@ -154,6 +165,9 @@ class MyTests(unittest.TestCase):
             'proc_net_ipv6_route': (
                 'fixtures/linux-proc/net_ipv6_route',
                 'fixtures/linux-proc/net_ipv6_route.json'),
+            'proc_net_ipv6_route_hex_prefix': (
+                'fixtures/linux-proc/net_ipv6_route_hex_prefix',
+                'fixtures/linux-proc/net_ipv6_route_hex_prefix.json'),
             'proc_net_netlink': (
                 'fixtures/linux-proc/net_netlink',
                 'fixtures/linux-proc/net_netlink.json'),
@@ -218,18 +232,30 @@ class MyTests(unittest.TestCase):
             'proc_pid_maps': (
                 'fixtures/linux-proc/pid_maps',
                 'fixtures/linux-proc/pid_maps.json'),
+            'proc_pid_maps_non_pie': (
+                'fixtures/linux-proc/pid_maps_non_pie',
+                'fixtures/linux-proc/pid_maps_non_pie.json'),
             'proc_pid_mountinfo': (
                 'fixtures/linux-proc/pid_mountinfo',
                 'fixtures/linux-proc/pid_mountinfo.json'),
             'proc_pid_numa_maps': (
                 'fixtures/linux-proc/pid_numa_maps',
                 'fixtures/linux-proc/pid_numa_maps.json'),
+            'proc_pid_numa_maps_bind': (
+                'fixtures/linux-proc/pid_numa_maps_bind',
+                'fixtures/linux-proc/pid_numa_maps_bind.json'),
             'proc_pid_smaps': (
                 'fixtures/linux-proc/pid_smaps',
                 'fixtures/linux-proc/pid_smaps.json'),
+            'proc_pid_smaps_non_pie': (
+                'fixtures/linux-proc/pid_smaps_non_pie',
+                'fixtures/linux-proc/pid_smaps_non_pie.json'),
             'proc_pid_stat': (
                 'fixtures/linux-proc/pid_stat',
                 'fixtures/linux-proc/pid_stat.json'),
+            'pid_stat_signed_fields': (
+                'fixtures/linux-proc/pid_stat_signed_fields',
+                'fixtures/linux-proc/pid_stat_signed_fields.json'),
             'pid_stat_w_space_and_nl_in_comm': (
                 'fixtures/linux-proc/pid_stat_w_space_and_nl_in_comm',
                 'fixtures/linux-proc/pid_stat_w_space_and_nl_in_comm.json'),
@@ -241,7 +267,10 @@ class MyTests(unittest.TestCase):
                 'fixtures/linux-proc/pid_statm.json'),
             'proc_pid_status': (
                 'fixtures/linux-proc/pid_status',
-                'fixtures/linux-proc/pid_status.json')
+                'fixtures/linux-proc/pid_status.json'),
+            'proc_pid_status_empty_name': (
+                'fixtures/linux-proc/pid_status_empty_name',
+                'fixtures/linux-proc/pid_status_empty_name.json')
         }
 
         for file, filepaths in fixtures.items():
@@ -309,6 +338,36 @@ class MyTests(unittest.TestCase):
         for name, parser in fixtures.items():
             header = self.f_in[name].split('\n', 1)[0]
             for data in (header, header + '\n'):
+                with unittest.mock.patch.object(parser, 'parse', return_value=['matched']) as mock_parse:
+                    self.assertEqual(jc.parsers.proc.parse(data, quiet=True), ['matched'])
+                    mock_parse.assert_called_once()
+
+
+    def test_proc_file_signature_detection_first_line_variants(self):
+        """
+        Test proc parser file signature detection on first lines that the file's own parser accepts
+        """
+        zeros = '0' * 32
+        first_lines = {
+            jc.parsers.proc_locks: (
+                '1: DELEG  ACTIVE    READ 131 00:30:141102 0 EOF\n',
+                '1: LEASE  BREAKING  UNLCK 131 00:30:141102 0 EOF\n'),
+            jc.parsers.proc_net_ipv6_route: (
+                zeros + ' 00 ' + zeros + ' 00 ' + zeros + ' ffffffff 00000001 00000000 00200200 loopback0\n',),
+            jc.parsers.proc_pid_maps: (
+                '55bc68a22000-55bc68a24000 r--p 00000000 103:02 134714                    /usr/bin/sleep\n',),
+            jc.parsers.proc_pid_numa_maps: (
+                '55bc68a22000 prefer:0 file=/usr/bin/sleep mapped=2 N0=2 kernelpagesize_kB=4\n',
+                '55bc68a22000 interleave:0-1 file=/usr/bin/sleep mapped=2 N0=2 kernelpagesize_kB=4\n',
+                '55bc68a22000 weighted interleave:0-1 file=/usr/bin/sleep mapped=2 N0=2 kernelpagesize_kB=4\n',
+                '55bc68a22000 local file=/usr/bin/sleep mapped=2 N0=2 kernelpagesize_kB=4\n'),
+            jc.parsers.proc_pid_smaps: (
+                '100000000000-100000001000 rw-p 00000000 00:00 0 \nSize:                  4 kB\n',
+                '55bc68a22000-55bc68a24000 r--p 00000000 103:02 134714                    /usr/bin/sleep\nSize:                  8 kB\n')
+        }
+
+        for parser, lines in first_lines.items():
+            for data in lines:
                 with unittest.mock.patch.object(parser, 'parse', return_value=['matched']) as mock_parse:
                     self.assertEqual(jc.parsers.proc.parse(data, quiet=True), ['matched'])
                     mock_parse.assert_called_once()

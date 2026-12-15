@@ -123,7 +123,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '0.85'
+    version = '0.95'
     description = '`iw dev [device] scan` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -189,18 +189,17 @@ def _post_parse(data):
         ssid = {k: v for k, v in ssid.items() if v}
         cleandata.append(ssid)
 
-    # remove asterisks from beginning of values
-    for ssid in cleandata:
-        for key in ssid:
-            if ssid[key].startswith('*'):
-                ssid[key] = ssid[key][1:].strip()
-
     for item in cleandata:
         if 'country' in item:
-            country_split = item['country'].split()
-            item['country'] = country_split[0]
-            if len(country_split) > 1:
-                item['environment'] = country_split[2]
+            # iw prints `Country: <code>\tEnvironment: <text>`. The two code
+            # bytes come from the access point and can be blank, so split at
+            # the label instead of counting words
+            country, _, environment = item['country'].partition('Environment:')
+            item['country'] = country.strip()
+            if not item['country']:
+                del item['country']
+            if environment.split():
+                item['environment'] = environment.split()[0]
 
         if 'tsf' in item:
             item['tsf_usec'] = item['tsf'].split()[0]
@@ -328,7 +327,7 @@ def parse(data, raw=False, quiet=False):
 
             if re.match(r"^\s+.+", line):
                 # ignore problematic lines
-                if 'Maximum RX AMPDU length' in line:
+                if line.lstrip().startswith('Maximum RX AMPDU length'):
                     continue
 
                 split_line = line.split(':', maxsplit=1)
@@ -338,7 +337,21 @@ def parse(data, raw=False, quiet=False):
                                                  .strip().replace(' ', '_')
                     if split_line[1] == '':
                         header = split_line[0] + '_'
-                    section[header + split_line[0]] = split_line[1].strip()
+                    # iw puts the first item of some lists on the heading's
+                    # line, after a tab: "RSN:\t * Version: 1". Remove that
+                    # list bullet. A value follows its label after a single
+                    # space, so its text is kept as is: "SSID: *name".
+                    split_line[1] = re.sub(r'^[ \t]{2,}\* ', '', split_line[1])
+
+                    key = header + split_line[0]
+
+                    # iw prints every SSID element of a frame. The kernel
+                    # and wpa_supplicant use the first one, so a later one
+                    # must not replace it
+                    if split_line[0] == 'ssid' and key in section:
+                        continue
+
+                    section[key] = split_line[1].strip()
 
                 continue
 

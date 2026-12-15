@@ -14,7 +14,7 @@ SEPARATORS = (
 # 22...00 50 56 c0 00 01 ......VMware Virtual Ethernet Adapter for VMnet1
 # {"id": 22, "mac": "00 50 56 c0 00 01", "name": "VMware Virtual Ethernet Adapter for VMnet1"}
 INTERFACE_REGEX = re.compile(
-    r"^(?P<id>\d+)\.{3}(?P<mac>.{17})[\s+\.]+(?P<name>[^\n\r]+)$"
+    r"^(?P<id>\d+)\.{3}(?P<mac>.{17})[\s+\.]+(?P<name>.+)$"
 )
 
 ROUTE_TABLES = ("IPv4 Route Table", "IPv6 Route Table")
@@ -34,6 +34,9 @@ def normalize_route_table(route_table: List[str]):
     headers = route_table[0]
     headers = headers.lower()
     headers = headers.replace("network destination", "destination")
+    # IPv4 persistent routes: Network Address  Netmask  Gateway Address  Metric
+    headers = headers.replace("network address", "destination")
+    headers = headers.replace("gateway address", "gateway")
     headers = headers.replace("if", "iface")
     headers = headers.replace("interface", "iface")
     headers = headers.replace("netmask", "genmask")

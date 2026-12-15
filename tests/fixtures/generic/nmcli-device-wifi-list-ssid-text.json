@@ -1,0 +1,90 @@
+[
+  {
+    "in_use": "*",
+    "bssid": "02:00:00:00:00:00",
+    "ssid": "CorpNet",
+    "mode": "Infra",
+    "chan": 6,
+    "rate": "54 Mbit/s",
+    "signal": 80,
+    "bars": "****",
+    "security": "WPA2"
+  },
+  {
+    "in_use": "",
+    "bssid": "02:00:00:00:00:01",
+    "ssid": "CorpNet ",
+    "mode": "Infra",
+    "chan": 6,
+    "rate": "54 Mbit/s",
+    "signal": 80,
+    "bars": "****",
+    "security": "WPA2"
+  },
+  {
+    "in_use": "",
+    "bssid": "02:00:00:00:00:02",
+    "ssid": " CorpNet",
+    "mode": "Infra",
+    "chan": 6,
+    "rate": "54 Mbit/s",
+    "signal": 80,
+    "bars": "****",
+    "security": "WPA2"
+  },
+  {
+    "in_use": "",
+    "bssid": "02:00:00:00:00:03",
+    "ssid": "007",
+    "mode": "Infra",
+    "chan": 6,
+    "rate": "54 Mbit/s",
+    "signal": 80,
+    "bars": "****",
+    "security": "WPA2"
+  },
+  {
+    "in_use": "",
+    "bssid": "02:00:00:00:00:04",
+    "ssid": "7",
+    "mode": "Infra",
+    "chan": 6,
+    "rate": "54 Mbit/s",
+    "signal": 80,
+    "bars": "****",
+    "security": "WPA2"
+  },
+  {
+    "in_use": "",
+    "bssid": "02:00:00:00:00:05",
+    "ssid": "7.0",
+    "mode": "Infra",
+    "chan": 6,
+    "rate": "54 Mbit/s",
+    "signal": 80,
+    "bars": "****",
+    "security": "WPA2"
+  },
+  {
+    "in_use": "",
+    "bssid": "02:00:00:00:00:06",
+    "ssid": "\"\"",
+    "mode": "Infra",
+    "chan": 6,
+    "rate": "54 Mbit/s",
+    "signal": 80,
+    "bars": "****",
+    "security": "WPA2"
+  },
+  {
+    "in_use": "",
+    "bssid": "02:00:00:00:00:07",
+    "ssid": "",
+    "mode": "Infra",
+    "chan": 6,
+    "rate": "54 Mbit/s",
+    "signal": 80,
+    "bars": "****",
+    "security": "WPA2"
+  }
+]
