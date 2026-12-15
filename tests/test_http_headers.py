@@ -39,6 +39,18 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/http_headers--non-ascii-names.json'), 'r', encoding='utf-8') as f:
         non_ascii_names_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/http_headers--start-line-in-headers.out'), 'r', encoding='utf-8') as f:
+        start_line_in = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/http_headers--start-line-in-headers.json'), 'r', encoding='utf-8') as f:
+        start_line_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/http_headers--other-methods.out'), 'r', encoding='utf-8') as f:
+        other_methods_in = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/http_headers--other-methods.json'), 'r', encoding='utf-8') as f:
+        other_methods_json = json.loads(f.read())
+
     def test_http_headers_nodata(self):
         """
         Test 'http_headers' with no data
@@ -155,6 +167,64 @@ class MyTests(unittest.TestCase):
         result = jc.parsers.http_headers.parse(data, quiet=True)
         self.assertEqual(result[0]['cookie'], ['a=1'])
         self.assertEqual(result[0]['coo\u212aie'], 'b=2')
+
+    def test_http_headers_start_line_in_headers(self):
+        """
+        Test 'http_headers' with headers that look like a start line inside a message
+        """
+        result = jc.parsers.http_headers.parse(self.start_line_in, quiet=True)
+        self.assertEqual(result, self.start_line_json)
+        self.assertEqual([x['_response_status'] for x in result], [200, 200])
+        self.assertEqual(result[0]['http/1.1 301 moved'], 'Permanently')
+        self.assertEqual(result[0]['get http'], '//internal.example/admin HTTP/1.1')
+        self.assertEqual(result[0]['location'], 'https://example.com/')
+
+        # a whitespace-only line does not end the message
+        data = self.start_line_in.replace('HTTP/1.1 301', ' \nHTTP/1.1 301')
+        self.assertEqual(jc.parsers.http_headers.parse(data, quiet=True), self.start_line_json)
+
+    def test_http_headers_no_empty_line_between_messages(self):
+        """
+        Test 'http_headers' with start lines without a colon that do not follow an empty line
+        """
+        data = 'GET / HTTP/1.1\nHost: example.com\nHTTP/1.1 103 Early Hints\nLink: </a.css>; rel=preload\nHTTP/1.1 200 OK\nServer: nginx\n'
+        result = jc.parsers.http_headers.parse(data, quiet=True)
+        self.assertEqual([x['_type'] for x in result], ['request', 'response', 'response'])
+        self.assertEqual([x.get('_response_status') for x in result], [None, 103, 200])
+        self.assertEqual(result[1]['link'], ['</a.css>; rel=preload'])
+        self.assertEqual(result[2]['server'], ['nginx'])
+
+    def test_http_headers_other_methods(self):
+        """
+        Test 'http_headers' starts a new request for methods outside of RFC 9110 (e.g. PROPFIND)
+        """
+        result = jc.parsers.http_headers.parse(self.other_methods_in, quiet=True)
+        self.assertEqual(result, self.other_methods_json)
+        self.assertEqual([x['_request_method'] for x in result[:4]], ['GET', 'PROPFIND', 'PURGE', 'M-SEARCH'])
+        self.assertEqual([x['_request_uri'] for x in result[:4]], ['/account', '/files:1', 'http://cache.example/a', '*'])
+        self.assertEqual([x['host'] for x in result[:2]], ['shop.example', 'dav.example'])
+        self.assertEqual([x['cookie'] for x in result[:2]], [['session=a'], ['session=b']])
+        self.assertNotIn('depth', result[0])
+        self.assertEqual(result[4]['x-original-request'], 'REPORT /b:c HTTP/1.1')
+
+    def test_http_headers_other_methods_position(self):
+        """
+        Test 'http_headers' only takes a request line with a colon as a request line at the start of a message
+        """
+        data = (
+            'REPORT /a b:c HTTP/1.1\r\nHost: a\r\n\r\n'
+            'lock\t/d:e\thttp/2 \r\nHost: b\r\n \r\n'
+            'HTTP/1.1 200 OK\r\nX-Note :f HTTP/1.1\r\nX-Via: PROPFIND /g HTTP/1.1\r\nX-Path /h:i HTTP/1.1\r\n'
+        )
+        result = jc.parsers.http_headers.parse(data, quiet=True)
+        self.assertEqual([x['_type'] for x in result], ['request', 'request', 'response'])
+        self.assertEqual([x['_request_method'] for x in result[:2]], ['REPORT', 'lock'])
+        self.assertEqual([x['_request_uri'] for x in result[:2]], ['/a b:c', '/d:e'])
+        self.assertEqual([x['_request_version'] for x in result[:2]], ['HTTP/1.1', 'http/2'])
+        self.assertEqual([x['host'] for x in result[:2]], ['a', 'b'])
+        self.assertEqual(result[2]['x-note '], 'f HTTP/1.1')
+        self.assertEqual(result[2]['x-via'], 'PROPFIND /g HTTP/1.1')
+        self.assertEqual(result[2]['x-path /h'], 'i HTTP/1.1')
 
 
 if __name__ == '__main__':

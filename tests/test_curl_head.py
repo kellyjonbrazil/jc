@@ -43,6 +43,18 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/http_headers--non-ascii-names.json'), 'r', encoding='utf-8') as f:
         non_ascii_names_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/http_headers--start-line-in-headers.out'), 'r', encoding='utf-8') as f:
+        start_line_in = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/http_headers--start-line-in-headers.json'), 'r', encoding='utf-8') as f:
+        start_line_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/http_headers--other-methods.out'), 'r', encoding='utf-8') as f:
+        other_methods_in = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/http_headers--other-methods.json'), 'r', encoding='utf-8') as f:
+        other_methods_json = json.loads(f.read())
+
     def test_curl_head_nodata(self):
         """
         Test 'curl_head' with no data
@@ -121,6 +133,62 @@ class MyTests(unittest.TestCase):
         self.assertEqual(len(result), 2)
         self.assertEqual(result[0]['_type'], 'request')
         self.assertEqual(result[1], self.non_ascii_names_json[0])
+
+    def test_curl_head_start_line_in_headers(self):
+        """
+        Test 'curl_head' with headers that look like a start line inside a message
+        """
+        self.assertEqual(jc.parsers.curl_head.parse(self.start_line_in, quiet=True), self.start_line_json)
+
+        data = '* Connected\n> HEAD / HTTP/1.1\n> Host: a\n> \n' + ''.join('< ' + x + '\n' for x in self.start_line_in.splitlines())
+        result = jc.parsers.curl_head.parse(data, quiet=True)
+        self.assertEqual(result[0]['_type'], 'request')
+        self.assertEqual(result[1:], self.start_line_json)
+
+        # a removed "* " line does not end the message
+        data = data.replace('< HTTP/1.1 301', '* Added cookie a="b" for domain a\n< HTTP/1.1 301')
+        result = jc.parsers.curl_head.parse(data, quiet=True)
+        self.assertEqual(result[1:], self.start_line_json)
+
+    def test_curl_head_interim_response(self):
+        """
+        Test 'curl_head' with verbose output, which has no empty line after an interim response
+        """
+        data = '* Connected\n> HEAD / HTTP/1.1\n> Host: a\n> \n< HTTP/1.1 103 Early Hints\n< Link: </a.css>; rel=preload\n< HTTP/1.1 200 OK\n< Content-Length: 0\n< \n* Closing connection 0\n'
+        result = jc.parsers.curl_head.parse(data, quiet=True)
+        self.assertEqual([x['_type'] for x in result], ['request', 'response', 'response'])
+        self.assertEqual([x.get('_response_status') for x in result], [None, 103, 200])
+        self.assertEqual(result[2]['content-length'], 0)
+
+    def test_curl_head_headers_cut_off(self):
+        """
+        Test 'curl_head' with a response cut off before its empty line, followed by a request with a colon in the target
+        """
+        data = (
+            '* Connected\n> HEAD / HTTP/1.1\n> Host: a\n> \n< HTTP/1.1 200 OK\n< A: b\n'
+            '* Connection died\n* Connected\n> HEAD http://b/wiki/File:x HTTP/1.1\n> Host: b\n> \n< HTTP/1.1 200 OK\n< C: d\n< \n'
+        )
+        result = jc.parsers.curl_head.parse(data, quiet=True)
+        self.assertEqual([x['_type'] for x in result], ['request', 'response', 'request', 'response'])
+        self.assertEqual(result[1]['a'], 'b')
+        self.assertEqual(result[2]['_request_uri'], 'http://b/wiki/File:x')
+        self.assertEqual(result[2]['host'], 'b')
+        self.assertEqual(result[3]['c'], 'd')
+
+    def test_curl_head_other_methods(self):
+        """
+        Test 'curl_head' with a request method outside of RFC 9110 (`curl -v -L -X PROPFIND`)
+        """
+        data = (
+            '* Connected\n> PROPFIND /a:b HTTP/1.1\n> Host: a\n> \n< HTTP/1.1 302 Found\n< Location: http://b/c:d\n< \n'
+            '* Connected\n> PROPFIND /c:d HTTP/1.1\n> Host: b\n> \n< HTTP/1.1 207 Multi-Status\n< Server: b\n* TLS\n< X-Path /e:f HTTP/1.1\n< \n'
+        )
+        result = jc.parsers.curl_head.parse(data, quiet=True)
+        self.assertEqual([x['_type'] for x in result], ['request', 'response', 'request', 'response'])
+        self.assertEqual([x['_request_uri'] for x in result[::2]], ['/a:b', '/c:d'])
+        self.assertEqual([x['host'] for x in result[::2]], ['a', 'b'])
+        self.assertEqual(result[3]['x-path /e'], 'f HTTP/1.1')
+        self.assertEqual(result[1], {'_type': 'response', '_response_version': 'HTTP/1.1', '_response_status': 302, '_response_reason': 'Found', 'location': 'http://b/c:d'})
 
 
 if __name__ == '__main__':

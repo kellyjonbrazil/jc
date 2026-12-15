@@ -297,6 +297,7 @@ Examples:
       }
     ]
 """
+import re
 from typing import List, Dict, Tuple
 from jc.jc_types import JSONDictType
 import jc.utils
@@ -314,7 +315,11 @@ class info():
 
 __version__ = info.version
 
-METHODS = {'connect', 'delete', 'get', 'head', 'options', 'patch', 'post', 'put', 'trace'}
+# a request line is recognized by its form: a method (any token, e.g.
+# PROPFIND), a target that doesn't start with a colon, and the HTTP version
+REQUEST_LINE_RE = re.compile(
+    r"([!#$%&'*+.^_`|~0-9A-Za-z-]+)[ \t]+([^ \t:].*)[ \t]([Hh][Tt][Tt][Pp]/[0-9]+(?:\.[0-9]+)?)[ \t]*$"
+)
 
 INT_HEADERS = {
     'accept-ch-lifetime',
@@ -493,28 +498,41 @@ def parse(
 
     if jc.utils.has_data(data):
 
-        # Clear any blank lines
-        cleandata = [line for line in jc.utils.splitlines(data) if line.strip()]
+        # a message starts on the first line and after each empty line
+        message_start = True
 
-        for line in cleandata:
+        for line in jc.utils.splitlines(data):
+
+            # Skip blank lines. Only an empty line ends a message: a line of
+            # spaces or tabs can be part of a header block
+            if not line.strip():
+                if not line:
+                    message_start = True
+                continue
+
+            # a start line is the first line of a message. A later line is
+            # only a start line if it can't be a header (no colon): `curl -v`
+            # prints no empty line after an interim (1xx) response
+            can_be_start_line = message_start or ':' not in line
+            message_start = False
 
             first_word = line.split(maxsplit=1)[0]
 
             # a start line never has a colon in its first word (the method or
             # the HTTP version), so such a line is always a header
-            if ':' not in first_word:
+            if can_be_start_line and ':' not in first_word:
                 first_word = jc.utils.ascii_lower(first_word)
 
-                if first_word in METHODS:
+                request_line = REQUEST_LINE_RE.match(line)
+                if request_line:
                     if output_object:
                         raw_output.append(output_object)
 
-                    method, uri, version = line.split(maxsplit=2)
                     output_object = {}
                     output_object['_type'] = 'request'
-                    output_object['_request_method'] = method
-                    output_object['_request_uri'] = uri
-                    output_object['_request_version'] = version
+                    output_object['_request_method'] = request_line.group(1)
+                    output_object['_request_uri'] = request_line.group(2).rstrip(' \t')
+                    output_object['_request_version'] = request_line.group(3)
                     continue
 
                 if first_word.startswith('http/'):

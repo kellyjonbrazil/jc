@@ -270,7 +270,7 @@ Examples:
       }
     ]
 """
-from typing import List, Dict
+from typing import List, Dict, Optional
 from jc.jc_types import JSONDictType
 import jc.utils
 import jc.parsers.http_headers as headers_parser
@@ -291,13 +291,15 @@ class info():
 __version__ = info.version
 
 
-def _remove_extra_chars(data: str, verbose: bool) -> str:
+def _remove_extra_chars(data: str, verbose: bool) -> Optional[str]:
+    # None for a line that is not part of a message. It is removed, not
+    # blanked: an empty line ends a message
     if data.startswith('> ') or data.startswith('< '):
         return data[2:]
     elif data.startswith('* '):
-        return ''
+        return None
     elif verbose:
-        return ''
+        return None
     else:
         return data
 
@@ -332,8 +334,22 @@ def parse(
         if data_list[0].startswith('* '):
             curl_verbose = True
 
-        data_list = [_remove_extra_chars(x, verbose=curl_verbose) for x in data_list]
-        data_str = '\n'.join(data_list)
+        cleaned: List[str] = []
+        previous = ''
+        for line in data_list:
+            new_line = _remove_extra_chars(line, verbose=curl_verbose)
+            if new_line is None:
+                continue
+
+            # a request after response lines starts a new message, even if
+            # the server closed the connection in the middle of its headers
+            if line.startswith('> ') and previous.startswith('< '):
+                cleaned.append('')
+
+            previous = line
+            cleaned.append(new_line)
+
+        data_str = '\n'.join(cleaned)
 
         # quiet is passed on for the warnings about header names
         raw_output = headers_parser.parse(data_str, raw, quiet)
