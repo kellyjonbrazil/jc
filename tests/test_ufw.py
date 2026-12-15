@@ -1,3 +1,5 @@
+import contextlib
+import io
 import os
 import json
 import unittest
@@ -194,6 +196,22 @@ class MyTests(unittest.TestCase):
         self.assertEqual([(r['network_protocol'], r['to_ip'], r['to_ip_prefix']) for r in result],
                          [('ipv6', '::', 0), ('ipv6', '::', 0), ('ipv4', '0.0.0.0', 0)])
         self.assertEqual(result[0]['from_ip'], '2001:db8::')
+
+    def test_ufw_line_without_action_warns(self):
+        """
+        Test a rule line without an action is skipped with a warning
+        """
+        data = self.HEADER + '22/tcp                     ALLOW IN    Anywhere\nnot a rule line\n'
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr):
+            result = jc.parsers.ufw.parse(data)
+        self.assertEqual(len(result['rules']), 1)
+        self.assertIn('1 rule line(s) without an action were skipped', stderr.getvalue())
+
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr):
+            jc.parsers.ufw.parse(data, quiet=True)
+        self.assertEqual(stderr.getvalue(), '')
 
 
 if __name__ == '__main__':

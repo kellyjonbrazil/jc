@@ -433,6 +433,7 @@ def parse(data, raw=False, quiet=False):
 
         rule_lines = False
         action_col = None
+        skipped = 0
 
         for line in filter(None, jc.utils.splitlines(data)):
 
@@ -475,6 +476,7 @@ def parse(data, raw=False, quiet=False):
                 if not action_match:
                     action_match = RE_ACTION.search(line)
                 if not action_match:
+                    skipped += 1
                     continue
 
                 to_line = line[:action_match.start()]
@@ -495,6 +497,9 @@ def parse(data, raw=False, quiet=False):
                 rules_list.append(rule_obj)
 
         raw_output['rules'] = rules_list
+
+        if skipped and not quiet:
+            jc.utils.warning_message([f'{skipped} rule line(s) without an action were skipped.'])
 
     if raw:
         return raw_output
