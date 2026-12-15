@@ -483,7 +483,14 @@ def parse(data, raw=False, quiet=False):
                 rule_obj['action'] = action_match.group(1)
                 rule_obj['action_direction'] = action_match.group(2)
                 rule_obj.update(_parse_to_from(to_line, 'to'))
+                to_is_default = 'to_ip' in rule_obj and rule_obj['to_ip'] == '0.0.0.0' \
+                    and rule_obj['to_ip_prefix'] == '0'
                 rule_obj.update(_parse_to_from(from_line, 'from', rule_obj))
+
+                # an IPv6 From address makes the rule IPv6 after the To side
+                # got the IPv4 default (ufw prints `Anywhere` for both)
+                if to_is_default and rule_obj['network_protocol'] == 'ipv6':
+                    rule_obj['to_ip'] = '::'
 
                 rules_list.append(rule_obj)
 

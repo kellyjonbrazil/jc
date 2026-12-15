@@ -181,6 +181,20 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result[2]['to_service'], 'eth0Anywhere')
         self.assertEqual(result[2]['to_interface'], 'any')
 
+    def test_ufw_ipv6_from_address_to_anywhere(self):
+        """
+        Test an IPv6 From address with Anywhere on the To side: the To side
+        is the IPv6 any address
+        """
+        result = self._rules(
+            '22                         ALLOW IN    2001:db8::/32\n'
+            'OpenSSH                    ALLOW IN    2001:db8::/32\n'
+            '80/tcp                     ALLOW IN    10.0.0.0/8\n'
+        )
+        self.assertEqual([(r['network_protocol'], r['to_ip'], r['to_ip_prefix']) for r in result],
+                         [('ipv6', '::', 0), ('ipv6', '::', 0), ('ipv4', '0.0.0.0', 0)])
+        self.assertEqual(result[0]['from_ip'], '2001:db8::')
+
 
 if __name__ == '__main__':
     unittest.main()
