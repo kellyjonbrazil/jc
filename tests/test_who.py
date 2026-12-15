@@ -175,6 +175,35 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result[0]['pid'], 0)
         self.assertEqual(result[0]['comment'], 'id=1 term=0 exit=0')
 
+    def test_who_stripped_input(self):
+        """
+        Test 'who -a' and 'who -b' output with the leading blanks of the first
+        line removed, as by .strip(): the first line is still an event
+        """
+        for data in (self.centos_7_7_who_a, self.ubuntu_18_4_who_a):
+            with self.subTest(data=data[:30]):
+                self.assertEqual(jc.parsers.who.parse(data.strip(), quiet=True),
+                                 jc.parsers.who.parse(data, quiet=True))
+
+        result = jc.parsers.who.parse('system boot  2020-02-29 12:13', quiet=True)
+        self.assertEqual(result, [{'event': 'reboot', 'time': '2020-02-29 12:13', 'epoch': result[0]['epoch']}])
+
+        result = jc.parsers.who.parse('run-level 3  2020-02-29 12:13', quiet=True)
+        self.assertEqual(result[0]['event'], 'run-level 3')
+
+    def test_who_stripped_input_user_rows(self):
+        """
+        Test that only the first line of stripped input can be an event, and
+        a first line with a tty after the name is still a user
+        """
+        result = jc.parsers.who.parse('run-level pts/1        2020-02-29 18:28 (203.0.113.7)', quiet=True)
+        self.assertEqual(result[0]['user'], 'run-level')
+        self.assertNotIn('event', result[0])
+
+        data = 'root     tty1         2020-02-29 12:13\nsystem boot  2020-02-29 12:13\n'
+        result = jc.parsers.who.parse(data, quiet=True)
+        self.assertEqual([x.get('user') for x in result], ['root', 'system'])
+
 
 if __name__ == '__main__':
     unittest.main()
