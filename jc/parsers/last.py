@@ -126,7 +126,7 @@ _MAX_TAIL_WORDS = 12  # full login time, '-', full logout time, duration
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.10'
+    version = '1.11'
     description = '`last` and `lastb` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -275,12 +275,18 @@ def _linux_columns(entry):
     # a tty name has no run of spaces inside of it
     tty = prefix[tty_start:host_start - 1].rstrip(' ') if tty_start >= 9 else ''
 
+    right = None
     if tty and prefix[tty_start - 1] == ' ' and prefix[tty_start] != ' ' and '  ' not in tty \
             and prefix[host_start - 1] == ' ' \
             and (prefix[host_start] != ' ' or not prefix[host_start:].strip(' ')):
-        return (prefix[:tty_start - 1].rstrip(' '), tty, prefix[host_start:].rstrip(' '), tail)
+        right = (prefix[:tty_start - 1].rstrip(' '), tty, prefix[host_start:].rstrip(' '), tail)
 
-    # otherwise a user name without spaces and a long hostname with spaces
+    # Read from the left: a user name without spaces and a long hostname with
+    # spaces. Such a row can also pass the checks above when the cut falls
+    # inside of the hostname and the 12 characters in front of it fill the tty
+    # column (e.g. `192.168.1.20 via mosh [12345]`). This reading wins unless
+    # its hostname has a run of spaces or ends with a space: that is the
+    # padding of the tty or hostname column, so the cut above is the right one.
     user_end = prefix.find(' ')
     if user_end == -1:
         return None
@@ -290,10 +296,12 @@ def _linux_columns(entry):
 
     if length - host_start >= 16 and prefix[user_end] == ' ' and prefix[tty_start] != ' ' \
             and prefix[host_start - 1] == ' ' and prefix[host_start] != ' ':
-        return (prefix[:user_end].rstrip(' '), prefix[tty_start:host_start - 1].rstrip(' '),
-                prefix[host_start:].rstrip(' '), tail)
+        host = prefix[host_start:]
+        if right is None or ('  ' not in host and not host.endswith(' ')):
+            return (prefix[:user_end].rstrip(' '), prefix[tty_start:host_start - 1].rstrip(' '),
+                    host.rstrip(' '), tail)
 
-    return None
+    return right
 
 
 def parse(data, raw=False, quiet=False):

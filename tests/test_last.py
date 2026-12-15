@@ -241,6 +241,40 @@ class MyTests(unittest.TestCase):
         self.assertEqual(jc.parsers.last.parse(self.generic_last_linux_boot_time_user, quiet=True), self.generic_last_linux_boot_time_user_json)
         self.assertEqual(jc.parsers.last.parse(self.generic_last_linux_boot_time_user, raw=True, quiet=True)[0]['user'], 'boot_time')
 
+    def test_last_w_blank_in_hostname_tty_width(self):
+        """
+        Test 'last -w' with spaces in a long hostname, where the words in
+        front of the last 16 characters are as wide as the tty column
+        """
+        with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/last-linux-w-mosh.out'), 'r', encoding='utf-8') as f:
+            data = f.read()
+        with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/last-linux-w-mosh.json'), 'r', encoding='utf-8') as f:
+            expected = json.loads(f.read())
+        self.assertEqual(jc.parsers.last.parse(data, quiet=True), expected)
+
+    def test_last_wF_blank_in_hostname_tty_width(self):
+        """
+        Test 'last -w -F' row with a mosh hostname whose address is as wide
+        as the tty column
+        """
+        data = 'kbrazil  pts/0        192.168.1.20 via mosh [12345] Tue Nov 14 22:13:20 2023 - Tue Nov 14 22:18:20 2023  (00:05)\n'
+        result = jc.parsers.last.parse(data, quiet=True)
+        self.assertEqual(result[0]['user'], 'kbrazil')
+        self.assertEqual(result[0]['tty'], 'pts/0')
+        self.assertEqual(result[0]['hostname'], '192.168.1.20 via mosh [12345]')
+        self.assertEqual(result[0]['duration_seconds'], 300)
+
+    def test_last_user_with_blanks_and_tty(self):
+        """
+        Test 'lastb -w' row where the user name is padded like the user and
+        tty columns
+        """
+        data = 'root     pts/0        ssh:notty    203.0.113.5      Tue Nov 14 22:14 - 22:14  (00:00)\n'
+        result = jc.parsers.last.parse(data, quiet=True)
+        self.assertEqual(result[0]['user'], 'root     pts/0')
+        self.assertEqual(result[0]['tty'], 'ssh:notty')
+        self.assertEqual(result[0]['hostname'], '203.0.113.5')
+
 
 if __name__ == '__main__':
     unittest.main()
