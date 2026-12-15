@@ -1,0 +1,152 @@
+[
+  {
+    "proto": "tcp4",
+    "recv_q": 0,
+    "send_q": 0,
+    "local_address": "kbrazil-mac.attl",
+    "foreign_address": "40.77.18.167",
+    "state": "ESTABLISHED",
+    "kind": "network",
+    "local_port": "62979",
+    "foreign_port": "https",
+    "transport_protocol": "tcp",
+    "network_protocol": "ipv4",
+    "local_port_num": 62979
+  },
+  {
+    "proto": "tcp6",
+    "recv_q": 0,
+    "send_q": 0,
+    "local_address": "kbrazil-mac.attl",
+    "foreign_address": "2620:1ec:42::132",
+    "state": "ESTABLISHED",
+    "kind": "network",
+    "local_port": "62978",
+    "foreign_port": "https",
+    "transport_protocol": "tcp",
+    "network_protocol": "ipv6",
+    "local_port_num": 62978
+  },
+  {
+    "address": "7fb03cb94a63a7cd",
+    "type": "stream",
+    "recv_q": 1,
+    "send_q": 0,
+    "unix_inode": "0",
+    "conn": "7fb03cb94a63cedd",
+    "refs": "0",
+    "nextref": "0",
+    "kind": "socket"
+  },
+  {
+    "address": "7fb03cb94a63cedd",
+    "type": "stream",
+    "recv_q": 0,
+    "send_q": 0,
+    "unix_inode": "0",
+    "conn": "7fb03cb94a63a7cd",
+    "refs": "0",
+    "nextref": "0",
+    "kind": "socket"
+  },
+  {
+    "address": "7fb03cb94a63b065",
+    "type": "stream",
+    "recv_q": 0,
+    "send_q": 0,
+    "unix_inode": "0",
+    "conn": "7fb03cb94a63b2bd",
+    "refs": "0",
+    "nextref": "0",
+    "addr": "x\nRouting tables\nDestination Gateway Flags Netif\ndefault 10.0.0.1 UGS en0",
+    "kind": "socket"
+  },
+  {
+    "address": "7fb03cb94a63b2bd",
+    "type": "stream",
+    "recv_q": 0,
+    "send_q": 0,
+    "unix_inode": "0",
+    "conn": "7fb03cb94a63b065",
+    "refs": "0",
+    "nextref": "0",
+    "kind": "socket"
+  },
+  {
+    "address": "7fb03cb93501c0cd",
+    "type": "dgram",
+    "recv_q": 0,
+    "send_q": 0,
+    "unix_inode": "0",
+    "conn": "7fb03cb93501c195",
+    "refs": "0",
+    "nextref": "0",
+    "kind": "socket"
+  },
+  {
+    "address": "7fb03cb93501c195",
+    "type": "dgram",
+    "recv_q": 0,
+    "send_q": 0,
+    "unix_inode": "7fb03cb934ff43e5",
+    "conn": "0",
+    "refs": "7fb03cb94a63c89d",
+    "nextref": "0",
+    "addr": "y\nActive kernel event sockets\nProto Local Address\nkevt *.3389",
+    "kind": "socket"
+  },
+  {
+    "id": "1",
+    "unix_flags": "9",
+    "pcbcount": 0,
+    "rcvbuf": 131072,
+    "sndbuf": 131072,
+    "name": "com.apple.flow-divert",
+    "kind": "Registered kernel control module"
+  },
+  {
+    "id": "2",
+    "unix_flags": "1",
+    "pcbcount": 1,
+    "rcvbuf": 16384,
+    "sndbuf": 2048,
+    "name": "com.apple.nke.sockwall",
+    "kind": "Registered kernel control module"
+  },
+  {
+    "proto": "kevt",
+    "recv_q": 0,
+    "send_q": 0,
+    "vendor": 1,
+    "class": 1,
+    "subcla": 0,
+    "kind": "Active kernel event socket"
+  },
+  {
+    "proto": "kevt",
+    "recv_q": 0,
+    "send_q": 0,
+    "vendor": 1,
+    "class": 4,
+    "subcla": 0,
+    "kind": "Active kernel event socket"
+  },
+  {
+    "proto": "kctl",
+    "recv_q": 0,
+    "send_q": 0,
+    "unit": 1,
+    "id": "2",
+    "name": "com.apple.nke.sockwall",
+    "kind": "Active kernel control socket"
+  },
+  {
+    "proto": "kctl",
+    "recv_q": 0,
+    "send_q": 0,
+    "unit": 1,
+    "id": "5",
+    "name": "com.apple.net.netagent",
+    "kind": "Active kernel control socket"
+  }
+]

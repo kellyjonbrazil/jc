@@ -419,6 +419,18 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-linux-unix-path-whitespace.json'), 'r', encoding='utf-8') as f:
         generic_netstat_linux_unix_path_whitespace_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-freebsd-unix-path-newlines.out'), 'r', encoding='utf-8') as f:
+        generic_netstat_freebsd_unix_path_newlines = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-freebsd-unix-path-newlines.json'), 'r', encoding='utf-8') as f:
+        generic_netstat_freebsd_unix_path_newlines_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-osx-unix-path-newlines.out'), 'r', encoding='utf-8') as f:
+        generic_netstat_osx_unix_path_newlines = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-osx-unix-path-newlines.json'), 'r', encoding='utf-8') as f:
+        generic_netstat_osx_unix_path_newlines_json = json.loads(f.read())
+
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-windows-service-name-protocol-prefix.out'), 'r', encoding='utf-8') as f:
         generic_netstat_windows_service_name_protocol_prefix = f.read()
 
@@ -1224,6 +1236,51 @@ class MyTests(unittest.TestCase):
         result = jc.parsers.netstat.parse(data, quiet=True)
         self.assertEqual([entry['iface'] for entry in result], ['lo0', 'lo0', 'en0'])
         self.assertEqual(result[2]['address'], 'a4:83:e7:2d:62:8f')
+
+
+    def test_netstat_freebsd_unix_path_newlines(self):
+        """
+        Test FreeBSD 'netstat -an' with UNIX domain socket paths that contain newlines and section titles
+        """
+        self.assertEqual(jc.parsers.netstat.parse(self.generic_netstat_freebsd_unix_path_newlines, quiet=True), self.generic_netstat_freebsd_unix_path_newlines_json)
+
+    def test_netstat_osx_unix_path_newlines(self):
+        """
+        Test OSX 'netstat' with UNIX domain socket paths that contain newlines and section titles
+        """
+        self.assertEqual(jc.parsers.netstat.parse(self.generic_netstat_osx_unix_path_newlines, quiet=True), self.generic_netstat_osx_unix_path_newlines_json)
+
+    def test_netstat_freebsd_unix_path_newlines_fields(self):
+        """
+        Test FreeBSD 'netstat -an' keeps every line of a UNIX domain socket path in the record of its socket
+        """
+        for path in (
+            'x\nActive Internet\nProto Local Address State\ntcp4 *.3389 LISTEN\nActive Multipath Internet connections',
+            'x\nActive Internet connections\nProto Local Address State\ntcp4 *.3389 LISTEN',
+            'x\nActive kernel event sockets\nActive Internet connections\nProto Local Address State\ntcp4 *.3389 LISTEN',
+            'x\nRouting tables\nDestination Gateway Flags Netif\ndefault 10.0.0.1 UGS em0',
+            'x\nName Mtu Network Address Ipkts\nem9 1500 <Link#9> 00:00:00:00:00:00 1',
+            'x\nRegistered kernel control modules\nid name\n1 x',
+            'x\nActive UNIX domain sockets\nAddress Type',
+            'x\n0 stream 0 0 0 0 0 0 /var/run/log',
+            'x\nfffff80003ab6100 stream      0      0                0 fffff80003ab6200                0 0 /var/run/log',
+        ):
+            # the socket with the path is a row inside the table and then its last row
+            for replaced in ('/var/run/devd.pipe', '/var/run/devd.seqpacket.pipe'):
+                data = self.freebsd12_netstat_an.replace(replaced, path)
+                expected = [dict(x, addr=path) if x.get('addr') == replaced else x for x in self.freebsd12_netstat_an_json]
+                self.assertEqual(jc.parsers.netstat.parse(data, quiet=True), expected)
+
+    def test_netstat_osx_unix_path_newlines_fields(self):
+        """
+        Test OSX 'netstat' reads the sections after a UNIX domain socket path that contains their titles
+        """
+        path = 'x\nActive kernel event sockets\nProto Local Address\nkevt *.3389\nRegistered kernel control modules'
+        data = self.osx_14_6_netstat.replace('/var/run/mDNSResponder', path, 1)
+        result = jc.parsers.netstat.parse(data, quiet=True)
+        self.assertEqual([x for x in result if 'addr' not in x], [x for x in self.osx_14_6_netstat_json if 'addr' not in x])
+        self.assertEqual(len(result), len(self.osx_14_6_netstat_json))
+        self.assertEqual([x['addr'] for x in result if x.get('addr', '').startswith('x')], [path])
 
 
 if __name__ == '__main__':
