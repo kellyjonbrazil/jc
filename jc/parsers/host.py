@@ -296,7 +296,7 @@ def parse(data: str, raw: bool = False, quiet: bool = False):
                         rrdata = {}
 
                 except IndexError:
-                    if not warned:
+                    if not quiet and not warned:
                         jc.utils.warning_message(['Unknown format detected.'])
                         warned = True
 

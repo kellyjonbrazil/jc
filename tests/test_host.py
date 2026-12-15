@@ -1,5 +1,8 @@
+import contextlib
+import io
 import os
 import unittest
+from unittest import mock
 import json
 from typing import Dict
 from jc.parsers.host import parse
@@ -314,6 +317,21 @@ class MyTests(unittest.TestCase):
             parse(data, quiet=True)[0]['text'],
             ['v=spf1 +a" "ll', '" "v=spf1 -all', 'say \\"hi\\"']
         )
+
+    def test_host_unknown_format_quiet(self):
+        """
+        Test the 'Unknown format detected.' warning is only printed without quiet
+        """
+        data = 'example.com has SOA record ns1.example.com.\n'
+        for quiet, expected in ((True, ''), (False, 'Unknown format detected.')):
+            with self.subTest(quiet=quiet):
+                stderr = io.StringIO()
+                with mock.patch('sys.platform', 'linux'), contextlib.redirect_stderr(stderr):
+                    parse(data, quiet=quiet)
+                if expected:
+                    self.assertIn(expected, stderr.getvalue())
+                else:
+                    self.assertEqual(stderr.getvalue(), '')
 
 
 if __name__ == '__main__':
