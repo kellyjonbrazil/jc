@@ -498,10 +498,26 @@ def parse(
 
     if jc.utils.has_data(data):
 
+        # unfold continuation lines: a line that begins with a space or tab
+        # continues the line before it (obs-fold). The parts are joined once
+        # with a single space
+        unfolded: List[List[str]] = []
+
+        for line in jc.utils.splitlines(data):
+            if line[:1] in (' ', '\t') and unfolded and unfolded[-1]:
+                part = line.strip(' \t')
+                if part:
+                    unfolded[-1].append(part)
+                continue
+
+            unfolded.append([line] if line else [])
+
         # a message starts on the first line and after each empty line
         message_start = True
 
-        for line in jc.utils.splitlines(data):
+        for line_parts in unfolded:
+
+            line = ' '.join(line_parts)
 
             # Skip blank lines. Only an empty line ends a message: a line of
             # spaces or tabs can be part of a header block

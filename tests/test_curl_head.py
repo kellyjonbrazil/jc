@@ -55,6 +55,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/http_headers--other-methods.json'), 'r', encoding='utf-8') as f:
         other_methods_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/http_headers--folded-header.out'), 'r', encoding='utf-8') as f:
+        folded_header_in = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/http_headers--folded-header.json'), 'r', encoding='utf-8') as f:
+        folded_header_json = json.loads(f.read())
+
     def test_curl_head_nodata(self):
         """
         Test 'curl_head' with no data
@@ -189,6 +195,20 @@ class MyTests(unittest.TestCase):
         self.assertEqual([x['host'] for x in result[::2]], ['a', 'b'])
         self.assertEqual(result[3]['x-path /e'], 'f HTTP/1.1')
         self.assertEqual(result[1], {'_type': 'response', '_response_version': 'HTTP/1.1', '_response_status': 302, '_response_reason': 'Found', 'location': 'http://b/c:d'})
+
+    def test_curl_head_folded_header(self):
+        """
+        Test 'curl_head' with header values folded over several lines in standard and verbose output
+        """
+        self.assertEqual(jc.parsers.curl_head.parse(self.folded_header_in, quiet=True), self.folded_header_json)
+
+        # verbose output, also with the data lines curl prints between header lines of a TLS connection
+        for extra in ('', '{ [5 bytes data]\n'):
+            data = '* Connected\n> HEAD / HTTP/1.1\n> Host: a\n> \n' + ''.join('< ' + x + '\n' + extra for x in self.folded_header_in.splitlines())
+            result = jc.parsers.curl_head.parse(data, quiet=True)
+            self.assertEqual(len(result), 2)
+            self.assertEqual(result[0]['_type'], 'request')
+            self.assertEqual(result[1], self.folded_header_json[0])
 
 
 if __name__ == '__main__':

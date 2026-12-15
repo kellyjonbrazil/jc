@@ -51,6 +51,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/http_headers--other-methods.json'), 'r', encoding='utf-8') as f:
         other_methods_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/http_headers--folded-header.out'), 'r', encoding='utf-8') as f:
+        folded_header_in = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/http_headers--folded-header.json'), 'r', encoding='utf-8') as f:
+        folded_header_json = json.loads(f.read())
+
     def test_http_headers_nodata(self):
         """
         Test 'http_headers' with no data
@@ -225,6 +231,33 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result[2]['x-note '], 'f HTTP/1.1')
         self.assertEqual(result[2]['x-via'], 'PROPFIND /g HTTP/1.1')
         self.assertEqual(result[2]['x-path /h'], 'i HTTP/1.1')
+
+    def test_http_headers_folded_header(self):
+        """
+        Test 'http_headers' with header values folded over several lines, also when a continuation line looks like a status line
+        """
+        result = jc.parsers.http_headers.parse(self.folded_header_in, quiet=True)
+        self.assertEqual(result, self.folded_header_json)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]['content-security-policy'], ["default-src 'self'; script-src https://example.com"])
+        self.assertEqual(result[0]['x-note'], 'a HTTP/1.1 200 OK')
+        self.assertEqual(result[0]['set-cookie'], ['id=1; Path=/; Secure'])
+
+    def test_http_headers_folded_header_request(self):
+        """
+        Test 'http_headers' with folded lines in a request that have no colon or follow a whitespace-only line
+        """
+        data = 'GET / HTTP/1.1\r\nAccept: text/html,\r\n \r\n application/json\r\nCookie: a=1;\r\n\tb=2\r\nX-Note: a\r\n POST /b HTTP/1.1\r\n\r\n'
+        expected = [{
+            '_type': 'request',
+            '_request_method': 'GET',
+            '_request_uri': '/',
+            '_request_version': 'HTTP/1.1',
+            'accept': ['text/html', 'application/json'],
+            'cookie': ['a=1; b=2'],
+            'x-note': 'a POST /b HTTP/1.1',
+        }]
+        self.assertEqual(jc.parsers.http_headers.parse(data, quiet=True), expected)
 
 
 if __name__ == '__main__':
