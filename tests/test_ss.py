@@ -152,6 +152,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ss-linux-unix-name-users.json'), 'r', encoding='utf-8') as f:
         generic_ss_linux_unix_name_users_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ss-linux-sctp-assoc-captured.out'), 'r', encoding='utf-8') as f:
+        generic_ss_linux_sctp_assoc_captured = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ss-linux-sctp-assoc-captured.json'), 'r', encoding='utf-8') as f:
+        generic_ss_linux_sctp_assoc_captured_json = json.loads(f.read())
+
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/centos-7.7/ss-xlp-unix-names.out'), 'r', encoding='utf-8') as f:
         centos_7_7_ss_xlp_unix_names = f.read()
 
@@ -654,6 +660,48 @@ class MyTests(unittest.TestCase):
         row = jc.parsers.ss.parse(data, quiet=True)[0]
         self.assertEqual((row['path'], row['local_port'], row['opts']['process_id']),
                          ('/tmp/a', '31337', {'7': {'user': ' 1 * 2 users:((', 'file_descriptor': '3'}}))
+
+
+    def test_ss_sctp_assoc_captured(self):
+        """
+        Test 'ss -a -p -A netlink,sctp' where each SCTP association is printed below its socket with an empty Netid column and '`- ' before the state
+        """
+        rows = jc.parsers.ss.parse(self.generic_ss_linux_sctp_assoc_captured, quiet=True)
+        self.assertEqual(rows, self.generic_ss_linux_sctp_assoc_captured_json)
+        self.assertEqual([(r['netid'], r['state'], r.get('local_address'), r.get('local_port'), r.get('interface'), r['peer_address'], r['peer_port']) for r in rows[1:]], [
+            ('sctp', 'LISTEN', '127.0.0.1', '40038', None, '0.0.0.0', '*'),
+            ('sctp', 'ESTAB', '127.0.0.1', '43828', None, '127.0.0.1', '40038'),
+            ('sctp', 'ESTAB', '127.0.0.1', '43828', 'lo', '127.0.0.1', '40038'),
+            ('sctp', 'ESTAB', '127.0.0.1', '40038', None, '127.0.0.1', '43828'),
+            ('sctp', 'ESTAB', '127.0.0.1', '40038', 'lo', '127.0.0.1', '43828')
+        ])
+
+    def test_ss_sctp_assoc_no_netid(self):
+        """
+        Test 'ss -a -S', which leaves out the Netid column, so the '`- ' marker of an SCTP association starts the row
+        """
+        data = ('State    Recv-Q Send-Q Local Address:Port   Peer Address:Port Process\n'
+                'LISTEN   0      1         127.0.0.1:40038        0.0.0.0:*\n'
+                'ESTAB    0      0         127.0.0.1:54337      127.0.0.1:40038\n'
+                '`- ESTAB 0      0      127.0.0.1%lo:54337      127.0.0.1:40038\n')
+        self.assertEqual(jc.parsers.ss.parse(data, quiet=True)[2], {
+            'state': 'ESTAB', 'recv_q': 0, 'send_q': 0, 'local_address': '127.0.0.1', 'local_port': '54337',
+            'peer_address': '127.0.0.1', 'peer_port': '40038', 'interface': 'lo',
+            'local_port_num': 54337, 'peer_port_num': 40038
+        })
+
+    def test_ss_sctp_assoc_detail_lines(self):
+        """
+        Test 'ss -a -e -i' where SCTP association rows are followed by indented detail lines
+        """
+        data = ('Netid State    Recv-Q Send-Q Local Address:Port   Peer Address:Port Process\n'
+                'sctp  LISTEN   0      5           10.0.0.5:36412       0.0.0.0:*     ino:5 sk:1 <->\n'
+                '\t locals:10.0.0.5\n'
+                '      `- ESTAB 0      0           10.0.0.5:36412   203.0.113.9:41000 ino:5 sk:2 <->\n'
+                '\t locals:10.0.0.5 peers:203.0.113.9\n')
+        rows = jc.parsers.ss.parse(data, quiet=True)
+        self.assertEqual([(r['netid'], r['state'], r['peer_address'], r['peer_port'], r['opts']['cookie']) for r in rows],
+                         [('sctp', 'LISTEN', '0.0.0.0', '*', '1'), ('sctp', 'ESTAB', '203.0.113.9', '41000', '2')])
 
 
 if __name__ == '__main__':

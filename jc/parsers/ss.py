@@ -320,6 +320,11 @@ _INTERFACE_NETIDS = {'tcp', 'udp', 'raw', 'icmp6', 'sctp', 'dccp', 'mptcp', 'udp
 #: Netids of packet sockets: the local field is `<link layer>:<interface>`
 _PACKET_NETIDS = {'p_raw', 'p_dgr'}
 
+#: The start of an SCTP association row, up to its state. The association is
+#: printed below its `sctp` socket with an empty Netid column and "`- " before
+#: the state.
+_SCTP_ASSOC_RE = re.compile(r'( *)`- (\S+)')
+
 #: One `("name",pid=N,fd=M)` record inside a `users:` block. The name is
 #: non-greedy up to the quote that precedes `,pid=`, so spaces, colons and
 #: parentheses inside it are preserved rather than rewritten. With -T and
@@ -654,6 +659,20 @@ def parse(data, raw=False, quiet=False):
         for entry in cleandata[1:]:
             output_line = {}
             row_header = list(header_list)
+
+            # An SCTP association is a socket row too, although it starts with
+            # spaces or a marker. Fill in its netid and drop the marker, at the
+            # same width, so it is parsed like any other row and is not
+            # skipped as a detail line.
+            sctp_assoc = _SCTP_ASSOC_RE.match(entry)
+            if sctp_assoc:
+                indent = len(sctp_assoc.group(1))
+                state = sctp_assoc.group(2) + '   '
+                if has_netid and indent > len('sctp'):
+                    entry = 'sctp'.ljust(indent) + state + entry[sctp_assoc.end():]
+                elif not has_netid and indent == 0:
+                    entry = state + entry[sctp_assoc.end():]
+
             if entry[0] not in string.whitespace:
                 if not has_netid:
                     # a unix socket's local address is a path, an abstract
