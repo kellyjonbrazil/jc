@@ -28,7 +28,10 @@ class MyTests(unittest.TestCase):
                 'fixtures/generic/host-txt.json'),
             'c_refused': (
                 'fixtures/generic/host-C-refused.out',
-                'fixtures/generic/host-C-refused.json')
+                'fixtures/generic/host-C-refused.json'),
+            'concatenated': (
+                'fixtures/generic/host-concatenated.out',
+                'fixtures/generic/host-concatenated.json')
         }
 
         for file, filepaths in fixtures.items():
@@ -191,6 +194,99 @@ class MyTests(unittest.TestCase):
         self.assertNotIn('v6-address', result[0])
         self.assertEqual(result[1]['v6-address'], ['2001:db8::2'])
         self.assertIsNot(result[0]['address'], result[1]['address'])
+
+    def test_host_concatenated(self):
+        """
+        Test the output of two 'host' runs (one record per owner name)
+        """
+        self.assertEqual(
+            parse(self.f_in['concatenated'], quiet=True),
+            self.f_json['concatenated']
+        )
+
+    def test_host_owner_names(self):
+        """
+        Test 'host' output with more than one owner name (one record per
+        owner name, with only the lines of that name)
+        """
+        data = (
+            'cdn.example.org has address 198.51.100.66\n'
+            'cdn.example.org is an alias for www.example.com.\n'
+            'www.example.com has IPv6 address 2001:db8::10\n'
+            'cdn.example.org mail is handled by 5 mx.example.org.\n'
+            'WWW.example.com descriptive text "v=spf1 -all"\n'
+            'www.example.com has SOA record ns1.example.com. admin.example.com. 1 7200 3600 1209600 3600\n'
+            'example.com has SOA record ns1.example.com. admin.example.com. 2 7200 3600 1209600 3600\n'
+        )
+        expected = [
+            {
+                'hostname': 'cdn.example.org',
+                'address': ['198.51.100.66'],
+                'mail': ['mx.example.org.']
+            },
+            {
+                'hostname': 'www.example.com',
+                'v6-address': ['2001:db8::10'],
+                'text': ['v=spf1 -all'],
+                'zone': 'www.example.com',
+                'mname': 'ns1.example.com.',
+                'rname': 'admin.example.com.',
+                'serial': 1,
+                'refresh': 7200,
+                'retry': 3600,
+                'expire': 1209600,
+                'minimum': 3600
+            },
+            {
+                'zone': 'example.com',
+                'mname': 'ns1.example.com.',
+                'rname': 'admin.example.com.',
+                'serial': 2,
+                'refresh': 7200,
+                'retry': 3600,
+                'expire': 1209600,
+                'minimum': 3600
+            }
+        ]
+        self.assertEqual(parse(data, quiet=True), expected)
+
+    def test_host_two_soa_owners_then_addresses(self):
+        """
+        Test two SOA lines of different owner names followed by address
+        lines (each address goes to the record of its owner name)
+        """
+        data = (
+            'example.com has SOA record ns1.example.com. admin.example.com. 1 7200 3600 1209600 3600\n'
+            'example.org has SOA record ns1.example.org. admin.example.org. 2 7200 3600 1209600 3600\n'
+            'example.com has address 192.0.2.1\n'
+            'example.org has address 192.0.2.2\n'
+        )
+        result = parse(data, quiet=True)
+        self.assertEqual(len(result), 2)
+        self.assertEqual(result[0]['zone'], 'example.com')
+        self.assertEqual(result[0]['serial'], 1)
+        self.assertEqual(result[0]['hostname'], 'example.com')
+        self.assertEqual(result[0]['address'], ['192.0.2.1'])
+        self.assertEqual(result[1]['zone'], 'example.org')
+        self.assertEqual(result[1]['serial'], 2)
+        self.assertEqual(result[1]['hostname'], 'example.org')
+        self.assertEqual(result[1]['address'], ['192.0.2.2'])
+
+    def test_host_zone_list(self):
+        """
+        Test 'host -l' (each host of the zone has its own addresses)
+        """
+        data = (
+            'example.com name server ns1.example.com.\n'
+            'a.example.com has address 192.0.2.1\n'
+            'b.example.com has address 192.0.2.2\n'
+            'b.example.com has IPv6 address 2001:db8::2\n'
+        )
+        expected = [
+            {'hostname': 'a.example.com', 'address': ['192.0.2.1']},
+            {'hostname': 'b.example.com', 'address': ['192.0.2.2'], 'v6-address': ['2001:db8::2']}
+        ]
+        self.assertEqual(parse(data, quiet=True), expected)
 
 
 if __name__ == '__main__':
