@@ -75,6 +75,38 @@ class MyTests(unittest.TestCase):
         }]
         self.assertEqual(jc.parsers.http_headers.parse(data, quiet=True), expected)
 
+    def test_http_headers_whitespace_before_colon(self):
+        """
+        Test 'http_headers' with whitespace between the field name and the colon
+        """
+        data = 'HTTP/1.1 200 OK\nContent-Length : 5\nSet-Cookie : a=b\nSet-Cookie: c=d\nStrict-Transport-Security\t: max-age=63072000\n'
+        expected = [{
+            '_type': 'response',
+            '_response_version': 'HTTP/1.1',
+            '_response_status': 200,
+            '_response_reason': ['OK'],
+            'content-length': 5,
+            'set-cookie': ['a=b', 'c=d'],
+            'strict-transport-security': 'max-age=63072000',
+        }]
+        self.assertEqual(jc.parsers.http_headers.parse(data, quiet=True), expected)
+
+    def test_http_headers_obs_fold(self):
+        """
+        Test 'http_headers' with a field value folded over more than one line
+        """
+        data = 'HTTP/1.1 200 OK\nX-Ignore: foo\n Content-Length: 10\nSet-Cookie: a=b;\n\tSecure\nContent-Length: 0\n'
+        expected = [{
+            '_type': 'response',
+            '_response_version': 'HTTP/1.1',
+            '_response_status': 200,
+            '_response_reason': ['OK'],
+            'x-ignore': 'foo Content-Length: 10',
+            'set-cookie': ['a=b; Secure'],
+            'content-length': 0,
+        }]
+        self.assertEqual(jc.parsers.http_headers.parse(data, quiet=True), expected)
+
 
     def test_http_headers_line_separator(self):
         """
