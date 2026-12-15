@@ -257,7 +257,7 @@ class MyTests(unittest.TestCase):
         data = 'a: &a {' + ','.join(map(str, range(4000))) + '}\nb: {<<: [' + ','.join(['*a'] * 8000) + '], c: 1}\n'
         result = jc.parsers.yaml.parse(data, quiet=True)
         self.assertEqual(len(result[0]['b']), 4001)
-        self.assertEqual(list(result[0]['b'])[:2], ['c', 0])
+        self.assertEqual(list(result[0]['b'])[:2], ['c', '0'])
 
     def test_yaml_merge_within_expansion_limit(self):
         """
@@ -269,6 +269,43 @@ class MyTests(unittest.TestCase):
         self.assertEqual(len(result[0]), 701)
         self.assertEqual(result[0]['m699'], result[0]['a'])
         self.assertEqual(result[0]['m699']['key1499'], 'v')
+
+    def test_yaml_key_names(self):
+        """
+        Test 'yaml' loads number, boolean and null keys as their JSON names
+        """
+        data = '1: a\ntrue: b\nnull: c\n1.5: d\nx: {22: e, 0x10: f}\no: !!omap [3: g]\ns: !!set {? 4}\n'
+        result = jc.parsers.yaml.parse(data, quiet=True)
+        self.assertEqual(result, [{'1': 'a', 'true': 'b', 'null': 'c', '1.5': 'd', 'x': {'22': 'e', '16': 'f'}, 'o': {'3': 'g'}, 's': {'4'}}])
+        self.assertEqual([type(k) for k in result[0]], [str] * 7)
+
+    def test_yaml_key_name_clash(self):
+        """
+        Test 'yaml' with two keys of one mapping that have the same JSON name
+        """
+        for data in ('22: a\n"22": b\n',
+                     'a: {true: x, "true": y}\n',
+                     '~: a\n"null": b\n',
+                     'd: &d {22: allow}\nports: {<<: *d, "22": deny}\n',
+                     'd: &d {22: allow}\ne: &e {"22": deny}\nports: {<<: [*d, *e]}\n',
+                     'o: !!omap [22: a, "22": b]\n'):
+            with self.subTest(data=data):
+                self.assertRaises(ParseError, jc.parsers.yaml.parse, data, quiet=True)
+        # the same key twice is a duplicate key, and a merged key is
+        # replaced by the same key in the mapping
+        self.assertRaises(ruamel.yaml.constructor.DuplicateKeyError, jc.parsers.yaml.parse, '22: a\n0x16: b\n', quiet=True)
+        data = 'd: &d {22: allow, 23: allow}\nports: {<<: *d, 0x16: deny}\n'
+        self.assertEqual(jc.parsers.yaml.parse(data, quiet=True)[0]['ports'], {'22': 'deny', '23': 'allow'})
+
+    def test_yaml_integer_keys_same_hash(self):
+        """
+        Test 'yaml' with integer keys that all have the same hash value
+        """
+        data = 'a: &a {' + ', '.join(str((2**61 - 1) * i) for i in range(1, 8001)) + '}\nb: [' + ', '.join(['*a'] * 50) + ']\n'
+        result = jc.parsers.yaml.parse(data, quiet=True)
+        self.assertEqual(len(result[0]['a']), 8000)
+        self.assertEqual(list(result[0]['a'])[:2], ['2305843009213693951', '4611686018427387902'])
+        self.assertEqual(json.loads(json.dumps(result))[0]['b'][49], dict.fromkeys(result[0]['a']))
 
 
 if __name__ == '__main__':
