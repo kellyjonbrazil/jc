@@ -184,10 +184,10 @@ class MyTests(unittest.TestCase):
         data = 'a: 2022-04-18\nb: =\n'
         # official_plug_ins() was added in ruamel.yaml 0.15.x
         plug_ins = getattr(ruamel.yaml.YAML, 'official_plug_ins', None)
-        constructors = ruamel.yaml.constructor.RoundTripConstructor.yaml_constructors.copy()
+        constructors = ruamel.yaml.constructor.SafeConstructor.yaml_constructors.copy()
         self.assertEqual(jc.parsers.yaml.parse(data, quiet=True), [{'a': '2022-04-18', 'b': '='}])
         self.assertIs(getattr(ruamel.yaml.YAML, 'official_plug_ins', None), plug_ins)
-        self.assertEqual(ruamel.yaml.constructor.RoundTripConstructor.yaml_constructors, constructors)
+        self.assertEqual(ruamel.yaml.constructor.SafeConstructor.yaml_constructors, constructors)
         self.assertEqual(ruamel.yaml.YAML().load('a: 2022-04-18\n')['a'], datetime.date(2022, 4, 18))
 
     def test_yaml_non_finite(self):
@@ -197,6 +197,47 @@ class MyTests(unittest.TestCase):
         data = 'a: .nan\nb: -.inf\nc: [.inf, 1.5, 1e400]\nd: !!float .NaN\ne: 2.5\nf: nan\n'
         expected = [{'a': None, 'b': None, 'c': [None, 1.5, None], 'd': None, 'e': 2.5, 'f': 'nan'}]
         self.assertEqual(jc.parsers.yaml.parse(data, quiet=True), expected)
+
+
+    def test_yaml_plain_types(self):
+        """
+        Test 'yaml' loads plain dictionaries and lists, keeps the mapping's
+        own keys before merged keys, and loads anchored booleans as booleans
+        """
+        data = 'a: &a {x: 1, y: 2}\nb: {z: 3, y: 4, <<: *a}\nc: [&t true, *t, &f false, *f]\n'
+        result = jc.parsers.yaml.parse(data, quiet=True)
+        self.assertEqual(result, [{'a': {'x': 1, 'y': 2}, 'b': {'z': 3, 'y': 4, 'x': 1}, 'c': [True, True, False, False]}])
+        self.assertIs(type(result[0]), dict)
+        self.assertIs(type(result[0]['b']), dict)
+        self.assertIs(type(result[0]['c']), list)
+        self.assertEqual(list(result[0]['b']), ['z', 'y', 'x'])
+        self.assertEqual([type(x) for x in result[0]['c']], [bool, bool, bool, bool])
+
+    def test_yaml_unknown_tags(self):
+        """
+        Test 'yaml' loads values with unknown tags as if they had no tag
+        """
+        data = 'a: !foo bar\nb: !foo [1, 2]\nc: !foo {x: 1}\n'
+        result = jc.parsers.yaml.parse(data, quiet=True)
+        self.assertEqual(result, [{'a': 'bar', 'b': [1, 2], 'c': {'x': 1}}])
+        self.assertIs(type(result[0]['a']), str)
+
+    def test_yaml_many_merges_of_one_anchor(self):
+        """
+        Test 'yaml' with many mappings that merge one anchor (quadratic time
+        with the round-trip loader)
+        """
+        data = 'a: &a {x: 1}\nb:\n' + '- <<: *a\n' * 8000
+        result = jc.parsers.yaml.parse(data, quiet=True)
+        self.assertEqual(len(result[0]['b']), 8000)
+        self.assertEqual(result[0]['b'][7999], {'x': 1})
+
+    def test_yaml_comments_ending_in_nel(self):
+        """
+        Test 'yaml' with comments that end with NEL instead of a line feed
+        """
+        data = 'a: 1\n' + '#\x85' * 3200
+        self.assertEqual(jc.parsers.yaml.parse(data, quiet=True), [{'a': 1}])
 
 
 if __name__ == '__main__':
