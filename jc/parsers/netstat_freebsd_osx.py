@@ -20,6 +20,25 @@ _DOTTED_SERVICES = ('z39.50', 'z39.5')
 # div (divert) and pim.
 _NO_STATE_PROTOS = ('udp', 'icm', 'igm', 'ip', 'div', 'pim')
 
+# a row of the UNIX domain socket table: the address, the socket type (cut to
+# six characters), Recv-Q, Send-Q and the four hex columns up to Nextref.
+# netstat prints the path of a socket as it is and a path can contain
+# newlines, so a line of this table that is not a row is a part of the path
+# of the row before it, also when it is the text of a section title or of a
+# header.
+_SOCKET_ROW_RE = re.compile(
+    r' *[0-9a-f]+ +(?:stream|dgram|seqpac|rdm|raw) +[0-9]+ +[0-9]+'
+    r' +[0-9a-f]+ +[0-9a-f]+ +[0-9a-f]+ +[0-9a-f]+(?: |$)'
+)
+
+# the sections that netstat prints after the UNIX domain sockets on macOS.
+# On FreeBSD the UNIX domain sockets are the last section.
+_KERNEL_TITLES = (
+    'Registered kernel control modules',
+    'Active kernel event sockets',
+    'Active kernel control sockets'
+)
+
 
 def _is_counter(value):
     """True for a value that can only come from a counter column (`-` or digits)."""
@@ -59,6 +78,25 @@ def normalize_interface_headers(header):
 def header_flags(headers):
     """Check the header once for the columns that change how rows are parsed."""
     return 'socket' in headers, '0_win' in headers, 'state' in headers
+
+
+def _is_socket_row(line, row_width):
+    """True for a row of the UNIX domain socket table, see _SOCKET_ROW_RE."""
+    row = _SOCKET_ROW_RE.match(line)
+    return bool(row) and len(row.group(0).rstrip(' ')) >= row_width
+
+
+def _socket_row_width(cleandata):
+    """
+    The width of a UNIX domain socket row up to the end of the Nextref
+    column, from the header of the table. netstat pads the columns to the
+    header width, and a value wider than its column makes the row longer.
+    """
+    for line in cleandata:
+        if line.startswith('Address ') and 'Nextref' in line:
+            return line.index('Nextref') + len('Nextref')
+
+    return 0
 
 
 def parse_item(headers, entry, kind, flags):
@@ -220,10 +258,33 @@ def parse(cleandata):
     active_kernel_control = False
     routing_table = False
     interface_table = False
+    # the lines that follow a socket row and belong to its path. None until
+    # the first socket row is read. A path is joined once, after the loop.
+    socket_path = None
+    socket_paths = []
+    row_width = _socket_row_width(cleandata)
+    socket_rows = set(i for i, text in enumerate(cleandata) if _is_socket_row(text, row_width))
+    last_socket_row = max(socket_rows) if socket_rows else -1
+    # netstat prints a title once: a line with the text of a title is in a
+    # path, and not the title, when the same text follows again later
+    kernel_titles = {title: i for i, text in enumerate(cleandata)
+                     for title in _KERNEL_TITLES if text.startswith(title)}
+    next_titles = ()
 
-    for line in cleandata:
+    for index, line in enumerate(cleandata):
 
-        if line.startswith('Active Internet'):
+        # a line after a socket row that is not a row itself is a part of the
+        # path of that row. Only after the last row of the table can it be
+        # the title of the next section.
+        if socket and socket_path is not None and index not in socket_rows \
+           and (index < last_socket_row or index not in next_titles):
+            socket_path.append(line)
+            continue
+
+        # the sections that are only read while `socket_path is None` do not
+        # start after a socket row: netstat prints them before the socket
+        # table, and the socket table once
+        if socket_path is None and line.startswith('Active Internet'):
             network = True
             multipath = False
             socket = False
@@ -234,7 +295,7 @@ def parse(cleandata):
             interface_table = False
             continue
 
-        if line.startswith('Active Multipath Internet connections'):
+        if socket_path is None and line.startswith('Active Multipath Internet connections'):
             network = False
             multipath = True
             socket = False
@@ -245,7 +306,8 @@ def parse(cleandata):
             interface_table = False
             continue
 
-        if line.startswith('Active LOCAL (UNIX) domain sockets') or line.startswith('Active UNIX domain sockets'):
+        if socket_path is None \
+           and (line.startswith('Active LOCAL (UNIX) domain sockets') or line.startswith('Active UNIX domain sockets')):
             network = False
             multipath = False
             socket = True
@@ -254,6 +316,8 @@ def parse(cleandata):
             active_kernel_control = False
             routing_table = False
             interface_table = False
+            # only macOS prints sections after this one
+            next_titles = kernel_titles.values() if line.startswith('Active LOCAL') else ()
             continue
 
         if line.startswith('Registered kernel control modules'):
@@ -289,7 +353,7 @@ def parse(cleandata):
             interface_table = False
             continue
 
-        if line.startswith('Routing tables'):
+        if socket_path is None and line.startswith('Routing tables'):
             network = False
             multipath = False
             socket = False
@@ -300,7 +364,7 @@ def parse(cleandata):
             interface_table = False
             continue
 
-        if _INTERFACE_HEADER_RE.match(line):
+        if socket_path is None and _INTERFACE_HEADER_RE.match(line):
             network = False
             multipath = False
             socket = False
@@ -365,6 +429,9 @@ def parse(cleandata):
 
         if socket:
             raw_output.append(parse_item(headers, line, 'socket', flags))
+            if index in socket_rows:
+                socket_path = []
+                socket_paths.append((raw_output[-1], headers[-1], socket_path))
             continue
 
         if reg_kernel_control:
@@ -392,5 +459,10 @@ def parse(cleandata):
 
             raw_output.append(parse_item(headers, line, 'interface', flags))
             continue
+
+    # add the other lines of a socket path to its first line
+    for entry, path_key, path_lines in socket_paths:
+        if path_lines:
+            entry[path_key] = '\n'.join([entry.get(path_key, '')] + path_lines)
 
     return parse_post(raw_output)
