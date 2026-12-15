@@ -300,6 +300,12 @@ _SPACE_HOLD = '\x00'
 #: Applied with _match_first, as is _USERS_RE below.
 _USERS_BLOCK_RE = re.compile(r'users:\(\(.*?\)\)(?=\s|$)')
 
+#: The `<inode> * <peer inode>` columns of a unix socket row and the text before
+#: them, when a `users:` block follows. The last ones in the row are the ones ss
+#: printed: a socket name can contain the same text, but comes before them, and
+#: a process name (at most 15 bytes) is too short for it.
+_UNIX_USERS_RE = re.compile(r'.* [0-9]{2,} +\* +[0-9]+ +(?=users:\(\(")')
+
 #: The local field of a netlink row, `<proto>:<process name>/<pid>`. The name
 #: is read from /proc/<pid>/stat, so it can contain spaces and slashes. The
 #: field ends at the last `/<pid>` that is followed by the peer address,
@@ -346,6 +352,13 @@ _BEFORE_SHUTDOWN_KEYS = {'uid', 'ino', 'sk', 'fwmark', 'cgroup', 'v6only', 'user
 
 #: Keys printed by -e that are renamed to their schema names.
 _OPTS_KEY_NAMES = {'uid': 'uid_number', 'ino': 'inode_number', 'sk': 'cookie'}
+
+#: The start of the header of older versions of ss, which print fixed columns:
+#: `State` is padded to ten characters and `Recv-Q` to six, whatever the rows
+#: hold. Newer versions size each column to its longest value, and only they
+#: print a `Process` column. Without it their header starts the same way when
+#: a state name is ten characters long.
+_FIXED_HEADER_RE = re.compile(r'netid {1,2}state {6}recv-q send-q ')
 import string
 import jc.utils
 
@@ -615,10 +628,15 @@ def parse(data, raw=False, quiet=False):
         recv_q_position = header_text.find('recv-q')
 
         # the `:` between address and port in the header lines up with the
-        # space between a unix socket name and its inode in the rows
+        # space between a unix socket name and its inode in the rows. Not so
+        # in the fixed columns of older versions of ss: a long name overflows
+        # its column there, so these positions can be inside of the name.
         local_sep = header_text.find('local address:port')
         peer_sep = header_text.find('peer address:port')
-        if local_sep != -1 and peer_sep != -1 and 0 <= recv_q_position < local_sep:
+        fixed_columns = (_FIXED_HEADER_RE.match(header_text)
+                         and not re.search(r'port *process', header_text))
+        if (local_sep != -1 and peer_sep != -1 and 0 <= recv_q_position < local_sep
+                and not fixed_columns):
             # two spaces are added twice to each row before these columns
             local_sep += len('local address') + 4
             peer_sep += len('peer address') + 4
@@ -658,7 +676,15 @@ def parse(data, raw=False, quiet=False):
                 # dict(zip(...)) silently drops the overflow: the opts column
                 # ends up holding the truncated `users:(("my` and the pid and
                 # fd are lost with no error anywhere.
-                users_here = _match_first(_USERS_BLOCK_RE, 'users:((', entry)
+                # A unix socket name can contain `users:((` too, and a block
+                # that starts there would hide the inode columns after the
+                # name, so in a unix row it starts after those columns.
+                users_pos = 0
+                if entry.startswith('u_'):
+                    unix_users = _UNIX_USERS_RE.match(entry)
+                    users_pos = unix_users.end() if unix_users else len(entry)
+
+                users_here = _match_first(_USERS_BLOCK_RE, 'users:((', entry, users_pos)
                 if users_here:
                     entry = (entry[:users_here.start()]
                              + users_here.group(0).replace(' ', _SPACE_HOLD)

@@ -146,6 +146,18 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ss-linux-nl-sctp-captured.json'), 'r', encoding='utf-8') as f:
         generic_ss_linux_nl_sctp_captured_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ss-linux-unix-name-users.out'), 'r', encoding='utf-8') as f:
+        generic_ss_linux_unix_name_users = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ss-linux-unix-name-users.json'), 'r', encoding='utf-8') as f:
+        generic_ss_linux_unix_name_users_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/centos-7.7/ss-xlp-unix-names.out'), 'r', encoding='utf-8') as f:
+        centos_7_7_ss_xlp_unix_names = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/centos-7.7/ss-xlp-unix-names.json'), 'r', encoding='utf-8') as f:
+        centos_7_7_ss_xlp_unix_names_json = json.loads(f.read())
+
     def test_ss_nodata(self):
         """
         Test 'ss' with no data
@@ -564,6 +576,84 @@ class MyTests(unittest.TestCase):
             ('127.0.0.1', '43828', '127.0.0.1', '40038'),
             ('127.0.0.1', '40038', '127.0.0.1', '43828')
         ])
+
+    def test_ss_xlp_unix_names_centos_7_7(self):
+        """
+        Test 'ss -xlp' on Centos 7.7 with unix socket names that hold the text
+        of the inode, peer and users: columns of another socket
+        """
+        self.assertEqual(jc.parsers.ss.parse(self.centos_7_7_ss_xlp_unix_names, quiet=True), self.centos_7_7_ss_xlp_unix_names_json)
+
+    def test_ss_unix_name_fixed_columns(self):
+        """
+        Test 'ss -xlp' with the fixed columns of older versions of ss, where
+        a long name overflows its column: text of the name at the header's
+        columns is not read as the inode, peer and owner of the socket
+        """
+        rows = jc.parsers.ss.parse(self.centos_7_7_ss_xlp_unix_names, quiet=True)
+        self.assertEqual((rows[0]['path'], rows[0]['local_port'], list(rows[0]['opts']['process_id'])),
+                         ('public/pickup', '22610', ['1203']))
+        self.assertEqual((rows[1]['path'], rows[1]['local_port'], list(rows[1]['opts']['process_id'])),
+                         ('public/pickup 22610' + ' ' * 27 + '* 0 users:(("master",pid=1203,fd=17))', '31337', ['4242']))
+        self.assertEqual((rows[2]['path'], rows[2]['local_port'], list(rows[2]['opts']['process_id'])),
+                         ('public/pickup 22610 * 0 users:(("master",pid=1203,fd=17),(', '31338', ['4243']))
+
+        # the same columns with wider addresses, as printed to a terminal
+        data = ('Netid  State      Recv-Q Send-Q                Local Address:Port                                 Peer Address:Port                \n'
+                'u_str  LISTEN     0      100                   public/pickup 22610                                           * 0                    \n'
+                'u_str  LISTEN     0      100                   public/pickup 22610                                           * 0 x 31337                                           * 0                    \n')
+        rows = jc.parsers.ss.parse(data, quiet=True)
+        self.assertEqual((rows[0]['path'], rows[0]['local_port']), ('public/pickup', '22610'))
+        self.assertEqual((rows[1]['path'], rows[1]['local_port']), ('public/pickup 22610' + ' ' * 43 + '* 0 x', '31337'))
+
+    def test_ss_unix_name_sized_columns(self):
+        """
+        Test 'ss -a' where each column is as wide as its longest value: the
+        rows are split at the header's columns, also when the 'Process'
+        column follows a 'State' column that is as wide as in older versions
+        """
+        cases = (
+            ('Netid State  Recv-Q Send-Q        Local Address:Port Peer Address:Port\n'
+             'u_str LISTEN 0      4096   /run/systemd/private 8966            * 0\n'
+             'u_str LISTEN 0      4096              /run/a  b 111             * 0\n'),
+            ('Netid State      Recv-Q Send-Q Local Address:Port Peer Address:Port Process\n'
+             'tcp   FIN-WAIT-1 0      0           10.0.0.5:22       10.0.0.9:51234 users:(("sshd",pid=812,fd=4))\n'
+             'u_str LISTEN     0      4096       /run/a  b 111             * 0     users:(("a",pid=1,fd=2))\n')
+        )
+        for data in cases:
+            with self.subTest(data):
+                row = jc.parsers.ss.parse(data, quiet=True)[-1]
+                self.assertEqual((row['path'], row['local_port'], row['peer_address'], row['peer_port']),
+                                 ('/run/a  b', '111', '*', '0'))
+
+
+    def test_ss_unix_name_users_block(self):
+        """
+        Test 'ss -xlp' with unix socket names that contain 'users:((': the
+        inode, peer and process are the ones after the name
+        """
+        rows = jc.parsers.ss.parse(self.generic_ss_linux_unix_name_users, quiet=True)
+        self.assertEqual(rows, self.generic_ss_linux_unix_name_users_json)
+        self.assertEqual([(r['path'], r['local_port'], list(r['opts']['process_id'])) for r in rows], [
+            ('/tmp/.X11-unix/X0', '23817', ['977']),
+            ('/tmp/.X11-unix/X0 23817 * 0 users:(', '41233', ['4241']),
+            ('/tmp/.X11-unix/X0 23817 * 0 users:(("Xorg",pid=977,fd=5),', '41234', ['4242']),
+            ('/tmp/users:((/agent.sock', '41235', ['4243']),
+            ('@/run/x users:((', '41236', ['4244']),
+            ('/tmp/users:((b c))', '41237', ['4245'])
+        ])
+
+        # without -p
+        data = ('Netid State  Recv-Q Send-Q        Local Address:Port Peer Address:Port\n'
+                'u_str LISTEN 0      4096     /tmp/users:((b c)) 41237            * 0\n')
+        self.assertEqual(jc.parsers.ss.parse(data, quiet=True)[0]['path'], '/tmp/users:((b c))')
+
+        # a process name that looks like the inode columns
+        data = ('Netid  State      Recv-Q Send-Q Local Address:Port                 Peer Address:Port                \n'
+                'u_str  LISTEN     0      100    /tmp/a 31337                 * 0                     users:((" 1 * 2 users:((",pid=7,fd=3))\n')
+        row = jc.parsers.ss.parse(data, quiet=True)[0]
+        self.assertEqual((row['path'], row['local_port'], row['opts']['process_id']),
+                         ('/tmp/a', '31337', {'7': {'user': ' 1 * 2 users:((', 'file_descriptor': '3'}}))
 
 
 if __name__ == '__main__':
