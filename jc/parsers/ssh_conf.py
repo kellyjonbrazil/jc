@@ -528,7 +528,7 @@ Examples:
 """
 from typing import Set, List, Dict
 from jc.jc_types import JSONDictType
-from jc.parsers.sshd_conf import _convert_time, _convert_size, _ASCII_LOWER
+from jc.parsers.sshd_conf import _convert_time, _convert_size
 import jc.utils
 
 
@@ -680,7 +680,7 @@ def parse(
             tokens = line.split()
 
             # a Host line starts a new block and ends any Match block
-            if tokens[0].translate(_ASCII_LOWER) == 'host' and len(tokens) > 1:
+            if jc.utils.ascii_lower(tokens[0]) == 'host' and len(tokens) > 1:
                 if host:
                     raw_output.append(host)
 
@@ -694,9 +694,9 @@ def parse(
 
             # support configuration file by ignoring all lines between
             # Match xxx and Match all. Keywords are case-insensitive.
-            if tokens[0].translate(_ASCII_LOWER) == 'match':
+            if jc.utils.ascii_lower(tokens[0]) == 'match':
                 match_block_found = not (
-                    len(tokens) == 2 and tokens[1].translate(_ASCII_LOWER) == 'all'
+                    len(tokens) == 2 and jc.utils.ascii_lower(tokens[1]) == 'all'
                 )
                 continue
 
@@ -710,7 +710,7 @@ def parse(
             key, val = line.split(maxsplit=1)
 
             # support configuration file by converting to lower case
-            key = key.translate(_ASCII_LOWER)
+            key = jc.utils.ascii_lower(key)
 
             if key in multi_fields:
                 if key not in host:

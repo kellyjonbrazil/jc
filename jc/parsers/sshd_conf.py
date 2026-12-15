@@ -477,7 +477,6 @@ Examples:
     }
 """
 import re
-import string
 from typing import Set, List, Dict, Optional
 from jc.jc_types import JSONDictType
 import jc.utils
@@ -486,10 +485,6 @@ import jc.utils
 _TIME_UNITS = {'': 1, 's': 1, 'm': 60, 'h': 3600, 'd': 86400, 'w': 604800}
 _TIME_TERM = re.compile(r'([0-9]+)([smhdwSMHDW]?)')
 _SIZE_VALUE = re.compile(r'[0-9]+(?:\.[0-9]+)?[kmgKMG]?')
-# keywords are case-insensitive for ASCII letters only. str.lower() follows
-# Unicode and also turns U+212A (Kelvin sign) into 'k', which would make a
-# different keyword equal to a real one
-_ASCII_LOWER = str.maketrans(string.ascii_uppercase, string.ascii_lowercase)
 
 
 def _convert_time(value: Optional[str]) -> Optional[int]:
@@ -704,9 +699,9 @@ def parse(
             # support configuration file by ignoring all lines between
             # Match xxx and Match all. Keywords are case-insensitive.
             tokens = line.split()
-            if tokens[0].translate(_ASCII_LOWER) == 'match':
+            if jc.utils.ascii_lower(tokens[0]) == 'match':
                 match_block_found = not (
-                    len(tokens) == 2 and tokens[1].translate(_ASCII_LOWER) == 'all'
+                    len(tokens) == 2 and jc.utils.ascii_lower(tokens[1]) == 'all'
                 )
                 continue
 
@@ -720,7 +715,7 @@ def parse(
             key, val = line.split(maxsplit=1)
 
             # support configuration file by converting to lower case
-            key = key.translate(_ASCII_LOWER)
+            key = jc.utils.ascii_lower(key)
 
             if key in multi_fields:
                 if key not in raw_output:

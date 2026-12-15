@@ -4,6 +4,8 @@ import re
 import math
 import locale
 import shutil
+import string
+import unicodedata
 from itertools import chain, islice
 from collections import abc, namedtuple
 from numbers import Number
@@ -335,6 +337,28 @@ def unquote_git_path(data: str) -> str:
     return data
 
 
+_ASCII_LOWER = str.maketrans(string.ascii_uppercase, string.ascii_lowercase)
+
+
+def ascii_lower(text: str) -> str:
+    """
+    Lower-case only the ASCII letters A-Z. Use this for names that are
+    case-insensitive for ASCII letters only, like HTTP header names and
+    OpenSSH keywords: `str.lower()` also maps other characters, e.g. U+212A
+    (Kelvin sign) to `k`, which would make a different name equal to a real
+    one.
+
+    Parameters:
+
+        text:          (string) Input text
+
+    Returns:
+
+        string         The text with A-Z lower-cased
+    """
+    return text.translate(_ASCII_LOWER)
+
+
 def normalize_key(data: str) -> str:
     r"""
     Normalize a key name by shifting to lower-case and converting special
@@ -646,6 +670,31 @@ def convert_size_to_int(
     return None
 
 
+# a counter shortened to at most five characters with a unit suffix: 1.21K, 12.5K, 3M
+_SHORT_COUNT = re.compile(r'[0-9]{1,4}(?:\.[0-9]{1,2})?[KMGTPE]')
+
+
+def convert_count_to_int(value: object) -> Optional[int]:
+    """
+    Convert a counter that may be shortened with a 1024-based unit suffix
+    (230, 1.21K, 12.5K, 3M), as `zpool` prints them without `-p`, to an
+    integer. The unit is applied, so 12.5K is 12800 and not 12. Any other
+    value is converted with `convert_to_int()`.
+
+    Parameters:
+
+        value:         (string/float) Input value
+
+    Returns:
+
+        integer/None   Integer if successful conversion, otherwise None
+    """
+    if isinstance(value, str) and _SHORT_COUNT.fullmatch(value):
+        return convert_size_to_int(value, binary=True)
+
+    return convert_to_int(value)
+
+
 def input_type_check(data: object) -> None:
     """Ensure input data is a string. Raises `TypeError` if not."""
     if not isinstance(data, str):
@@ -949,6 +998,55 @@ def xml_defaults_check(data: Union[str, bytes]) -> None:
 
 _LF_LINE_END_RE = re.compile(r'\r?\n')
 _CR_LF_LINE_END_RE = re.compile(r'\r\n|\r|\n')
+
+
+# format characters (category Cf) that fill one cell: the soft hyphen and
+# the prepended concatenation marks (Arabic number signs and the like)
+_SPACING_FORMAT_CHARS = frozenset(
+    '\u00ad\u0600\u0601\u0602\u0603\u0604\u0605\u06dd\u070f\u0890\u0891\u08e2'
+    '\U000110bd\U000110cd'
+)
+
+
+@lru_cache(maxsize=4096)
+def char_width(char: str) -> int:
+    """
+    Number of terminal cells a character fills, as `wcwidth()` counts them:
+    0 for combining marks and most format characters, 2 for wide and
+    fullwidth East Asian characters, otherwise 1.
+
+    Parameters:
+
+        char:          (string) A single character
+
+    Returns:
+
+        integer        0, 1 or 2
+    """
+    category = unicodedata.category(char)
+
+    # nonspacing and enclosing marks. The canonical combining class is 0 for
+    # many of them (variation selectors, Thai and Devanagari vowel signs), so
+    # unicodedata.combining() can't be used to find them.
+    if category in ('Mn', 'Me'):
+        return 0
+
+    if category == 'Cf' and char not in _SPACING_FORMAT_CHARS:
+        return 0
+
+    # Hangul Jamo medial vowels and final consonants
+    if '\u1160' <= char <= '\u11ff' or '\ud7b0' <= char <= '\ud7ff':
+        return 0
+
+    # circled numbers on black squares and Yijing hexagram symbols, which
+    # glibc counts as wide
+    if '\u3248' <= char <= '\u324f' or '\u4dc0' <= char <= '\u4dff':
+        return 2
+
+    if unicodedata.east_asian_width(char) in ('W', 'F'):
+        return 2
+
+    return 1
 
 
 def splitlines(

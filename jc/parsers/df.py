@@ -208,7 +208,7 @@ def _display_width(text):
     Returns the number of display cells of the text, measured the same way
     jc.parsers.universal.sparse_table_parse() measures the rows.
     """
-    return sum(jc.parsers.universal._char_width(char) for char in text)
+    return sum(jc.utils.char_width(char) for char in text)
 
 
 def _filesystem_field(columns, line):

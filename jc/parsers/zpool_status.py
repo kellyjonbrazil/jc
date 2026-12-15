@@ -131,7 +131,7 @@ Examples:
     ]
 """
 import re
-from typing import List, Dict, Optional
+from typing import List, Dict
 from jc.jc_types import JSONDictType
 import jc.utils
 from jc.parsers.kv import parse as kv_parse
@@ -151,21 +151,7 @@ class info():
 __version__ = info.version
 
 
-# without `-p`, counters above 1023 are shortened to at most five characters
-# with a 1024-based unit suffix: 1.21K, 12.5K, 3M
-_SHORT_COUNT = re.compile(r'[0-9]{1,4}(?:\.[0-9]{1,2})?[KMGTPE]')
 _COUNT_START = re.compile(r'[0-9]')
-
-
-def _convert_count(value: Optional[str]) -> Optional[int]:
-    """
-    Convert a counter (230, 1.21K, 3M) to an integer. The unit suffix of a
-    shortened counter is applied, so 12.5K is 12800 and not 12.
-    """
-    if value and _SHORT_COUNT.fullmatch(value):
-        return jc.utils.convert_size_to_int(value, binary=True)
-
-    return jc.utils.convert_to_int(value)
 
 
 def _process(proc_data: List[JSONDictType]) -> List[JSONDictType]:
@@ -187,7 +173,7 @@ def _process(proc_data: List[JSONDictType]) -> List[JSONDictType]:
             for conf in obj['config']:
                 for k, v in conf.items():
                     if k in int_list:
-                        conf[k] = _convert_count(v)
+                        conf[k] = jc.utils.convert_count_to_int(v)
 
     return proc_data
 

@@ -95,7 +95,6 @@ Examples:
 from typing import List, Dict
 from jc.jc_types import JSONDictType
 import jc.utils
-from jc.parsers.zpool_status import _convert_count
 
 
 class info():
@@ -134,7 +133,7 @@ def _process(proc_data: List[JSONDictType]) -> List[JSONDictType]:
                 obj[k] = jc.utils.convert_to_float(v[:-1])
 
             if k in int_list:
-                obj[k] = _convert_count(v)
+                obj[k] = jc.utils.convert_count_to_int(v)
 
     return proc_data
 

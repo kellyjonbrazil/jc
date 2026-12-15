@@ -1057,6 +1057,55 @@ line5
         self.assertEqual(jc.utils.shell_split(f'{word} "{word}" \'{word}\''), [word] * 3)
         self.assertEqual(jc.utils.shell_split('\\a' * 100000), ['a' * 100000])
 
+    def test_utils_ascii_lower(self):
+        """
+        Test ascii_lower() lower-cases A-Z only
+        """
+        self.assertEqual(jc.utils.ascii_lower('Set-Cookie'), 'set-cookie')
+        self.assertEqual(jc.utils.ascii_lower('Set-CooKie'), 'set-cooKie')
+        self.assertEqual(jc.utils.ascii_lower('ÉTÉ'), 'ÉtÉ')
+        self.assertEqual(jc.utils.ascii_lower(''), '')
+
+    def test_utils_convert_count_to_int(self):
+        """
+        Test convert_count_to_int() with plain and shortened counters
+        """
+        tests = {
+            '0': 0,
+            '230': 230,
+            '1.21K': 1239,
+            '12.5K': 12800,
+            '3M': 3145728,
+            '1023': 1023,
+            '12.5Q': 12,
+            '': None,
+            None: None
+        }
+        for value, expected in tests.items():
+            with self.subTest(value=value):
+                self.assertEqual(jc.utils.convert_count_to_int(value), expected)
+
+    def test_utils_char_width(self):
+        """
+        Test char_width() for narrow, wide, zero-width and spacing format characters
+        """
+        tests = {
+            'a': 1,
+            'é': 1,
+            '一': 2,
+            'Ａ': 2,
+            '́': 0,
+            '️': 0,
+            'ิ': 0,
+            '​': 0,
+            '­': 1,
+            'ᅠ': 0,
+            '䷀': 2
+        }
+        for char, expected in tests.items():
+            with self.subTest(char=char):
+                self.assertEqual(jc.utils.char_width(char), expected)
+
 
 if __name__ == '__main__':
     unittest.main()

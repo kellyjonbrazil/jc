@@ -120,7 +120,8 @@ import re
 from functools import lru_cache
 from typing import List, Dict
 import jc.utils
-from jc.parsers.universal import sparse_table_parse, _char_width
+from jc.parsers.universal import sparse_table_parse
+from jc.utils import char_width
 
 
 class info():
@@ -175,7 +176,7 @@ def _remove_ansi(string: str) -> str:
 
 def _display_width(string: str) -> int:
     """number of terminal cells a string fills"""
-    return sum(1 if c < '\x80' else _char_width(c) for c in string)
+    return sum(1 if c < '\x80' else char_width(c) for c in string)
 
 
 def _lstrip(string: str) -> str:
@@ -192,9 +193,9 @@ def _cut_cells(line: str, cells: int) -> str:
     width = 0
     for i, char in enumerate(line):
         # zero-width characters stay with the character before them
-        if width >= cells and _char_width(char) > 0:
+        if width >= cells and char_width(char) > 0:
             return line[:i]
-        width += 1 if char < '\x80' else _char_width(char)
+        width += 1 if char < '\x80' else char_width(char)
 
     return line
 
@@ -284,7 +285,7 @@ def _snake_case(line: str) -> str:
     # special characters
     line = re.sub(
         r'[^a-zA-Z0-9� ]',
-        lambda m: '_' * _char_width(m.group()) or m.group(),
+        lambda m: '_' * char_width(m.group()) or m.group(),
         line
     )
     # spaces between words. Only letters, digits, underscores and zero-width
