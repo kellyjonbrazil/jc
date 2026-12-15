@@ -101,7 +101,31 @@ def is_title(line, next_line):
                for title, header_start in SECTION_TITLES.items())
 
 
-def parse_network(headers, entry, has_user):
+def network_columns(headers):
+    """
+    Find the columns after PID/Program name once, not for every row. Returns
+    the number of columns up to and including the program name, and the word
+    positions of the columns after it, where the program name is word 0.
+    Those columns have a fixed number of words: a timer (-o) is two, e.g.
+    "off (0.00/0/0)", and a security context (-Z) is one.
+    """
+    num_columns = len(headers)
+    if 'program_name' in headers:
+        num_columns = headers.index('program_name') + 1
+
+    tail_words = []
+    start = 1
+    for header in headers[num_columns:]:
+        stop = start + (2 if header == 'timer' else 1)
+        tail_words.append((start, stop))
+        start = stop
+
+    return num_columns, tail_words
+
+
+def parse_network(headers, entry, has_user, columns):
+    num_columns, tail_words = columns
+
     LIST_OF_STATES = [
         "ESTABLISHED", "SYN_SENT", "SYN_RECV", "FIN_WAIT1", "FIN_WAIT2",
         "TIME_WAIT", "CLOSED", "CLOSE_WAIT", "LAST_ACK", "LISTEN", "CLOSING",
@@ -124,13 +148,24 @@ def parse_network(headers, entry, has_user):
     if contains_state and has_user:
         contains_state = len(words) > 7 and words[7].isdigit()
 
+    # The PID/Program name column is free text and can contain blanks, so it
+    # is the last column that is split from the left
     split_modifier = 1 if contains_state else 2
-    entry = entry.split(maxsplit=len(headers) - split_modifier)
+    entry = entry.split(maxsplit=num_columns - split_modifier)
 
     # Count words in header
     # if len of line is one less than len of header, then insert None in field 5
-    if len(entry) == len(headers) - 1:
+    if len(entry) == num_columns - 1:
         entry.insert(5, None)
+
+    # The columns after the program name (security context, timer) are split
+    # from the right. If the row does not end with all of them, nothing is
+    # taken from the program name.
+    if tail_words and len(entry) == num_columns:
+        num_words = tail_words[-1][1]
+        tail = entry[-1].rsplit(maxsplit=num_words - 1)
+        if len(tail) == num_words:
+            entry[-1:] = [tail[0]] + [' '.join(tail[start:stop]) for start, stop in tail_words]
 
     output_line = dict(zip(headers, entry))
     output_line['kind'] = 'network'
@@ -138,13 +173,21 @@ def parse_network(headers, entry, has_user):
     return output_line
 
 
+PROGRAM_NAME_COLUMN_RE = re.compile(r'program_name\s+')
+
+
 def socket_columns(header_text):
     """Find the column positions in the header once, not for every row."""
     # get the column # of first letter of "state"
     state_col = header_text.find('state')
-    # get the program name column area
-    pn_start = header_text.find('program_name')
-    pn_end = header_text.find('path') - 1
+    # get the program name column area. It ends where the next column starts:
+    # the path, or the security context with -Z
+    pn_start = -1
+    pn_end = -1
+    pn_column = PROGRAM_NAME_COLUMN_RE.search(header_text)
+    if pn_column:
+        pn_start = pn_column.start()
+        pn_end = pn_column.end() - 1
 
     return state_col, pn_start, pn_end
 
@@ -338,6 +381,7 @@ def parse(cleandata):
     headers = None
     has_user = False
     columns = None
+    net_columns = None
 
     for line_num, line in enumerate(cleandata):
 
@@ -406,6 +450,7 @@ def parse(cleandata):
             headers = new_headers
             has_user = 'user' in headers
             columns = socket_columns(header_text)
+            net_columns = network_columns(headers)
             continue
 
         if routing_table and line.startswith('Destination '):
@@ -417,6 +462,7 @@ def parse(cleandata):
                 headers = new_headers
                 has_user = 'user' in headers
                 columns = socket_columns(header_text)
+                net_columns = network_columns(headers)
                 continue
 
         if interface_table and line.startswith('Iface '):
@@ -428,6 +474,7 @@ def parse(cleandata):
                 headers = new_headers
                 has_user = 'user' in headers
                 columns = socket_columns(header_text)
+                net_columns = network_columns(headers)
                 continue
 
         # rows before any full header line are skipped
@@ -436,7 +483,7 @@ def parse(cleandata):
 
         # parse items
         if network:
-            raw_output.append(parse_network(headers, line, has_user))
+            raw_output.append(parse_network(headers, line, has_user, net_columns))
             continue
 
         if socket:

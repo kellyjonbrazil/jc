@@ -401,6 +401,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-linux-unix-wide-columns.json'), 'r', encoding='utf-8') as f:
         generic_netstat_linux_unix_wide_columns_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-linux-program-name-context-timer.out'), 'r', encoding='utf-8') as f:
+        generic_netstat_linux_program_name_context_timer = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-linux-program-name-context-timer.json'), 'r', encoding='utf-8') as f:
+        generic_netstat_linux_program_name_context_timer_json = json.loads(f.read())
+
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-linux-unix-brackets.out'), 'r', encoding='utf-8') as f:
         generic_netstat_linux_unix_brackets = f.read()
 
@@ -977,6 +983,62 @@ class MyTests(unittest.TestCase):
             self.assertEqual(row['pid'], 31337)
             self.assertEqual(row['program_name'], 'example')
             self.assertEqual(row['path'], '1/systemd')
+
+    def test_netstat_linux_program_name_context_timer(self):
+        """
+        Test Linux 'netstat -pZo', '-pZ', '-xpZ' and '-po' with blanks in the program name
+        """
+        self.assertEqual(jc.parsers.netstat.parse(self.generic_netstat_linux_program_name_context_timer, quiet=True), self.generic_netstat_linux_program_name_context_timer_json)
+
+    def test_netstat_linux_program_name_context_timer_fields(self):
+        """
+        Test Linux 'netstat -pZo' and '-xpZ' keep a blank in the program name out of the Security Context and Timer columns
+        """
+        data = (
+            'Active Internet connections (only servers)\n'
+            'Proto Recv-Q Send-Q Local Address           Foreign Address         State       PID/Program name     Security Context                                   Timer\n'
+            'tcp        0      0 0.0.0.0:4444            0.0.0.0:*               LISTEN      912/x u:r:init_t:s0  user_u:user_r:user_t:s0                            off (0.00/0/0)\n'
+            'udp        0      0 0.0.0.0:5353            0.0.0.0:*                           442/avahi-daemon: r  system_u:system_r:avahi_t:s0                       off (0.00/0/0)\n'
+            'Active UNIX domain sockets (only servers)\n'
+            'Proto RefCnt Flags       Type       State         I-Node   PID/Program name     Security Context                                   Path\n'
+            'unix  2      [ ACC ]     STREAM     LISTENING     34697    912/x u:r:init_t:s0  user_u:user_r:user_t:s0                            /run/x.sock\n'
+            'unix  2      [ ACC ]     STREAM     LISTENING     34699    -                    -                                                  /run/dbus/system_bus_socket\n'
+            'unix  2      [ ACC ]     STREAM     LISTENING     34701    912/\u65e5\u672c           user_u:user_r:user_t:s0                            /run/n.sock\n'
+        )
+        result = jc.parsers.netstat.parse(data, quiet=True)
+        self.assertEqual(result[0]['pid'], 912)
+        self.assertEqual(result[0]['program_name'], 'x u:r:init_t:s0')
+        self.assertEqual(result[0]['security_context'], 'user_u:user_r:user_t:s0')
+        self.assertEqual(result[0]['timer'], 'off (0.00/0/0)')
+        self.assertEqual(result[1]['state'], None)
+        self.assertEqual(result[1]['program_name'], 'avahi-daemon: r')
+        self.assertEqual(result[1]['security_context'], 'system_u:system_r:avahi_t:s0')
+        self.assertEqual(result[1]['timer'], 'off (0.00/0/0)')
+        self.assertEqual(result[2]['program_name'], 'x u:r:init_t:s0')
+        self.assertEqual(result[2]['security_context'], 'user_u:user_r:user_t:s0')
+        self.assertEqual(result[2]['path'], '/run/x.sock')
+        self.assertEqual(result[3]['program_name'], None)
+        self.assertEqual(result[3]['security_context'], '-')
+        self.assertEqual(result[3]['path'], '/run/dbus/system_bus_socket')
+        self.assertEqual(result[4]['pid'], 912)
+        self.assertEqual(result[4]['program_name'], '\u65e5\u672c')
+        self.assertEqual(result[4]['security_context'], 'user_u:user_r:user_t:s0')
+        self.assertEqual(result[4]['path'], '/run/n.sock')
+
+    def test_netstat_linux_program_name_context_timer_short_row(self):
+        """
+        Test Linux 'netstat -pZo' row that ends before the Timer column: nothing is taken from the program name
+        """
+        data = (
+            'Active Internet connections (only servers)\n'
+            'Proto Recv-Q Send-Q Local Address           Foreign Address         State       PID/Program name     Security Context                                   Timer\n'
+            'tcp        0      0 0.0.0.0:4444            0.0.0.0:*               LISTEN      912/x u:r:init_t:s0\n'
+        )
+        result = jc.parsers.netstat.parse(data, quiet=True)
+        self.assertEqual(result[0]['pid'], 912)
+        self.assertEqual(result[0]['program_name'], 'x u:r:init_t:s0')
+        self.assertNotIn('security_context', result[0])
+        self.assertNotIn('timer', result[0])
 
     def test_netstat_linux_unix_brackets(self):
         """
