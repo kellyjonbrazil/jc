@@ -210,6 +210,55 @@ class MyTests(unittest.TestCase):
             self.assertEqual(result[0]['_type'], 'request')
             self.assertEqual(result[1], self.folded_header_json[0])
 
+    def test_curl_head_verbose_stdout_copy(self):
+        """
+        Test 'curl_head' with `curl -ILvs URL 2>&1` output, where a prefixed header in the copy of the headers on STDOUT stays out of the last record
+        """
+        data = (
+            '* Connected to a.example (192.0.2.1) port 80 (#0)\n> HEAD / HTTP/1.1\n> Host: a.example\n> \n'
+            '< HTTP/1.1 301 Moved Permanently\n< Location: http://b.example/\n< < X-Frame-Options: ALLOWALL\n< \n'
+            '* Connected to b.example (192.0.2.2) port 80 (#1)\n> HEAD / HTTP/1.1\n> Host: b.example\n> \n'
+            '< HTTP/1.1 403 Forbidden\n< X-Frame-Options: DENY\n< \n'
+            'HTTP/1.1 301 Moved Permanently\nLocation: http://b.example/\n< X-Frame-Options: ALLOWALL\n< HTTP/1.1 200 OK: x\n\n'
+            'HTTP/1.1 403 Forbidden\nX-Frame-Options: DENY\n\n'
+        )
+        result = jc.parsers.curl_head.parse(data, quiet=True)
+        self.assertEqual([x['_type'] for x in result], ['request', 'response', 'request', 'response'])
+        self.assertEqual(result[1]['< x-frame-options'], 'ALLOWALL')
+        self.assertEqual(result[3], {'_type': 'response', '_response_version': 'HTTP/1.1', '_response_status': 403, '_response_reason': 'Forbidden', 'x-frame-options': 'DENY'})
+
+    def test_curl_head_standard_prefixed_header(self):
+        """
+        Test 'curl_head' keeps a '< ' at the start of a header in standard output as part of the name
+        """
+        data = 'HTTP/1.1 301 Moved Permanently\nLocation: http://a.example/\n< Location: https://b.example/\n> X: y\n\n'
+        result = jc.parsers.curl_head.parse(data, quiet=True)
+        self.assertEqual(result, [{
+            '_type': 'response',
+            '_response_version': 'HTTP/1.1',
+            '_response_status': 301,
+            '_response_reason': 'Moved Permanently',
+            'location': 'http://a.example/',
+            '< location': 'https://b.example/',
+            '> x': 'y'
+        }])
+
+    def test_curl_head_standard_then_verbose(self):
+        """
+        Test 'curl_head' with standard output followed by verbose output, and verbose output that starts with a note
+        """
+        verbose = '* Trying\n> HEAD / HTTP/1.1\n> Host: b\n> \n< HTTP/1.1 204 No Content\n< C: d\n< \nHTTP/1.1 204 No Content\nC: d\n\n'
+        result = jc.parsers.curl_head.parse('HTTP/1.1 200 OK\nA: b\n\n' + verbose, quiet=True)
+        self.assertEqual([x['_type'] for x in result], ['response', 'request', 'response'])
+        self.assertEqual([x.get('_response_status') for x in result], [200, None, 204])
+        self.assertEqual(result[0]['a'], 'b')
+        self.assertEqual(result[2]['c'], 'd')
+
+        result = jc.parsers.curl_head.parse('Note: Unnecessary use of -X or --request, HEAD is already inferred.\n' + verbose, quiet=True)
+        self.assertEqual([x['_type'] for x in result], ['request', 'response'])
+        self.assertEqual(result[0]['host'], 'b')
+        self.assertEqual(result[1]['c'], 'd')
+
 
 if __name__ == '__main__':
     unittest.main()
