@@ -314,6 +314,31 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result[0]['retry-after'], '120')
         self.assertNotIn('retry-after_seconds', result[2])
 
+    def test_http_headers_int_whole_value(self):
+        """
+        Test 'http_headers' converts an integer header only when the whole value is a number
+        """
+        data = (
+            'HTTP/1.1 200 OK\r\nContent-Length: 5, 5\r\nAge: 60\r\nMax-Forwards: -1\r\nRTT: 1e3\r\n'
+            'DPR: 1.5\r\nDevice-Memory: 0.5\r\nDownlink: 1,7\r\nX-Cache-Hits: 1 2, 3, \u00b2\r\n\r\n'
+        )
+        expected = [{
+            '_type': 'response',
+            '_response_version': 'HTTP/1.1',
+            '_response_status': 200,
+            '_response_reason': 'OK',
+            'content-length': None,
+            'age': 60,
+            'max-forwards': None,
+            'rtt': None,
+            'dpr': 1,
+            'device-memory': 0,
+            'downlink': None,
+            'x-cache-hits': [None, 3, None]
+        }]
+        self.assertEqual(jc.parsers.http_headers.parse(data, quiet=True), expected)
+        self.assertEqual(jc.parsers.http_headers.parse(data, raw=True, quiet=True)[0]['content-length'], '5, 5')
+
 
 if __name__ == '__main__':
     unittest.main()

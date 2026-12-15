@@ -317,7 +317,7 @@ Examples:
     ]
 """
 import re
-from typing import List, Dict, Tuple
+from typing import List, Dict, Tuple, Optional
 from jc.jc_types import JSONDictType
 import jc.utils
 
@@ -354,6 +354,18 @@ INT_HEADERS = {
     'rtt',
     'upgrade-insecure-requests'
 }
+
+# integer headers whose value can have a fraction (e.g. `DPR: 1.5`)
+DECIMAL_INT_HEADERS = {
+    'content-dpr',
+    'device-memory',
+    'downlink',
+    'dpr'
+}
+
+# an integer header converts only when the whole value is a number
+INT_RE = re.compile(r'[0-9]+')
+DECIMAL_RE = re.compile(r'[0-9]+(?:\.[0-9]+)?')
 
 FLOAT_HEADERS = {
     'x-content-duration'
@@ -460,6 +472,14 @@ for _name in DT_OR_INT_HEADERS:
     GENERATED_KEYS.add(_name + '_seconds')
 
 
+def _convert_to_int(value: str, decimal: bool = False) -> Optional[int]:
+    """Convert the whole value to an integer, or None if it isn't a number"""
+    pattern = DECIMAL_RE if decimal else INT_RE
+    if pattern.fullmatch(value):
+        return jc.utils.convert_to_int(value)
+    return None
+
+
 def _process(proc_data: List[JSONDictType]) -> List[JSONDictType]:
     """
     Final processing to conform to the schema.
@@ -476,7 +496,7 @@ def _process(proc_data: List[JSONDictType]) -> List[JSONDictType]:
 
         for key in item.copy():
             if key in INT_HEADERS:
-                item[key] = jc.utils.convert_to_int(item[key])
+                item[key] = _convert_to_int(item[key], decimal=key in DECIMAL_INT_HEADERS)
 
             if key in FLOAT_HEADERS:
                 item[key] = jc.utils.convert_to_float(item[key])
@@ -492,12 +512,12 @@ def _process(proc_data: List[JSONDictType]) -> List[JSONDictType]:
                     item[key + '_epoch_utc'] = timestamp
                 # the header text stays a string. A number of seconds goes
                 # in its own field
-                if re.fullmatch(r'[0-9]+', item[key]):
+                if INT_RE.fullmatch(item[key]):
                     item[key + '_seconds'] = int(item[key])
 
         # special handling
         if 'x-cache-hits' in item:
-            item['x-cache-hits'] = [jc.utils.convert_to_int(val) for val in item['x-cache-hits']]
+            item['x-cache-hits'] = [_convert_to_int(val) for val in item['x-cache-hits']]
 
     return proc_data
 
