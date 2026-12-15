@@ -628,6 +628,22 @@ class MyTests(unittest.TestCase):
         result = jc.parsers.ls.parse(data, quiet=True)
         self.assertEqual(result, [{'filename': 'total 1.php'}, {'filename': '-rw-r--r-- 1 root root 0 Jan  1 10:00 readme.txt'}, {'filename': 'invoice.pdf'}])
 
+    def test_ls_s_and_i_total_line(self):
+        """
+        Test 'ls -s' and 'ls -li' output (not supported): the 'total' line is
+        not reported as a filename
+        """
+        for data in (
+            'total 8\n4 file1\n4 file2\n',
+            'total 8\n   4 file1\n  12 file2\n',
+            'total 8.0K\n4.0K file1\n',
+            'total 8\n1234 -rw-r--r-- 1 u g 0 Jan  1 10:00 a\n'
+        ):
+            with self.subTest(data=data):
+                result = jc.parsers.ls.parse(data, quiet=True)
+                self.assertNotIn({'filename': data.split('\n')[0]}, result)
+                self.assertEqual(len(result), data.count('\n') - 1)
+
     def test_ls_entry_like_names(self):
         """
         Test plain 'ls' where the first filenames look like 'ls -l' entry
