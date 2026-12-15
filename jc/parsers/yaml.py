@@ -84,7 +84,7 @@ Examples:
 import math
 from collections.abc import Hashable
 import jc.utils
-from jc.exceptions import LibraryNotInstalled
+from jc.exceptions import LibraryNotInstalled, ParseError
 
 
 class info():
@@ -157,6 +157,10 @@ def parse(data, raw=False, quiet=False):
         class JcYAML(YAML):
             def official_plug_ins(self):
                 return []
+
+        # output size of the keys copied by merge keys (<<)
+        merge_size = [0]
+        merge_limit = jc.utils.expansion_limit(len(data))
 
         # the safe constructor loads plain dictionaries and lists. jc does
         # not use the round-trip constructor's bookkeeping for writing a
@@ -248,11 +252,26 @@ def parse(data, raw=False, quiet=False):
                             key_node.start_mark
                         )
                     mapping[key] = self.construct_object(value_node, deep=True)
-                # the first mapping in a merge list has precedence
+                # the first mapping in a merge list has precedence, so a
+                # repeat of it adds nothing
+                merged = set()
                 for source in sources:
+                    if id(source) in merged:
+                        continue
+                    merged.add(id(source))
                     for key, value in source.items():
                         if key not in mapping:
                             mapping[key] = value
+                            # the keys are copied now, unlike aliases, so
+                            # count their output size towards the limit
+                            # before they use more memory. "key":0 is the
+                            # shortest output for an entry.
+                            merge_size[0] += len(key) + 4 if isinstance(key, str) else 5
+                            if merge_size[0] > merge_limit:
+                                raise ParseError(
+                                    'Output would be too large: merge keys expand '
+                                    f'to more than {merge_limit} characters.'
+                                )
                 return mapping
 
         JcConstructor.add_constructor('tag:yaml.org,2002:map', JcConstructor.construct_yaml_map)

@@ -239,6 +239,37 @@ class MyTests(unittest.TestCase):
         data = 'a: 1\n' + '#\x85' * 3200
         self.assertEqual(jc.parsers.yaml.parse(data, quiet=True), [{'a': 1}])
 
+    def test_yaml_merge_chain_expansion_limit(self):
+        """
+        Test 'yaml' with a chain of mappings that each merge the one before
+        it, which copies far more keys than the input size allows
+        """
+        keys = ', '.join('%s%d: 1' % ('k' * 1000, i) for i in range(200))
+        data = 'm0: &m0 {' + keys + '}\n' + ''.join('m%d: &m%d {<<: *m%d}\n' % (i, i, i - 1) for i in range(1, 3001))
+        # refused while the document loads, before the check of the output
+        with mock.patch('jc.utils.expansion_check'):
+            self.assertRaises(ParseError, jc.parsers.yaml.parse, data, quiet=True)
+
+    def test_yaml_merge_repeated_source(self):
+        """
+        Test 'yaml' with a merge list that repeats one mapping many times
+        """
+        data = 'a: &a {' + ','.join(map(str, range(4000))) + '}\nb: {<<: [' + ','.join(['*a'] * 8000) + '], c: 1}\n'
+        result = jc.parsers.yaml.parse(data, quiet=True)
+        self.assertEqual(len(result[0]['b']), 4001)
+        self.assertEqual(list(result[0]['b'])[:2], ['c', 0])
+
+    def test_yaml_merge_within_expansion_limit(self):
+        """
+        Test 'yaml' with many merges of one anchor whose output is within
+        the expansion limit
+        """
+        data = 'a: &a {' + ', '.join('key%d: v' % i for i in range(1500)) + '}\n' + ''.join('m%d: {<<: *a}\n' % i for i in range(700))
+        result = jc.parsers.yaml.parse(data, quiet=True)
+        self.assertEqual(len(result[0]), 701)
+        self.assertEqual(result[0]['m699'], result[0]['a'])
+        self.assertEqual(result[0]['m699']['key1499'], 'v')
+
 
 if __name__ == '__main__':
     unittest.main()
