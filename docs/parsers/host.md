@@ -39,7 +39,7 @@ Schema:
 
     [
       {
-        "nameserver":   string,
+        "nameserver":   string,         # [0]
         "zone":         string,
         "mname":        string,
         "rname":        string,
@@ -50,6 +50,9 @@ Schema:
         "minimum":      integer
       }
     ]
+
+    [0] with `host -C`, a nameserver that did not answer with an SOA
+        record (e.g. `not found: 5(REFUSED)`) has only this field
 
 Examples:
 
@@ -112,4 +115,4 @@ Compatibility:  linux, darwin, cygwin, win32, aix, freebsd
 
 Source: [`jc/parsers/host.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/host.py)
 
-Version 1.2 by Pettai (pettai@sunet.se)
+Version 1.3 by Pettai (pettai@sunet.se)
