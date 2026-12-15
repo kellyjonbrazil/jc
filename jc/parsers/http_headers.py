@@ -448,6 +448,20 @@ SPLIT_AND_MULTI_HEADERS = {
     'x-forwarded-for'
 }
 
+# list headers of entity-tags, where a backslash does not escape the next
+# character
+ENTITY_TAG_HEADERS = {
+    'if-match',
+    'if-none-match'
+}
+
+# list headers with comments in parentheses and no quoted strings, split at
+# every comma
+COMMENT_HEADERS = {
+    'server',
+    'via'
+}
+
 # single-value headers where clients use the first of several lines
 FIRST_VALUE_HEADERS = {
     'content-disposition',
@@ -520,6 +534,47 @@ def _process(proc_data: List[JSONDictType]) -> List[JSONDictType]:
             item['x-cache-hits'] = [_convert_to_int(val) for val in item['x-cache-hits']]
 
     return proc_data
+
+
+def _split_list(value: str, header_name: str) -> List[str]:
+    """
+    Split a list header value at the commas that separate its members. A
+    comma inside a quoted string is part of the member, and so is a comma
+    inside the <URI> of a `link` header. `server` and `via` are split at
+    every comma. A value with a quoted string or URI that is not closed is
+    split at every comma.
+    """
+    if header_name in COMMENT_HEADERS:
+        return [x.strip() for x in value.split(',')]
+
+    quoted_pairs = header_name not in ENTITY_TAG_HEADERS
+    uri_references = header_name == 'link'
+    value_list = []
+    start = 0
+    pos = 0
+    closer = ''  # the closing character while inside "..." or <...>
+
+    while pos < len(value):
+        char = value[pos]
+        if closer:
+            if char == closer:
+                closer = ''
+            elif char == '\\' and closer == '"' and quoted_pairs:
+                pos += 1
+        elif char == '"':
+            closer = '"'
+        elif char == '<' and uri_references:
+            closer = '>'
+        elif char == ',':
+            value_list.append(value[start:pos].strip())
+            start = pos + 1
+        pos += 1
+
+    if closer:
+        return [x.strip() for x in value.split(',')]
+
+    value_list.append(value[start:].strip())
+    return value_list
 
 
 def _split_header(line: str) -> Tuple[str, str]:
@@ -625,8 +680,7 @@ def parse(
             header_name = key.strip()
 
             if header_name in SPLIT_AND_MULTI_HEADERS:
-                value_list = value.split(',')
-                value_list = [x.strip() for x in value_list]
+                value_list = _split_list(value, header_name)
                 if key in output_object:
                     output_object[key].extend(value_list)
                 else:

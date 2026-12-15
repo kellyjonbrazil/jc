@@ -63,6 +63,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/http_headers--repeated-header.json'), 'r', encoding='utf-8') as f:
         repeated_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/http_headers--quoted-commas.out'), 'r', encoding='utf-8') as f:
+        quoted_commas_in = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/http_headers--quoted-commas.json'), 'r', encoding='utf-8') as f:
+        quoted_commas_json = json.loads(f.read())
+
     def test_http_headers_nodata(self):
         """
         Test 'http_headers' with no data
@@ -338,6 +344,39 @@ class MyTests(unittest.TestCase):
         }]
         self.assertEqual(jc.parsers.http_headers.parse(data, quiet=True), expected)
         self.assertEqual(jc.parsers.http_headers.parse(data, raw=True, quiet=True)[0]['content-length'], '5, 5')
+
+    def test_http_headers_quoted_commas(self):
+        """
+        Test 'http_headers' does not split list headers at commas inside quoted strings or Link URIs
+        """
+        result = jc.parsers.http_headers.parse(self.quoted_commas_in, quiet=True)
+        self.assertEqual(result, self.quoted_commas_json)
+        self.assertEqual(result[0]['link'], [
+            '<https://a.example/1>; rel=prev; title="x, <https://b.example/>; rel=next, y"',
+            '</items?ids=1,2>; rel=next'
+        ])
+        self.assertEqual(result[0]['alt-svc'], ['h3=":443"; ma=86400', 'h2="alt.example:443"; persist=1'])
+
+    def test_http_headers_quoted_commas_escapes(self):
+        """
+        Test 'http_headers' with an escaped quote in a quoted string, and entity-tags where a backslash is not an escape
+        """
+        result = jc.parsers.http_headers.parse(self.quoted_commas_in, quiet=True)
+        self.assertEqual(result[0]['www-authenticate'], ['Basic realm="a, \\"b\\", c"', 'Bearer'])
+        self.assertEqual(result[0]['if-none-match'], ['"a\\"', '"b,c"', 'W/"d"'])
+
+    def test_http_headers_quoted_commas_unclosed(self):
+        """
+        Test 'http_headers' splits a list header with an unclosed quoted string at every comma, and Via at every comma
+        """
+        result = jc.parsers.http_headers.parse(self.quoted_commas_in, quiet=True)
+        self.assertEqual(result[0]['forwarded'], ['for=10.0.0.1;by="', 'for=203.0.113.9'])
+        self.assertEqual(result[0]['via'], ['1.1 p (a', 'b)', '1.1 "q'])
+
+        data = 'HTTP/1.1 200 OK\r\nLink: <https://a.example/x, y\r\nAccept-Ranges: "a\\\r\n'
+        result = jc.parsers.http_headers.parse(data, quiet=True)
+        self.assertEqual(result[0]['link'], ['<https://a.example/x', 'y'])
+        self.assertEqual(result[0]['accept-ranges'], ['"a\\'])
 
 
 if __name__ == '__main__':

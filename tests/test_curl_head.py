@@ -67,6 +67,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/http_headers--repeated-header.json'), 'r', encoding='utf-8') as f:
         repeated_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/http_headers--quoted-commas.out'), 'r', encoding='utf-8') as f:
+        quoted_commas_in = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/http_headers--quoted-commas.json'), 'r', encoding='utf-8') as f:
+        quoted_commas_json = json.loads(f.read())
+
     def test_curl_head_nodata(self):
         """
         Test 'curl_head' with no data
@@ -273,6 +279,16 @@ class MyTests(unittest.TestCase):
         result = jc.parsers.curl_head.parse(data, quiet=True)
         self.assertEqual(result, self.repeated_json)
         self.assertEqual(result[1]['location'], 'https://a.example/')
+
+    def test_curl_head_quoted_commas(self):
+        """
+        Test 'curl_head' does not split list headers at commas inside quoted strings or Link URIs
+        """
+        data = '* Connected\n> HEAD / HTTP/1.1\n> Host: a\n> \n' + ''.join('< ' + x + '\n' for x in self.quoted_commas_in.splitlines())
+        result = jc.parsers.curl_head.parse(data, quiet=True)
+        self.assertEqual(result[0]['_type'], 'request')
+        self.assertEqual(result[1:], self.quoted_commas_json)
+        self.assertEqual(len(result[1]['link']), 2)
 
 
 if __name__ == '__main__':
