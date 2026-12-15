@@ -82,7 +82,9 @@ Field definitions from https://git.gnupg.org/cgi-bin/gitweb.cgi?p=gnupg.git;a=bl
     [1] for 'tfs' type
     [2] for 'tru' type
     [3] for 'spk' type
-    [4] for 'cfg' type
+    [4] for 'cfg' type. Other 'cfg' items (e.g. `cfg:pubkeyname:RSA;ELG`)
+        keep the standard field names: the item name is in `validity` and
+        its value is in `key_length`
 
 Examples:
 
