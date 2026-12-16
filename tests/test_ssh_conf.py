@@ -155,9 +155,61 @@ class MyTests(unittest.TestCase):
             {
                 'host': 'a',
                 'host_list': ['a'],
-                'user': 'one',
+                'user': 'one'
+            },
+            {
                 'compression': 'yes',
                 'forwardagent': 'no'
+            }
+        ]
+        self.assertEqual(parse(data, quiet=True), expected)
+
+    def test_ssh_conf_match_all_after_host(self):
+        """
+        Test 'ssh_conf' with Match all blocks after Host blocks: their options
+        are in an object without host, not in the Host block above
+        """
+        data = (
+            'Compression yes\n'
+            'Match all\n'
+            '    Port 2222\n'
+            'Host web\n'
+            '    User deploy\n'
+            '    StrictHostKeyChecking yes\n'
+            'Match all\n'
+            '    ForwardAgent yes\n'
+            '    StrictHostKeyChecking no\n'
+            '    IdentityFile ~/.ssh/id_all\n'
+            'Host db\n'
+            '    User admin\n'
+            'Match host other\n'
+            '    User nobody\n'
+            'Match all\n'
+            '    ForwardX11 yes\n'
+        )
+        expected = [
+            {
+                'compression': 'yes',
+                'port': 2222
+            },
+            {
+                'host': 'web',
+                'host_list': ['web'],
+                'user': 'deploy',
+                'stricthostkeychecking': 'yes'
+            },
+            {
+                'forwardagent': 'yes',
+                'stricthostkeychecking': 'no',
+                'identityfile': ['~/.ssh/id_all']
+            },
+            {
+                'host': 'db',
+                'host_list': ['db'],
+                'user': 'admin'
+            },
+            {
+                'forwardx11': 'yes'
             }
         ]
         self.assertEqual(parse(data, quiet=True), expected)

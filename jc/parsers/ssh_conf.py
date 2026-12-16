@@ -2,7 +2,8 @@ r"""jc - JSON Convert `ssh` configuration file and `ssh -G` command output parse
 
 This parser will work with `ssh` configuration files or the output of
 `ssh -G`. Any `Match` blocks in the `ssh` configuration file will be
-ignored.
+ignored, except `Match all` blocks, whose options are in an object
+without `host`.
 
 Usage (cli):
 
@@ -708,6 +709,12 @@ def parse(
             # support configuration file by ignoring all lines between
             # Match xxx and Match all
             if key == 'match':
+                # a Match line ends the Host block above it. Options under
+                # Match all apply to every host, not to that Host block.
+                if 'host' in host:
+                    raw_output.append(host)
+                    host = {}
+
                 match_block_found = [
                     jc.utils.ascii_lower(arg[0]) for arg in args
                 ] != ['all']
