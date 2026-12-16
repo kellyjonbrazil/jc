@@ -37,7 +37,7 @@ Blank values converted to `null`/`None`.
       "timestamp_epoch_utc":        integer,  # [1]
       "hostname":                   string,
       "appname":                    string,
-      "proc_id":                    integer,
+      "proc_id":                    integer,  # [4]
       "msg_id":                     string,
       "structured_data": [
         {
@@ -71,6 +71,7 @@ Blank values converted to `null`/`None`.
     [3] only exists if a parameter name is used more than once in the
         element. Has every value of those names in order. "parameters"
         has the last value.
+    [4] null if the PROCID is not a number (raw output has the text)
 
 Examples:
 
@@ -222,6 +223,10 @@ def _process(proc_data: Dict) -> Dict:
             structs_list.append(struct_obj)
 
         proc_data['structured_data'] = structs_list
+
+    # PROCID is free text: only a value made of digits is a process ID
+    if proc_data.get('proc_id') and not re.fullmatch(r'[0-9]+', proc_data['proc_id']):
+        proc_data['proc_id'] = None
 
     # integer conversions
     for key in proc_data:

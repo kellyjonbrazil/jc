@@ -145,6 +145,19 @@ class MyTests(unittest.TestCase):
             {'identity': 'ex@32473', 'parameters': {'ip': '198.51.100.7', 'tag': 'c]d'}, 'repeated_parameters': {'tag': ['a"b', 'c]d']}}
         ])
 
+    def test_syslog_5424_procid(self):
+        """
+        Test 'syslog' proc_id is an integer only when the PROCID is a number
+        """
+        data = ['<14>1 2003-10-11T22:14:15.003Z myhost myapp 4242 - - started',
+                '<14>1 2003-10-11T22:14:15.003Z myhost myapp - - - started',
+                '<14>1 2003-10-11T22:14:15.003Z myhost myapp [APP/TASK/job-12/0] - - started',
+                '<14>1 2003-10-11T22:14:15.003Z myhost myapp web.1 - - started']
+        result = jc.parsers.syslog.parse("\n".join(data), quiet=True)
+        self.assertEqual([x['proc_id'] for x in result], [4242, None, None, None])
+        result = jc.parsers.syslog.parse("\n".join(data), raw=True, quiet=True)
+        self.assertEqual([x['proc_id'] for x in result], ['4242', None, '[APP/TASK/job-12/0]', 'web.1'])
+
 
 if __name__ == '__main__':
     unittest.main()
