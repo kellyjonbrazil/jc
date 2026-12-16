@@ -227,6 +227,45 @@ class MyTests(unittest.TestCase):
         expected = {'logingracetime': '2m', 'rekeylimit': '1G 1h'}
         self.assertEqual(jc.parsers.sshd_conf.parse(data, raw=True, quiet=True), expected)
 
+    def test_sshd_conf_equals_quotes_and_comments(self):
+        """
+        Test 'sshd_conf' with '=' separators, quoted arguments and comments
+        after the arguments
+        """
+        data = (
+            'PermitRootLogin=yes\n'
+            'PermitRootLogin no\n'
+            'PasswordAuthentication = "no"\n'
+            'AuthorizedKeysFile = /x "/y z" # two files\n'
+            'MaxAuthTries 3 # was 10\n'
+            'MaxSessions 500 # was 10-20\n'
+            'Port 22 # was 2222\n'
+            'AllowUsers "alice bob" carol # one more\n'
+            'AcceptEnv LANG SECRET\n'
+            'Subsystem sftp /bin/sh -c "exec sftp-server" # quoted\n'
+            'ForceCommand /bin/run "a b" # kept\n'
+            'Banner "/etc/issue\n'
+            'X11Forwarding yes \t\n'
+            'Match all # everyone\n'
+            'UseDNS no\n'
+        )
+        expected = {
+            'permitrootlogin': 'yes',
+            'passwordauthentication': 'no',
+            'authorizedkeysfile': ['/x', '/y z'],
+            'maxauthtries': 3,
+            'maxsessions': 500,
+            'port': [22],
+            'allowusers': '"alice bob" carol',
+            'acceptenv': ['LANG SECRET'],
+            'subsystem': 'sftp',
+            'subsystem_command': '/bin/sh -c "exec sftp-server"',
+            'forcecommand': '/bin/run "a b" # kept',
+            'x11forwarding': 'yes',
+            'usedns': 'no'
+        }
+        self.assertEqual(jc.parsers.sshd_conf.parse(data, quiet=True), expected)
+
     def test_sshd_conf_keyword_without_value(self):
         """
         Test 'sshd_conf' with lines that have only one word

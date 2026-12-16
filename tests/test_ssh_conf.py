@@ -356,6 +356,153 @@ class MyTests(unittest.TestCase):
         ]
         self.assertEqual(parse(data, quiet=True), expected)
 
+    def test_ssh_conf_quoted_arguments(self):
+        """
+        Test 'ssh_conf' with quoted keywords and arguments
+        """
+        data = (
+            'Host "x prod y"\n'
+            '    StrictHostKeyChecking yes\n'
+            '"Host" "web 1" \'web 2\' web\\ 3 web4\n'
+            '    "HostName" "web.example.com"\n'
+            '    User \'admin\'\n'
+            '    Port "2222"\n'
+            '    IdentityFile "~/my keys/id_ed25519"\n'
+            '    IdentityFile C:\\Users\\me\\id_rsa\n'
+            '    UserKnownHostsFile "/home/a b/known_hosts" ~/.ssh/known_hosts2\n'
+            '    SetEnv "MSG=x y" B=2\n'
+            '    SendEnv "LANG" LC_*\n'
+            '    Ciphers "+3des-cbc,aes128-ctr"\n'
+            '    RekeyLimit "1G" "1h"\n'
+            '    LocalForward 8080 "localhost:80"\n'
+            '    ProxyCommand sh -c "nc -w 300 %h %p"\n'
+            '    User "unclosed\n'
+        )
+        expected = [
+            {
+                'host': 'x prod y',
+                'host_list': ['x prod y'],
+                'stricthostkeychecking': 'yes'
+            },
+            {
+                'host': '"web 1" \'web 2\' web\\ 3 web4',
+                'host_list': ['web 1', 'web 2', 'web 3', 'web4'],
+                'hostname': 'web.example.com',
+                'user': 'admin',
+                'port': 2222,
+                'identityfile': ['~/my keys/id_ed25519', 'C:\\Users\\me\\id_rsa'],
+                'userknownhostsfile': ['/home/a b/known_hosts', '~/.ssh/known_hosts2'],
+                'setenv': ['MSG=x y', 'B=2'],
+                'sendenv': ['LANG', 'LC_*'],
+                'ciphers': ['3des-cbc', 'aes128-ctr'],
+                'ciphers_strategy': '+',
+                'rekeylimit': '"1G" "1h"',
+                'localforward': ['8080 "localhost:80"'],
+                'proxycommand': 'sh -c "nc -w 300 %h %p"',
+                'rekeylimit_bytes': 1073741824,
+                'rekeylimit_seconds': 3600
+            }
+        ]
+        self.assertEqual(parse(data, quiet=True), expected)
+
+    def test_ssh_conf_equals_separator(self):
+        """
+        Test 'ssh_conf' with keywords separated from their arguments by '='
+        """
+        data = (
+            'Host staging\n'
+            '    HostName 10.0.0.9\n'
+            'Host=prod\n'
+            '    User=root\n'
+            '    Ciphers = +3des-cbc\n'
+            '    ProxyCommand=/opt/relay %h %p\n'
+            '    LocalCommand = = echo hi\n'
+            '=Port 2222\n'
+            'Host = dev\n'
+            'Match=host other\n'
+            '    User nobody\n'
+        )
+        expected = [
+            {
+                'host': 'staging',
+                'host_list': ['staging'],
+                'hostname': '10.0.0.9'
+            },
+            {
+                'host': 'prod',
+                'host_list': ['prod'],
+                'user': 'root',
+                'ciphers': ['3des-cbc'],
+                'ciphers_strategy': '+',
+                'proxycommand': '/opt/relay %h %p',
+                'localcommand': 'echo hi',
+                'port': 2222
+            },
+            {
+                'host': 'dev',
+                'host_list': ['dev']
+            }
+        ]
+        self.assertEqual(parse(data, quiet=True), expected)
+
+    def test_ssh_conf_trailing_comments(self):
+        """
+        Test 'ssh_conf' with comments after the arguments
+        """
+        data = (
+            'Host lab # like prod\n'
+            '    StrictHostKeyChecking yes\n'
+            'Host prod\n'
+            '    Port 22 # was 2222\n'
+            '    StrictHostKeyChecking no # temporary\n'
+            '    SendEnv LANG # not LC_ALL\n'
+            '    IdentityFile ~/.ssh/id#1\n'
+            '    RemoteCommand tmux attach # keep this\n'
+        )
+        expected = [
+            {
+                'host': 'lab',
+                'host_list': ['lab'],
+                'stricthostkeychecking': 'yes'
+            },
+            {
+                'host': 'prod',
+                'host_list': ['prod'],
+                'port': 22,
+                'stricthostkeychecking': 'no',
+                'sendenv': ['LANG'],
+                'identityfile': ['~/.ssh/id#1'],
+                'remotecommand': 'tmux attach # keep this'
+            }
+        ]
+        self.assertEqual(parse(data, quiet=True), expected)
+
+    def test_ssh_conf_space_and_tab_separators(self):
+        """
+        Test 'ssh_conf' separates arguments at spaces and tabs only and
+        ignores trailing whitespace
+        """
+        data = (
+            'Host lab\u3000prod\n'
+            '    \u00a0StrictHostKeyChecking yes\n'
+            '    SendEnv LANG\u00a0SECRET\n'
+            '    Ciphers aes256-ctr,3des-cbc \t\n'
+            '    User root\r\n'
+            '    ConnectTimeout 10\u00a0\n'
+        )
+        expected = [
+            {
+                'host': 'lab\u3000prod',
+                'host_list': ['lab\u3000prod'],
+                '\u00a0stricthostkeychecking': 'yes',
+                'sendenv': ['LANG\u00a0SECRET'],
+                'ciphers': ['aes256-ctr', '3des-cbc'],
+                'user': 'root',
+                'connecttimeout': None
+            }
+        ]
+        self.assertEqual(parse(data, quiet=True), expected)
+
     def test_ssh_conf_keyword_without_value(self):
         """
         Test 'ssh_conf' with lines that have only one word
