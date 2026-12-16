@@ -140,7 +140,8 @@ Schema:
           "resident_anon_mem":                        integer,  # [1]
           "resident_file_backed_mem":                 integer,  # [1]
           "resident_locked_mem":                      integer,  # [1]
-          "resident_shared_mem":                      integer   # [1]
+          "resident_shared_mem":                      integer,  # [1]
+          "<column>":                                 string    # [2]
         }
       ],
 
@@ -155,6 +156,8 @@ Schema:
     [0] 'k' (KiB) when top shows the value with no unit suffix
     [1] approximate when top shows a scaled value (e.g. 489k or 1.2g). The
         resident_*_mem integer fields are in KiB
+    [2] a column not listed above (e.g. RSS or ioR in procps 4) keeps the
+        column header as its key
 
 Examples:
 
@@ -253,7 +256,7 @@ def _safe_split(string: str, path: str, delim: str = ' ', quiet=False) -> List[s
     return split_string
 
 
-def _process(proc_data: Dict, idx=0, quiet=False) -> Dict:
+def _process(proc_data: Dict, idx=0, quiet=False, unknown_fields: Optional[Set] = None) -> Dict:
     """
     Final processing to conform to the schema.
 
@@ -381,12 +384,18 @@ def _process(proc_data: Dict, idx=0, quiet=False) -> Dict:
 
     for p_idx, proc in enumerate(proc_data.get('processes') or []):
         # rename processes keys to conform to schema
+        # a column jc doesn't know (e.g. RSS or ioR in procps 4) keeps
+        # top's header as its key and its value as a string
         proc_copy = proc.copy()
         for old_key in proc_copy.keys():
-            if old_key in proc:
+            if old_key in key_map:
                 proc[key_map[old_key]] = proc.pop(old_key)
             else:
-                jc.utils.warning_message([f'Unknown field detected at item[{idx}]["processes"]: {old_key}'])
+                proc[old_key] = proc.pop(old_key)
+                if unknown_fields is not None and old_key not in unknown_fields:
+                    unknown_fields.add(old_key)
+                    if not quiet:
+                        jc.utils.warning_message([f'Unknown field detected at item[{idx}]["processes"]: {old_key}'])
 
         # cleanup values
         keys = list(proc.keys())
@@ -502,6 +511,8 @@ def parse(
     process_list: List = []
     in_rows = False
     idx = 0
+    # process columns that are not in key_map, warned about once
+    unknown_fields: Set = set()
 
     for line in data:
         try:
@@ -534,7 +545,7 @@ def parse(
                     try:
                         if finished_list:
                             finished_line['processes'] = parse_table(finished_list)
-                        yield finished_line if raw else _process(finished_line, idx=finished_idx, quiet=quiet)
+                        yield finished_line if raw else _process(finished_line, idx=finished_idx, quiet=quiet, unknown_fields=unknown_fields)
                     except Exception as e:
                         yield raise_or_yield(ignore_exceptions, e, line)
 
@@ -622,7 +633,7 @@ def parse(
         if output_line:
             if process_list:
                 output_line['processes'] = parse_table(process_list)
-            yield output_line if raw else _process(output_line, idx=idx, quiet=quiet)
+            yield output_line if raw else _process(output_line, idx=idx, quiet=quiet, unknown_fields=unknown_fields)
 
     except Exception as e:
         yield raise_or_yield(ignore_exceptions, e, line)

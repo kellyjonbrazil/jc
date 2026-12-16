@@ -134,7 +134,8 @@ All `-` values are converted to `null`
             "resident_anon_mem":                        integer,  # [1]
             "resident_file_backed_mem":                 integer,  # [1]
             "resident_locked_mem":                      integer,  # [1]
-            "resident_shared_mem":                      integer   # [1]
+            "resident_shared_mem":                      integer,  # [1]
+            "<column>":                                 string    # [2]
           }
         ]
       }
@@ -143,6 +144,8 @@ All `-` values are converted to `null`
     [0] 'k' (KiB) when top shows the value with no unit suffix
     [1] approximate when top shows a scaled value (e.g. 489k or 1.2g). The
         resident_*_mem integer fields are in KiB
+    [2] a column not listed above (e.g. RSS or ioR in procps 4) keeps the
+        column header as its key
 
 Examples:
 
@@ -516,6 +519,9 @@ def _process(proc_data: List[Dict], quiet=False) -> List[Dict]:
         'shared_mem', 'swap', 'code', 'data', 'used'
     }
 
+    # process columns that are not in key_map, warned about once
+    unknown_fields: Set = set()
+
     for idx, item in enumerate(proc_data):
         for key in item.copy():
             # root truncation warnings
@@ -539,12 +545,18 @@ def _process(proc_data: List[Dict], quiet=False) -> List[Dict]:
         # summary items carrying no processes key.
         for p_idx, proc in enumerate(item.get('processes') or []):
             # rename processes keys to conform to schema
+            # a column jc doesn't know (e.g. RSS or ioR in procps 4) keeps
+            # top's header as its key and its value as a string
             proc_copy = proc.copy()
             for old_key in proc_copy.keys():
-                if old_key in proc:
+                if old_key in key_map:
                     proc[key_map[old_key]] = proc.pop(old_key)
                 else:
-                    jc.utils.warning_message([f'Unknown field detected at item[{idx}]["processes"]: {old_key}'])
+                    proc[old_key] = proc.pop(old_key)
+                    if old_key not in unknown_fields:
+                        unknown_fields.add(old_key)
+                        if not quiet:
+                            jc.utils.warning_message([f'Unknown field detected at item[{idx}]["processes"]: {old_key}'])
 
             # cleanup values
             keys = list(proc.keys())

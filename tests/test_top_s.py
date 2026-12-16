@@ -1,6 +1,9 @@
 import os
+import io
+import contextlib
 import json
 import unittest
+from unittest import mock
 import jc.parsers.top_s
 from jc.exceptions import ParseError
 
@@ -50,6 +53,12 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/top-b-bad-state-streaming.json'), 'r', encoding='utf-8') as f:
         generic_top_b_bad_state_streaming_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/top-b-n1-procps4-columns.out'), 'r', encoding='utf-8') as f:
+        generic_top_b_n1_procps4_columns = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/top-b-n1-procps4-columns-streaming.json'), 'r', encoding='utf-8') as f:
+        generic_top_b_n1_procps4_columns_streaming_json = json.loads(f.read())
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/top-b-n2-command-first.out'), 'r', encoding='utf-8') as f:
         generic_top_b_n2_command_first = f.read()
@@ -317,6 +326,36 @@ class MyTests(unittest.TestCase):
             (proc['major_page_fault_count'], proc['minor_page_fault_count'],
              proc['major_page_fault_count_delta'], proc['minor_page_fault_count_delta']),
             (1572864, 500736, 0, 12))
+
+    def test_top_s_procps4_columns(self):
+        """
+        Test 'top -b -n 1' (procps-ng 4) with the RSS, PSS, USS, ioR, ioW and ELAPSED columns
+        """
+        self.assertEqual(list(jc.parsers.top_s.parse(self.generic_top_b_n1_procps4_columns.splitlines(), quiet=True)), self.generic_top_b_n1_procps4_columns_streaming_json)
+
+    def test_top_s_unknown_column(self):
+        """
+        Test 'top' with a column jc doesn't know: the header is the key and one warning is printed for all samples
+        """
+        sample = ('top - 10:00:00 up 2 min,  1 user,  load average: 0.00, 0.01, 0.05\n'
+                  '\n'
+                  '    PID COMMAND      RSS ELAPSED\n'
+                  '      1 systemd    21356 11d+10h\n'
+                  '      2 kthreadd       - 11d+10h\n')
+        data = sample + '\n' + sample
+        stderr = io.StringIO()
+        with mock.patch('sys.platform', 'linux'), contextlib.redirect_stderr(stderr):
+            result = list(jc.parsers.top_s.parse(data.splitlines(), quiet=False))
+        self.assertEqual(len(result), 2)
+        for s in result:
+            self.assertEqual([(p['pid'], p['RSS'], p['ELAPSED']) for p in s['processes']], [(1, '21356', '11d+10h'), (2, None, '11d+10h')])
+        self.assertEqual(stderr.getvalue().count('Unknown field detected'), 2)
+        self.assertIn('Unknown field detected at item[0]["processes"]: RSS', stderr.getvalue())
+
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr):
+            list(jc.parsers.top_s.parse(data.splitlines(), quiet=True))
+        self.assertEqual(stderr.getvalue(), '')
 
 
 if __name__ == '__main__':
