@@ -27,7 +27,11 @@ All `-` values are converted to `null`
     [
       {
         "time":                                         string,
-        "uptime":                                       integer,
+        "uptime":                                       string,
+        "uptime_days":                                  integer,
+        "uptime_hours":                                 integer,
+        "uptime_minutes":                               integer,
+        "uptime_total_seconds":                         integer,
         "users":                                        integer,
         "load_1m":                                      float,
         "load_5m":                                      float,
@@ -153,7 +157,11 @@ Examples:
     [
       {
         "time": "11:20:43",
-        "uptime": 118,
+        "uptime": "1:18",
+        "uptime_days": 0,
+        "uptime_hours": 1,
+        "uptime_minutes": 18,
+        "uptime_total_seconds": 4680,
         "users": 2,
         "load_1m": 0.0,
         "load_5m": 0.01,
@@ -362,6 +370,31 @@ _SAMPLE_START_RE = re.compile(
 )
 
 
+_UPTIME_FIELDS = ('uptime_days', 'uptime_hours', 'uptime_minutes', 'uptime_total_seconds')
+
+
+def _parse_uptime_line(line: str, raw: bool) -> Dict:
+    """
+    Parse the first summary line (the text after `top - `) with the uptime
+    parser. The processed output also has the uptime as days, hours,
+    minutes and total seconds, right after the uptime text.
+    """
+    raw_fields = parse_uptime(line, raw=True, quiet=True)
+    if raw:
+        return raw_fields
+
+    processed = parse_uptime(line, quiet=True)
+    fields: Dict = {}
+    for key, val in raw_fields.items():
+        fields[key] = val
+        if key == 'uptime':
+            for up_key in _UPTIME_FIELDS:
+                if up_key in processed:
+                    fields[up_key] = processed[up_key]
+
+    return fields
+
+
 def _split_summary(line: str) -> List[str]:
     """Split a summary line into fields, even if a number touches its label."""
     return _GLUED_RE.sub(lambda m: m.group(0) + ' ', line).split()
@@ -495,7 +528,7 @@ def _process(proc_data: List[Dict], quiet=False) -> List[Dict]:
     }
 
     int_list: Set = {
-        'uptime', 'users', 'tasks_total', 'tasks_running', 'tasks_sleeping', 'tasks_stopped',
+        'users', 'tasks_total', 'tasks_running', 'tasks_sleeping', 'tasks_stopped',
         'tasks_zombie', 'pid', 'priority', 'nice', 'parent_pid', 'uid', 'real_uid', 'saved_uid',
         'gid', 'pgrp', 'tty_process_gid', 'session_id', 'thread_count', 'last_used_processor',
         'major_page_fault_count', 'minor_page_fault_count', 'dirty_pages_count', 'thread_gid',
@@ -692,8 +725,7 @@ def parse(
                     process_list = []
                     item_obj = {}
 
-                uptime_str = line[6:]
-                item_obj.update(parse_uptime(uptime_str, raw=True, quiet=True))
+                item_obj.update(_parse_uptime_line(line[6:], raw))
                 continue
 
             if line.startswith('Tasks:'):

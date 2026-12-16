@@ -357,6 +357,23 @@ class MyTests(unittest.TestCase):
             list(jc.parsers.top_s.parse(data.splitlines(), quiet=True))
         self.assertEqual(stderr.getvalue(), '')
 
+    def test_top_s_uptime_fields(self):
+        """
+        Test 'top' uptime: the text as top prints it, plus days, hours, minutes and total seconds
+        """
+        data = ''
+        for uptime in ('2 min', '1:18', '1 day, 23 min', '11 days, 10:43'):
+            data += 'top - 10:00:00 up ' + uptime + ',  1 user,  load average: 0.00, 0.01, 0.05\n\n'
+        result = list(jc.parsers.top_s.parse(data.splitlines(), quiet=True))
+        self.assertEqual(
+            [(s['uptime'], s['uptime_days'], s['uptime_hours'], s['uptime_minutes'], s['uptime_total_seconds']) for s in result],
+            [('2 min', 0, 0, 2, 120), ('1:18', 0, 1, 18, 4680), ('1 day, 23 min', 1, 0, 23, 87780), ('11 days, 10:43', 11, 10, 43, 988980)])
+        self.assertEqual(list(result[0])[:7], ['time', 'uptime', 'uptime_days', 'uptime_hours', 'uptime_minutes', 'uptime_total_seconds', 'users'])
+
+        raw_result = list(jc.parsers.top_s.parse(data.splitlines(), raw=True, quiet=True))
+        self.assertEqual([s['uptime'] for s in raw_result], ['2 min', '1:18', '1 day, 23 min', '11 days, 10:43'])
+        self.assertNotIn('uptime_days', raw_result[0])
+
 
 if __name__ == '__main__':
     unittest.main()

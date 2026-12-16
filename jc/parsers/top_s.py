@@ -25,7 +25,11 @@ Schema:
 
     {
       "time":                                         string,
-      "uptime":                                       integer,
+      "uptime":                                       string,
+      "uptime_days":                                  integer,
+      "uptime_hours":                                 integer,
+      "uptime_minutes":                               integer,
+      "uptime_total_seconds":                         integer,
       "users":                                        integer,
       "load_1m":                                      float,
       "load_5m":                                      float,
@@ -162,7 +166,7 @@ Schema:
 Examples:
 
     $ top -b | jc --top-s
-    {"time":"11:24:50","uptime":2,"users":2,"load_1m":0.23,"load_5m":...}
+    {"time":"11:24:50","uptime":"2 min","uptime_days":0,"uptime_hours":...}
     ...
 
     $ top -b | jc --top-s -r
@@ -176,7 +180,7 @@ from jc.streaming import (
     add_jc_meta, streaming_input_type_check, streaming_line_input_type_check, raise_or_yield
 )
 from jc.exceptions import ParseError
-from jc.parsers.uptime import parse as parse_uptime
+from jc.parsers.top import _parse_uptime_line
 from jc.parsers.universal import sparse_table_parse as parse_table
 
 
@@ -340,7 +344,7 @@ def _process(proc_data: Dict, idx=0, quiet=False, unknown_fields: Optional[Set] 
     }
 
     int_list: Set = {
-        'uptime', 'users', 'tasks_total', 'tasks_running', 'tasks_sleeping', 'tasks_stopped',
+        'users', 'tasks_total', 'tasks_running', 'tasks_sleeping', 'tasks_stopped',
         'tasks_zombie', 'pid', 'priority', 'nice', 'parent_pid', 'uid', 'real_uid', 'saved_uid',
         'gid', 'pgrp', 'tty_process_gid', 'session_id', 'thread_count', 'last_used_processor',
         'major_page_fault_count', 'minor_page_fault_count', 'dirty_pages_count', 'thread_gid',
@@ -549,8 +553,7 @@ def parse(
                     except Exception as e:
                         yield raise_or_yield(ignore_exceptions, e, line)
 
-                uptime_str = line[6:]
-                output_line.update(parse_uptime(uptime_str, raw=True, quiet=True))
+                output_line.update(_parse_uptime_line(line[6:], raw))
                 continue
 
             if line.startswith('Tasks:'):
