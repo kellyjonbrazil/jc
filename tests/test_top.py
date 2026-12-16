@@ -268,6 +268,23 @@ class MyTests(unittest.TestCase):
         self.assertEqual((proc['resident_mem'], proc['resident_mem_unit'], proc['resident_mem_bytes']), (1.1, 'g', 1181116006))
         self.assertEqual((proc['shared_mem'], proc['shared_mem_unit'], proc['shared_mem_bytes']), (5312.0, 'k', 5439488))
 
+    def test_top_scaled_int_columns(self):
+        """
+        Test 'top' integer columns that top shows with a scale suffix: RS* columns are KiB, fault columns are counts
+        """
+        data = ('top - 10:00:00 up 1 day,  2:03,  1 user,  load average: 0.00, 0.01, 0.05\n'
+                '\n'
+                '    PID COMMAND      RSan   RSfd   RSlk   RSsh nMaj nMin  vMj  vMn\n'
+                '    183 python3      1.2g 992.6m      0   9164 1.5m 489k    0   12\n')
+        proc = jc.parsers.top.parse(data, quiet=True)[0]['processes'][0]
+        self.assertEqual(
+            (proc['resident_anon_mem'], proc['resident_file_backed_mem'], proc['resident_locked_mem'], proc['resident_shared_mem']),
+            (1258291, 1016422, 0, 9164))
+        self.assertEqual(
+            (proc['major_page_fault_count'], proc['minor_page_fault_count'],
+             proc['major_page_fault_count_delta'], proc['minor_page_fault_count_delta']),
+            (1572864, 500736, 0, 12))
+
 
 if __name__ == '__main__':
     unittest.main()

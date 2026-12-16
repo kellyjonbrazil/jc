@@ -105,9 +105,9 @@ Schema:
           "data":                                     float,
           "data_unit":                                string,  # [0]
           "data_bytes":                               integer,
-          "major_page_fault_count":                   integer,
-          "minor_page_fault_count":                   integer,
-          "dirty_pages_count":                        integer,
+          "major_page_fault_count":                   integer,  # [1]
+          "minor_page_fault_count":                   integer,  # [1]
+          "dirty_pages_count":                        integer,  # [1]
           "sleeping_in_function":                     string,
           "flags":                                    string,
           "cgroups":                                  string,
@@ -121,8 +121,8 @@ Schema:
           "environment_variables": [
                                                       string
           ]
-          "major_page_fault_count_delta":             integer,
-          "minor_page_fault_count_delta":             integer,
+          "major_page_fault_count_delta":             integer,  # [1]
+          "minor_page_fault_count_delta":             integer,  # [1]
           "used":                                     float,
           "used_unit":                                string,  # [0]
           "used_bytes":                               integer,
@@ -137,10 +137,10 @@ Schema:
           "numa_node":                                integer,
           "out_of_mem_adjustment":                    integer,
           "out_of_mem_score":                         integer,
-          "resident_anon_mem":                        integer,
-          "resident_file_backed_mem":                 integer,
-          "resident_locked_mem":                      integer,
-          "resident_shared_mem":                      integer
+          "resident_anon_mem":                        integer,  # [1]
+          "resident_file_backed_mem":                 integer,  # [1]
+          "resident_locked_mem":                      integer,  # [1]
+          "resident_shared_mem":                      integer   # [1]
         }
       ],
 
@@ -153,6 +153,8 @@ Schema:
     }
 
     [0] 'k' (KiB) when top shows the value with no unit suffix
+    [1] approximate when top shows a scaled value (e.g. 489k or 1.2g). The
+        resident_*_mem integer fields are in KiB
 
 Examples:
 
@@ -165,7 +167,7 @@ Examples:
     ...
 """
 import re
-from typing import List, Dict, Set, Iterable, Union
+from typing import List, Dict, Set, Iterable, Union, Optional
 import jc.utils
 from jc.streaming import (
     add_jc_meta, streaming_input_type_check, streaming_line_input_type_check, raise_or_yield
@@ -205,6 +207,36 @@ _SAMPLE_START_RE = re.compile(
 def _split_summary(line: str) -> List[str]:
     """Split a summary line into fields, even if a number touches its label."""
     return _GLUED_RE.sub(lambda m: m.group(0) + ' ', line).split()
+
+
+# top scales a number that does not fit its column and adds a suffix:
+# k, m, g, t, p or e, each 1024 times the one before.
+_SCALE_SUFFIXES = 'kmgtpe'
+
+# integer process columns that top scales. True: the column is in KiB.
+_SCALED_INT_COLS: Dict = {
+    'resident_anon_mem': True, 'resident_file_backed_mem': True,
+    'resident_locked_mem': True, 'resident_shared_mem': True,
+    'major_page_fault_count': False, 'minor_page_fault_count': False,
+    'dirty_pages_count': False, 'major_page_fault_count_delta': False,
+    'minor_page_fault_count_delta': False
+}
+
+
+def _scaled_to_int(value: str, kib: bool) -> Optional[int]:
+    """Convert a scaled number (e.g. `489k` or `1.2g`) back to its unit."""
+    power = _SCALE_SUFFIXES.find(value[-1].lower()) + 1
+    if not power:
+        return jc.utils.convert_to_int(value)
+
+    if kib:
+        power -= 1
+
+    num = jc.utils.convert_to_float(value[:-1])
+    if num is None:
+        return None
+
+    return jc.utils.convert_to_int(num * 1024 ** power)
 
 
 def _safe_split(string: str, path: str, delim: str = ' ', quiet=False) -> List[str]:
@@ -392,7 +424,9 @@ def _process(proc_data: Dict, idx=0, quiet=False) -> Dict:
                         proc[key + '_unit'] = 'k'
                         proc[key + '_bytes'] = jc.utils.convert_size_to_int(proc[key] + 'k', posix_mode=True)
 
-                if key in int_list:
+                if key in _SCALED_INT_COLS:
+                    proc[key] = _scaled_to_int(proc[key], _SCALED_INT_COLS[key])
+                elif key in int_list:
                     proc[key] = jc.utils.convert_to_int(proc[key])
 
                 if key in float_list:
