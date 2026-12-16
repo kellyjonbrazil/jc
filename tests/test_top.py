@@ -255,6 +255,19 @@ class MyTests(unittest.TestCase):
         self.assertEqual([s['time'] for s in result], ['10:00:00', '10:00:03'])
         self.assertEqual([[p['pid'] for p in s['processes']] for s in result], [[1], [2]])
 
+    def test_top_unsuffixed_mem_is_kib(self):
+        """
+        Test 'top' process memory values: no unit suffix means KiB
+        """
+        data = ('top - 10:00:00 up 1 day,  2:03,  1 user,  load average: 0.00, 0.01, 0.05\n'
+                '\n'
+                '    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND\n'
+                '    180 root      20   0 1140264   1.1g   5312 S   0.0  14.0   0:00.29 python3\n')
+        proc = jc.parsers.top.parse(data, quiet=True)[0]['processes'][0]
+        self.assertEqual((proc['virtual_mem'], proc['virtual_mem_unit'], proc['virtual_mem_bytes']), (1140264.0, 'k', 1167630336))
+        self.assertEqual((proc['resident_mem'], proc['resident_mem_unit'], proc['resident_mem_bytes']), (1.1, 'g', 1181116006))
+        self.assertEqual((proc['shared_mem'], proc['shared_mem_unit'], proc['shared_mem_bytes']), (5312.0, 'k', 5439488))
+
 
 if __name__ == '__main__':
     unittest.main()

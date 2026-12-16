@@ -68,13 +68,13 @@ Schema:
           "priority":                                 integer,
           "nice":                                     integer,
           "virtual_mem":                              float,
-          "virtual_mem_unit":                         string,
+          "virtual_mem_unit":                         string,  # [0]
           "virtual_mem_bytes":                        integer,
           "resident_mem":                             float,
-          "resident_mem_unit":                        string,
+          "resident_mem_unit":                        string,  # [0]
           "resident_mem_bytes":                       integer,
           "shared_mem":                               float,
-          "shared_mem_unit":                          string,
+          "shared_mem_unit":                          string,  # [0]
           "shared_mem_bytes":                         integer,
           "status":                                   string,
           "percent_cpu":                              float,
@@ -97,13 +97,13 @@ Schema:
           "last_used_processor":                      integer,
           "time":                                     string,
           "swap":                                     float,
-          "swap_unit":                                string,
+          "swap_unit":                                string,  # [0]
           "swap_bytes":                               integer,
           "code":                                     float,
-          "code_unit":                                string,
+          "code_unit":                                string,  # [0]
           "code_bytes":                               integer
           "data":                                     float,
-          "data_unit":                                string,
+          "data_unit":                                string,  # [0]
           "data_bytes":                               integer,
           "major_page_fault_count":                   integer,
           "minor_page_fault_count":                   integer,
@@ -124,7 +124,7 @@ Schema:
           "major_page_fault_count_delta":             integer,
           "minor_page_fault_count_delta":             integer,
           "used":                                     float,
-          "used_unit":                                string,
+          "used_unit":                                string,  # [0]
           "used_bytes":                               integer,
           "ipc_namespace_inode":                      integer,
           "mount_namespace_inode":                    integer,
@@ -151,6 +151,8 @@ Schema:
         "line":         string       # exists if "success" is false
       }
     }
+
+    [0] 'k' (KiB) when top shows the value with no unit suffix
 
 Examples:
 
@@ -382,11 +384,13 @@ def _process(proc_data: Dict, idx=0, quiet=False) -> Dict:
             # do int/float conversions for the process objects
             if proc[key]:
                 if key in bytes_list:
+                    # top shows these in KiB unless the value has a unit suffix
                     if proc[key][-1] not in ('0', '1', '2', '3', '4', '5', '6', '7', '8', '9'):
                         proc[key + '_unit'] = proc[key][-1]
+                        proc[key + '_bytes'] = jc.utils.convert_size_to_int(proc[key], posix_mode=True)
                     else:
-                        proc[key + '_unit'] = 'b'
-                    proc[key + '_bytes'] = jc.utils.convert_size_to_int(proc[key], posix_mode=True)
+                        proc[key + '_unit'] = 'k'
+                        proc[key + '_bytes'] = jc.utils.convert_size_to_int(proc[key] + 'k', posix_mode=True)
 
                 if key in int_list:
                     proc[key] = jc.utils.convert_to_int(proc[key])
