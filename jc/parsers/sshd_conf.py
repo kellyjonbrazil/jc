@@ -485,6 +485,7 @@ import jc.utils
 _TIME_UNITS = {'': 1, 's': 1, 'm': 60, 'h': 3600, 'd': 86400, 'w': 604800}
 _TIME_TERM = re.compile(r'([0-9]+)([smhdwSMHDW]?)')
 _SIZE_VALUE = re.compile(r'[0-9]+(?:\.[0-9]+)?[kmgKMG]?')
+_INT_VALUE = re.compile(r'[0-9]+')
 
 # WHITESPACE in OpenSSH misc.c, readconf.c and servconf.c
 _WHITESPACE = ' \t\r\n'
@@ -644,6 +645,17 @@ def _line_value(
     return args[0][0]
 
 
+def _convert_int(value: Optional[str]) -> Optional[int]:
+    """
+    Convert a value to an integer only when the whole value is a number.
+    Returns None otherwise.
+    """
+    if value and _INT_VALUE.fullmatch(value):
+        return jc.utils.convert_to_int(value)
+
+    return None
+
+
 def _convert_time(value: Optional[str]) -> Optional[int]:
     """
     Convert an sshd_config(5) TIME FORMATS value (a sequence of
@@ -758,9 +770,9 @@ def _process(proc_data: JSONDictType) -> JSONDictType:
             continue
 
         if key == 'port':
-            port_list: List[int] = []
+            port_list: List[Optional[int]] = []
             for item in val:
-                port_list.append(int(item))
+                port_list.append(_convert_int(item))
             proc_data[key] = port_list
             continue
 
@@ -788,7 +800,7 @@ def _process(proc_data: JSONDictType) -> JSONDictType:
 
     for key, val in proc_data.items():
         if key in int_list:
-            proc_data[key] = jc.utils.convert_to_int(val)
+            proc_data[key] = _convert_int(val)
 
         if key in time_list:
             proc_data[key] = _convert_time(val)

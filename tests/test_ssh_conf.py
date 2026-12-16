@@ -503,6 +503,37 @@ class MyTests(unittest.TestCase):
         ]
         self.assertEqual(parse(data, quiet=True), expected)
 
+    def test_ssh_conf_integer_values(self):
+        """
+        Test 'ssh_conf' converts integers only when the whole value is a
+        number
+        """
+        data = (
+            'Host a\n'
+            '    Port 22x\n'
+            '    Protocol 2,1\n'
+            '    ConnectionAttempts 3\n'
+            '    NumberOfPasswordPrompts -1\n'
+            'Host b\n'
+            '    Port pop3\n'
+        )
+        expected = [
+            {
+                'host': 'a',
+                'host_list': ['a'],
+                'port': None,
+                'protocol': None,
+                'connectionattempts': 3,
+                'numberofpasswordprompts': None
+            },
+            {
+                'host': 'b',
+                'host_list': ['b'],
+                'port': None
+            }
+        ]
+        self.assertEqual(parse(data, quiet=True), expected)
+
     def test_ssh_conf_keyword_without_value(self):
         """
         Test 'ssh_conf' with lines that have only one word

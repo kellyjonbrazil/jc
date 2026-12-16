@@ -529,7 +529,8 @@ Examples:
 from typing import Set, List, Dict
 from jc.jc_types import JSONDictType
 from jc.parsers.sshd_conf import (
-    _convert_time, _convert_size, _split_line, _split_args, _line_value
+    _convert_int, _convert_time, _convert_size, _split_line, _split_args,
+    _line_value
 )
 import jc.utils
 
@@ -622,7 +623,7 @@ def _process(proc_data: List[JSONDictType]) -> List[JSONDictType]:
 
         for key, val in host.items():
             if key in int_list:
-                host[key] = jc.utils.convert_to_int(val)
+                host[key] = _convert_int(val)
 
             if key in time_list:
                 host[key] = _convert_time(val)

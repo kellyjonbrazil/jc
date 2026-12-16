@@ -266,6 +266,33 @@ class MyTests(unittest.TestCase):
         }
         self.assertEqual(jc.parsers.sshd_conf.parse(data, quiet=True), expected)
 
+    def test_sshd_conf_integer_values(self):
+        """
+        Test 'sshd_conf' converts integers only when the whole value is a
+        number
+        """
+        data = (
+            'Port 22x\n'
+            'Port pop3\n'
+            'Port 2222\n'
+            'MaxSessions 1,0\n'
+            'MaxAuthTries -3\n'
+            'ClientAliveCountMax 3\n'
+            'MaxStartups 10:3x:100\n'
+            'X11DisplayOffset ten\n'
+        )
+        expected = {
+            'port': [None, None, 2222],
+            'maxsessions': None,
+            'maxauthtries': None,
+            'clientalivecountmax': 3,
+            'maxstartups': 10,
+            'maxstartups_rate': None,
+            'maxstartups_full': 100,
+            'x11displayoffset': None
+        }
+        self.assertEqual(jc.parsers.sshd_conf.parse(data, quiet=True), expected)
+
     def test_sshd_conf_keyword_without_value(self):
         """
         Test 'sshd_conf' with lines that have only one word
