@@ -120,5 +120,26 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result[2]['_jc_meta'], {'success': True})
 
 
+    def test_cef_s_field_not_overwritten(self):
+        """
+        Test that an extension key, a custom field label, and a key name that
+        normalizes onto another field do not replace that field
+        """
+        data = ['CEF:0|Acme|Sensor|1|100|login|5|src=10.0.0.1 deviceVendor=Spoofed',
+                'CEF:0|Acme|Sensor|1|100|login|5|src=10.0.0.1 .deviceVendor=Spoofed',
+                'CEF:0|Acme|Sensor|1|100|login|5|src=10.0.0.1 cs1Label=src cs1=9.9.9.9']
+        result = list(jc.parsers.cef_s.parse(data, quiet=True))
+
+        self.assertEqual(result[0]['deviceVendor'], 'Acme')
+        self.assertEqual(result[0]['src'], '10.0.0.1')
+
+        self.assertEqual(result[1]['deviceVendor'], 'Acme')
+        self.assertEqual(result[1]['.deviceVendor'], 'Spoofed')
+
+        self.assertEqual(result[2]['src'], '10.0.0.1')
+        self.assertEqual(result[2]['cs1'], '9.9.9.9')
+        self.assertEqual(result[2]['cs1Label'], 'src')
+
+
 if __name__ == '__main__':
     unittest.main()
