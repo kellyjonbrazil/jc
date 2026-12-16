@@ -21,7 +21,7 @@ Schema:
         "fs_spec":      string,
         "fs_file":      string,
         "fs_vfstype":   string,
-        "fs_mntops":    string,
+        "fs_mntops":    string or null,
         "fs_freq":      integer,
         "fs_passno":    integer
       }
@@ -110,4 +110,4 @@ Compatibility:  linux, freebsd
 
 Source: [`jc/parsers/fstab.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/fstab.py)
 
-Version 1.10 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.11 by Kelly Brazil (kellyjonbrazil@gmail.com)

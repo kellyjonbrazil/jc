@@ -16,7 +16,7 @@ Schema:
         "fs_spec":      string,
         "fs_file":      string,
         "fs_vfstype":   string,
-        "fs_mntops":    string,
+        "fs_mntops":    string or null,
         "fs_freq":      integer,
         "fs_passno":    integer
       }
@@ -81,11 +81,12 @@ Examples:
     ]
 """
 import jc.utils
+from jc.exceptions import ParseError
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.10'
+    version = '1.11'
     description = '`/etc/fstab` file parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -156,14 +157,23 @@ def parse(data, raw=False, quiet=False):
 
             line_list = [field for field in line.replace('\t', ' ').split(' ') if field]
 
-            # fs_freq and fs_passno are optional and default to 0 (man 5 fstab)
-            if len(line_list) in (4, 5):
+            # fs_spec, fs_file, and fs_vfstype are required (man 5 fstab)
+            if len(line_list) < 3:
+                raise ParseError(f'Unable to parse fstab line: {line.strip()}')
+
+            # fs_mntops, fs_freq, and fs_passno are optional. fs_freq and
+            # fs_passno default to 0 (man 5 fstab). A line that stops after
+            # fs_vfstype states no mount options at all, so fs_mntops is null
+            # rather than a made-up 'defaults'.
+            if len(line_list) == 3:
+                line_list += [None, '0', '0']
+            elif len(line_list) in (4, 5):
                 line_list += ['0'] * (6 - len(line_list))
 
             fs_spec = _unescape(line_list[0])
             fs_file = _unescape(line_list[1])
             fs_vfstype = _unescape(line_list[2])
-            fs_mntops = _unescape(line_list[3])
+            fs_mntops = _unescape(line_list[3]) if line_list[3] is not None else None
             fs_freq = line_list[4]
             fs_passno = line_list[5]
 
