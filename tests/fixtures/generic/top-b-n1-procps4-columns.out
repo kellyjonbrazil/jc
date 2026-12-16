@@ -1,0 +1,15 @@
+top - 21:44:58 up 11 days, 10:43,  1 user,  load average: 0.17, 0.11, 0.22
+Tasks: 252 total, 1 running, 251 sleep, 0 d-sleep, 0 stopped, 0 zombie
+%Cpu(s):  2.3 us,  3.9 sy,  0.0 ni, 93.0 id,  0.0 wa,  0.4 hi,  0.4 si,  0.0 st 
+MiB Mem :   7842.9 total,   2422.7 free,   3775.3 used,   3015.9 buff/cache     
+MiB Swap:   7842.0 total,   7709.5 free,    132.5 used.   4067.7 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND                                                                                  RSS    PSS    USS    ioR    ioW ELAPSED
+      1 root      20   0   39640  21356  12056 S   0.0   0.3   0:42.58 systemd                                                                                    0      0      0      0      0 11d+10h
+      2 root      20   0       0      0      0 S   0.0   0.0   0:00.87 kthreadd                                                                                   0      0      0      0      0 11d+10h
+      3 root      20   0       0      0      0 S   0.0   0.0   0:00.00 pool_workqueue_release                                                                     0      0      0      0      0 11d+10h
+      4 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker/R-rcu_gp                                                                           0      0      0      0      0 11d+10h
+      5 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker/R-sync_wq                                                                          0      0      0      0      0 11d+10h
+      6 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker/R-kvfree_rcu_reclaim                                                               0      0      0      0      0 11d+10h
+      7 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker/R-slub_flushwq                                                                     0      0      0      0      0 11d+10h
+      8 root       0 -20       0      0      0 I   0.0   0.0   0:00.00 kworker/R-netns                                                                            0      0      0      0      0 11d+10h

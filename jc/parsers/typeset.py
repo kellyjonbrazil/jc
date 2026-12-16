@@ -8,7 +8,8 @@ This parser will serialize ANSI-C quoting in values (e.g. `$'foo'`). Use the
 output of `$'\t\n'` will be `"\t\n"` in JSON. With the `--raw`option it will
 output as `"\\t\\n"`.
 
-Note: function parsing is not supported (e.g. `-f` or `-F`)
+Note: function parsing is not supported (e.g. `-f` or `-F`). The functions
+that `bash` prints after the variables when no options are used are ignored.
 
 Usage (cli):
 
@@ -153,7 +154,7 @@ Examples:
 """
 import shlex
 import re
-from typing import List, Dict, Optional
+from typing import Iterator, List, Dict, Optional
 from jc.jc_types import JSONDictType
 import jc.utils
 
@@ -175,15 +176,18 @@ __version__ = info.version
 NAME_PATTERN = r'^[^=]*(?<![a-zA-Z0-9_])(?P<name>[a-zA-Z_][a-zA-Z0-9_]*)='
 # array definitions end the line with `)`; check that before matching the body
 ARRAY_NAME_PATTERN = NAME_PATTERN + r'(?=\(.*\)$)'
+# A quoted value can span lines (see _definitions()), so `.` also matches a
+# line break in the patterns that read a value.
 # the value can be empty: bash without `-p` prints a set but empty variable as `name=`
-VAR_DEF_PATTERN = re.compile(NAME_PATTERN + r'(?P<val>(?!\().*)$')
-SIMPLE_ARRAY_DEF_PATTERN = re.compile(ARRAY_NAME_PATTERN + r'(?P<body>\(\[\d+\]=.+\))$')
+VAR_DEF_PATTERN = re.compile(NAME_PATTERN + r'(?P<val>(?!\().*)$', re.DOTALL)
+SIMPLE_ARRAY_DEF_PATTERN = re.compile(ARRAY_NAME_PATTERN + r'(?P<body>\(\[\d+\]=.+\))$', re.DOTALL)
 # ksh/zsh print indexed arrays as bare values with no [index]= prefix
-BARE_ARRAY_DEF_PATTERN = re.compile(ARRAY_NAME_PATTERN + r'(?P<body>\(\s*[^[].*\))$')
+BARE_ARRAY_DEF_PATTERN = re.compile(ARRAY_NAME_PATTERN + r'(?P<body>\(\s*[^[].*\))$', re.DOTALL)
 # allow a leading space after the paren (zsh) and quoted keys
-ASSOCIATIVE_ARRAY_DEF_PATTERN = re.compile(ARRAY_NAME_PATTERN + r'(?P<body>\(\s*\[.+\]=.+\))$')
+ASSOCIATIVE_ARRAY_DEF_PATTERN = re.compile(ARRAY_NAME_PATTERN + r'(?P<body>\(\s*\[.+\]=.+\))$', re.DOTALL)
 EMPTY_ARRAY_DEF_PATTERN = re.compile(ARRAY_NAME_PATTERN + r'\(\s*\)$')
-EMPTY_VAR_DEF_PATTERN = re.compile(r'^\s*(?:declare|typeset)\s.+\s(?P<name>[a-zA-Z_][a-zA-Z0-9_]*)$')
+# the name is on the line of the keyword, not on a later line of a value
+EMPTY_VAR_DEF_PATTERN = re.compile(r'^\s*(?:declare|typeset)\s.+[ \t](?P<name>[a-zA-Z_][a-zA-Z0-9_]*)$')
 
 _raw = False
 
@@ -484,6 +488,74 @@ def _remove_quotes(data: str, remove_char: Optional[str] = None) -> str:
     return data
 
 
+_DEF_START_PATTERN = re.compile(NAME_PATTERN)
+# bash prints a function as a `name () ` line, a `{ ` line and then the body.
+# `declare -f` adds `function ` when the name is a reserved word.
+_FUNCTION_DEF_PATTERN = re.compile(r'^(?:function )?[^ \t]+ \(\) ?$')
+
+# What ends or continues each kind of quoting in a value. The key is the quote
+# that is open, or '' outside of quotes.
+_QUOTE_TOKENS = {
+    '': re.compile(r"""\\.|\$'|['"]"""),
+    "'": re.compile(r"'"),
+    '"': re.compile(r'\\.|"'),
+    "$'": re.compile(r"\\.|'")
+}
+
+
+def _open_quote(line: str, pos: int, quote: str) -> str:
+    """
+    Return the quote that is open at the end of the line ('' for none) when
+    `quote` is open at `pos`.
+    """
+    token = _QUOTE_TOKENS[quote].search(line, pos)
+    while token:
+        if token.group()[0] != '\\':
+            quote = '' if quote else token.group()
+        token = _QUOTE_TOKENS[quote].search(line, token.end())
+    return quote
+
+
+def _definitions(data: str) -> Iterator[str]:
+    """
+    Yield the definitions in the data. A definition is one line, or several
+    lines when a quoted string in its value contains line breaks (e.g. Bash
+    in POSIX mode prints `name='line 1` and `line 2'` on two lines). The
+    lines inside of the quotes belong to that value, also when they look
+    like definitions themselves.
+
+    Stops at the first function: with no options bash prints the functions
+    after the variables, and nothing else follows them.
+    """
+    pending: List[str] = []
+    quote = ''
+    lines = jc.utils.splitlines(data)
+
+    for idx, line in enumerate(lines):
+        if pending:
+            quote = _open_quote(line, 0, quote)
+        else:
+            # only the value can open a quote: the text after `name=`
+            def_start = _DEF_START_PATTERN.match(line)
+            if def_start:
+                quote = _open_quote(line, def_start.end(), '')
+
+            # a line that opens a quoted value (e.g. `name='x () `) is not a
+            # function start
+            if not quote and _FUNCTION_DEF_PATTERN.match(line) \
+                    and lines[idx + 1:idx + 2] in (['{ '], ['{']):
+                return
+
+        pending.append(line)
+        if not quote:
+            yield '\n'.join(pending)
+            pending = []
+
+    # a quote that is never closed: the rest of the data is its value
+    if pending:
+        yield '\n'.join(pending)
+
+
 def parse(
     data: str,
     raw: bool = False,
@@ -512,7 +584,7 @@ def parse(
 
     if jc.utils.has_data(data):
 
-        for line in filter(None, jc.utils.splitlines(data)):
+        for line in filter(None, _definitions(data)):
 
             item = {
                 "name": '',
