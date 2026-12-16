@@ -39,6 +39,13 @@ class MyTests(unittest.TestCase):
         self.assertEqual(jc.parsers.proc_mtrr.parse(self.f_in['proc_mtrr'], quiet=True),
                                                     self.f_json['proc_mtrr'])
 
+    def test_proc_mtrr_truncated_line(self):
+        """
+        Test '/proc/mtrr' skips truncated or malformed lines instead of crashing
+        """
+        data = 'reg00\nreg01: base=0x000000000\n'
+        self.assertEqual(jc.parsers.proc_mtrr.parse(data, quiet=True), [])
+
 
 if __name__ == '__main__':
     unittest.main()
