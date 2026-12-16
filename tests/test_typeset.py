@@ -47,6 +47,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/typeset--posix-multiline-values.json'), 'r', encoding='utf-8') as f:
         generic_posix_multiline_values_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/typeset--functions.out'), 'r', encoding='utf-8') as f:
+        generic_functions = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/typeset--functions.json'), 'r', encoding='utf-8') as f:
+        generic_functions_json = json.loads(f.read())
+
     def test_typeset_nodata(self):
         """
         Test 'typeset' with no data
@@ -286,6 +292,50 @@ class MyTests(unittest.TestCase):
         result = jc.parsers.typeset.parse(data, quiet=True)
         self.assertEqual([x['name'] for x in result], ['msg'])
         self.assertEqual(result[0]['value'], '"line 1\nOTHER')
+
+    def test_typeset_functions(self):
+        """
+        Test 'typeset' with no options in bash, which prints the functions
+        after the variables. Text in a function is not a variable.
+        """
+        result = jc.parsers.typeset.parse(self.generic_functions, quiet=True)
+        self.assertEqual(result, self.generic_functions_json)
+        self.assertEqual([x['value'] for x in result if x['name'] == 'PATH'], ['/usr/bin:/bin'])
+        self.assertEqual([x['value'] for x in result if x['name'] == 'HOME'], ['/home/user'])
+        self.assertNotIn('APP_USER', [x['name'] for x in result])
+        self.assertNotIn('dirs', [x['name'] for x in result])
+        self.assertEqual(result[-1]['name'], '_')
+
+    def test_typeset_function_names(self):
+        """
+        Test 'typeset' with a function name that contains '=', CRLF line
+        endings, trailing spaces removed, and 'declare -f' output
+        """
+        data = 'A=1\na=b () \n{ \n    B=2\n}\nc () \n{ \n    D=3\n}\n'
+        for sample in (data, data.replace('\n', '\r\n'), data.replace(' \n', '\n')):
+            with self.subTest(sample=sample):
+                result = jc.parsers.typeset.parse(sample, quiet=True)
+                self.assertEqual([(x['name'], x['value']) for x in result], [('A', '1')])
+
+        data = 'function if () \n{ \n    B=2\n}\nc () \n{ \n    D=3\n}\n'
+        self.assertEqual(jc.parsers.typeset.parse(data, quiet=True), [])
+
+    def test_typeset_function_like_value(self):
+        """
+        Test 'typeset' with a quoted value that spans lines and has the text
+        of a function start. The variables after it are still found.
+        """
+        samples = [
+            "X='a\nx () \n{ \nit'\\''s\n}'\nY=1\n",
+            'declare -- X="a\nx () \n{ \n\\"b\\" it\'s\n}"\ndeclare -- Y="1"\n',
+            "X='x () \n{ \nPATH=/opt/tools'\nY=1\n"
+        ]
+        expected = ["a\nx () \n{ \nit's\n}", 'a\nx () \n{ \n"b" it\'s\n}', 'x () \n{ \nPATH=/opt/tools']
+        for sample, value in zip(samples, expected):
+            with self.subTest(sample=sample):
+                result = jc.parsers.typeset.parse(sample, quiet=True)
+                self.assertEqual([x['name'] for x in result], ['X', 'Y'])
+                self.assertEqual([x['value'] for x in result], [value, '1'])
 
 
 if __name__ == '__main__':

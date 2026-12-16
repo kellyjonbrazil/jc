@@ -8,7 +8,8 @@ This parser will serialize ANSI-C quoting in values (e.g. `$'foo'`). Use the
 output of `$'\t\n'` will be `"\t\n"` in JSON. With the `--raw`option it will
 output as `"\\t\\n"`.
 
-Note: function parsing is not supported (e.g. `-f` or `-F`)
+Note: function parsing is not supported (e.g. `-f` or `-F`). The functions
+that `bash` prints after the variables when no options are used are ignored.
 
 Usage (cli):
 
@@ -488,6 +489,9 @@ def _remove_quotes(data: str, remove_char: Optional[str] = None) -> str:
 
 
 _DEF_START_PATTERN = re.compile(NAME_PATTERN)
+# bash prints a function as a `name () ` line, a `{ ` line and then the body.
+# `declare -f` adds `function ` when the name is a reserved word.
+_FUNCTION_DEF_PATTERN = re.compile(r'^(?:function )?[^ \t]+ \(\) ?$')
 
 # What ends or continues each kind of quoting in a value. The key is the quote
 # that is open, or '' outside of quotes.
@@ -519,11 +523,15 @@ def _definitions(data: str) -> Iterator[str]:
     in POSIX mode prints `name='line 1` and `line 2'` on two lines). The
     lines inside of the quotes belong to that value, also when they look
     like definitions themselves.
+
+    Stops at the first function: with no options bash prints the functions
+    after the variables, and nothing else follows them.
     """
     pending: List[str] = []
     quote = ''
+    lines = jc.utils.splitlines(data)
 
-    for line in jc.utils.splitlines(data):
+    for idx, line in enumerate(lines):
         if pending:
             quote = _open_quote(line, 0, quote)
         else:
@@ -531,6 +539,12 @@ def _definitions(data: str) -> Iterator[str]:
             def_start = _DEF_START_PATTERN.match(line)
             if def_start:
                 quote = _open_quote(line, def_start.end(), '')
+
+            # a line that opens a quoted value (e.g. `name='x () `) is not a
+            # function start
+            if not quote and _FUNCTION_DEF_PATTERN.match(line) \
+                    and lines[idx + 1:idx + 2] in (['{ '], ['{']):
+                return
 
         pending.append(line)
         if not quote:
