@@ -171,6 +171,9 @@ class MyTests(unittest.TestCase):
             'ciphers': ['aes128-ctr'],
             'ciphers_strategy': '+',
             'subsystem': 'sftp',
+            'subsystem_list': [
+                {'name': 'sftp', 'command': '/usr/lib/openssh/sftp-server'}
+            ],
             'subsystem_command': '/usr/lib/openssh/sftp-server',
             'allowusers': 'alice bob carol',
             'denyusers': 'dave',
@@ -181,6 +184,62 @@ class MyTests(unittest.TestCase):
             'acceptenv': ['LANG', 'LC_*']
         }
         self.assertEqual(jc.parsers.sshd_conf.parse(data, quiet=True), expected)
+
+    def test_sshd_conf_sshd_T_repeated_lists(self):
+        """
+        Test 'sshd -T' output with one line per setenv, hostcertificate and
+        subsystem value
+        """
+        data = (
+            'hostcertificate /etc/ssh/ssh_host_rsa_key-cert.pub\n'
+            'hostcertificate /etc/ssh/ssh_host_ed25519_key-cert.pub\n'
+            'setenv LANG=C.UTF-8\n'
+            'setenv TZ=UTC\n'
+            'subsystem sftp internal-sftp\n'
+            'subsystem shell /bin/bash -i\n'
+            'subsystem sftp /usr/lib/openssh/sftp-server\n'
+            'subsystem_list x y\n'
+        )
+        expected = {
+            'hostcertificate': [
+                '/etc/ssh/ssh_host_rsa_key-cert.pub',
+                '/etc/ssh/ssh_host_ed25519_key-cert.pub'
+            ],
+            'setenv': ['LANG=C.UTF-8', 'TZ=UTC'],
+            'subsystem': 'sftp',
+            'subsystem_list': [
+                {'name': 'sftp', 'command': 'internal-sftp'},
+                {'name': 'shell', 'command': '/bin/bash -i'}
+            ],
+            'subsystem_command': 'internal-sftp'
+        }
+        self.assertEqual(jc.parsers.sshd_conf.parse(data, quiet=True), expected)
+
+    def test_sshd_conf_match_all_subsystems(self):
+        """
+        Test 'sshd_conf' with Subsystem and SetEnv lines below Match all
+        """
+        data = (
+            'Subsystem sftp /usr/lib/openssh/sftp-server\n'
+            'Subsystem shell /bin/sh\n'
+            'SetEnv A=1 "B=2 3"\n'
+            'Match all\n'
+            '    Subsystem sftp internal-sftp -l INFO\n'
+            '    SetEnv C=4\n'
+        )
+        expected = {
+            'subsystem': 'sftp',
+            'subsystem_list': [
+                {'name': 'sftp', 'command': 'internal-sftp -l INFO'}
+            ],
+            'setenv': ['C=4'],
+            'subsystem_command': 'internal-sftp -l INFO'
+        }
+        self.assertEqual(jc.parsers.sshd_conf.parse(data, quiet=True), expected)
+        self.assertEqual(
+            jc.parsers.sshd_conf.parse(data.split('Match')[0], quiet=True)['setenv'],
+            ['A=1', 'B=2 3']
+        )
 
     def test_sshd_conf_sshd_T_repeated_allow_deny(self):
         """
@@ -304,6 +363,9 @@ class MyTests(unittest.TestCase):
             'allowusers': '"alice bob" carol',
             'acceptenv': ['LANG SECRET'],
             'subsystem': 'sftp',
+            'subsystem_list': [
+                {'name': 'sftp', 'command': '/bin/sh -c "exec sftp-server"'}
+            ],
             'subsystem_command': '/bin/sh -c "exec sftp-server"',
             'forcecommand': '/bin/run "a b" # kept',
             'x11forwarding': 'yes',

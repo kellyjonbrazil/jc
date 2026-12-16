@@ -70,6 +70,9 @@ Schema:
       ],
       "hostbasedauthentication":                  string,
       "hostbasedusesnamefrompacketonly":          string,
+      "hostcertificate": [
+                                                  string
+      ],
       "hostkeyagent":                             string,
       "hostkeyalgorithms": [
                                                   string
@@ -137,11 +140,20 @@ Schema:
       "rekeylimit_time":                          integer,
       "revokedkeys":                              string,
       "securitykeyprovider":                      string,
+      "setenv": [
+                                                  string
+      ],
       "streamlocalbindmask":                      string,
       "streamlocalbindunlink":                    string,
       "strictmodes":                              string,
-      "subsystem":                                string,
-      "subsystem_command":                        string
+      "subsystem":                                string,  # [0]
+      "subsystem_command":                        string,  # [0]
+      "subsystem_list": [
+        {
+          "name":                                 string,
+          "command":                              string
+        }
+      ],
       "syslogfacility":                           string,
       "tcpkeepalive":                             string,
       "trustedusercakeys":                        string,
@@ -153,6 +165,8 @@ Schema:
       "x11uselocalhost":                          string,
       "xauthlocation":                            string
     }
+
+    [0] the first subsystem in subsystem_list
 
 Examples:
 
@@ -355,6 +369,12 @@ Examples:
       "streamlocalbindunlink": "no",
       "strictmodes": "yes",
       "subsystem": "sftp",
+      "subsystem_list": [
+        {
+          "name": "sftp",
+          "command": "/usr/lib/openssh/sftp-server"
+        }
+      ],
       "syslogfacility": "AUTH",
       "tcpkeepalive": "yes",
       "trustedusercakeys": "none",
@@ -464,6 +484,12 @@ Examples:
       "streamlocalbindunlink": "no",
       "strictmodes": "yes",
       "subsystem": "sftp /usr/lib/openssh/sftp-server",
+      "subsystem_list": [
+        {
+          "name": "sftp",
+          "command": "/usr/lib/openssh/sftp-server"
+        }
+      ],
       "syslogfacility": "AUTH",
       "tcpkeepalive": "yes",
       "trustedusercakeys": "none",
@@ -497,7 +523,7 @@ _Arg = Tuple[str, int, int]
 # _process() splits them.
 _SPLIT_FIELDS_SPACE: Set[str] = {
     'acceptenv', 'authorizedkeysfile', 'include', 'ipqos', 'permitlisten',
-    'permitopen'
+    'permitopen', 'setenv'
 }
 
 
@@ -744,8 +770,8 @@ def _process(proc_data: JSONDictType) -> JSONDictType:
 
     dict_copy = proc_data.copy()
     for key, val in dict_copy.items():
-        # this is a list value
-        if key == 'acceptenv':
+        # these are list values
+        if key == 'acceptenv' or key == 'setenv':
             new_list: List[str] = []
             for item in val:
                 new_list.extend(_split_args(item))
@@ -835,7 +861,10 @@ def parse(
 
     raw_output: Dict = {}
 
-    multi_fields: Set[str] = {'acceptenv', 'hostkey', 'include', 'listenaddress', 'port'}
+    multi_fields: Set[str] = {
+        'acceptenv', 'hostcertificate', 'hostkey', 'include', 'listenaddress',
+        'port', 'setenv'
+    }
 
     accumulate_fields: Set[str] = {
         'allowgroups', 'allowusers', 'denygroups', 'denyusers'
@@ -892,7 +921,12 @@ def parse(
     # values set below Match all
     match_output: Dict = {}
 
-    def add_value(output: Dict, key: str, val: str) -> None:
+    # subsystem names in raw_output and match_output
+    subsystem_names: Dict[bool, Set[str]] = {False: set(), True: set()}
+
+    def add_value(
+        output: Dict, key: str, val: str, rest: str, args: List[_Arg]
+    ) -> None:
         if key in multi_fields:
             output.setdefault(key, []).append(val)
 
@@ -908,6 +942,19 @@ def parse(
 
         else:
             output[key] = val
+
+        # every subsystem is in subsystem_list. sshd uses the first
+        # command for a name.
+        if key == 'subsystem' and len(args) > 1:
+            name = args[0][0]
+            subsystems = output.setdefault('subsystem_list', [])
+            names = subsystem_names[output is match_output]
+            if name not in names:
+                names.add(name)
+                subsystems.append({
+                    'name': name,
+                    'command': rest[args[1][1]:args[-1][2]]
+                })
 
     match_block_found = False
     match_all_found = False
@@ -941,19 +988,20 @@ def parse(
 
             val = _line_value(key, rest, args, verbatim_fields, list_fields)
 
-            # skip keywords with no value
-            if not val:
+            # skip keywords with no value. subsystem_list is made from the
+            # Subsystem lines.
+            if not val or key == 'subsystem_list':
                 continue
 
             if match_all_found and key in match_fields:
-                add_value(match_output, key, val)
+                add_value(match_output, key, val, rest, args)
                 # keep the keywords in the order of the file
                 raw_output.setdefault(key, None)
             else:
-                add_value(raw_output, key, val)
+                add_value(raw_output, key, val, rest, args)
 
         for key, val in match_output.items():
-            if key in match_fields:
+            if key in match_fields or key == 'subsystem_list':
                 raw_output[key] = val
                 raw_output.pop(key + '_strategy', None)
                 if key + '_strategy' in match_output:
