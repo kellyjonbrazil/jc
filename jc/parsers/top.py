@@ -347,6 +347,14 @@ __version__ = info.version
 _GLUED_RE = re.compile(r'(?:(?<=[A-Za-z]),|:|(?<=used)\.)(?=\S)')
 
 
+# The whole first summary line as top prints it. e.g.
+#   top - 11:24:50 up 2 min,  2 users,  load average: 0.23, 0.22, 0.09
+_SAMPLE_START_RE = re.compile(
+    r'top - \d\d:\d\d:\d\d up +(?:\d+ days?, +)?(?:\d+:\d\d|\d+ min), +'
+    r'(?:\d+|\?) users?, +load average: \d+[.,]\d\d, \d+[.,]\d\d, \d+[.,]\d\d\s*$'
+)
+
+
 def _split_summary(line: str) -> List[str]:
     """Split a summary line into fields, even if a number touches its label."""
     return _GLUED_RE.sub(lambda m: m.group(0) + ' ', line).split()
@@ -607,10 +615,24 @@ def parse(
     item_obj: Dict = {}
     process_table = False
     process_list: List = []
+    in_rows = False
 
     if jc.utils.has_data(data):
 
         for line in jc.utils.splitlines(data):
+            # Inside the process table every line is a row until a blank line,
+            # even one that starts like a summary line (COMMAND can be the first
+            # column). A whole first summary line also starts a new sample, as
+            # joined `top -b -n 1` outputs have no blank line between samples.
+            if in_rows:
+                if line == '':
+                    in_rows = False
+                    continue
+                if not _SAMPLE_START_RE.match(line):
+                    process_list.append(line)
+                    continue
+                in_rows = False
+
             if line.startswith('top - '):
                 if item_obj:
                     if process_list:
@@ -689,6 +711,7 @@ def parse(
 
             if process_table and not line == '':
                 process_list.append(line)
+                in_rows = True
                 continue
 
         if item_obj:
