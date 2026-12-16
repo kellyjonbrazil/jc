@@ -6,8 +6,8 @@
 jc - JSON Convert `sshd` configuration file and `sshd -T` command output parser
 
 This parser will work with `sshd` configuration files or the output of
-`sshd -T`. Any `Match` blocks in the `sshd` configuration file will be
-ignored.
+`sshd -T`. Any `Match` blocks other than `Match all` in the `sshd`
+configuration file will be ignored.
 
 Usage (cli):
 
@@ -75,6 +75,9 @@ Schema:
       ],
       "hostbasedauthentication":                  string,
       "hostbasedusesnamefrompacketonly":          string,
+      "hostcertificate": [
+                                                  string
+      ],
       "hostkeyagent":                             string,
       "hostkeyalgorithms": [
                                                   string
@@ -142,11 +145,20 @@ Schema:
       "rekeylimit_time":                          integer,
       "revokedkeys":                              string,
       "securitykeyprovider":                      string,
+      "setenv": [
+                                                  string
+      ],
       "streamlocalbindmask":                      string,
       "streamlocalbindunlink":                    string,
       "strictmodes":                              string,
-      "subsystem":                                string,
-      "subsystem_command":                        string
+      "subsystem":                                string,  # [0]
+      "subsystem_command":                        string,  # [0]
+      "subsystem_list": [
+        {
+          "name":                                 string,
+          "command":                              string
+        }
+      ],
       "syslogfacility":                           string,
       "tcpkeepalive":                             string,
       "trustedusercakeys":                        string,
@@ -158,6 +170,8 @@ Schema:
       "x11uselocalhost":                          string,
       "xauthlocation":                            string
     }
+
+    [0] the first subsystem in subsystem_list
 
 Examples:
 
@@ -360,6 +374,12 @@ Examples:
       "streamlocalbindunlink": "no",
       "strictmodes": "yes",
       "subsystem": "sftp",
+      "subsystem_list": [
+        {
+          "name": "sftp",
+          "command": "/usr/lib/openssh/sftp-server"
+        }
+      ],
       "syslogfacility": "AUTH",
       "tcpkeepalive": "yes",
       "trustedusercakeys": "none",
@@ -469,6 +489,12 @@ Examples:
       "streamlocalbindunlink": "no",
       "strictmodes": "yes",
       "subsystem": "sftp /usr/lib/openssh/sftp-server",
+      "subsystem_list": [
+        {
+          "name": "sftp",
+          "command": "/usr/lib/openssh/sftp-server"
+        }
+      ],
       "syslogfacility": "AUTH",
       "tcpkeepalive": "yes",
       "trustedusercakeys": "none",

@@ -37,13 +37,18 @@ Blank values converted to `null`/`None`.
         "timestamp_epoch_utc":        integer,  # [1]
         "hostname":                   string,
         "appname":                    string,
-        "proc_id":                    integer,
+        "proc_id":                    integer,  # [4]
         "msg_id":                     string,
         "structured_data": [
           {
             "identity":               string,
             "parameters": {
               "<key>":                string
+            },
+            "repeated_parameters": {  # [3]
+              "<key>": [
+                                      string
+              ]
             }
           }
         ],
@@ -56,6 +61,10 @@ Blank values converted to `null`/`None`.
     [1] timezone aware timestamp available for UTC, else null
     [2] this field exists if the syslog line is not parsable. The value
         is the original syslog line.
+    [3] only exists if a parameter name is used more than once in the
+        element. Has every value of those names in order. "parameters"
+        has the last value.
+    [4] null if the PROCID is not a number (raw output has the text)
 
 Examples:
 
