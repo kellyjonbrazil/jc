@@ -24,7 +24,7 @@ Schema:
 
     [
       {
-        "hostname":     string,
+        "hostname":     string,         # [0]
         "address": [
                         string
         ],
@@ -33,13 +33,16 @@ Schema:
         ],
         "mail": [
                         string
+        ],
+        "text": [
+                        string          # [1]
         ]
       }
     ]
 
     [
       {
-        "nameserver":   string,         # [0]
+        "nameserver":   string,         # [2]
         "zone":         string,
         "mname":        string,
         "rname":        string,
@@ -51,7 +54,11 @@ Schema:
       }
     ]
 
-    [0] with `host -C`, a nameserver that did not answer with an SOA
+    [0] one record per owner name, in order of first appearance. Names
+        are compared case-insensitively and the first spelling is kept
+    [1] a TXT record of several strings keeps the separators between
+        them, e.g. `v=spf1 include:a.example" "-all`
+    [2] with `host -C`, a nameserver that did not answer with an SOA
         record (e.g. `not found: 5(REFUSED)`) has only this field
 
 Examples:

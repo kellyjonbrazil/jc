@@ -41,14 +41,20 @@ Schema:
         "_response_version":                    string,
         "_response_status":                     integer,
         "_response_reason":                     string/null,
-        "<header>":                             string,
+        "<header>":                             string,  # [0]
 
         # well-known headers:
 
+        "a-im": [
+                                                string
+        ],
         "accept": [
                                                 string
         ],
         "accept-ch": [
+                                                string
+        ],
+        "accept-charset": [
                                                 string
         ],
         "accept-ch-lifetime":                   integer,
@@ -173,11 +179,15 @@ Schema:
         ],
         "retry-after":                          string,
         "retry-after_epoch_utc":                integer,
+        "retry-after_seconds":                  integer,
         "rtt":                                  integer,
         "sec-ch-ua": [
                                                 string
         ],
         "sec-ch-ua-full-version-list": [
+                                                string
+        ],
+        "sec-websocket-protocol": [
                                                 string
         ],
         "server": [
@@ -187,6 +197,9 @@ Schema:
                                                 string
         ],
         "set-cookie": [
+                                                string
+        ],
+        "te": [
                                                 string
         ],
         "timing-allow-origin": [
@@ -217,9 +230,15 @@ Schema:
         "x-cache-hits": [
                                                 integer
         ],
-        "x-content-duration":                   float
+        "x-content-duration":                   float,
+        "x-forwarded-for": [
+                                                string
+        ]
       }
     ]
+
+    [0] if repeated with different values, the last value is kept (the
+        first for location and content-disposition) with a warning
 
 Examples:
 
