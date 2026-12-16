@@ -32,13 +32,18 @@ Blank values converted to `null`/`None`.
         "timestamp_epoch_utc":        integer,  # [1]
         "hostname":                   string,
         "appname":                    string,
-        "proc_id":                    integer,
+        "proc_id":                    integer,  # [4]
         "msg_id":                     string,
         "structured_data": [
           {
             "identity":               string,
             "parameters": {
               "<key>":                string
+            },
+            "repeated_parameters": {  # [3]
+              "<key>": [
+                                      string
+              ]
             }
           }
         ],
@@ -51,6 +56,10 @@ Blank values converted to `null`/`None`.
     [1] timezone aware timestamp available for UTC, else null
     [2] this field exists if the syslog line is not parsable. The value
         is the original syslog line.
+    [3] only exists if a parameter name is used more than once in the
+        element. Has every value of those names in order. "parameters"
+        has the last value.
+    [4] null if the PROCID is not a number (raw output has the text)
 
 Examples:
 
@@ -121,6 +130,8 @@ __version__ = info.version
 
 # fix escape chars specified in syslog RFC 5424
 # https://www.rfc-editor.org/rfc/rfc5424.html#section-6
+# only structured data parameter values use them. The message has no
+# escaping, so a backslash there is part of the text.
 escape_map = {
     r'\\': '\\',
     r'\"': '"',
@@ -205,10 +216,6 @@ def _process(proc_data: List[Dict]) -> List[Dict]:
             item['timestamp_epoch'] = dt.naive
             item['timestamp_epoch_utc'] = dt.utc
 
-        # fixup escaped characters
-        if 'message' in item and item['message']:
-            item['message'] = _unescape(item['message'])
-
         # parse identity and key value pairs in the structured data section
         if 'structured_data' in item and item['structured_data']:
             structs_list = []
@@ -220,14 +227,27 @@ def _process(proc_data: List[Dict]) -> List[Dict]:
                 }
 
                 my_values = {}
+                all_values: Dict = {}
 
                 for val_obj in _extract_kv(a_struct):
                     my_values.update(val_obj)
 
+                    for param, val in val_obj.items():
+                        all_values.setdefault(param, []).append(val)
+
                 struct_obj.update({'parameters': my_values})  # type: ignore
+
+                # a parameter name can be used more than once in an element
+                repeated = {k: v for k, v in all_values.items() if len(v) > 1}
+                if repeated:
+                    struct_obj.update({'repeated_parameters': repeated})  # type: ignore
                 structs_list.append(struct_obj)
 
             item['structured_data'] = structs_list
+
+        # PROCID is free text: only a value made of digits is a process ID
+        if item.get('proc_id') and not re.fullmatch(r'[0-9]+', item['proc_id']):
+            item['proc_id'] = None
 
         # integer conversions
         for key in item:
