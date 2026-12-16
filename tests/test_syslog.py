@@ -76,6 +76,15 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result['message'], 'message')
 
 
+    def test_syslog_5424_message_backslashes_kept(self):
+        """
+        Test 'syslog' keeps backslashes in the message, which has no escaping
+        """
+        data = '<134>1 2026-11-19T10:00:00.000Z web1 app 4242 - - {"user": "a\\",\\"b", "path": "C:\\\\Temp\\\\"} open \\\\srv\\share a\\] b'
+        result = jc.parsers.syslog.parse(data, quiet=True)[0]
+        self.assertEqual(result['message'], '{"user": "a\\",\\"b", "path": "C:\\\\Temp\\\\"} open \\\\srv\\share a\\] b')
+
+
     def test_syslog_indented_line_unparsable(self):
         """
         Test 'syslog' with an indented line

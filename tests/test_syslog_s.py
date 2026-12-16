@@ -69,6 +69,15 @@ class MyTests(unittest.TestCase):
         self.assertEqual(list(jc.parsers.syslog_s.parse(self.syslog_5424_escaped_backslash.splitlines(), quiet=True)), self.syslog_5424_escaped_backslash_streaming_json)
 
 
+    def test_syslog_s_5424_message_backslashes_kept(self):
+        """
+        Test 'syslog_s' keeps backslashes in the message, which has no escaping
+        """
+        data = '<134>1 2026-11-19T10:00:00.000Z web1 app 4242 - - {"user": "a\\",\\"b", "path": "C:\\\\Temp\\\\"} open \\\\srv\\share a\\] b'
+        result = list(jc.parsers.syslog_s.parse([data], quiet=True))[0]
+        self.assertEqual(result['message'], '{"user": "a\\",\\"b", "path": "C:\\\\Temp\\\\"} open \\\\srv\\share a\\] b')
+
+
     def test_syslog_s_unparsable_ignore_exceptions(self):
         """
         Test 'syslog_s' with an unparsable line: an unparsable record without ignore_exceptions, an error record with it

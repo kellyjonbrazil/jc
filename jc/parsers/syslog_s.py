@@ -101,6 +101,8 @@ __version__ = info.version
 
 # fix escape chars specified in syslog RFC 5424
 # https://www.rfc-editor.org/rfc/rfc5424.html#section-6
+# only structured data parameter values use them. The message has no
+# escaping, so a backslash there is part of the text.
 escape_map = {
     r'\\': '\\',
     r'\"': '"',
@@ -183,10 +185,6 @@ def _process(proc_data: Dict) -> Dict:
         dt = jc.utils.timestamp(proc_data['timestamp'], format)
         proc_data['timestamp_epoch'] = dt.naive
         proc_data['timestamp_epoch_utc'] = dt.utc
-
-    # fixup escaped characters
-    if 'message' in proc_data and proc_data['message']:
-        proc_data['message'] = _unescape(proc_data['message'])
 
     # parse identity and key value pairs in the structured data section
     if 'structured_data' in proc_data and proc_data['structured_data']:
