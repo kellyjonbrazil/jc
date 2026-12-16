@@ -918,6 +918,26 @@ def parse(
         'x11uselocalhost'
     }
 
+    # other keywords for an option, from the keyword table in OpenSSH
+    # servconf.c / servconf.h. sshd uses the first value of an option,
+    # whichever of its keywords sets it. ChallengeResponseAuthentication and
+    # SKeyAuthentication are left out: before OpenSSH 8.7 they were not the
+    # same option as KbdInteractiveAuthentication, and older `sshd -T`
+    # prints both. HostDSAKey adds to the HostKey list.
+    aliases: Dict[str, str] = {
+        'dsaauthentication': 'pubkeyauthentication',
+        'hostbasedacceptedkeytypes': 'hostbasedacceptedalgorithms',
+        'keepalive': 'tcpkeepalive',
+        'pubkeyacceptedkeytypes': 'pubkeyacceptedalgorithms'
+    }
+
+    def other_keywords(key: str) -> List[str]:
+        option = aliases.get(key, key)
+        return [
+            k for k in [option] + [a for a, o in aliases.items() if o == option]
+            if k != key
+        ]
+
     # values set below Match all
     match_output: Dict = {}
 
@@ -935,6 +955,10 @@ def parse(
         elif key in output:
             if key in accumulate_fields:
                 output[key] += ' ' + val
+
+        # the option was already set with another of its keywords
+        elif any(k in output for k in other_keywords(key)):
+            pass
 
         elif key in modified_fields and val[0] in modifiers:
             output[key] = val[1:]
@@ -996,12 +1020,17 @@ def parse(
             if match_all_found and key in match_fields:
                 add_value(match_output, key, val, rest, args)
                 # keep the keywords in the order of the file
-                raw_output.setdefault(key, None)
+                if key in match_output:
+                    raw_output.setdefault(key, None)
             else:
                 add_value(raw_output, key, val, rest, args)
 
         for key, val in match_output.items():
             if key in match_fields or key == 'subsystem_list':
+                for k in other_keywords(key):
+                    raw_output.pop(k, None)
+                    raw_output.pop(k + '_strategy', None)
+
                 raw_output[key] = val
                 raw_output.pop(key + '_strategy', None)
                 if key + '_strategy' in match_output:

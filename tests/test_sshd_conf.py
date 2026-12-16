@@ -241,6 +241,43 @@ class MyTests(unittest.TestCase):
             ['A=1', 'B=2 3']
         )
 
+    def test_sshd_conf_keyword_aliases(self):
+        """
+        Test 'sshd_conf' uses the first value of an option that has several
+        keywords, and keeps the keyword as written
+        """
+        data = (
+            'PubkeyAcceptedKeyTypes +ssh-rsa\n'
+            'PubkeyAcceptedAlgorithms ssh-ed25519\n'
+            'TCPKeepAlive no\n'
+            'KeepAlive yes\n'
+            'HostbasedAcceptedAlgorithms ssh-ed25519\n'
+            'Match all\n'
+            '    HostbasedAcceptedKeyTypes rsa-sha2-512\n'
+            '    HostbasedAcceptedAlgorithms rsa-sha2-256\n'
+        )
+        expected = {
+            'pubkeyacceptedkeytypes': ['+ssh-rsa'],
+            'tcpkeepalive': 'no',
+            'hostbasedacceptedkeytypes': ['rsa-sha2-512']
+        }
+        self.assertEqual(jc.parsers.sshd_conf.parse(data, quiet=True), expected)
+
+    def test_sshd_conf_sshd_T_challengeresponse(self):
+        """
+        Test 'sshd -T' output of OpenSSH before 8.7 keeps both
+        kbdinteractiveauthentication and challengeresponseauthentication
+        """
+        data = (
+            'kbdinteractiveauthentication no\n'
+            'challengeresponseauthentication yes\n'
+        )
+        expected = {
+            'kbdinteractiveauthentication': 'no',
+            'challengeresponseauthentication': 'yes'
+        }
+        self.assertEqual(jc.parsers.sshd_conf.parse(data, quiet=True), expected)
+
     def test_sshd_conf_sshd_T_repeated_allow_deny(self):
         """
         Test 'sshd -T' output with one AllowUsers line per user

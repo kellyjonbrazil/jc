@@ -586,6 +586,38 @@ class MyTests(unittest.TestCase):
         ]
         self.assertEqual(parse(data, quiet=True), expected)
 
+    def test_ssh_conf_keyword_aliases(self):
+        """
+        Test 'ssh_conf' uses the first value of an option that has several
+        keywords, and keeps the keyword as written
+        """
+        data = (
+            'Host a\n'
+            '    PubkeyAcceptedKeyTypes +ssh-rsa\n'
+            '    PubkeyAcceptedAlgorithms ssh-ed25519\n'
+            '    KeepAlive no\n'
+            '    TCPKeepAlive yes\n'
+            'Host b\n'
+            '    PubkeyAcceptedAlgorithms ssh-ed25519\n'
+            '    HostbasedKeyTypes ssh-rsa\n'
+            '    HostbasedAcceptedAlgorithms ssh-ed25519\n'
+        )
+        expected = [
+            {
+                'host': 'a',
+                'host_list': ['a'],
+                'pubkeyacceptedkeytypes': '+ssh-rsa',
+                'keepalive': 'no'
+            },
+            {
+                'host': 'b',
+                'host_list': ['b'],
+                'pubkeyacceptedalgorithms': ['ssh-ed25519'],
+                'hostbasedkeytypes': 'ssh-rsa'
+            }
+        ]
+        self.assertEqual(parse(data, quiet=True), expected)
+
     def test_ssh_conf_keyword_without_value(self):
         """
         Test 'ssh_conf' with lines that have only one word

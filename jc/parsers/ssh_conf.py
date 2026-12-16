@@ -677,6 +677,20 @@ def parse(
 
     verbatim_fields: Set[str] = command_fields | {'versionaddendum'}
 
+    # other keywords for an option, from the keyword table in OpenSSH
+    # readconf.c. ssh uses the first value of an option, whichever of its
+    # keywords sets it. ChallengeResponseAuthentication, SKeyAuthentication
+    # and TISAuthentication are left out: before OpenSSH 8.7 they were not
+    # the same option as KbdInteractiveAuthentication. IdentityFile2 adds to
+    # the IdentityFile list.
+    aliases: Dict[str, str] = {
+        'dsaauthentication': 'pubkeyauthentication',
+        'hostbasedkeytypes': 'hostbasedacceptedalgorithms',
+        'keepalive': 'tcpkeepalive',
+        'pubkeyacceptedkeytypes': 'pubkeyacceptedalgorithms',
+        'smartcarddevice': 'pkcs11provider'
+    }
+
     match_block_found = False
 
     if jc.utils.has_data(data):
@@ -741,6 +755,14 @@ def parse(
 
             # for each keyword the first obtained value is used
             if key in host:
+                continue
+
+            # the option was already set with another of its keywords
+            option = aliases.get(key, key)
+            if any(
+                k in host for k in [option] + list(aliases)
+                if k != key and aliases.get(k, k) == option
+            ):
                 continue
 
             if key in modified_fields and val[0] in modifiers:
