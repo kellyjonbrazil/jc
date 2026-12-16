@@ -1,14 +1,14 @@
-r"""jc - JSON Convert `apt-get -sqq` command output parser
+r"""jc - JSON Convert `apt-get -sq` and `apt-get -sqq` command output parser
 
-Requires the `-sqq` options in `apt-get`.
+Use `-sq` to include packages deferred due to phasing.
 
 Usage (cli):
 
-    $ apt-get -sqq upgrade | jc --apt-get-sqq
+    $ apt-get -sq full-upgrade | jc --apt-get-sqq
 
 or
 
-    $ jc apt-get -sqq full-upgrade
+    $ jc apt-get -sq full-upgrade
 
 Usage (module):
 
@@ -19,12 +19,12 @@ Schema:
 
     [
       {
-        "operation":            string,       # configure, remove, or unpack
+        "operation":            string,       # configure, defer, remove, or unpack
         "package":              string,
         "broken":               string/null,
-        "proposed_pkg_ver":     string,
+        "proposed_pkg_ver":     string/null,
         "existing_pkg_ver":     string/null,
-        "architecture":         string
+        "architecture":         string/null
       }
     ]
 
@@ -174,13 +174,13 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.2'
-    description = '`apt-get -sqq` command parser'
+    version = '1.3'
+    description = '`apt-get -sq` and `apt-get -sqq` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
     compatible = ['linux']
     tags = ['command']
-    magic_commands = ['apt-get -sqq']
+    magic_commands = ['apt-get -sq', 'apt-get -sqq']
 
 
 __version__ = info.version
@@ -200,6 +200,7 @@ def _process(proc_data: List[JSONDictType]) -> List[JSONDictType]:
     """
     op_map = {
         'Conf': 'configure',
+        'Deferred': 'defer',
         'Remv': 'remove',
         'Inst': 'unpack'
     }
@@ -246,7 +247,21 @@ def parse(
 
         line_re = re.compile(r'(?P<operation>Inst|Conf|Remv)\s(?P<package>\S+)(?P<broken>\s+\[\S*?\])?\s\((?P<packages_pe>.*?)\[(?P<architecture>\w*)\]\)')
 
-        for line in filter(None, jc.utils.splitlines(data)):
+        in_phased_section = False
+        for line in jc.utils.splitlines(data):
+            if in_phased_section and line.startswith('  ') and line.strip(' \t'):
+                for package in filter(None, line.split(' ')):
+                    raw_output.append({
+                        'operation': 'Deferred',
+                        'package': package,
+                        'broken': None,
+                        'proposed_pkg_ver': None,
+                        'existing_pkg_ver': None,
+                        'architecture': None
+                    })
+                continue
+
+            in_phased_section = line == 'The following upgrades have been deferred due to phasing:'
             broken_val = None
             packages_pe = None
             proposed_pkg_ver = None

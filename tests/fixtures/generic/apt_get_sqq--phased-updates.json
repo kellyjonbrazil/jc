@@ -1,0 +1,34 @@
+[
+  {
+    "operation": "defer",
+    "package": "distro-info",
+    "broken": null,
+    "proposed_pkg_ver": null,
+    "existing_pkg_ver": null,
+    "architecture": null
+  },
+  {
+    "operation": "defer",
+    "package": "python3-distro-info",
+    "broken": null,
+    "proposed_pkg_ver": null,
+    "existing_pkg_ver": null,
+    "architecture": null
+  },
+  {
+    "operation": "defer",
+    "package": "libexample:amd64",
+    "broken": null,
+    "proposed_pkg_ver": null,
+    "existing_pkg_ver": null,
+    "architecture": null
+  },
+  {
+    "operation": "unpack",
+    "package": "base-files",
+    "broken": "10.3+deb10u4",
+    "proposed_pkg_ver": "10.3+deb10u13 Debian:10.13/oldstable",
+    "existing_pkg_ver": null,
+    "architecture": "amd64"
+  }
+]

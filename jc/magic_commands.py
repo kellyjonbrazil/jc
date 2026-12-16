@@ -15,6 +15,7 @@ magic_commands: Dict[str, str] = {
     'apache2ctl -S':                        '--apachectl',
     'apachectl -S':                         '--apachectl',
     'apt-cache show':                       '--apt-cache-show',
+    'apt-get -sq':                          '--apt-get-sqq',
     'apt-get -sqq':                         '--apt-get-sqq',
     'arp':                                  '--arp',
     'blkid':                                '--blkid',
