@@ -1,0 +1,1 @@
+[{"hostname":"example.net","text":["v=spf1 ip4:192.0.2.0/24 +all","v=spf1 ip4:192.0.2.0/24 +a\" \"ll","\" \"v=spf1 ip4:192.0.2.0/24 +all","v=spf1 ip4:192.0.2.0/24 +all\" \"","v=DKIM1; k=rsa; \" \"p=MIIB\" \"IjAN","say \\\"hi\\\"","a\\\" \\\"b\" \"c\\\\\" \"d","\" \""," "]}]

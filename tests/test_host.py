@@ -1,5 +1,8 @@
+import contextlib
+import io
 import os
 import unittest
+from unittest import mock
 import json
 from typing import Dict
 from jc.parsers.host import parse
@@ -28,7 +31,13 @@ class MyTests(unittest.TestCase):
                 'fixtures/generic/host-txt.json'),
             'c_refused': (
                 'fixtures/generic/host-C-refused.out',
-                'fixtures/generic/host-C-refused.json')
+                'fixtures/generic/host-C-refused.json'),
+            'concatenated': (
+                'fixtures/generic/host-concatenated.out',
+                'fixtures/generic/host-concatenated.json'),
+            'txt_strings': (
+                'fixtures/generic/host-txt-strings.out',
+                'fixtures/generic/host-txt-strings.json')
         }
 
         for file, filepaths in fixtures.items():
@@ -191,6 +200,138 @@ class MyTests(unittest.TestCase):
         self.assertNotIn('v6-address', result[0])
         self.assertEqual(result[1]['v6-address'], ['2001:db8::2'])
         self.assertIsNot(result[0]['address'], result[1]['address'])
+
+    def test_host_concatenated(self):
+        """
+        Test the output of two 'host' runs (one record per owner name)
+        """
+        self.assertEqual(
+            parse(self.f_in['concatenated'], quiet=True),
+            self.f_json['concatenated']
+        )
+
+    def test_host_owner_names(self):
+        """
+        Test 'host' output with more than one owner name (one record per
+        owner name, with only the lines of that name)
+        """
+        data = (
+            'cdn.example.org has address 198.51.100.66\n'
+            'cdn.example.org is an alias for www.example.com.\n'
+            'www.example.com has IPv6 address 2001:db8::10\n'
+            'cdn.example.org mail is handled by 5 mx.example.org.\n'
+            'WWW.example.com descriptive text "v=spf1 -all"\n'
+            'www.example.com has SOA record ns1.example.com. admin.example.com. 1 7200 3600 1209600 3600\n'
+            'example.com has SOA record ns1.example.com. admin.example.com. 2 7200 3600 1209600 3600\n'
+        )
+        expected = [
+            {
+                'hostname': 'cdn.example.org',
+                'address': ['198.51.100.66'],
+                'mail': ['mx.example.org.']
+            },
+            {
+                'hostname': 'www.example.com',
+                'v6-address': ['2001:db8::10'],
+                'text': ['v=spf1 -all'],
+                'zone': 'www.example.com',
+                'mname': 'ns1.example.com.',
+                'rname': 'admin.example.com.',
+                'serial': 1,
+                'refresh': 7200,
+                'retry': 3600,
+                'expire': 1209600,
+                'minimum': 3600
+            },
+            {
+                'zone': 'example.com',
+                'mname': 'ns1.example.com.',
+                'rname': 'admin.example.com.',
+                'serial': 2,
+                'refresh': 7200,
+                'retry': 3600,
+                'expire': 1209600,
+                'minimum': 3600
+            }
+        ]
+        self.assertEqual(parse(data, quiet=True), expected)
+
+    def test_host_two_soa_owners_then_addresses(self):
+        """
+        Test two SOA lines of different owner names followed by address
+        lines (each address goes to the record of its owner name)
+        """
+        data = (
+            'example.com has SOA record ns1.example.com. admin.example.com. 1 7200 3600 1209600 3600\n'
+            'example.org has SOA record ns1.example.org. admin.example.org. 2 7200 3600 1209600 3600\n'
+            'example.com has address 192.0.2.1\n'
+            'example.org has address 192.0.2.2\n'
+        )
+        result = parse(data, quiet=True)
+        self.assertEqual(len(result), 2)
+        self.assertEqual(result[0]['zone'], 'example.com')
+        self.assertEqual(result[0]['serial'], 1)
+        self.assertEqual(result[0]['hostname'], 'example.com')
+        self.assertEqual(result[0]['address'], ['192.0.2.1'])
+        self.assertEqual(result[1]['zone'], 'example.org')
+        self.assertEqual(result[1]['serial'], 2)
+        self.assertEqual(result[1]['hostname'], 'example.org')
+        self.assertEqual(result[1]['address'], ['192.0.2.2'])
+
+    def test_host_zone_list(self):
+        """
+        Test 'host -l' (each host of the zone has its own addresses)
+        """
+        data = (
+            'example.com name server ns1.example.com.\n'
+            'a.example.com has address 192.0.2.1\n'
+            'b.example.com has address 192.0.2.2\n'
+            'b.example.com has IPv6 address 2001:db8::2\n'
+        )
+        expected = [
+            {'hostname': 'a.example.com', 'address': ['192.0.2.1']},
+            {'hostname': 'b.example.com', 'address': ['192.0.2.2'], 'v6-address': ['2001:db8::2']}
+        ]
+        self.assertEqual(parse(data, quiet=True), expected)
+
+    def test_host_txt_strings(self):
+        """
+        Test 'host' with TXT records of several strings, empty strings and
+        escaped quotes (only the outer quotes are removed)
+        """
+        self.assertEqual(
+            parse(self.f_in['txt_strings'], quiet=True),
+            self.f_json['txt_strings']
+        )
+
+    def test_host_txt_quotes(self):
+        """
+        Test 'host' TXT values that start or end with quotes or escapes
+        """
+        data = (
+            'example.net descriptive text "v=spf1 +a" "ll"\n'
+            'example.net descriptive text "" "v=spf1 -all"\n'
+            'example.net descriptive text "say \\"hi\\""\n'
+        )
+        self.assertEqual(
+            parse(data, quiet=True)[0]['text'],
+            ['v=spf1 +a" "ll', '" "v=spf1 -all', 'say \\"hi\\"']
+        )
+
+    def test_host_unknown_format_quiet(self):
+        """
+        Test the 'Unknown format detected.' warning is only printed without quiet
+        """
+        data = 'example.com has SOA record ns1.example.com.\n'
+        for quiet, expected in ((True, ''), (False, 'Unknown format detected.')):
+            with self.subTest(quiet=quiet):
+                stderr = io.StringIO()
+                with mock.patch('sys.platform', 'linux'), contextlib.redirect_stderr(stderr):
+                    parse(data, quiet=quiet)
+                if expected:
+                    self.assertIn(expected, stderr.getvalue())
+                else:
+                    self.assertEqual(stderr.getvalue(), '')
 
 
 if __name__ == '__main__':

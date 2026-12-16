@@ -19,7 +19,7 @@ Schema:
 
     [
       {
-        "hostname":     string,
+        "hostname":     string,         # [0]
         "address": [
                         string
         ],
@@ -28,13 +28,16 @@ Schema:
         ],
         "mail": [
                         string
+        ],
+        "text": [
+                        string          # [1]
         ]
       }
     ]
 
     [
       {
-        "nameserver":   string,         # [0]
+        "nameserver":   string,         # [2]
         "zone":         string,
         "mname":        string,
         "rname":        string,
@@ -46,7 +49,11 @@ Schema:
       }
     ]
 
-    [0] with `host -C`, a nameserver that did not answer with an SOA
+    [0] one record per owner name, in order of first appearance. Names
+        are compared case-insensitively and the first spelling is kept
+    [1] a TXT record of several strings keeps the separators between
+        them, e.g. `v=spf1 include:a.example" "-all`
+    [2] with `host -C`, a nameserver that did not answer with an SOA
         record (e.g. `not found: 5(REFUSED)`) has only this field
 
 Examples:
@@ -126,6 +133,20 @@ def _process(proc_data):
     return proc_data
 
 
+def _owner_record(hosts: Dict, raw_output: List, owner: str) -> Dict:
+    """
+    Return the record of an owner name. It is added to the output when the
+    name is first seen. DNS names ignore case.
+    """
+    key = owner.lower()
+
+    if key not in hosts:
+        hosts[key] = {}
+        raw_output.append(hosts[key])
+
+    return hosts[key]
+
+
 def parse(data: str, raw: bool = False, quiet: bool = False):
     """
     Main text parsing function
@@ -149,7 +170,12 @@ def parse(data: str, raw: bool = False, quiet: bool = False):
 
     if jc.utils.has_data(data):
 
-        rrdata = {}
+        # one record per owner name (host prints the owner name on every
+        # line and one input can have several. e.g. concatenated lookups)
+        hosts: Dict[str, Dict] = {}
+
+        # the pending `host -C` nameserver record
+        rrdata: Dict = {}
         soaparse = False
 
         for line in filter(None, jc.utils.splitlines(data)):
@@ -163,9 +189,15 @@ def parse(data: str, raw: bool = False, quiet: bool = False):
             if rrtype.startswith('descriptive text '):
                 linedata = line.split(' ', maxsplit=3)
                 hostname = linedata[0]
-                txt = linedata[3].strip('"')
-                rrdata.update({'hostname': hostname})
-                rrdata.setdefault('text', []).append(txt)
+                txt = linedata[3]
+
+                # remove only the outer quotes. A record with several strings
+                # keeps the separators between them: "v=spf1 " "-all"
+                if len(txt) > 1 and txt.startswith('"') and txt.endswith('"'):
+                    txt = txt[1:-1]
+                record = _owner_record(hosts, raw_output, hostname)
+                record.setdefault('hostname', hostname)
+                record.setdefault('text', []).append(txt)
                 continue
 
             # default
@@ -173,24 +205,27 @@ def parse(data: str, raw: bool = False, quiet: bool = False):
                 linedata = line.split(' ', maxsplit=3)
                 hostname = linedata[0]
                 address = linedata[3]
-                rrdata.update({'hostname': hostname})
-                rrdata.setdefault('address', []).append(address)
+                record = _owner_record(hosts, raw_output, hostname)
+                record.setdefault('hostname', hostname)
+                record.setdefault('address', []).append(address)
                 continue
 
             if rrtype.startswith('has IPv6 address '):
                 linedata = line.split(' ', maxsplit=4)
                 hostname = linedata[0]
                 v6address = linedata[4]
-                rrdata.update({'hostname': hostname})
-                rrdata.setdefault('v6-address', []).append(v6address)
+                record = _owner_record(hosts, raw_output, hostname)
+                record.setdefault('hostname', hostname)
+                record.setdefault('v6-address', []).append(v6address)
                 continue
 
             if rrtype.startswith('mail is handled by '):
                 linedata = line.split(' ', maxsplit=6)
                 hostname = linedata[0]
                 mx = linedata[6]
-                rrdata.update({'hostname': hostname})
-                rrdata.setdefault('mail', []).append(mx)
+                record = _owner_record(hosts, raw_output, hostname)
+                record.setdefault('hostname', hostname)
+                record.setdefault('mail', []).append(mx)
                 continue
 
             # -C / SOA parsing
@@ -215,11 +250,6 @@ def parse(data: str, raw: bool = False, quiet: bool = False):
                 continue
 
             if rrtype.startswith('has SOA record '):
-                # without -C, a second SOA line is a separate record
-                if not soaparse and 'zone' in rrdata:
-                    raw_output.append(rrdata)
-                    rrdata = {}
-
                 linedata = line.split(' ', maxsplit=10)
 
                 try:
@@ -232,7 +262,21 @@ def parse(data: str, raw: bool = False, quiet: bool = False):
                     expire = linedata[9]
                     minimum = linedata[10]
 
-                    rrdata.update(
+                    # -C output: the SOA fields go to the nameserver record.
+                    # Otherwise they go to the record of their owner name, and
+                    # a second SOA line of that name starts a new record that
+                    # the following lines of that name go to.
+                    if soaparse:
+                        record = rrdata
+                    else:
+                        record = _owner_record(hosts, raw_output, zone)
+
+                        if 'zone' in record:
+                            record = {}
+                            raw_output.append(record)
+                            hosts[zone.lower()] = record
+
+                    record.update(
                         {
                             'zone': zone,
                             'mname': mname,
@@ -246,19 +290,22 @@ def parse(data: str, raw: bool = False, quiet: bool = False):
                     )
 
                     # -C output: each SOA line completes a record, so start a
-                    # new one. Otherwise the single record is appended after
-                    # the loop.
+                    # new one.
                     if soaparse:
                         raw_output.append(rrdata)
                         rrdata = {}
 
                 except IndexError:
-                    if not warned:
+                    if not quiet and not warned:
                         jc.utils.warning_message(['Unknown format detected.'])
                         warned = True
 
         # with -C, this is the last nameserver if it had no SOA record
-        if rrdata or not soaparse:
+        if rrdata:
             raw_output.append(rrdata)
+
+        # no record lines: a single empty record
+        if not soaparse and not raw_output:
+            raw_output.append({})
 
     return raw_output if raw else _process(raw_output)
