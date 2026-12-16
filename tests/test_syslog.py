@@ -125,6 +125,26 @@ class MyTests(unittest.TestCase):
         ])
         self.assertEqual(result[0]['message'], 'hi')
 
+    def test_syslog_5424_repeated_param(self):
+        """
+        Test 'syslog' with a parameter name used more than once in a structured data element
+        """
+        data = ['<13>1 2026-01-01T00:00:00.0Z host app 42 - [origin ip="192.0.2.1"] one',
+                '<13>1 2026-01-01T00:00:00.0Z host app 42 - [origin ip="192.0.2.1" ip="192.0.2.129" software="x"][meta sequenceId="1"] two',
+                '<13>1 2026-01-01T00:00:00.0Z host app 42 - [origin ip="192.0.2.1" software="x" ip="192.0.2.129" ip="192.0.2.1"][ex@32473 ip="198.51.100.7" tag="a\\"b" tag="c\\]d"] three']
+        result = jc.parsers.syslog.parse("\n".join(data), quiet=True)
+        self.assertEqual(result[0]['structured_data'], [
+            {'identity': 'origin', 'parameters': {'ip': '192.0.2.1'}}
+        ])
+        self.assertEqual(result[1]['structured_data'], [
+            {'identity': 'origin', 'parameters': {'ip': '192.0.2.129', 'software': 'x'}, 'repeated_parameters': {'ip': ['192.0.2.1', '192.0.2.129']}},
+            {'identity': 'meta', 'parameters': {'sequenceId': '1'}}
+        ])
+        self.assertEqual(result[2]['structured_data'], [
+            {'identity': 'origin', 'parameters': {'ip': '192.0.2.1', 'software': 'x'}, 'repeated_parameters': {'ip': ['192.0.2.1', '192.0.2.129', '192.0.2.1']}},
+            {'identity': 'ex@32473', 'parameters': {'ip': '198.51.100.7', 'tag': 'c]d'}, 'repeated_parameters': {'tag': ['a"b', 'c]d']}}
+        ])
+
 
 if __name__ == '__main__':
     unittest.main()

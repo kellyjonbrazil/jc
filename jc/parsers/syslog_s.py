@@ -44,6 +44,11 @@ Blank values converted to `null`/`None`.
           "identity":               string,
           "parameters": {
             "<key>":                string
+          },
+          "repeated_parameters": {  # [3]
+            "<key>": [
+                                    string
+            ]
           }
         }
       ],
@@ -63,6 +68,9 @@ Blank values converted to `null`/`None`.
     [2] this field exists if the syslog line is not parsable. The value
         is the original syslog line. With -qq or ignore_exceptions=True
         the line is reported in the _jc_meta object instead.
+    [3] only exists if a parameter name is used more than once in the
+        element. Has every value of those names in order. "parameters"
+        has the last value.
 
 Examples:
 
@@ -197,11 +205,20 @@ def _process(proc_data: Dict) -> Dict:
             }
 
             my_values = {}
+            all_values: Dict = {}
 
             for val_obj in _extract_kv(a_struct):
                 my_values.update(val_obj)
 
+                for param, val in val_obj.items():
+                    all_values.setdefault(param, []).append(val)
+
             struct_obj.update({'parameters': my_values})  # type: ignore
+
+            # a parameter name can be used more than once in an element
+            repeated = {k: v for k, v in all_values.items() if len(v) > 1}
+            if repeated:
+                struct_obj.update({'repeated_parameters': repeated})  # type: ignore
             structs_list.append(struct_obj)
 
         proc_data['structured_data'] = structs_list
