@@ -1,8 +1,8 @@
 r"""jc - JSON Convert `sshd` configuration file and `sshd -T` command output parser
 
 This parser will work with `sshd` configuration files or the output of
-`sshd -T`. Any `Match` blocks in the `sshd` configuration file will be
-ignored.
+`sshd -T`. Any `Match` blocks other than `Match all` in the `sshd`
+configuration file will be ignored.
 
 Usage (cli):
 
@@ -856,7 +856,61 @@ def parse(
 
     list_fields: Set[str] = _SPLIT_FIELDS_SPACE | accumulate_fields
 
+    # keywords allowed in a Match block: the SSHCFG_ALL entries of the
+    # keyword table in OpenSSH servconf.c / servconf.h (9.9 and 10.x),
+    # without Include, Match and the deprecated keywords. A value set
+    # below `Match all` replaces the value from the global section, as
+    # copy_set_server_options() in servconf.c does. Lists such as
+    # AllowUsers are replaced, not added to.
+    match_fields: Set[str] = {
+        'acceptenv', 'agentsocketpath', 'allowagentforwarding', 'allowgroups',
+        'allowstreamlocalforwarding', 'allowtcpforwarding', 'allowusers',
+        'authenticationmethods', 'authorizedkeyscommand',
+        'authorizedkeyscommanduser', 'authorizedkeysfile',
+        'authorizedprincipalscommand', 'authorizedprincipalscommanduser',
+        'authorizedprincipalsfile', 'banner', 'casignaturealgorithms',
+        'challengeresponseauthentication', 'channeltimeout',
+        'chrootdirectory', 'clientalivecountmax', 'clientaliveinterval',
+        'denygroups', 'denyusers', 'disableforwarding', 'exposeauthinfo',
+        'forcecommand', 'gatewayports', 'gssapiauthentication',
+        'hostbasedacceptedalgorithms', 'hostbasedacceptedkeytypes',
+        'hostbasedauthentication', 'hostbasedusesnamefrompacketonly',
+        'ignorerhosts', 'ipqos', 'kbdinteractiveauthentication',
+        'kerberosauthentication', 'loglevel', 'logverbose', 'maxauthtries',
+        'maxsessions', 'pamservicename', 'passwordauthentication',
+        'permitemptypasswords', 'permitlisten', 'permitopen',
+        'permitrootlogin', 'permittty', 'permittunnel', 'permituserrc',
+        'pubkeyacceptedalgorithms', 'pubkeyacceptedkeytypes',
+        'pubkeyauthentication', 'pubkeyauthoptions', 'rdomain',
+        'refuseconnection', 'rekeylimit', 'requiredrsasize', 'revokedkeys',
+        'setenv', 'skeyauthentication', 'streamlocalbindmask',
+        'streamlocalbindunlink', 'subsystem', 'trustedusercakeys',
+        'unusedconnectiontimeout', 'x11displayoffset', 'x11forwarding',
+        'x11uselocalhost'
+    }
+
+    # values set below Match all
+    match_output: Dict = {}
+
+    def add_value(output: Dict, key: str, val: str) -> None:
+        if key in multi_fields:
+            output.setdefault(key, []).append(val)
+
+        # for each keyword the first obtained value is used. These
+        # keywords add to the list.
+        elif key in output:
+            if key in accumulate_fields:
+                output[key] += ' ' + val
+
+        elif key in modified_fields and val[0] in modifiers:
+            output[key] = val[1:]
+            output[key + '_strategy'] = val[0]
+
+        else:
+            output[key] = val
+
     match_block_found = False
+    match_all_found = False
 
     if jc.utils.has_data(data):
 
@@ -876,9 +930,10 @@ def parse(
             # support configuration file by ignoring all lines between
             # Match xxx and Match all
             if key == 'match':
-                match_block_found = [
+                match_all_found = [
                     jc.utils.ascii_lower(arg[0]) for arg in args
-                ] != ['all']
+                ] == ['all']
+                match_block_found = not match_all_found
                 continue
 
             if match_block_found:
@@ -890,26 +945,18 @@ def parse(
             if not val:
                 continue
 
-            if key in multi_fields:
-                if key not in raw_output:
-                    raw_output[key] = []
-                raw_output[key].append(val)
-                continue
+            if match_all_found and key in match_fields:
+                add_value(match_output, key, val)
+                # keep the keywords in the order of the file
+                raw_output.setdefault(key, None)
+            else:
+                add_value(raw_output, key, val)
 
-            # for each keyword the first obtained value is used
-            if key in raw_output:
-                # these keywords add to the list
-                if key in accumulate_fields:
-                    raw_output[key] += ' ' + val
-
-                continue
-
-            if key in modified_fields and val[0] in modifiers:
-                raw_output[key] = val[1:]
-                raw_output[key + '_strategy'] = val[0]
-                continue
-
-            raw_output[key] = val
-            continue
+        for key, val in match_output.items():
+            if key in match_fields:
+                raw_output[key] = val
+                raw_output.pop(key + '_strategy', None)
+                if key + '_strategy' in match_output:
+                    raw_output[key + '_strategy'] = match_output[key + '_strategy']
 
     return raw_output if raw else _process(raw_output)

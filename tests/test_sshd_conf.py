@@ -91,6 +91,51 @@ class MyTests(unittest.TestCase):
         }
         self.assertEqual(jc.parsers.sshd_conf.parse(data, quiet=True), expected)
 
+    def test_sshd_conf_match_all_overrides_global(self):
+        """
+        Test 'sshd_conf' with keywords set in the global section and below
+        Match all
+        """
+        data = (
+            'PermitRootLogin no\n'
+            'Ciphers +aes128-ctr\n'
+            'CASignatureAlgorithms +ssh-ed25519\n'
+            'DenyUsers frank\n'
+            'AcceptEnv LANG\n'
+            'UsePAM yes\n'
+            'Port 22\n'
+            'Match User backup\n'
+            '    PermitRootLogin forced-commands-only\n'
+            'Match all # site settings\n'
+            '    PermitRootLogin yes\n'
+            '    PermitRootLogin prohibit-password\n'
+            '    CASignatureAlgorithms ssh-ed25519,rsa-sha2-512\n'
+            '    DenyUsers trent\n'
+            '    DenyUsers oscar\n'
+            '    AcceptEnv FOO\n'
+            '    AcceptEnv BAR\n'
+            '    X11Forwarding yes\n'
+            '    UsePAM no\n'
+            '    Port 2222\n'
+            'Match Group staff\n'
+            '    DenyUsers dave\n'
+            'Match all\n'
+            '    PermitRootLogin no\n'
+            '    DenyUsers victor\n'
+        )
+        expected = {
+            'permitrootlogin': 'yes',
+            'ciphers': ['aes128-ctr'],
+            'ciphers_strategy': '+',
+            'casignaturealgorithms': ['ssh-ed25519', 'rsa-sha2-512'],
+            'denyusers': 'trent oscar victor',
+            'acceptenv': ['FOO', 'BAR'],
+            'usepam': 'yes',
+            'port': [22, 2222],
+            'x11forwarding': 'yes'
+        }
+        self.assertEqual(jc.parsers.sshd_conf.parse(data, quiet=True), expected)
+
     def test_sshd_conf_first_value_wins(self):
         """
         Test 'sshd_conf' with repeated keywords
