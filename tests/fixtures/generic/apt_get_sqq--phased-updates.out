@@ -1,0 +1,14 @@
+Reading package lists...
+Building dependency tree...
+Reading state information...
+Calculating upgrade...
+The following packages were automatically installed and are no longer required:
+  unused-package
+Use 'apt autoremove' to remove them.
+The following upgrades have been deferred due to phasing:
+  distro-info python3-distro-info
+  libexample:amd64
+The following packages will be upgraded:
+  base-files
+1 upgraded, 0 newly installed, 0 to remove and 3 not upgraded.
+Inst base-files [10.3+deb10u4] (10.3+deb10u13 Debian:10.13/oldstable [amd64])
