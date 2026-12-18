@@ -466,9 +466,13 @@ def _process(proc_data: List[JSONDictType]) -> List[JSONDictType]:
 
 
 def _split_header(line: str) -> Tuple[str, str]:
-    """Split a header line at the first ':' into a lower-case name and value"""
+    """
+    Split a field line at the first ':' into a lower-case field name and its
+    value. No whitespace is allowed between the field name and the colon, so
+    it is removed here the way a proxy has to remove it.
+    """
     key, value = line.split(':', maxsplit=1)
-    return key.lower(), value.strip()
+    return key.strip().lower(), value.strip()
 
 
 def parse(
@@ -497,8 +501,21 @@ def parse(
 
     if jc.utils.has_data(data):
 
-        # Clear any blank lines
-        cleandata = [line for line in jc.utils.splitlines(data) if line.strip()]
+        # Blank lines are dropped. A line that starts with whitespace
+        # continues the value of the field line before it (obs-fold), so it
+        # is joined on with a single space, as a proxy has to do before
+        # forwarding the message.
+        cleandata: List[str] = []
+
+        for line in jc.utils.splitlines(data):
+            if not line.strip():
+                continue
+
+            if cleandata and line[0] in ' \t':
+                cleandata[-1] = cleandata[-1].rstrip() + ' ' + line.strip()
+                continue
+
+            cleandata.append(line)
 
         for line in cleandata:
 
@@ -536,9 +553,8 @@ def parse(
 
             # headers: the name ends at the first ':'
             key, value = _split_header(line)
-            header_name = key.strip()
 
-            if header_name in SPLIT_AND_MULTI_HEADERS:
+            if key in SPLIT_AND_MULTI_HEADERS:
                 value_list = value.split(',')
                 value_list = [x.strip() for x in value_list]
                 if key in output_object:
@@ -548,7 +564,7 @@ def parse(
                     output_object[key].extend(value_list)
                 continue
 
-            if header_name in MULTI_HEADERS:
+            if key in MULTI_HEADERS:
                 if key in output_object:
                     output_object[key].append(value)
                 else:
