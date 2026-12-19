@@ -2,6 +2,7 @@ import os
 import unittest
 import json
 import jc.parsers.zipinfo
+from jc.exceptions import ParseError
 
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -43,6 +44,16 @@ class MyTests(unittest.TestCase):
         Test 'zipinfo' parser with no data
         """
         self.assertEqual(jc.parsers.zipinfo.parse('', quiet=True), [])
+
+    def test_zipinfo_truncated_headers(self):
+        """Incomplete archive headers raise a parse error in both output modes."""
+        header = 'Archive:  x.zip\n'
+        size = 'Zip file size: 513 bytes, number of entries: 1\n'
+        for data in (header, header + size):
+            for raw in (False, True):
+                with self.subTest(data=data, raw=raw):
+                    with self.assertRaises(ParseError):
+                        jc.parsers.zipinfo.parse(data, raw=raw, quiet=True)
 
     def test_zipinfo_rhel_8(self):
         """
