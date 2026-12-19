@@ -58,6 +58,9 @@ strings, except empty strings, which are converted to None/null.
 > Note: To preserve the case of the keys use the `-r` cli option or
 > `raw=True` argument in `parse()`.
 
+> Note: table column separator characters (e.g. `|` and `│`) inside the
+> cell data are replaced with spaces.
+
 Usage (cli):
 
     $ cat table.txt | jc --asciitable
