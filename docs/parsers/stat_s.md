@@ -23,6 +23,10 @@ U+2019), and that pair is removed. With versions that print names without
 quotes, a name that starts with U+2018 and ends with U+2019 loses those two
 characters.
 
+> Note: `stat` prints newlines in file names as is. jc warns when it detects
+> such a name, but a name that contains whole, well-formed `stat` records
+> cannot be detected.
+
 Usage (cli):
 
     $ stat * | jc --stat-s

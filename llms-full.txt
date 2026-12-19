@@ -119,7 +119,7 @@ Use a parser by piping text into it (`COMMAND | jc --FLAG`) or, for the commands
 - [--pci-ids](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/pci_ids.md): `pci.ids` file parser
 - [--pgpass](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/pgpass.md): PostgreSQL password file parser
 - [--php-fpm](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/php_fpm.md): `php-fpm -tt` command parser
-- [--pidstat](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/pidstat.md): `pidstat -H` command parser (magic: `pidstat`; platforms: linux)
+- [--pidstat](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/pidstat.md): `pidstat -h -H` command parser (magic: `pidstat`; platforms: linux)
 - [--ping](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/ping.md): `ping` and `ping6` command parser (magic: `ping`, `ping6`; platforms: linux, darwin, freebsd)
 - [--pip-list](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/pip_list.md): `pip list` command parser (magic: `pip list`, `pip3 list`)
 - [--pip-show](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/pip_show.md): `pip show` command parser (magic: `pip show`, `pip3 show`)
@@ -205,7 +205,7 @@ These process input line by line and output JSON Lines instead of a single JSON 
 - [--mbox-s](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/mbox_s.md): `mbox` file streaming parser
 - [--mpstat-s](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/mpstat_s.md): `mpstat` command streaming parser (platforms: linux)
 - [--nfsiostat-s](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/nfsiostat_s.md): `nfsiostat` command streaming parser (platforms: linux)
-- [--pidstat-s](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/pidstat_s.md): `pidstat -H` command streaming parser (platforms: linux)
+- [--pidstat-s](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/pidstat_s.md): `pidstat -h -H` command streaming parser (platforms: linux)
 - [--ping-s](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/ping_s.md): `ping` and `ping6` command streaming parser (platforms: linux, darwin, freebsd)
 - [--rsync-s](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/rsync_s.md): `rsync` command streaming parser (platforms: linux, darwin, freebsd)
 - [--stat-s](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/stat_s.md): `stat` command streaming parser (platforms: linux, darwin, freebsd)
