@@ -497,5 +497,30 @@ class MyTests(unittest.TestCase):
         )
 
 
+    def test_asciitable_m_headers_with_the_same_key(self):
+        """
+        Test 'asciitable_m' with headers that give the same key. The first
+        column keeps the key and the later ones get a numeric suffix, in raw
+        and processed output.
+        """
+        input = (
+            '+----------+------------+----------+------+------+------+------+\n'
+            '| resource | ops-team   | ops_team | Ops  | ops  |      |      |\n'
+            '+----------+------------+----------+------+------+------+------+\n'
+            '| prod-db  | read-write | none     | none | rw   | x    | y    |\n'
+            '+----------+------------+----------+------+------+------+------+\n'
+        )
+        expected = [{
+            'resource': 'prod-db', 'ops_team': 'read-write', 'ops_team_2': 'none',
+            'ops': 'none', 'ops_2': 'rw', '': 'x', '_2': 'y'
+        }]
+        self.assertEqual(jc.parsers.asciitable_m.parse(input, quiet=True), expected)
+
+        expected = [{
+            'resource': 'prod-db', 'ops_team': 'read-write', 'ops_team_2': 'none',
+            'Ops': 'none', 'ops': 'rw', '': 'x', '_2': 'y'
+        }]
+        self.assertEqual(jc.parsers.asciitable_m.parse(input, raw=True, quiet=True), expected)
+
 if __name__ == '__main__':
     unittest.main()

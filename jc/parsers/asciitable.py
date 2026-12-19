@@ -2,8 +2,9 @@ r"""jc - JSON Convert `asciitable` parser
 
 This parser converts ASCII and Unicode text tables with single-line rows.
 
-Column headers must be at least two spaces apart from each other and must
-be unique. For best results, column headers should be left-justified. If
+Column headers must be at least two spaces apart from each other. If headers
+give the same key, a numeric suffix is added to the later ones (e.g. `foo`,
+`foo_2`). For best results, column headers should be left-justified. If
 column separators are present, then non-left-justified headers will be fixed
 automatically.
 
@@ -118,7 +119,7 @@ Examples:
 """
 import re
 from functools import lru_cache
-from typing import List, Dict
+from typing import List, Dict, Set, Tuple
 import jc.utils
 from jc.parsers.universal import sparse_table_parse
 from jc.utils import char_width
@@ -150,15 +151,38 @@ def _process(proc_data: List[Dict]) -> List[Dict]:
         List of Dictionaries. Structured to conform to the schema.
     """
     # normalize keys: convert to lowercase. Each distinct key is converted
-    # once and the result is shared by all rows.
-    lower_keys: Dict[str, str] = {}
-    for item in proc_data:
-        for key in item.copy():
-            if key not in lower_keys:
-                lower_keys[key] = key.lower()
-            item[lower_keys[key]] = item.pop(key)
+    # once and the result is shared by all rows. Keys that become the same
+    # get a numeric suffix.
+    keys = list(dict.fromkeys(key for item in proc_data for key in item))
+    lower_keys = dict(zip(keys, _unique_keys([key.lower() for key in keys])))
 
-    return proc_data
+    return [{lower_keys[key]: value for key, value in item.items()} for item in proc_data]
+
+
+def _unique_keys(keys: List[str]) -> List[str]:
+    """
+    Return the keys with a numeric suffix (`_2`, `_3`, ...) added to each
+    repeated key, so no column replaces another one. The first column keeps
+    the key, and a suffixed key is never one of the given keys.
+    """
+    taken = set(keys)
+    seen: Set[str] = set()
+    last_suffix: Dict[str, int] = {}
+    result: List[str] = []
+    for key in keys:
+        if key in seen:
+            suffix = last_suffix.get(key, 1)
+            new_key = key
+            while new_key in taken:
+                suffix += 1
+                new_key = f'{key}_{suffix}'
+            last_suffix[key] = suffix
+            taken.add(new_key)
+            key = new_key
+        seen.add(key)
+        result.append(key)
+
+    return result
 
 
 # a complete CSI sequence (e.g. an SGR color code): parameter bytes and a
@@ -360,27 +384,54 @@ def _normalize_rows(table: str) -> List[str]:
     return result
 
 
-def _fixup_headers(table: List[Dict]) -> List[Dict]:
-    """remove consecutive underscores and any trailing underscores"""
-    new_table = []
-    new_keys: Dict[str, str] = {}  # each distinct key is fixed once
-    for row in table:
-        new_row = row.copy()
-        for k in row:
-            if k not in new_keys:
-                # remove replacement character
-                k_new = k.replace('�', '')
-                # replace zero-width special characters kept by _snake_case
-                k_new = re.sub(r'[^a-zA-Z0-9_]', '_', k_new)
-                # remove consecutive underscores
-                k_new = re.sub(r'__+', '_', k_new)
-                # remove trailing underscores
-                k_new = re.sub(r'_+$', '', k_new)
-                new_keys[k] = k_new
-            new_row[new_keys[k]] = new_row.pop(k)
-        new_table.append(new_row)
+def _key_name(name: str) -> str:
+    """
+    return the key of a snake-cased column name: remove consecutive
+    underscores and any trailing underscores
+    """
+    # remove replacement character
+    name = name.replace('�', '')
+    # replace zero-width special characters kept by _snake_case
+    name = re.sub(r'[^a-zA-Z0-9_]', '_', name)
+    # remove consecutive underscores
+    name = re.sub(r'__+', '_', name)
+    # remove trailing underscores
+    return re.sub(r'_+$', '', name)
 
-    return new_table
+
+# hex digits to variation selectors, which fill no terminal cell
+_TAG_CHARS = str.maketrans('0123456789abcdef', ''.join(chr(c) for c in range(0xFE00, 0xFE10)))
+
+
+def _header_keys(header: str) -> Tuple[str, Dict[str, str]]:
+    """
+    Return the header row to give to sparse_table_parse and the key of each
+    column name in it.
+
+    sparse_table_parse keeps one column for each distinct name. If column
+    names are repeated, a different tag of zero-width characters (variation
+    selectors) is added after every name. The tags fill no terminal cell, so
+    the columns stay at their positions.
+    """
+    names = header.split()
+    columns = names
+    if len(set(names)) < len(names):
+        tag_len = len(f'{len(names) - 1:x}')
+        index = iter(range(len(names)))
+
+        def add_tag(match):
+            return match.group() + f'{next(index):0{tag_len}x}'.translate(_TAG_CHARS)
+
+        header = re.sub(r'\S+', add_tag, header)
+        columns = header.split()
+
+    keys = _unique_keys([_key_name(name) for name in names])
+    return header, dict(zip(columns, keys))
+
+
+def _fixup_headers(table: List[Dict], keys: Dict[str, str]) -> List[Dict]:
+    """rename the columns to their keys"""
+    return [{keys[k]: v for k, v in row.items()} for row in table]
 
 
 def parse(
@@ -410,7 +461,8 @@ def parse(
         data = _remove_ansi(data)
         data = _strip(data)
         data_list = _normalize_rows(data)
+        data_list[0], keys = _header_keys(data_list[0])
         raw_table = sparse_table_parse(data_list)
-        raw_output = _fixup_headers(raw_table)
+        raw_output = _fixup_headers(raw_table, keys)
 
     return raw_output if raw else _process(raw_output)

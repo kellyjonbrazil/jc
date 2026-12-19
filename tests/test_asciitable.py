@@ -669,5 +669,54 @@ corp-wifi    36    80      WPA2
         self.assertEqual(jc.parsers.asciitable.parse(input, quiet=True), expected)
 
 
+    def test_asciitable_headers_with_the_same_key(self):
+        """
+        Test 'asciitable' with headers that give the same key. The first
+        column keeps the key and the later ones get a numeric suffix, in raw
+        and processed output.
+        """
+        input = (
+            ' resource | alice |  bob  | alice. \n'
+            '----------+-------+-------+--------\n'
+            ' billing  | admin | read  | none\n'
+            ' wiki     | admin | write | read\n'
+        )
+        expected = [
+            {'resource': 'billing', 'alice': 'admin', 'bob': 'read', 'alice_2': 'none'},
+            {'resource': 'wiki', 'alice': 'admin', 'bob': 'write', 'alice_2': 'read'}
+        ]
+        self.assertEqual(jc.parsers.asciitable.parse(input, quiet=True), expected)
+        self.assertEqual(jc.parsers.asciitable.parse(input, raw=True, quiet=True), expected)
+
+        # repeated names, names that only differ in case or in special
+        # characters, and a suffixed key that is already a header
+        input = (
+            'Ops  ops  a.b  a-b  %%  ##  x  x  x_2  x\n'
+            '1    2    3    4    5   6   7       9  10\n'
+        )
+        expected = [{
+            'ops': '1', 'ops_2': '2', 'a_b': '3', 'a_b_2': '4', '': '5', '_2': '6',
+            'x': '7', 'x_3': None, 'x_2': '9', 'x_4': '10'
+        }]
+        self.assertEqual(jc.parsers.asciitable.parse(input, quiet=True), expected)
+
+        expected = [{
+            'Ops': '1', 'ops': '2', 'a_b': '3', 'a_b_2': '4', '': '5', '_2': '6',
+            'x': '7', 'x_3': None, 'x_2': '9', 'x_4': '10'
+        }]
+        self.assertEqual(jc.parsers.asciitable.parse(input, raw=True, quiet=True), expected)
+
+    def test_asciitable_many_repeated_headers(self):
+        """
+        Test 'asciitable' with a long header line of repeated names. Every
+        column is kept and the time taken grows linearly.
+        """
+        input = 'a      ' * 50000 + '\n' + ''.join(f'{i:<7}' for i in range(50000)) + '\n'
+        result = jc.parsers.asciitable.parse(input, quiet=True)
+        self.assertEqual(len(result[0]), 50000)
+        self.assertEqual(result[0]['a'], '0')
+        self.assertEqual(result[0]['a_2'], '1')
+        self.assertEqual(result[0]['a_50000'], '49999')
+
 if __name__ == '__main__':
     unittest.main()
