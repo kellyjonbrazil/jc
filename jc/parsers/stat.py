@@ -180,11 +180,22 @@ from jc.exceptions import ParseError
 
 # The default FreeBSD/macOS `stat` format: device, inode, mode, links, user,
 # group, rdev, size, four quoted timestamps, block size, blocks, flags, then
-# the file name, which is printed as is and can contain any character.
+# the file name, which is printed as is and can contain any character. User
+# names cannot contain blanks, but group names can (`CORP\Domain Users`), so
+# the user is the first word and the group runs up to rdev and size.
 _BSD_STAT_RE = re.compile(
-    r'(\d+) (\d+) (\S+) (\S+) (\S+) (\S+) (\S+) (\S+)'
+    r'(\d+) (\d+) (\S+) (\S+) (\S+) (.+?) (\S+) (\S+)'
     r' "([^"]*)" "([^"]*)" "([^"]*)" "([^"]*)"'
     r' (\S+) (\S+) (\S+) (.*)\Z'
+)
+
+# The FreeBSD/macOS `stat -r` format: the same fields as numbers (numeric
+# mode, uid, gid and epoch times) and the file name. Its numeric mode never
+# matches the symbolic mode of the default format.
+_BSD_STAT_RAW_RE = re.compile(
+    r'(\d+) (\d+) (\d+) (\d+) (\d+) (\d+) (\d+) (\d+)'
+    r' (-?\d+) (-?\d+) (-?\d+) (-?\d+)'
+    r' (\d+) (\d+) (\d+) (.*)\Z'
 )
 
 # The owner line of the Linux `stat` format:
@@ -401,12 +412,11 @@ def parse(data, raw=False, quiet=False):
     # FreeBSD/OSX output
     else:
         for line in cleandata:
-            match = _BSD_STAT_RE.match(line)
-            if match:
-                value = list(match.groups())
-            else:
-                value = jc.utils.shell_split(line)
-                value[15:] = [' '.join(value[15:])]
+            match = _BSD_STAT_RAW_RE.match(line) or _BSD_STAT_RE.match(line)
+            if not match:
+                raise ParseError('Not stat data')
+
+            value = match.groups()
 
             output_line = {
                 'file': value[15],

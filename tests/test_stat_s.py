@@ -13,6 +13,10 @@ THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 
 class MyTests(unittest.TestCase):
 
+    BSD_OWNER_LINE = ('16777221 73839387 -rw-r--r-- 1 jdoe CORP\\Domain Users 0 307 "May 22 16:15:02 2020" '
+                      '"Mar 11 13:47:39 2020" "Mar 11 13:47:39 2020" "Mar 11 13:47:39 2020" 4096 8 0 airport-I.json\n')
+    BSD_RAW_LINE = '16777220 8619420 0100644 1 501 20 0 307 1590189302 1583959659 1583959659 1583959659 4096 8 0 my  file.txt\n'
+
     # input
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/centos-7.7/stat.out'), 'r', encoding='utf-8') as f:
         centos_7_7_stat = f.read()
@@ -195,6 +199,34 @@ class MyTests(unittest.TestCase):
         result = list(jc.parsers.stat_s.parse(data, raw=True, quiet=True, ignore_exceptions=True))
         self.assertEqual([r.get('file') for r in result], ['a', None, 'b'])
         self.assertEqual([r['_jc_meta']['success'] for r in result], [True, False, True])
+
+    def test_stat_s_bsd_group_name_with_blank(self):
+        """
+        Test 'stat' on macOS/FreeBSD with a group name that contains a blank and a backslash
+        """
+        result = list(jc.parsers.stat_s.parse(self.BSD_OWNER_LINE.splitlines(True), raw=True, quiet=True))
+        self.assertEqual((result[0]['user'], result[0]['group'], result[0]['file']), ('jdoe', 'CORP\\Domain Users', 'airport-I.json'))
+        self.assertEqual((result[0]['rdev'], result[0]['size'], result[0]['access_time'], result[0]['block_size'], result[0]['blocks']),
+                         ('0', '307', 'May 22 16:15:02 2020', '4096', '8'))
+
+    def test_stat_s_bsd_raw_format(self):
+        """
+        Test 'stat -r' on macOS/FreeBSD with a file name that contains blanks
+        """
+        result = list(jc.parsers.stat_s.parse(self.BSD_RAW_LINE.splitlines(True), quiet=True))
+        self.assertEqual((result[0]['file'], result[0]['flags'], result[0]['user'], result[0]['group']), ('my  file.txt', '0100644', '501', '20'))
+        self.assertEqual((result[0]['size'], result[0]['access_time'], result[0]['birth_time'], result[0]['block_size'], result[0]['unix_flags']),
+                         (307, '1590189302', '1583959659', 4096, '0'))
+
+    def test_stat_s_bsd_unparsable(self):
+        """
+        Test 'stat' on macOS/FreeBSD with a line that matches no format
+        """
+        data = ['1 2 not stat data\n', self.BSD_RAW_LINE]
+        result = list(jc.parsers.stat_s.parse(data, raw=True, quiet=True, ignore_exceptions=True))
+        self.assertEqual([r['_jc_meta']['success'] for r in result], [False, True])
+        self.assertEqual(result[0]['_jc_meta']['error'], 'ParseError: Not stat data')
+        self.assertEqual(result[1]['file'], 'my  file.txt')
 
 
 if __name__ == '__main__':
