@@ -626,8 +626,9 @@ corp-wifi    36    80      WPA2
     def test_asciitable_zero_width_chars_in_header(self):
         """
         Test 'asciitable' with combining and zero-width characters in the
-        header. The columns after them must stay at their printed positions
-        and the characters are still converted to underscores.
+        header. The columns after them must stay at their printed positions.
+        A combining mark after a letter is kept and zero-width spaces are
+        converted to underscores.
         """
         input = (
             'Pre\u0301nom\u200b\u200b\u200b  Role  Nom\n'
@@ -636,8 +637,8 @@ corp-wifi    36    80      WPA2
             'Zoe\u0301           b Smith\n'
         )
         expected = [
-            {'pre_nom': 'Rene\u0301', 'role': 'a', 'nom': 'Dupont'},
-            {'pre_nom': 'Zoe\u0301', 'role': None, 'nom': 'b Smith'}
+            {'pre\u0301nom': 'Rene\u0301', 'role': 'a', 'nom': 'Dupont'},
+            {'pre\u0301nom': 'Zoe\u0301', 'role': None, 'nom': 'b Smith'}
         ]
         self.assertEqual(jc.parsers.asciitable.parse(input, quiet=True), expected)
 
@@ -717,6 +718,52 @@ corp-wifi    36    80      WPA2
         self.assertEqual(result[0]['a'], '0')
         self.assertEqual(result[0]['a_2'], '1')
         self.assertEqual(result[0]['a_50000'], '49999')
+
+    def test_asciitable_non_ascii_letters_in_header(self):
+        """
+        Test 'asciitable' with letters and digits of other scripts in the
+        header: CJK, accented letters (precomposed and with a combining
+        mark), Devanagari and Arabic-Indic digits. They are kept in the keys
+        and the columns stay at their printed positions.
+        """
+        input = (
+            'User \u7528\u6237  Gr\u00f6\u00dfe  nai\u0308ve  na\u00efve  \u0663 col  \u0939\u093f\u0928\u094d\u0926\u0940  \u89d2\u8272    ID  \u7528\u6237\n'
+            'alice \u7532   12 KB  yes    no     \u0663      \u0928\u092e\u0938\u094d\u0924\u0947   \u7ba1\u7406\u5458  1   x\n'
+            'bob               a b    c             x              22  \u4e59\n'
+        )
+        raw_keys = [
+            'User_\u7528\u6237', 'Gr\u00f6\u00dfe', 'nai\u0308ve', 'na\u00efve', '\u0663_col',
+            '\u0939\u093f\u0928\u094d\u0926\u0940', '\u89d2\u8272', 'ID', '\u7528\u6237'
+        ]
+        keys = [
+            'user_\u7528\u6237', 'gr\u00f6\u00dfe', 'nai\u0308ve', 'na\u00efve', '\u0663_col',
+            '\u0939\u093f\u0928\u094d\u0926\u0940', '\u89d2\u8272', 'id', '\u7528\u6237'
+        ]
+        values = [
+            ['alice \u7532', '12 KB', 'yes', 'no', '\u0663', '\u0928\u092e\u0938\u094d\u0924\u0947', '\u7ba1\u7406\u5458', '1', 'x'],
+            ['bob', None, 'a b', 'c', None, 'x', None, '22', '\u4e59']
+        ]
+        self.assertEqual(jc.parsers.asciitable.parse(input, quiet=True), [dict(zip(keys, v)) for v in values])
+        self.assertEqual(jc.parsers.asciitable.parse(input, raw=True, quiet=True), [dict(zip(raw_keys, v)) for v in values])
+
+        # with column separators, repeated wide names and upper-case letters
+        input = (
+            '| \u7528\u6237 | \u00c9TAT | \u7528\u6237 | \u00e9tat |\n'
+            '|------|------|------|------|\n'
+            '| \u7532   | a    | \u4e59   | b    |\n'
+            '|      | c    | d    |      |\n'
+        )
+        expected = [
+            {'\u7528\u6237': '\u7532', '\u00e9tat': 'a', '\u7528\u6237_2': '\u4e59', '\u00e9tat_2': 'b'},
+            {'\u7528\u6237': None, '\u00e9tat': 'c', '\u7528\u6237_2': 'd', '\u00e9tat_2': None}
+        ]
+        self.assertEqual(jc.parsers.asciitable.parse(input, quiet=True), expected)
+
+        expected = [
+            {'\u7528\u6237': '\u7532', '\u00c9TAT': 'a', '\u7528\u6237_2': '\u4e59', '\u00e9tat': 'b'},
+            {'\u7528\u6237': None, '\u00c9TAT': 'c', '\u7528\u6237_2': 'd', '\u00e9tat': None}
+        ]
+        self.assertEqual(jc.parsers.asciitable.parse(input, raw=True, quiet=True), expected)
 
 if __name__ == '__main__':
     unittest.main()

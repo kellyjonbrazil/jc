@@ -118,8 +118,9 @@ Examples:
     ]
 """
 import re
+import unicodedata
 from functools import lru_cache
-from typing import List, Dict, Set, Tuple
+from typing import Callable, List, Dict, Set, Tuple
 import jc.utils
 from jc.parsers.universal import sparse_table_parse
 from jc.utils import char_width
@@ -294,6 +295,29 @@ def _is_separator(line: str) -> bool:
     return False
 
 
+def _replace_special(text: str, replace: Callable[[str], str], keep: str) -> str:
+    """
+    Replace each special character with the result of replace(char).
+    Letters and digits of any script, combining marks after them, and the
+    characters in keep are not special.
+    """
+    def replace_run(match):
+        # the character before a run of special characters is an ASCII
+        # letter or digit, or a character in keep
+        in_word = match.start() > 0 and text[match.start() - 1].isalnum()
+        chars = []
+        for char in match.group():
+            if char.isalnum() or (in_word and unicodedata.category(char)[0] == 'M'):
+                in_word = True
+            else:
+                in_word = False
+                char = replace(char)
+            chars.append(char)
+        return ''.join(chars)
+
+    return re.sub('[^a-zA-Z0-9' + re.escape(keep) + ']+', replace_run, text)
+
+
 def _snake_case(line: str) -> str:
     """
     Replace spaces between words and special characters with an underscore.
@@ -304,14 +328,11 @@ def _snake_case(line: str) -> str:
     special character is replaced with one underscore for each terminal cell
     it fills (two for East Asian wide characters). Combining and zero-width
     characters fill no cell: they are kept here and replaced in
-    _fixup_headers, which also removes the repeated underscores.
+    _fixup_headers, which also removes the repeated underscores. Letters and
+    digits are kept as they are, so they keep their width.
     """
     # special characters
-    line = re.sub(
-        r'[^a-zA-Z0-9� ]',
-        lambda m: '_' * char_width(m.group()) or m.group(),
-        line
-    )
+    line = _replace_special(line, lambda c: '_' * char_width(c) or c, '� ')
     # spaces between words. Only letters, digits, underscores and zero-width
     # special characters are left in the words.
     line = re.sub(r'(?<=[^� ]) (?=[^� ])', '_', line)
@@ -392,7 +413,7 @@ def _key_name(name: str) -> str:
     # remove replacement character
     name = name.replace('�', '')
     # replace zero-width special characters kept by _snake_case
-    name = re.sub(r'[^a-zA-Z0-9_]', '_', name)
+    name = _replace_special(name, lambda c: '_', '_')
     # remove consecutive underscores
     name = re.sub(r'__+', '_', name)
     # remove trailing underscores

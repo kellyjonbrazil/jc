@@ -107,7 +107,7 @@ from typing import Iterable, Tuple, List, Dict, Optional
 import jc.utils
 from jc.utils import char_width
 from jc.exceptions import ParseError
-from jc.parsers.asciitable import _unique_keys
+from jc.parsers.asciitable import _replace_special, _unique_keys
 
 
 class info():
@@ -300,10 +300,12 @@ def _is_separator(line: str) -> bool:
 def _snake_case(line: str) -> str:
     """
     replace spaces between words and special characters with an underscore.
+    Letters and digits of any script, and combining marks after them, are
+    kept.
     """
-    # must include all column separator characters in regex
-    line = re.sub(r'[^a-zA-Z0-9 |│┃┆┇┊┋╎╏║]', '_', line)
-    return re.sub(r'\b \b', '_', line)
+    # must include all column separator characters
+    line = _replace_special(line, lambda c: '_', ' |│┃┆┇┊┋╎╏║')
+    return re.sub(r'(?<=[^ |│┃┆┇┊┋╎╏║]) (?=[^ |│┃┆┇┊┋╎╏║])', '_', line)
 
 
 def _fixup_separators(line: str) -> str:
