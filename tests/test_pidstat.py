@@ -13,6 +13,9 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/pidstat-linux-stray-line.out'), 'r', encoding='utf-8') as f:
         generic_pidstat_stray_line = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/pidstat-hw-newline-name.out'), 'r', encoding='utf-8') as f:
+        generic_pidstat_hw_newline_name = f.read()
+
     # input
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/centos-7.7/pidstat.out'), 'r', encoding='utf-8') as f:
         centos_7_7_pidstat = f.read()
@@ -125,6 +128,28 @@ class MyTests(unittest.TestCase):
             self.assertEqual(len(result), 1)
             self.assertEqual(result[0]['command'], 'foo' + sep + 'bar baz')
             self.assertEqual(result[0]['percent_cpu'], 0.03)
+
+    def test_pidstat_hw_newline_name(self):
+        """
+        Test 'pidstat -hHw' with a process name that has a line break in it. The rest of the name has enough fields for the header but a shorter Time than the rows. Should raise ParseError
+        """
+        self.assertRaises(ParseError, jc.parsers.pidstat.parse, self.generic_pidstat_hw_newline_name, quiet=True)
+
+    def test_pidstat_short_time(self):
+        """
+        Test 'pidstat -h' rows with a Time that is shorter or longer than in the first row under the header. Shorter should raise ParseError, longer is a row
+        """
+        header = '# Time UID PID usr-ms system-ms guest-ms Command\n'
+        first = '999999999 1000 1852 10 20 0 sleep\n'
+        self.assertRaises(ParseError, jc.parsers.pidstat.parse, header + first + '1 0 1 99 99 99\n', quiet=True)
+
+        data = header + first + '1000000000 1000 1852 11 20 0 sleep\n' + header + '5 0 1 99 99 99\n'
+        expected = [
+            {"time": 999999999, "uid": 1000, "pid": 1852, "usr_ms": 10, "system_ms": 20, "guest_ms": 0, "command": "sleep"},
+            {"time": 1000000000, "uid": 1000, "pid": 1852, "usr_ms": 11, "system_ms": 20, "guest_ms": 0, "command": "sleep"},
+            {"time": 5, "uid": 0, "pid": 1, "usr_ms": 99, "system_ms": 99, "guest_ms": 99}
+        ]
+        self.assertEqual(jc.parsers.pidstat.parse(data, quiet=True), expected)
 
 
 if __name__ == '__main__':
