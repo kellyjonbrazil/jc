@@ -13,6 +13,9 @@ unescaped.
 Extended fields, as defined in the CEF specification, are relabeled
 and the values are converted to their respective types. Extra naive and
 UTC epoch timestamps are added where appropriate per the CEF specification.
+A field is only relabeled when the new name is not already used by another
+field, and an extension key that repeats one of the header field names does
+not replace the header field.
 
 A warning message to `STDERR` will be printed if an unparsable line is found
 unless `--quiet` or `quiet=True` is used.
@@ -99,7 +102,7 @@ from jc.parsers.cef import _pycef_parse, _unescape
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.1'
+    version = '1.2'
     description = 'CEF string streaming parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -157,6 +160,10 @@ def _process(proc_data: Dict) -> Dict:
     }
 
     severity_set = {'unknown', 'low', 'medium', 'high', 'very-high'}
+
+    # fields this function adds after the extension is processed, so they are
+    # not in the output yet when a label or a key name is checked against it
+    derived_fields = {'agentSeverityString', 'agentSeverityNum', 'deviceEventClassIdNum'}
 
     # set defined types for extended fields
     # see https://www.microfocus.com/documentation/arcsight/arcsight-smartconnectors-8.3/cef-implementation-standard/#CEF/Chapter%202%20ArcSight%20Extension.htm
@@ -216,8 +223,16 @@ def _process(proc_data: Dict) -> Dict:
             related = [f for f in (customlabel, customlabel + '_epoch', customlabel + '_epoch_utc')
                        if f in field_pos]
             related.sort(key=field_pos.get)
+            new_name = proc_data[key]
+
+            # the label is event data, so it can name a field that is
+            # already in the output. Renaming onto that name would drop
+            # the field it names, so the custom field keeps its own name.
+            if any(n in proc_data or n in derived_fields
+                   for n in (new_name + f[len(customlabel):] for f in related)):
+                continue
+
             for customfield in related:
-                new_name = proc_data[key]
                 # check for normal custom fields
                 if customfield == customlabel:
                     proc_data[new_name] = proc_data[customfield]
@@ -250,6 +265,12 @@ def _process(proc_data: Dict) -> Dict:
         new_key = key.strip()
         new_key = re.sub(r'[^a-zA-Z0-9]', '_', new_key)
         new_key = new_key.strip('_')
+
+        # a normalized name that another field already uses would drop
+        # that field, so this key keeps its own name
+        if new_key != key and (new_key in proc_data or new_key in derived_fields):
+            new_key = key
+
         proc_data[new_key] = proc_data.pop(key)
 
         # integer conversions

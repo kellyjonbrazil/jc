@@ -119,6 +119,67 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result[0]['cfp3'], '-inf')
         self.assertEqual(result[0]['cfp4'], 2.5)
 
+    def test_cef_field_not_overwritten(self):
+        """
+        Test that an extension key, a custom field label, and a key name that
+        normalizes onto another field do not replace that field
+        """
+        # an extension key that repeats a header field name
+        data = 'CEF:0|Acme|Sensor|1|100|login|5|src=10.0.0.1 deviceVendor=Spoofed\n'
+        result = jc.parsers.cef.parse(data, quiet=True)
+        self.assertEqual(result[0]['deviceVendor'], 'Acme')
+        self.assertEqual(result[0]['src'], '10.0.0.1')
+
+        # a key name that normalizes onto a header field name
+        data = 'CEF:0|Acme|Sensor|1|100|login|5|src=10.0.0.1 .deviceVendor=Spoofed\n'
+        result = jc.parsers.cef.parse(data, quiet=True)
+        self.assertEqual(result[0]['deviceVendor'], 'Acme')
+        self.assertEqual(result[0]['.deviceVendor'], 'Spoofed')
+
+        # a custom field label that names a field already in the output
+        data = 'CEF:0|Acme|Sensor|1|100|login|5|src=10.0.0.1 cs1Label=src cs1=9.9.9.9\n'
+        result = jc.parsers.cef.parse(data, quiet=True)
+        self.assertEqual(result[0]['src'], '10.0.0.1')
+        self.assertEqual(result[0]['cs1'], '9.9.9.9')
+        self.assertEqual(result[0]['cs1Label'], 'src')
+
+        # two labels with the same name: the first one is relabeled
+        data = 'CEF:0|Acme|Sensor|1|100|login|5|cs1=a cs1Label=Zone cs2=b cs2Label=Zone\n'
+        result = jc.parsers.cef.parse(data, quiet=True)
+        self.assertEqual(result[0]['Zone'], 'a')
+        self.assertEqual(result[0]['cs2'], 'b')
+        self.assertEqual(result[0]['cs2Label'], 'Zone')
+
+        # a label that names its own field
+        data = 'CEF:0|Acme|Sensor|1|100|login|5|cs1=a cs1Label=cs1\n'
+        result = jc.parsers.cef.parse(data, quiet=True)
+        self.assertEqual(result[0]['cs1'], 'a')
+        self.assertEqual(result[0]['cs1Label'], 'cs1')
+
+        # a label or key name that picks a field this parser adds later
+        for derived in ('agentSeverityString', 'agentSeverityNum', 'deviceEventClassIdNum'):
+            data = f'CEF:0|Acme|Sensor|1|100|login|5|cs1Label={derived} cs1=Low\n'
+            result = jc.parsers.cef.parse(data, quiet=True)
+            self.assertEqual(result[0]['cs1'], 'Low')
+            self.assertEqual(result[0]['cs1Label'], derived)
+            self.assertEqual(result[0]['agentSeverityString'], 'Medium')
+            self.assertEqual(result[0]['agentSeverityNum'], 5)
+            self.assertEqual(result[0]['deviceEventClassIdNum'], 100)
+
+            data = f'CEF:0|Acme|Sensor|1|100|login|5|.{derived}=Low\n'
+            result = jc.parsers.cef.parse(data, quiet=True)
+            self.assertEqual(result[0][f'.{derived}'], 'Low')
+            self.assertEqual(result[0]['agentSeverityString'], 'Medium')
+            self.assertEqual(result[0]['agentSeverityNum'], 5)
+            self.assertEqual(result[0]['deviceEventClassIdNum'], 100)
+
+        # a severity with no mapping: the label still does not take the name
+        data = 'CEF:0|Acme|Sensor|1|100|login|11|cs1Label=agentSeverityString cs1=Low\n'
+        result = jc.parsers.cef.parse(data, quiet=True)
+        self.assertEqual(result[0]['cs1'], 'Low')
+        self.assertEqual(result[0]['cs1Label'], 'agentSeverityString')
+        self.assertNotIn('agentSeverityString', result[0])
+
 
 if __name__ == '__main__':
     unittest.main()
