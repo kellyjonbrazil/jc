@@ -305,6 +305,10 @@ def _process(proc_data: List[Dict]) -> List[Dict]:
 
     severity_set = {'unknown', 'low', 'medium', 'high', 'very-high'}
 
+    # fields this function adds after the extension is processed, so they are
+    # not in the output yet when a label or a key name is checked against it
+    derived_fields = {'agentSeverityString', 'agentSeverityNum', 'deviceEventClassIdNum'}
+
     # set defined types for extended fields
     # see https://www.microfocus.com/documentation/arcsight/arcsight-smartconnectors-8.3/cef-implementation-standard/#CEF/Chapter%202%20ArcSight%20Extension.htm
     extended_ints = {
@@ -369,7 +373,8 @@ def _process(proc_data: List[Dict]) -> List[Dict]:
                 # the label is event data, so it can name a field that is
                 # already in the output. Renaming onto that name would drop
                 # the field it names, so the custom field keeps its own name.
-                if any(new_name + f[len(customlabel):] in item for f in related):
+                if any(n in item or n in derived_fields
+                       for n in (new_name + f[len(customlabel):] for f in related)):
                     continue
 
                 for customfield in related:
@@ -408,7 +413,7 @@ def _process(proc_data: List[Dict]) -> List[Dict]:
 
             # a normalized name that another field already uses would drop
             # that field, so this key keeps its own name
-            if new_key != key and new_key in item:
+            if new_key != key and (new_key in item or new_key in derived_fields):
                 new_key = key
 
             item[new_key] = item.pop(key)

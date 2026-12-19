@@ -156,6 +156,30 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result[0]['cs1'], 'a')
         self.assertEqual(result[0]['cs1Label'], 'cs1')
 
+        # a label or key name that picks a field this parser adds later
+        for derived in ('agentSeverityString', 'agentSeverityNum', 'deviceEventClassIdNum'):
+            data = f'CEF:0|Acme|Sensor|1|100|login|5|cs1Label={derived} cs1=Low\n'
+            result = jc.parsers.cef.parse(data, quiet=True)
+            self.assertEqual(result[0]['cs1'], 'Low')
+            self.assertEqual(result[0]['cs1Label'], derived)
+            self.assertEqual(result[0]['agentSeverityString'], 'Medium')
+            self.assertEqual(result[0]['agentSeverityNum'], 5)
+            self.assertEqual(result[0]['deviceEventClassIdNum'], 100)
+
+            data = f'CEF:0|Acme|Sensor|1|100|login|5|.{derived}=Low\n'
+            result = jc.parsers.cef.parse(data, quiet=True)
+            self.assertEqual(result[0][f'.{derived}'], 'Low')
+            self.assertEqual(result[0]['agentSeverityString'], 'Medium')
+            self.assertEqual(result[0]['agentSeverityNum'], 5)
+            self.assertEqual(result[0]['deviceEventClassIdNum'], 100)
+
+        # a severity with no mapping: the label still does not take the name
+        data = 'CEF:0|Acme|Sensor|1|100|login|11|cs1Label=agentSeverityString cs1=Low\n'
+        result = jc.parsers.cef.parse(data, quiet=True)
+        self.assertEqual(result[0]['cs1'], 'Low')
+        self.assertEqual(result[0]['cs1Label'], 'agentSeverityString')
+        self.assertNotIn('agentSeverityString', result[0])
+
 
 if __name__ == '__main__':
     unittest.main()

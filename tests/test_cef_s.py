@@ -140,6 +140,22 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result[2]['cs1'], '9.9.9.9')
         self.assertEqual(result[2]['cs1Label'], 'src')
 
+        # a label or key name that picks a field this parser adds later
+        data = ['CEF:0|Acme|Sensor|1|100|login|5|cs1Label=agentSeverityString cs1=Low',
+                'CEF:0|Acme|Sensor|1|100|login|5|cs1Label=agentSeverityNum cs1=Low',
+                'CEF:0|Acme|Sensor|1|100|login|5|cs1Label=deviceEventClassIdNum cs1=Low',
+                'CEF:0|Acme|Sensor|1|100|login|5|.agentSeverityString=Low']
+        result = list(jc.parsers.cef_s.parse(data, quiet=True))
+
+        for record in result[:3]:
+            self.assertEqual(record['cs1'], 'Low')
+            self.assertEqual(record['agentSeverityString'], 'Medium')
+            self.assertEqual(record['agentSeverityNum'], 5)
+            self.assertEqual(record['deviceEventClassIdNum'], 100)
+
+        self.assertEqual(result[3]['.agentSeverityString'], 'Low')
+        self.assertEqual(result[3]['agentSeverityString'], 'Medium')
+
 
 if __name__ == '__main__':
     unittest.main()
