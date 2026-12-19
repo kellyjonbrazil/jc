@@ -1,0 +1,39 @@
+  File: lin
+k -> tar
+get
+  Size: 7         	Blocks: 0          IO Block: 4096   symbolic link
+Device: 0,37	Inode: 142304      Links: 1
+Access: (0777/lrwxrwxrwx)  Uid: ( 1000/    user)   Gid: ( 1000/    user)
+Context: system_u:object_r:tmp_t:s0
+Access: 2026-12-19 11:46:06.638240854 -0800
+Modify: 2026-12-19 11:46:06.629240850 -0800
+Change: 2026-12-19 11:46:06.629240850 -0800
+ Birth: 2026-12-19 11:46:06.629240850 -0800
+  File: lnk -> plain.txt
+  Size: 9         	Blocks: 0          IO Block: 4096   symbolic link
+Device: 0,37	Inode: 142305      Links: 1
+Access: (0777/lrwxrwxrwx)  Uid: ( 1000/    user)   Gid: ( 1000/    user)
+Context: system_u:object_r:tmp_t:s0
+Access: 2026-12-19 11:46:06.642240855 -0800
+Modify: 2026-12-19 11:46:06.631240851 -0800
+Change: 2026-12-19 11:46:06.631240851 -0800
+ Birth: 2026-12-19 11:46:06.631240851 -0800
+  File: pay
+roll.csv
+  Size: 0         	Blocks: 0          IO Block: 4096   regular empty file
+Device: 0,37	Inode: 142302      Links: 1
+Access: (0644/-rw-r--r--)  Uid: ( 1000/    user)   Gid: ( 1000/    user)
+Context: system_u:object_r:tmp_t:s0
+Access: 2026-12-19 11:46:06.539240818 -0800
+Modify: 2026-12-19 11:46:06.539240818 -0800
+Change: 2026-12-19 11:46:06.539240818 -0800
+ Birth: 2026-12-19 11:46:06.539240818 -0800
+  File: plain.txt
+  Size: 0         	Blocks: 0          IO Block: 4096   regular empty file
+Device: 0,37	Inode: 142303      Links: 1
+Access: (0644/-rw-r--r--)  Uid: ( 1000/    user)   Gid: ( 1000/    user)
+Context: system_u:object_r:tmp_t:s0
+Access: 2026-12-19 11:46:06.539240818 -0800
+Modify: 2026-12-19 11:46:06.539240818 -0800
+Change: 2026-12-19 11:46:06.539240818 -0800
+ Birth: 2026-12-19 11:46:06.539240818 -0800

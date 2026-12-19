@@ -1,6 +1,9 @@
 import os
 import json
 import unittest
+import io
+import contextlib
+from unittest import mock
 from jc.exceptions import ParseError
 import jc.parsers.stat_s
 
@@ -197,8 +200,8 @@ class MyTests(unittest.TestCase):
         row = '1027739696 1155 -rw-r--r-- 1 u g 0 0 "Aug 13 15:03:52 2021" "Aug 13 15:03:52 2021" "Aug 13 15:03:52 2021" "Aug 13 15:03:52 2021" 4096 0 0 '
         data = [row + 'a\n', '  File: helper\n', row + 'b\n']
         result = list(jc.parsers.stat_s.parse(data, raw=True, quiet=True, ignore_exceptions=True))
-        self.assertEqual([r.get('file') for r in result], ['a', None, 'b'])
-        self.assertEqual([r['_jc_meta']['success'] for r in result], [True, False, True])
+        self.assertEqual([r.get('file') for r in result], ['a\n  File: helper', 'b'])
+        self.assertEqual([r['_jc_meta']['success'] for r in result], [True, True])
 
     def test_stat_s_bsd_group_name_with_blank(self):
         """
@@ -227,6 +230,92 @@ class MyTests(unittest.TestCase):
         self.assertEqual([r['_jc_meta']['success'] for r in result], [False, True])
         self.assertEqual(result[0]['_jc_meta']['error'], 'ParseError: Not stat data')
         self.assertEqual(result[1]['file'], 'my  file.txt')
+
+    def _stderr(self, data, quiet=False):
+        """Returns the parsed records and the warnings, with whitespace normalized."""
+        err = io.StringIO()
+        with mock.patch('sys.platform', 'linux'), contextlib.redirect_stderr(err):
+            result = list(jc.parsers.stat_s.parse(data.splitlines(True), raw=True, quiet=quiet))
+        return result, ' '.join(err.getvalue().split())
+
+    def test_stat_s_filename_newline(self):
+        """
+        Test 'stat' on Linux with file names that contain a newline (GNU stat 9.10)
+        """
+        with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/stat-filename-newline.out'), 'r', encoding='utf-8') as f:
+            data = f.read()
+        with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/stat-filename-newline-streaming.json'), 'r', encoding='utf-8') as f:
+            expected = json.loads(f.read())
+        self.assertEqual(list(jc.parsers.stat_s.parse(data.splitlines(True), quiet=True)), expected)
+
+        result, err = self._stderr(data)
+        self.assertEqual([(r['file'], r.get('link_to')) for r in result],
+                         [('lin\nk', 'tar\nget'), ('lnk', 'plain.txt'), ('pay\nroll.csv', None), ('plain.txt', None)])
+        self.assertEqual(result[2]['size'], '0')
+        self.assertEqual(result[2]['inode'], '142302')
+        self.assertEqual(err, 'jc: Warning - item[0]: the file name contains a newline or the output was changed: "lin\\nk" '
+                              'jc: Warning - item[2]: the file name contains a newline or the output was changed: "pay\\nroll.csv"')
+
+        result, err = self._stderr(data, quiet=True)
+        self.assertEqual(result[2]['file'], 'pay\nroll.csv')
+        self.assertEqual(err, '')
+
+    def test_stat_s_filename_newline_blank_line(self):
+        """
+        Test 'stat' on Linux with a file name that ends with a newline
+        """
+        result, err = self._stderr(self._linux(f='a\n') + self._linux(f='b'))
+        self.assertEqual([r['file'] for r in result], ['a\n', 'b'])
+        self.assertEqual(err, 'jc: Warning - item[0]: the file name contains a newline or the output was changed: "a\\n"')
+
+    def test_stat_s_repeated_line_warning(self):
+        """
+        Test 'stat' on Linux warns about a record with a repeated line and keeps the output
+        """
+        data = self._linux(f='a') + 'Modify: 2000-01-01 00:00:00.000000000 -0700\n' + self._linux(f='b')
+        result, err = self._stderr(data)
+        self.assertEqual([r['file'] for r in result], ['a', 'b'])
+        self.assertEqual(result[0]['modify_time'], '2000-01-01 00:00:00.000000000 -0700')
+        self.assertEqual(err, 'jc: Warning - item[0]: the file name contains a newline or the output was changed: "a"')
+
+    def test_stat_s_missing_line_warning(self):
+        """
+        Test 'stat' on Linux warns about a record without Size:, Device: and Access: lines
+        """
+        result, err = self._stderr('  File: a\n' + self._linux(f='b'))
+        self.assertEqual(result, [{'file': 'a'}, result[1]])
+        self.assertEqual(result[1]['file'], 'b')
+        self.assertEqual(err, 'jc: Warning - item[0]: the file name contains a newline or the output was changed: "a"')
+
+    def test_stat_s_bsd_filename_newline(self):
+        """
+        Test 'stat' on macOS/FreeBSD with a file name that contains newlines
+        """
+        result, err = self._stderr(self.BSD_RAW_LINE.replace('my  file.txt', 'pay') + 'roll\n.csv\n' + self.BSD_OWNER_LINE)
+        self.assertEqual([r['file'] for r in result], ['pay\nroll\n.csv', 'airport-I.json'])
+        self.assertEqual(result[0]['unix_flags'], '0')
+        self.assertEqual(result[1]['group'], 'CORP\\Domain Users')
+        self.assertEqual(err, 'jc: Warning - item[0]: the file name contains a newline or the output was changed: "pay\\nroll\\n.csv"')
+
+    def test_stat_s_bsd_error_line(self):
+        """
+        Test 'stat' on macOS/FreeBSD with an error message from stat (2>&1) between records: an error record, and the file names are kept
+        """
+        line = 'stat: missing.txt: stat: No such file or directory'
+        data = self.BSD_RAW_LINE + line + '\n' + self.BSD_OWNER_LINE
+        result = list(jc.parsers.stat_s.parse(data.splitlines(True), raw=True, quiet=True, ignore_exceptions=True))
+        self.assertEqual([r.get('file') for r in result], [None, 'my  file.txt', 'airport-I.json'])
+        self.assertEqual(result[0]['_jc_meta']['line'].rstrip('\n'), line)
+        self.assertFalse(result[0]['_jc_meta']['success'])
+
+    def test_stat_s_linux_unparsable_line(self):
+        """
+        Test a line after the Size: line that is not stat data is still an error
+        """
+        result = list(jc.parsers.stat_s.parse((self._linux(f='a') + 'not stat data\n').splitlines(True), raw=True, quiet=True, ignore_exceptions=True))
+        self.assertEqual([r['_jc_meta']['success'] for r in result], [False, True])
+        self.assertEqual(result[0]['_jc_meta']['line'], 'not stat data')
+        self.assertEqual(result[1]['file'], 'a')
 
 
 if __name__ == '__main__':
