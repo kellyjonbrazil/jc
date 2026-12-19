@@ -6,6 +6,8 @@ r"""jc - JSON Convert `pidstat -H` command output streaming parser
 Must use the `-H` (or `-h`, if `-H` is not available) option in `pidstat`.
 All other `pidstat` options are supported in combination with this option.
 
+> Note: Process names and command lines with newlines are not supported.
+
 Usage (cli):
 
     $ pidstat -H | jc --pidstat-s
@@ -86,7 +88,7 @@ from jc.exceptions import ParseError
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.3'
+    version = '1.4'
     description = '`pidstat -H` command streaming parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -169,15 +171,23 @@ def _parse_row(header_list: List[str], line: str) -> Dict:
     return dict(zip(header_list, line.strip().split(None, len(header_list) - 1)))
 
 
-def _check_row(header_list: List[str], line: str) -> None:
+def _check_row(header_list: List[str], line: str, first_row: str = '') -> None:
     """
     The last column (Command) takes the rest of the line, so a row can have
     more fields than the header, and may have no Command at all, but it
     cannot have fewer fields than that. The Time column of `pidstat -h` is
     always an epoch integer.
+
+    `first_row` is the first row under the header, which is always a real
+    row. A later line with a shorter Time is not a row: it is the rest of a
+    process name that has a line break in it. At most 14 bytes of a name can
+    follow the line break, too few for a row with a 10-digit epoch Time.
     """
     fields = line.split()
     if len(fields) < len(header_list) - 1 or not fields[0].isdecimal():
+        raise ParseError('Not pidstat data')
+
+    if first_row and len(fields[0]) < len(first_row.split()[0]):
         raise ParseError('Not pidstat data')
 
 
@@ -210,6 +220,7 @@ def parse(
     table_list: List = []
     header: str = ''
     header_list: List[str] = []
+    first_row: str = ''
 
     for line in data:
         try:
@@ -229,11 +240,13 @@ def parse(
                 header = normalize_header(line)
                 header_list = header.split()
                 table_list = [header]
+                first_row = ''
                 continue
 
             # a data row never starts with '#'
             if header and not line.startswith('#'):
-                _check_row(header_list, line)
+                _check_row(header_list, line, first_row)
+                first_row = first_row or line
                 table_list.append(line)
                 output_line = _parse_row(header_list, table_list[1])
                 yield output_line if raw else _process(output_line)

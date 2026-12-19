@@ -3,6 +3,8 @@ r"""jc - JSON Convert `pidstat -H` command output parser
 Must use the `-H` (or `-h`, if `-H` is not available) option in `pidstat`.
 All other `pidstat` options are supported in combination with this option.
 
+> Note: Process names and command lines with newlines are not supported.
+
 Usage (cli):
 
     $ pidstat -H | jc --pidstat
@@ -131,7 +133,7 @@ from jc.exceptions import ParseError
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.4'
+    version = '1.5'
     description = '`pidstat -H` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -207,15 +209,23 @@ def normalize_header(header: str) -> str:
                  .lower()
 
 
-def _check_row(header: str, line: str) -> None:
+def _check_row(header: str, line: str, first_row: str = '') -> None:
     """
     The last column (Command) takes the rest of the line, so a row can have
     more fields than the header, and may have no Command at all, but it
     cannot have fewer fields than that. The Time column of `pidstat -h` is
     always an epoch integer.
+
+    `first_row` is the first row under the header, which is always a real
+    row. A later line with a shorter Time is not a row: it is the rest of a
+    process name that has a line break in it. At most 14 bytes of a name can
+    follow the line break, too few for a row with a 10-digit epoch Time.
     """
     fields = line.split()
     if len(fields) < len(header.split()) - 1 or not fields[0].isdecimal():
+        raise ParseError('Not pidstat data')
+
+    if first_row and len(fields[0]) < len(first_row.split()[0]):
         raise ParseError('Not pidstat data')
 
 
@@ -242,6 +252,7 @@ def parse(
 
     raw_output: List = []
     table_list: List = []
+    first_row: str = ''
     header_found = False
 
     if jc.utils.has_data(data):
@@ -256,11 +267,13 @@ def parse(
                 if len(table_list) > 1:
                     raw_output.extend(simple_table_parse(table_list))
                 table_list = [normalize_header(line)]
+                first_row = ''
                 continue
 
             # a data row never starts with '#'
             if header_found and not line.startswith('#'):
-                _check_row(table_list[0], line)
+                _check_row(table_list[0], line, first_row)
+                first_row = first_row or line
                 table_list.append(line)
 
         if len(table_list) > 1:
