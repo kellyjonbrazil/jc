@@ -123,38 +123,55 @@ class MyTests(unittest.TestCase):
     def test_cef_s_field_not_overwritten(self):
         """
         Test that an extension key, a custom field label, and a key name that
-        normalizes onto another field do not replace that field
+        normalizes onto another field do not replace that field: the value
+        is kept as extension_<name>
         """
-        data = ['CEF:0|Acme|Sensor|1|100|login|5|src=10.0.0.1 deviceVendor=Spoofed',
-                'CEF:0|Acme|Sensor|1|100|login|5|src=10.0.0.1 .deviceVendor=Spoofed',
-                'CEF:0|Acme|Sensor|1|100|login|5|src=10.0.0.1 cs1Label=src cs1=9.9.9.9']
-        result = list(jc.parsers.cef_s.parse(data, quiet=True))
+        header = {
+            'deviceVendor': 'Acme', 'deviceProduct': 'Sensor', 'deviceVersion': '1',
+            'deviceEventClassId': '100', 'name': 'login', 'agentSeverity': '5',
+            'CEFVersion': 0, 'agentSeverityString': 'Medium', 'agentSeverityNum': 5,
+            'deviceEventClassIdNum': 100
+        }
+        data = ['src=10.0.0.1 deviceVendor=Other',
+                'src=10.0.0.1 .deviceVendor=Other',
+                'src=10.0.0.1 cs1Label=src cs1=9.9.9.9',
+                'cs1=a cs1Label=Zone cs2=b cs2Label=Zone',
+                'deviceCustomDate1Label=deviceVersion deviceCustomDate1=1604867400000',
+                'a_b=1 a.b=2 .a_b=3',
+                'cs1Label=agentSeverityString cs1=Low',
+                '.agentSeverityNum=Low',
+                'deviceEventClassIdNum=Low',
+                'act=a act=b',
+                'name=a name=b',
+                'nameLabel=event']
+        expected = [dict(header, src='10.0.0.1', extension_deviceVendor='Other'),
+                    dict(header, src='10.0.0.1', extension_deviceVendor='Other'),
+                    dict(header, src='10.0.0.1', extension_src='9.9.9.9'),
+                    dict(header, Zone='a', extension_Zone='b'),
+                    dict(header, extension_deviceVersion='1604867400000',
+                         extension_deviceVersion_epoch=1604867400,
+                         extension_deviceVersion_epoch_utc=None),
+                    dict(header, a_b='1', extension_a_b='2', extension_a_b_2='3'),
+                    dict(header, extension_agentSeverityString='Low'),
+                    dict(header, extension_agentSeverityNum='Low'),
+                    dict(header, extension_deviceEventClassIdNum='Low'),
+                    dict(header, act='b'),
+                    dict(header, extension_name='b'),
+                    dict(header, nameLabel='event')]
+        result = list(jc.parsers.cef_s.parse(['CEF:0|Acme|Sensor|1|100|login|5|' + d for d in data], quiet=True))
+        self.assertEqual(result, expected)
 
-        self.assertEqual(result[0]['deviceVendor'], 'Acme')
-        self.assertEqual(result[0]['src'], '10.0.0.1')
-
-        self.assertEqual(result[1]['deviceVendor'], 'Acme')
-        self.assertEqual(result[1]['.deviceVendor'], 'Spoofed')
-
-        self.assertEqual(result[2]['src'], '10.0.0.1')
-        self.assertEqual(result[2]['cs1'], '9.9.9.9')
-        self.assertEqual(result[2]['cs1Label'], 'src')
-
-        # a label or key name that picks a field this parser adds later
-        data = ['CEF:0|Acme|Sensor|1|100|login|5|cs1Label=agentSeverityString cs1=Low',
-                'CEF:0|Acme|Sensor|1|100|login|5|cs1Label=agentSeverityNum cs1=Low',
-                'CEF:0|Acme|Sensor|1|100|login|5|cs1Label=deviceEventClassIdNum cs1=Low',
-                'CEF:0|Acme|Sensor|1|100|login|5|.agentSeverityString=Low']
-        result = list(jc.parsers.cef_s.parse(data, quiet=True))
-
-        for record in result[:3]:
-            self.assertEqual(record['cs1'], 'Low')
-            self.assertEqual(record['agentSeverityString'], 'Medium')
-            self.assertEqual(record['agentSeverityNum'], 5)
-            self.assertEqual(record['deviceEventClassIdNum'], 100)
-
-        self.assertEqual(result[3]['.agentSeverityString'], 'Low')
-        self.assertEqual(result[3]['agentSeverityString'], 'Medium')
+        raw_header = {
+            'deviceVendor': 'Acme', 'deviceProduct': 'Sensor', 'deviceVersion': '1',
+            'deviceEventClassId': '100', 'name': 'login', 'agentSeverity': '5',
+            'CEFVersion': '0'
+        }
+        data = ['CEF:0|Acme|Sensor|1|100|login|5|name=Heartbeat agentSeverity=0 act=blocked',
+                'CEF:0|Acme|Sensor|1|100|login|5|extension_name=x name=y']
+        result = list(jc.parsers.cef_s.parse(data, raw=True, quiet=True))
+        self.assertEqual(result, [dict(raw_header, extension_name='Heartbeat',
+                                       extension_agentSeverity='0', act='blocked'),
+                                  dict(raw_header, extension_name='x', extension_name_2='y')])
 
 
 if __name__ == '__main__':

@@ -13,9 +13,6 @@ unescaped.
 Extended fields, as defined in the CEF specification, are relabeled
 and the values are converted to their respective types. Extra naive and
 UTC epoch timestamps are added where appropriate per the CEF specification.
-A field is only relabeled when the new name is not already used by another
-field, and an extension key that repeats one of the header field names does
-not replace the header field.
 
 A warning message to `STDERR` will be printed if an unparsable line is found
 unless `--quiet` or `quiet=True` is used.
@@ -56,7 +53,8 @@ See: https://www.microfocus.com/documentation/arcsight/arcsight-smartconnectors-
       <extended fields>"_epoch":        integer/null,  # [1]
       <extended fields>"_epoch_utc":    integer/null,  # [2]
       <custom fields>                   string,
-      "unparsable":                     string  # [3]
+      "extension_"<name>:               string/integer/float,  # [3]
+      "unparsable":                     string  # [4]
 
       # below object only exists if using -qq or ignore_exceptions=True
       "_jc_meta": {
@@ -73,7 +71,12 @@ See: https://www.microfocus.com/documentation/arcsight/arcsight-smartconnectors-
     [2] Timezone-aware calculated epoch timestamp. (UTC only) This value
         will be null if a UTC timezone cannot be extracted from the original
         timestamp string value.
-    [3] This field exists if the CEF line is not parsable. The value
+    [3] An extended or custom field whose name (after relabeling and key
+        name normalization) is already used by another field, such as a
+        header field. The other field keeps its value. If the name
+        "extension_"<name> is also used, "extension_"<name>"_2", and so on.
+        "_epoch" and "_epoch_utc" fields follow the same name.
+    [4] This field exists if the CEF line is not parsable. The value
         is the original syslog line. With -qq or ignore_exceptions=True
         the line is reported in the _jc_meta object instead.
 
@@ -97,7 +100,7 @@ from jc.streaming import (
     add_jc_meta, streaming_input_type_check, streaming_line_input_type_check, raise_or_yield
 )
 from jc.exceptions import ParseError
-from jc.parsers.cef import _pycef_parse, _unescape
+from jc.parsers.cef import _pycef_parse, _unescape, _free_name, _header_fields
 
 
 class info():
@@ -161,10 +164,6 @@ def _process(proc_data: Dict) -> Dict:
 
     severity_set = {'unknown', 'low', 'medium', 'high', 'very-high'}
 
-    # fields this function adds after the extension is processed, so they are
-    # not in the output yet when a label or a key name is checked against it
-    derived_fields = {'agentSeverityString', 'agentSeverityNum', 'deviceEventClassIdNum'}
-
     # set defined types for extended fields
     # see https://www.microfocus.com/documentation/arcsight/arcsight-smartconnectors-8.3/cef-implementation-standard/#CEF/Chapter%202%20ArcSight%20Extension.htm
     extended_ints = {
@@ -216,21 +215,24 @@ def _process(proc_data: Dict) -> Dict:
     cleanup_list = []
     custom_fields = list(proc_data.keys())
     field_pos = {k: i for i, k in enumerate(custom_fields)}
+    counters = {}
     for key in custom_fields:
-        if key.endswith('Label'):
+        # header fields are not custom fields and are not relabeled
+        if key.endswith('Label') and key[:-5] not in _header_fields:
             customlabel = key[:-5]
             # look up the related fields directly, keeping original key order
             related = [f for f in (customlabel, customlabel + '_epoch', customlabel + '_epoch_utc')
                        if f in field_pos]
             related.sort(key=field_pos.get)
-            new_name = proc_data[key]
 
-            # the label is event data, so it can name a field that is
-            # already in the output. Renaming onto that name would drop
-            # the field it names, so the custom field keeps its own name.
-            if any(n in proc_data or n in derived_fields
-                   for n in (new_name + f[len(customlabel):] for f in related)):
+            # a label that names its own field leaves it as it is
+            if proc_data[key] == customlabel:
                 continue
+
+            # a label that names a field already in the output is stored
+            # as extension_<label> so that field keeps its value
+            new_name = _free_name(proc_data[key], proc_data, counters,
+                                  [f[len(customlabel):] for f in related])
 
             for customfield in related:
                 # check for normal custom fields
@@ -253,6 +255,7 @@ def _process(proc_data: Dict) -> Dict:
         del proc_data[key]
 
     # more normalization
+    counters = {}
     for key, value in proc_data.copy().items():
         if isinstance(proc_data[key], str):
             # remove any spaces around values
@@ -266,10 +269,10 @@ def _process(proc_data: Dict) -> Dict:
         new_key = re.sub(r'[^a-zA-Z0-9]', '_', new_key)
         new_key = new_key.strip('_')
 
-        # a normalized name that another field already uses would drop
-        # that field, so this key keeps its own name
-        if new_key != key and (new_key in proc_data or new_key in derived_fields):
-            new_key = key
+        # a normalized name that another field already uses is stored
+        # as extension_<name> so that field keeps its value
+        if new_key != key:
+            new_key = _free_name(new_key, proc_data, counters)
 
         proc_data[new_key] = proc_data.pop(key)
 
