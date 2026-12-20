@@ -48,7 +48,8 @@ See: https://www.microfocus.com/documentation/arcsight/arcsight-smartconnectors-
         <extended fields>"_epoch":        integer/null,  # [1]
         <extended fields>"_epoch_utc":    integer/null,  # [2]
         <custom fields>                   string,
-        "unparsable":                     string  # [3]
+        "extension_"<name>:               string/integer/float,  # [3]
+        "unparsable":                     string  # [4]
       }
     ]
 
@@ -59,7 +60,12 @@ See: https://www.microfocus.com/documentation/arcsight/arcsight-smartconnectors-
     [2] Timezone-aware calculated epoch timestamp. (UTC only) This value
         will be null if a UTC timezone cannot be extracted from the original
         timestamp string value.
-    [3] This field exists if the CEF line is not parsable. The value
+    [3] An extended or custom field whose name (after relabeling and key
+        name normalization) is already used by another field, such as a
+        header field. The other field keeps its value. If the name
+        "extension_"<name> is also used, "extension_"<name>"_2", and so on.
+        "_epoch" and "_epoch_utc" fields follow the same name.
+    [4] This field exists if the CEF line is not parsable. The value
         is the original syslog line.
 
 Examples:
@@ -124,7 +130,7 @@ from jc.exceptions import ParseError
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.1'
+    version = '1.2'
     description = 'CEF string parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -138,6 +144,34 @@ __version__ = info.version
 
 # a backslash and the character after it
 _escape_re = re.compile(r'\\.', re.DOTALL)
+
+# fields set by their position in the CEF header
+_header_fields = frozenset({
+    'CEFVersion', 'deviceVendor', 'deviceProduct', 'deviceVersion',
+    'deviceEventClassId', 'name', 'agentSeverity'
+})
+
+# fields _process() adds from the header fields after the extension
+_derived_fields = frozenset({
+    'agentSeverityString', 'agentSeverityNum', 'deviceEventClassIdNum'
+})
+
+
+def _free_name(name: str, taken, counters: Dict[str, int], suffixes=('',)) -> str:
+    """
+    Return name if it (with each suffix) is not used yet. Otherwise return
+    extension_<name>, then extension_<name>_2, and so on, so a value from
+    the extension does not replace another field. counters keeps the last
+    number tried for each name, so repeated collisions are not rescanned.
+    """
+    candidate = name
+    count = counters.get(name, 0)
+    while any(c in taken or c in _derived_fields for c in (candidate + s for s in suffixes)):
+        count += 1
+        candidate = 'extension_' + name if count == 1 else 'extension_{}_{}'.format(name, count)
+
+    counters[name] = count
+    return candidate
 
 
 ############################################################################
@@ -232,10 +266,17 @@ def _pycef_parse(str_input):
             extension
         )
 
+        # The header fields are already set. An extension key with the name
+        # of a header field (or a field derived from one) is stored as
+        # extension_<key>. A repeated extension key keeps its last value.
+        key_names = {}
+        counters = {}
         for i in spl:
             # Split the tuples and put them into the dictionary
             if i[1]:
-                values[i[0]] = i[1]
+                if i[0] not in key_names:
+                    key_names[i[0]] = _free_name(i[0], values, counters)
+                values[key_names[i[0]]] = i[1]
 
     else:
         raise ParseError('Could not parse record. Is it valid CEF format?')
@@ -352,15 +393,26 @@ def _process(proc_data: List[Dict]) -> List[Dict]:
         cleanup_list = []
         custom_fields = list(item.keys())
         field_pos = {k: i for i, k in enumerate(custom_fields)}
+        counters = {}
         for key in custom_fields:
-            if key.endswith('Label'):
+            # header fields are not custom fields and are not relabeled
+            if key.endswith('Label') and key[:-5] not in _header_fields:
                 customlabel = key[:-5]
                 # look up the related fields directly, keeping original key order
                 related = [f for f in (customlabel, customlabel + '_epoch', customlabel + '_epoch_utc')
                            if f in field_pos]
                 related.sort(key=field_pos.get)
+
+                # a label that names its own field leaves it as it is
+                if item[key] == customlabel:
+                    continue
+
+                # a label that names a field already in the output is stored
+                # as extension_<label> so that field keeps its value
+                new_name = _free_name(item[key], item, counters,
+                                      [f[len(customlabel):] for f in related])
+
                 for customfield in related:
-                    new_name = item[key]
                     # check for normal custom fields
                     if customfield == customlabel:
                         item[new_name] = item[customfield]
@@ -381,6 +433,7 @@ def _process(proc_data: List[Dict]) -> List[Dict]:
             del item[key]
 
         # more normalization
+        counters = {}
         for key, value in item.copy().items():
             if isinstance(item[key], str):
                 # remove any spaces around values
@@ -393,6 +446,12 @@ def _process(proc_data: List[Dict]) -> List[Dict]:
             new_key = key.strip()
             new_key = re.sub(r'[^a-zA-Z0-9]', '_', new_key)
             new_key = new_key.strip('_')
+
+            # a normalized name that another field already uses is stored
+            # as extension_<name> so that field keeps its value
+            if new_key != key:
+                new_key = _free_name(new_key, item, counters)
+
             item[new_key] = item.pop(key)
 
             # integer conversions
