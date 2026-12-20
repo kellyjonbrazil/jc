@@ -1,0 +1,9 @@
+Purg fail2ban-extras [1.0.2-2]
+Purg fail2ban [1.0.2-2]
+Purg libacme1:i386 [1.0]
+Purg mta-old [4.96-15] [mailer:amd64 ]
+Inst mta-new (3.7.11-0 localhost [amd64])
+Purg oldconf
+Inst acme-tool [1.0] (2.0 localhost [amd64])
+Conf mta-new (3.7.11-0 localhost [amd64])
+Conf acme-tool (2.0 localhost [amd64])

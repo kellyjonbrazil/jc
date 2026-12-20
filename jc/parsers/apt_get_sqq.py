@@ -19,17 +19,19 @@ Schema:
 
     [
       {
-        "operation":            string,       # configure, remove, or unpack
+        "operation":            string,       # configure, remove, purge, or unpack
         "package":              string,
         "broken":               string/null,
-        "proposed_pkg_ver":     string,
+        "proposed_pkg_ver":     string/null,  # [0]
         "existing_pkg_ver":     string/null,
         "origins": [
                                 string
         ],
-        "architecture":         string
+        "architecture":         string/null   # [0]
       }
     ]
+
+    [0] null for remove and purge operations
 
 Examples:
 
@@ -264,6 +266,7 @@ def _process(proc_data: List[JSONDictType]) -> List[JSONDictType]:
     op_map = {
         'Conf': 'configure',
         'Remv': 'remove',
+        'Purg': 'purge',
         'Inst': 'unpack'
     }
 
@@ -309,13 +312,21 @@ def parse(
 
         line_re = re.compile(r'(?P<operation>Inst|Conf|Remv)\s(?P<package>\S+)(?P<broken>\s+\[\S*?\])?\s\((?P<packages_pe>.*?)\[(?P<architecture>\w*)\]\)')
 
+        # Remv mta-old [4.96-15] [mailer:amd64 ]
+        #  |    |       |         \packages left broken (ignored)
+        #  |    |        \broken (optional)
+        #  |     \package
+        #   \operation (remove or purge)
+
+        remove_re = re.compile(r'(?P<operation>Remv|Purg) (?P<package>[^ ]+)(?P<broken> \[[^ \]]+\])?(?: \[[^\]]*\])?$')
+
         for line in filter(None, jc.utils.splitlines(data)):
             broken_val = None
             packages_pe = None
             proposed_pkg_ver = None
             existing_pkg_ver = None
             origins: List[str] = []
-            parsed_line = line_re.match(line)
+            parsed_line = line_re.match(line) or remove_re.match(line)
 
             if parsed_line:
                 parsed_dict = parsed_line.groupdict()
@@ -323,7 +334,7 @@ def parse(
                 if parsed_dict['broken']:
                     broken_val = parsed_dict['broken'].strip()[1:-1]
 
-                if parsed_dict['packages_pe']:
+                if parsed_dict.get('packages_pe'):
                     # apt separates the origins with a comma and a space
                     packages_pe = parsed_dict['packages_pe'].strip().split(', ')
                     proposed_pkg_ver = packages_pe[0]
@@ -341,7 +352,7 @@ def parse(
                     'proposed_pkg_ver': proposed_pkg_ver,
                     'existing_pkg_ver': existing_pkg_ver,
                     'origins': origins,
-                    'architecture': parsed_dict['architecture']
+                    'architecture': parsed_dict.get('architecture')
                 }
 
                 raw_output.append(output_line)

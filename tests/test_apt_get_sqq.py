@@ -57,6 +57,49 @@ class MyTests(unittest.TestCase):
         ]
         self.assertEqual(jc.parse('apt_get_sqq', data, quiet=True), expected)
 
+    def test_apt_get_sqq_remove_purge(self):
+        """
+        Test 'apt-get -sqq' with Remv and Purg lines, which have no candidate version
+        """
+        data = (
+            'Remv fail2ban [1.0.2-2]\n'
+            'Purg mta-old [4.96-15] [mailer:amd64 ]\n'
+            'Purg oldconf\n'
+        )
+        expected = [
+            {
+                'operation': 'remove',
+                'package': 'fail2ban',
+                'broken': '1.0.2-2',
+                'proposed_pkg_ver': None,
+                'existing_pkg_ver': None,
+                'origins': [],
+                'architecture': None
+            },
+            {
+                'operation': 'purge',
+                'package': 'mta-old',
+                'broken': '4.96-15',
+                'proposed_pkg_ver': None,
+                'existing_pkg_ver': None,
+                'origins': [],
+                'architecture': None
+            },
+            {
+                'operation': 'purge',
+                'package': 'oldconf',
+                'broken': None,
+                'proposed_pkg_ver': None,
+                'existing_pkg_ver': None,
+                'origins': [],
+                'architecture': None
+            }
+        ]
+        self.assertEqual(jc.parse('apt_get_sqq', data, quiet=True), expected)
+
+        raw = jc.parse('apt_get_sqq', data, raw=True, quiet=True)
+        self.assertEqual([x['operation'] for x in raw], ['Remv', 'Purg', 'Purg'])
+
 
 if __name__ == '__main__':
     unittest.main()
