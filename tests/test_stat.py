@@ -1,12 +1,20 @@
 import os
 import json
 import unittest
+import io
+import contextlib
+from unittest import mock
+from jc.exceptions import ParseError
 import jc.parsers.stat
 
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
 class MyTests(unittest.TestCase):
+
+    BSD_OWNER_LINE = ('16777221 73839387 -rw-r--r-- 1 jdoe CORP\\Domain Users 0 307 "May 22 16:15:02 2020" '
+                      '"Mar 11 13:47:39 2020" "Mar 11 13:47:39 2020" "Mar 11 13:47:39 2020" 4096 8 0 airport-I.json\n')
+    BSD_RAW_LINE = '16777220 8619420 0100644 1 501 20 0 307 1590189302 1583959659 1583959659 1583959659 4096 8 0 my  file.txt\n'
 
     # input
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/centos-7.7/stat.out'), 'r', encoding='utf-8') as f:
@@ -197,6 +205,106 @@ class MyTests(unittest.TestCase):
         line = '1027739696 1155 -rw-r--r-- 1 u g 0 0 "Aug 13 15:03:52 2021" "Aug 13 15:03:52 2021" "Aug 13 15:03:52 2021" "Aug 13 15:03:52 2021" 4096 0 0 ' + name + '\n'
         result = jc.parsers.stat.parse(line, raw=True, quiet=True)
         self.assertEqual(result[0]['file'], name)
+
+    def test_stat_bsd_group_name_with_blank(self):
+        """
+        Test 'stat' on macOS/FreeBSD with a group name that contains a blank and a backslash
+        """
+        result = jc.parsers.stat.parse(self.BSD_OWNER_LINE, raw=True, quiet=True)
+        self.assertEqual((result[0]['user'], result[0]['group'], result[0]['file']), ('jdoe', 'CORP\\Domain Users', 'airport-I.json'))
+        self.assertEqual((result[0]['rdev'], result[0]['size'], result[0]['access_time'], result[0]['block_size'], result[0]['blocks']),
+                         ('0', '307', 'May 22 16:15:02 2020', '4096', '8'))
+
+    def test_stat_bsd_raw_format(self):
+        """
+        Test 'stat -r' on macOS/FreeBSD with a file name that contains blanks
+        """
+        result = jc.parsers.stat.parse(self.BSD_RAW_LINE, quiet=True)
+        self.assertEqual((result[0]['file'], result[0]['flags'], result[0]['user'], result[0]['group']), ('my  file.txt', '0100644', '501', '20'))
+        self.assertEqual((result[0]['size'], result[0]['access_time'], result[0]['birth_time'], result[0]['block_size'], result[0]['unix_flags']),
+                         (307, '1590189302', '1583959659', 4096, '0'))
+
+    def test_stat_bsd_unparsable(self):
+        """
+        Test 'stat' on macOS/FreeBSD with a line that matches no format
+        """
+        with self.assertRaises(ParseError):
+            jc.parsers.stat.parse('1 2 not stat data\n' + self.BSD_RAW_LINE, quiet=True)
+
+    def _stderr(self, data, quiet=False):
+        """Returns the parsed records and the warnings, with whitespace normalized."""
+        err = io.StringIO()
+        with mock.patch('sys.platform', 'linux'), contextlib.redirect_stderr(err):
+            result = jc.parsers.stat.parse(data, raw=True, quiet=quiet)
+        return result, ' '.join(err.getvalue().split())
+
+    def test_stat_filename_newline(self):
+        """
+        Test 'stat' on Linux with file names that contain a newline (GNU stat 9.10)
+        """
+        with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/stat-filename-newline.out'), 'r', encoding='utf-8') as f:
+            data = f.read()
+        with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/stat-filename-newline.json'), 'r', encoding='utf-8') as f:
+            expected = json.loads(f.read())
+        self.assertEqual(jc.parsers.stat.parse(data, quiet=True), expected)
+
+        result, err = self._stderr(data)
+        self.assertEqual([(r['file'], r.get('link_to')) for r in result],
+                         [('lin\nk', 'tar\nget'), ('lnk', 'plain.txt'), ('pay\nroll.csv', None), ('plain.txt', None)])
+        self.assertEqual(result[2]['size'], '0')
+        self.assertEqual(result[2]['inode'], '142302')
+        self.assertEqual(err, 'jc: Warning - item[0]: the file name contains a newline or the output was changed: "lin\\nk" '
+                              'jc: Warning - item[2]: the file name contains a newline or the output was changed: "pay\\nroll.csv"')
+
+        result, err = self._stderr(data, quiet=True)
+        self.assertEqual(result[2]['file'], 'pay\nroll.csv')
+        self.assertEqual(err, '')
+
+    def test_stat_filename_newline_blank_line(self):
+        """
+        Test 'stat' on Linux with a file name that ends with a newline
+        """
+        result, err = self._stderr(self._linux(f='a\n') + self._linux(f='b'))
+        self.assertEqual([r['file'] for r in result], ['a\n', 'b'])
+        self.assertEqual(err, 'jc: Warning - item[0]: the file name contains a newline or the output was changed: "a\\n"')
+
+    def test_stat_repeated_line_warning(self):
+        """
+        Test 'stat' on Linux warns about a record with a repeated line and keeps the output
+        """
+        data = self._linux(f='a') + 'Modify: 2000-01-01 00:00:00.000000000 -0700\n' + self._linux(f='b')
+        result, err = self._stderr(data)
+        self.assertEqual([r['file'] for r in result], ['a', 'b'])
+        self.assertEqual(result[0]['modify_time'], '2000-01-01 00:00:00.000000000 -0700')
+        self.assertEqual(err, 'jc: Warning - item[0]: the file name contains a newline or the output was changed: "a"')
+
+    def test_stat_missing_line_warning(self):
+        """
+        Test 'stat' on Linux warns about a record without Size:, Device: and Access: lines
+        """
+        result, err = self._stderr('  File: a\n' + self._linux(f='b'))
+        self.assertEqual(result, [{'file': 'a'}, result[1]])
+        self.assertEqual(result[1]['file'], 'b')
+        self.assertEqual(err, 'jc: Warning - item[0]: the file name contains a newline or the output was changed: "a"')
+
+    def test_stat_bsd_filename_newline(self):
+        """
+        Test 'stat' on macOS/FreeBSD with a file name that contains newlines
+        """
+        result, err = self._stderr(self.BSD_RAW_LINE.replace('my  file.txt', 'pay') + 'roll\n.csv\n' + self.BSD_OWNER_LINE)
+        self.assertEqual([r['file'] for r in result], ['pay\nroll\n.csv', 'airport-I.json'])
+        self.assertEqual(result[0]['unix_flags'], '0')
+        self.assertEqual(result[1]['group'], 'CORP\\Domain Users')
+        self.assertEqual(err, 'jc: Warning - item[0]: the file name contains a newline or the output was changed: "pay\\nroll\\n.csv"')
+
+    def test_stat_bsd_error_line(self):
+        """
+        Test 'stat' on macOS/FreeBSD with an error message from stat (2>&1) between records
+        """
+        data = self.BSD_RAW_LINE + 'stat: missing.txt: stat: No such file or directory\n' + self.BSD_OWNER_LINE
+        result, err = self._stderr(data)
+        self.assertEqual([r['file'] for r in result], ['my  file.txt', 'airport-I.json'])
+        self.assertEqual(err, '')
 
 
 if __name__ == '__main__':

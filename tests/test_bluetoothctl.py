@@ -560,6 +560,42 @@ class BluetoothctlTests(unittest.TestCase):
         """
         self.assertEqual(parse('Device EB:06:EF:62:B3:33 not available\n', quiet=True), [])
 
+    def test_bluetoothctl_devices_name_not_available_nbsp(self):
+        """
+        Test 'bluetoothctl devices' with a device named 'not available' followed by a no-break space
+        """
+        data = (
+            'Device EB:06:EF:62:13:19 TaoTronics TT-BH026\n'
+            'Device 11:22:33:44:55:66 not available\xa0\n'
+            'Device AC:1F:EA:F8:AA:A1 wacom\n'
+        )
+        result = parse(data, quiet=True)
+        self.assertEqual([(x['address'], x['name']) for x in result],
+                         [('EB:06:EF:62:13:19', 'TaoTronics TT-BH026'),
+                          ('11:22:33:44:55:66', 'not available'),
+                          ('AC:1F:EA:F8:AA:A1', 'wacom')])
+
+        result = parse('Device 11:22:33:44:55:66 not available\xa0\n', quiet=True)
+        self.assertEqual([(x['address'], x['name']) for x in result],
+                         [('11:22:33:44:55:66', 'not available')])
+
+    def test_bluetoothctl_not_available_line_endings(self):
+        """
+        Test 'bluetoothctl info' for an unknown device with trailing spaces and CRLF line endings
+        """
+        self.assertEqual(parse('Device EB:06:EF:62:B3:33 not available \r\n', quiet=True), [])
+        self.assertEqual(parse('Controller EB:06:EF:62:B3:33 not available\r\n', quiet=True), [])
+
+        data = (
+            'Device EB:06:EF:62:13:19 TaoTronics TT-BH026\r\n'
+            'Device 11:22:33:44:55:66 not available\r\n'
+            'Device AC:1F:EA:F8:AA:A1 wacom\r\n'
+        )
+        result = parse(data, quiet=True)
+        self.assertEqual([(x['address'], x['name']) for x in result],
+                         [('EB:06:EF:62:13:19', 'TaoTronics TT-BH026'),
+                          ('AC:1F:EA:F8:AA:A1', 'wacom')])
+
     def test_bluetoothctl_device_with_manufacturer_data(self):
         """
         Test 'bluetoothctl info' with unknown properties (ManufacturerData, ServiceData, WakeAllowed) and an unavailable device between two devices

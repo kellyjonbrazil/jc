@@ -5,6 +5,7 @@
     "broken": null,
     "proposed_pkg_ver": null,
     "existing_pkg_ver": null,
+    "origins": [],
     "architecture": null
   },
   {
@@ -13,6 +14,7 @@
     "broken": null,
     "proposed_pkg_ver": null,
     "existing_pkg_ver": null,
+    "origins": [],
     "architecture": null
   }
 ]

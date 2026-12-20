@@ -78,7 +78,7 @@ import re
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '0.2'
+    version = '0.3'
     description = 'Java MANIFEST.MF file parser'
     author = 'Matt J'
     author_email = 'https://github.com/listuser'
@@ -124,6 +124,7 @@ def parse(data, raw=False, quiet=False):
 
     raw_output = []
     archives = []
+    dropped = []
 
     if jc.utils.has_data(data):
         datalines = jc.utils.splitlines(data, split_cr=True)
@@ -180,24 +181,53 @@ def parse(data, raw=False, quiet=False):
 
             if attributes:
                 this_manifest = {}
-                raw_keys = {}
+                # lower-cased key -> [index, name, key] of the value kept
+                kept = {}
+                section = len(raw_output) + 1
                 for index, (raw_key, parts) in enumerate(attributes):
-                    k = re.sub(r'\s', '', raw_key)
-                    k = re.sub(r'-', '_', k)
+                    name = re.sub(r'\s', '', raw_key)
+                    k = name.replace('-', '_')
+                    value = ''.join(parts).strip()
 
-                    if k in raw_keys:
+                    # Java compares attribute names without regard to
+                    # (ASCII) letter case
+                    folded_key = jc.utils.ascii_lower(k)
+
+                    if folded_key in kept:
+                        first_index, first_name, first_k = kept[folded_key]
+
                         # a manifest attribute named "Archive" must not
                         # replace the file name from the unzip header line
-                        if unzip_status_line and raw_keys[k] == 0:
+                        if unzip_status_line and first_index == 0:
+                            dropped.append((section, name, value))
                             continue
 
-                        # keys that only differ in "-" and "_" (e.g.
-                        # Main-Class and Main_Class): keep the first one
-                        if attributes[raw_keys[k]][0] != raw_key:
+                        if jc.utils.ascii_lower(name) == jc.utils.ascii_lower(first_name):
+                            # the same attribute again: Java uses the last
+                            # value and keeps the first spelling of the name
+                            dropped.append((section, first_name, this_manifest[first_k]))
+                            this_manifest[first_k] = value
+                            kept[folded_key][1] = name
                             continue
 
-                    raw_keys[k] = index
-                    this_manifest[k] = ''.join(parts).strip()
+                        # names that only differ in "-" and "_" (e.g.
+                        # Main-Class and Main_Class) are different
+                        # attributes that share a key. The name with fewer
+                        # "_" keeps the key whatever the order.
+                        if name.count('_') >= first_name.count('_'):
+                            dropped.append((section, name, value))
+                            continue
+
+                        dropped.append((section, first_name, this_manifest.pop(first_k)))
+
+                    kept[folded_key] = [index, name, k]
+                    this_manifest[k] = value
                 raw_output.append(this_manifest)
+
+        if dropped and not quiet:
+            jc.utils.warning_message(
+                ['Repeated attribute names in a section. Values not reported:'] +
+                [f'section {s}: {n}: {v}' for s, n, v in dropped]
+            )
 
     return raw_output if raw else _process(raw_output)

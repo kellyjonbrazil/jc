@@ -32,8 +32,18 @@ Schema:
         ],
         "kv_options": {
           "<key_name>":             string
+        },
+        "kv_options_repeated": {               # [0]
+          "<key_name>": [
+                                    string
+          ]
         }
+      }
     ]
+
+    [0] only present when a key appears more than once (e.g. overlay
+        `lowerdir+`). Lists every value of that key in order. `kv_options`
+        has the last value.
 
 Examples:
 
@@ -125,6 +135,7 @@ def _process(proc_data: List[JSONDictType]) -> List[JSONDictType]:
     for item in proc_data:
         reg_options = []
         kv_options = {}
+        values: Dict = {}
 
         if item.get('options'):
             opt_list = _split_options(item['options'])
@@ -138,6 +149,7 @@ def _process(proc_data: List[JSONDictType]) -> List[JSONDictType]:
                         v = v[1:-1]
 
                     kv_options[k] = v
+                    values.setdefault(k, []).append(v)
 
                 else:
                     reg_options.append(option)
@@ -146,6 +158,10 @@ def _process(proc_data: List[JSONDictType]) -> List[JSONDictType]:
                 item['options'] = reg_options
             if kv_options:
                 item['kv_options'] = kv_options
+
+            repeated = {k: v for k, v in values.items() if len(v) > 1}
+            if repeated:
+                item['kv_options_repeated'] = repeated
 
     return proc_data
 
