@@ -48,6 +48,9 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/csv-apostrophes-pipe.csv'), 'r', encoding='utf-8') as f:
         generic_csv_apostrophes_pipe = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/csv-long-first-record.csv'), 'r', encoding='utf-8') as f:
+        generic_csv_long_first_record = f.read()
+
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/csv-utf-8-bom.csv'), 'r', encoding='utf-8') as f:
         generic_csv_utf8_bom = f.read()
 
@@ -102,6 +105,9 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/csv-apostrophes-pipe.json'), 'r', encoding='utf-8') as f:
         generic_csv_apostrophes_pipe_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/csv-long-first-record.json'), 'r', encoding='utf-8') as f:
+        generic_csv_long_first_record_json = json.loads(f.read())
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/csv-utf-8-bom.json'), 'r', encoding='utf-8') as f:
         generic_csv_utf8_bom_json = json.loads(f.read())
@@ -320,6 +326,56 @@ class MyTests(unittest.TestCase):
             {'c0': '1', 'c1': '2', 'c2': '3'}
         ]
         self.assertEqual(jc.parsers.tsv_ih.parse(data, quiet=True), expected)
+
+    def test_csv_long_first_record(self):
+        """
+        Test 'csv-long-first-record.csv' file to ensure a first record longer than 1024 characters does not change the delimiter
+        """
+        self.assertEqual(jc.parsers.csv.parse(self.generic_csv_long_first_record, quiet=True), self.generic_csv_long_first_record_json)
+
+    def test_csv_long_rows(self):
+        """
+        Test 'csv' and 'csv_ih' with a first record that ends before or after the first 1024 characters or 64 KB
+        """
+        for length in (900, 1100, 70000):
+            value = 'x,admin,' + 'B' * length
+            data = f'User Name|Role|Comment\nzoe|user|{value}\nalice|admin|ok\ndave|admin|hi\n'
+            expected = [
+                {'User Name': 'zoe', 'Role': 'user', 'Comment': value},
+                {'User Name': 'alice', 'Role': 'admin', 'Comment': 'ok'},
+                {'User Name': 'dave', 'Role': 'admin', 'Comment': 'hi'}
+            ]
+            self.assertEqual(jc.parsers.csv.parse(data, quiet=True), expected)
+
+            value = 'x;root;admin;' + 'A' * length
+            data = f'{value},zoe,user\r\nalice,admin,ok\r\n'
+            expected = [
+                {'c0': value, 'c1': 'zoe', 'c2': 'user'},
+                {'c0': 'alice', 'c1': 'admin', 'c2': 'ok'}
+            ]
+            self.assertEqual(jc.parsers.csv_ih.parse(data, quiet=True), expected)
+
+    def test_csv_long_quoted_multiline_record(self):
+        """
+        Test 'csv' with a long first record that has line breaks inside a quoted field
+        """
+        value = 'line one; a, b\n' * 200
+        data = f'id|name|note\n1|"{value}"|x\n2|bob|y\n'
+        expected = [
+            {'id': '1', 'name': value, 'note': 'x'},
+            {'id': '2', 'name': 'bob', 'note': 'y'}
+        ]
+        self.assertEqual(jc.parsers.csv.parse(data, quiet=True), expected)
+
+    def test_csv_long_rows_sample(self):
+        """
+        Test 'csv' with more than 10 rows that are all longer than 1024 characters
+        """
+        rows = [f'{n}|user {n}|' + 'lorem ipsum, ' * (n % 5) + 'B' * 1200 for n in range(30)]
+        data = 'Id|User Name|Comment\n' + '\n'.join(rows) + '\n'
+        result = jc.parsers.csv.parse(data, quiet=True)
+        self.assertEqual(len(result), 30)
+        self.assertEqual(result[7], {'Id': '7', 'User Name': 'user 7', 'Comment': 'lorem ipsum, lorem ipsum, ' + 'B' * 1200})
 
 
 if __name__ == '__main__':

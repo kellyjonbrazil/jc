@@ -82,7 +82,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.7'
+    version = '1.8'
     description = 'CSV file parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -112,24 +112,48 @@ def _process(proc_data: List[JSONDictType]) -> List[JSONDictType]:
     return proc_data
 
 
+_SNIFF_ROWS = 10
+_SNIFF_SIZE = 65536
+
+
 def _sniff(data: str) -> Type[csv.Dialect]:
     """
     Detect the CSV dialect from the start of the text. The quote character
     is always a double quote. The delimiter can only be a punctuation or
     whitespace character that is found in the first row outside of quoted
     fields, and quoted fields and apostrophes are removed from the sample so
-    they do not influence the detection. Raises an exception if the dialect
-    cannot be detected.
+    they do not influence the detection. The sample is the first 10 complete
+    rows within the first 64 KB of text, and always includes the first two
+    rows. Raises an exception if the dialect cannot be detected.
     """
-    masked = re.sub(r'"[^"]*("|$)', '""', data[:1024]).replace("'", '')
-    rows = [row for row in jc.utils.splitlines(masked, split_cr=True) if row.strip()]
+    size = _SNIFF_SIZE
+
+    while True:
+        masked = re.sub(r'"[^"]*("|$)', '""', data[:size]).replace("'", '')
+        rows = [row for row in jc.utils.splitlines(masked, split_cr=True) if row.strip()]
+        cut = size < len(data)
+
+        # the delimiter is told from other characters by comparing rows, so
+        # the sample grows until the header and the first data row are in it
+        if not cut or len(rows) > 2:
+            break
+
+        size *= 2
 
     # the last row is incomplete if the sample was cut off
-    if len(data) > 1024 and len(rows) > 1:
+    if cut:
         rows.pop()
 
+    del rows[_SNIFF_ROWS:]
     delimiters = re.sub(r'[\w"]', '', rows[0])
-    dialect = csv.Sniffer().sniff('\n'.join(rows), delimiters)
+    sample = '\n'.join(rows)
+
+    # csv.Sniffer can take quadratic time on a long line with quotes, so a
+    # long sample does not keep the quotes of the removed quoted fields
+    if len(sample) > 4096:
+        sample = sample.replace('"', '')
+
+    dialect = csv.Sniffer().sniff(sample, delimiters)
     dialect.quotechar = '"'
     dialect.doublequote = True
     return dialect

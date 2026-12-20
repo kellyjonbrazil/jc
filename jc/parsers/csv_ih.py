@@ -80,7 +80,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.1'
+    version = '1.2'
     description = 'CSV implicit header file parser'
     author = 'Gary Gurlaskie'
     author_email = 'https://github.com/garyg1'

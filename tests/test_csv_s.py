@@ -55,6 +55,9 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/csv-apostrophes-pipe.csv'), 'r', encoding='utf-8') as f:
         generic_csv_apostrophes_pipe = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/csv-long-first-record.csv'), 'r', encoding='utf-8') as f:
+        generic_csv_long_first_record = f.read()
+
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/csv-utf-8-bom.csv'), 'r', encoding='utf-8') as f:
         generic_csv_utf8_bom = f.read()
 
@@ -109,6 +112,9 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/csv-apostrophes-pipe-streaming.json'), 'r', encoding='utf-8') as f:
         generic_csv_apostrophes_pipe_streaming_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/csv-long-first-record-streaming.json'), 'r', encoding='utf-8') as f:
+        generic_csv_long_first_record_streaming_json = json.loads(f.read())
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/csv-utf-8-bom-streaming.json'), 'r', encoding='utf-8') as f:
         generic_csv_utf8_bom_streaming_json = json.loads(f.read())
@@ -484,6 +490,34 @@ class MyTests(unittest.TestCase):
             list(jc.parsers.csv_ih_s.parse(['', '1,2', '3,4'], quiet=True)),
             [{'c0': '1', 'c1': '2'}, {'c0': '3', 'c1': '4'}]
         )
+
+    def test_csv_s_long_first_record(self):
+        """
+        Test 'csv-long-first-record.csv' file to ensure a first record longer than 1024 characters does not change the delimiter
+        """
+        self.assertEqual(list(jc.parsers.csv_s.parse(self.generic_csv_long_first_record.splitlines(), quiet=True)), self.generic_csv_long_first_record_streaming_json)
+
+    def test_csv_s_long_rows(self):
+        """
+        Test 'csv_s' and 'csv_ih_s' with a first record that ends before or after the first 1024 characters or 64 KB
+        """
+        for length in (900, 1100, 70000):
+            value = 'x,admin,' + 'B' * length
+            data = ['User Name|Role|Comment', f'zoe|user|{value}', 'alice|admin|ok', 'dave|admin|hi']
+            expected = [
+                {'User Name': 'zoe', 'Role': 'user', 'Comment': value},
+                {'User Name': 'alice', 'Role': 'admin', 'Comment': 'ok'},
+                {'User Name': 'dave', 'Role': 'admin', 'Comment': 'hi'}
+            ]
+            self.assertEqual(list(jc.parsers.csv_s.parse(data, quiet=True)), expected)
+
+            value = 'x;root;admin;' + 'A' * length
+            data = [f'{value},zoe,user', 'alice,admin,ok']
+            expected = [
+                {'c0': value, 'c1': 'zoe', 'c2': 'user'},
+                {'c0': 'alice', 'c1': 'admin', 'c2': 'ok'}
+            ]
+            self.assertEqual(list(jc.parsers.csv_ih_s.parse(data, quiet=True)), expected)
 
 
 if __name__ == '__main__':
