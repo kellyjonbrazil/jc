@@ -28,7 +28,10 @@ class MyTests(unittest.TestCase):
                 'fixtures/generic/proc-pid-mountinfo-selinux-context.json'),
             'proc_pid_mountinfo_vt_in_field': (
                 'fixtures/generic/proc-pid-mountinfo-vt-in-field.out',
-                'fixtures/generic/proc-pid-mountinfo-vt-in-field.json')
+                'fixtures/generic/proc-pid-mountinfo-vt-in-field.json'),
+            'proc_pid_mountinfo_overlay_lowerdir_plus': (
+                'fixtures/generic/proc-pid-mountinfo-overlay-lowerdir-plus.out',
+                'fixtures/generic/proc-pid-mountinfo-overlay-lowerdir-plus.json')
         }
 
         for file, filepaths in fixtures.items():
@@ -221,6 +224,26 @@ class MyTests(unittest.TestCase):
         raw = jc.parsers.proc_pid_mountinfo.parse(data, raw=True, quiet=True)
         self.assertEqual(raw[0]['mount_point'], '/mnt/a b\tc')
         self.assertEqual(raw[0]['super_options'], 'rw,data=ord\\054ered,x\\075y=a\\075b\\134c')
+
+    def test_proc_pid_mountinfo_repeated_super_options(self):
+        """
+        Test '/proc/<pid>/mountinfo' with overlay mounts that repeat the lowerdir+ option
+        """
+        result = jc.parsers.proc_pid_mountinfo.parse(self.f_in['proc_pid_mountinfo_overlay_lowerdir_plus'], quiet=True)
+        self.assertEqual(result, self.f_json['proc_pid_mountinfo_overlay_lowerdir_plus'])
+        self.assertEqual(result[1]['super_options_fields'], {'lowerdir+': '/mnt/layers/base', 'redirect_dir': 'on'})
+        self.assertEqual(result[1]['super_options_repeated'],
+                         {'lowerdir+': ['/mnt/layers/top', '/mnt/layers/mid', '/mnt/layers/base']})
+        self.assertEqual(result[2]['super_options_repeated'],
+                         {'lowerdir+': ['/mnt/layers/mid', '/mnt/layers/base']})
+        self.assertNotIn('super_options_repeated', result[0])
+        self.assertNotIn('super_options_repeated', result[3])
+
+        # repeated values are converted like super_options_fields values
+        data = '448 432 0:55 / /a rw - tmpfs t rw,size=4k,mode=755,size=8k\n'
+        result = jc.parsers.proc_pid_mountinfo.parse(data, quiet=True)
+        self.assertEqual(result[0]['super_options_fields'], {'size': 8, 'mode': 755})
+        self.assertEqual(result[0]['super_options_repeated'], {'size': [4, 8]})
 
 
 if __name__ == '__main__':
