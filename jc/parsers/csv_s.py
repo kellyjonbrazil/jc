@@ -236,7 +236,9 @@ def parse(
     try:
         dialect = _sniff(sniffdata)
         if tsv:
+            # same as the `excel-tab` dialect: spaces belong to the value
             dialect.delimiter = '\t'
+            dialect.skipinitialspace = False
     except Exception:
         pass
 

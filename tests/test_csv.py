@@ -48,6 +48,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/csv-apostrophes-pipe.csv'), 'r', encoding='utf-8') as f:
         generic_csv_apostrophes_pipe = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/csv-leading-space.csv'), 'r', encoding='utf-8') as f:
+        generic_csv_leading_space = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/csv-space-delimited.csv'), 'r', encoding='utf-8') as f:
+        generic_csv_space_delimited = f.read()
+
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/csv-long-first-record.csv'), 'r', encoding='utf-8') as f:
         generic_csv_long_first_record = f.read()
 
@@ -105,6 +111,12 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/csv-apostrophes-pipe.json'), 'r', encoding='utf-8') as f:
         generic_csv_apostrophes_pipe_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/csv-leading-space.json'), 'r', encoding='utf-8') as f:
+        generic_csv_leading_space_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/csv-space-delimited.json'), 'r', encoding='utf-8') as f:
+        generic_csv_space_delimited_json = json.loads(f.read())
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/csv-long-first-record.json'), 'r', encoding='utf-8') as f:
         generic_csv_long_first_record_json = json.loads(f.read())
@@ -376,6 +388,81 @@ class MyTests(unittest.TestCase):
         result = jc.parsers.csv.parse(data, quiet=True)
         self.assertEqual(len(result), 30)
         self.assertEqual(result[7], {'Id': '7', 'User Name': 'user 7', 'Comment': 'lorem ipsum, lorem ipsum, ' + 'B' * 1200})
+
+    def test_csv_leading_space(self):
+        """
+        Test 'csv-leading-space.csv' file to ensure a value with a leading space after a quoted field keeps the space
+        """
+        self.assertEqual(jc.parsers.csv.parse(self.generic_csv_leading_space, quiet=True), self.generic_csv_leading_space_json)
+
+    def test_csv_space_delimited(self):
+        """
+        Test 'csv-space-delimited.csv' file to ensure an empty field after a quoted field is kept in a space-delimited file
+        """
+        self.assertEqual(jc.parsers.csv.parse(self.generic_csv_space_delimited, quiet=True), self.generic_csv_space_delimited_json)
+
+    def test_csv_ih_leading_space(self):
+        """
+        Test 'csv_ih' with a value with a leading space after a quoted field
+        """
+        data = 'System,root,admin\n"Doe, John", root,user\n'
+        expected = [
+            {'c0': 'System', 'c1': 'root', 'c2': 'admin'},
+            {'c0': 'Doe, John', 'c1': ' root', 'c2': 'user'}
+        ]
+        self.assertEqual(jc.parsers.csv_ih.parse(data, quiet=True), expected)
+
+    def test_csv_skip_spaces_quoted_header(self):
+        """
+        Test 'csv' with a space between each delimiter and quoted field of the header row: the spaces after the delimiters are skipped
+        """
+        data = '"name", "login", "role"\n"Doe, John", "root", "user"\nBob, bob, user\n'
+        expected = [
+            {'name': 'Doe, John', 'login': 'root', 'role': 'user'},
+            {'name': 'Bob', 'login': 'bob', 'role': 'user'}
+        ]
+        self.assertEqual(jc.parsers.csv.parse(data, quiet=True), expected)
+
+    def test_csv_skip_spaces_first_row(self):
+        """
+        Test 'csv' with a space after each delimiter of the first row: the spaces after the delimiters are skipped
+        """
+        data = 'name, login, role\n"Doe, John", root, user\nBob,bob, user\n'
+        expected = [
+            {'name': 'Doe, John', 'login': 'root', 'role': 'user'},
+            {'name': 'Bob', 'login': 'bob', 'role': 'user'}
+        ]
+        self.assertEqual(jc.parsers.csv.parse(data, quiet=True), expected)
+
+    def test_csv_skip_spaces_before_quote(self):
+        """
+        Test 'csv' with spaces between the delimiters and the quoted fields, but not in the first row
+        """
+        data = 'name,city,note\n"Joe", "Portland, OR", "x"\nAnn, "Salem, OR", y\n'
+        expected = [
+            {'name': 'Joe', 'city': 'Portland, OR', 'note': 'x'},
+            {'name': 'Ann', 'city': 'Salem, OR', 'note': 'y'}
+        ]
+        self.assertEqual(jc.parsers.csv.parse(data, quiet=True), expected)
+
+    def test_csv_tsv_space_after_tab(self):
+        """
+        Test 'csv', 'tsv' and 'tsv_ih' with a space after a tab: the space is part of the value
+        """
+        data = 'login\t city\troom\nroot\t Seattle\t1\nbob\t "Portland, OR"\t 2\n'
+        expected = [
+            {'login': 'root', ' city': ' Seattle', 'room': '1'},
+            {'login': 'bob', ' city': ' "Portland, OR"', 'room': ' 2'}
+        ]
+        self.assertEqual(jc.parsers.csv.parse(data, quiet=True), expected)
+        self.assertEqual(jc.parsers.tsv.parse(data, quiet=True), expected)
+
+        data = '"a\tb"\t root\nc\t d\n'
+        expected = [
+            {'c0': 'a\tb', 'c1': ' root'},
+            {'c0': 'c', 'c1': ' d'}
+        ]
+        self.assertEqual(jc.parsers.tsv_ih.parse(data, quiet=True), expected)
 
 
 if __name__ == '__main__':

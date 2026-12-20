@@ -124,7 +124,10 @@ def _sniff(data: str) -> Type[csv.Dialect]:
     fields, and quoted fields and apostrophes are removed from the sample so
     they do not influence the detection. The sample is the first 10 complete
     rows within the first 64 KB of text, and always includes the first two
-    rows. Raises an exception if the dialect cannot be detected.
+    rows. Spaces after the delimiter are skipped only if each delimiter in
+    the first row is followed by a space or if a space separates a delimiter
+    from a quoted field, and never if the delimiter is a space or a tab.
+    Raises an exception if the dialect cannot be detected.
     """
     size = _SNIFF_SIZE
 
@@ -147,6 +150,7 @@ def _sniff(data: str) -> Type[csv.Dialect]:
     del rows[_SNIFF_ROWS:]
     delimiters = re.sub(r'[\w"]', '', rows[0])
     sample = '\n'.join(rows)
+    quoted_sample = sample
 
     # csv.Sniffer can take quadratic time on a long line with quotes, so a
     # long sample does not keep the quotes of the removed quoted fields
@@ -156,6 +160,18 @@ def _sniff(data: str) -> Type[csv.Dialect]:
     dialect = csv.Sniffer().sniff(sample, delimiters)
     dialect.quotechar = '"'
     dialect.doublequote = True
+
+    # csv.Sniffer can turn on `skipinitialspace` because of one quoted field
+    # followed by a delimiter and a value that starts with a space, which
+    # would strip that space from the values of every row. Spaces after the
+    # delimiter are only skipped if each delimiter of the first row is
+    # followed by a space or if a space separates a delimiter from a quoted
+    # field, and never for a space or tab delimiter.
+    delimiter = dialect.delimiter
+    dialect.skipinitialspace = delimiter not in (' ', '\t') and (
+        rows[0].count(delimiter) == rows[0].count(delimiter + ' ')
+        or delimiter + ' "' in quoted_sample
+    )
     return dialect
 
 
@@ -207,7 +223,9 @@ def parse(
         try:
             dialect = _sniff(data)
             if tsv:
+                # same as the `excel-tab` dialect: spaces belong to the value
                 dialect.delimiter = '\t'
+                dialect.skipinitialspace = False
         except Exception:
             pass
 
