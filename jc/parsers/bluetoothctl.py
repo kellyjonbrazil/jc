@@ -426,6 +426,15 @@ def _parse_device(next_lines: List[str], quiet: bool) -> Optional[Device]:
 
     return device
 
+def _is_not_available(text: str) -> bool:
+    """
+    Return True if the text is the "not available" error line. Only spaces
+    and line endings are stripped: a name that ends in other whitespace
+    (e.g. U+00A0) is not the error line.
+    """
+    return bool(re.fullmatch(_not_available_pattern, text.strip(' \r\n')))
+
+
 def _is_head(line: str) -> bool:
     """
     Return True if the line is the head of a controller or device record.
@@ -433,7 +442,7 @@ def _is_head(line: str) -> bool:
     of a name that contains a line break) is not a head, and neither is
     the "not available" error line.
     """
-    if re.fullmatch(_not_available_pattern, line.strip()):
+    if _is_not_available(line):
         return False
 
     return bool(re.match(_controller_head_pattern, line)
@@ -459,7 +468,7 @@ def parse(data: str, raw: bool = False, quiet: bool = False) -> List[JSONDictTyp
     result: List = []
 
     if jc.utils.has_data(data):
-        if re.fullmatch(_not_available_pattern, data.strip()):
+        if _is_not_available(data):
             return result
 
         linedata = jc.utils.splitlines(data)
