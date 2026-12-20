@@ -83,11 +83,57 @@ Any unspecified fields are strings.
       ],
       "it_interval": [
                                     integer
+      ],
+      "sqes": [
+        {
+          "index":                  integer,
+          "opcode":                 string,
+          "fd":                     integer,
+          "flags":                  string,
+          "off":                    integer,
+          "addr":                   string,
+          "rw_flags":               string,
+          "buf_index":              integer,
+          "user_data":              integer,
+          "e0":                     string,   # [2]
+          "error":                  string    # [3]
+        }
+      ],
+      "cqes": [
+        {
+          "index":                  integer,
+          "user_data":              integer,
+          "res":                    integer,
+          "flags":                  string,   # [4]
+          "extra1":                 integer,  # [2]
+          "extra2":                 integer   # [2]
+        }
+      ],
+      "user_files": [
+        {
+          "index":                  integer,
+          "name":                   string    # [5]
+        }
+      ],
+      "user_bufs": [
+        {
+          "index":                  integer,
+          "address":                string/null,
+          "length":                 integer/null
+        }
       ]
     }
 
     [0] converted from octal
     [1] converted from hexadecimal
+    [2] io_uring with 128-byte SQEs: e0 to e7. 32-byte CQEs: extra1 and
+        extra2
+    [3] only the index and error are present for an entry the kernel
+        reports as invalid
+    [4] `flag` before Linux 6.19
+    [5] before Linux 6.14: the file name without its directory, or
+        `<none>` for an empty slot. Since Linux 6.14: the full path, with
+        space, tab, newline and backslash as `\ooo` octal escapes
 
 Examples:
 
@@ -152,7 +198,7 @@ Examples:
     }
 """
 import re
-from typing import Dict
+from typing import Dict, List, Optional
 import jc.utils
 
 
@@ -168,6 +214,58 @@ class info():
 
 
 __version__ = info.version
+
+# io_uring files: header line names and the list each one's entries go in
+IO_URING_LISTS = {
+    'SQEs': 'sqes',
+    'CQEs': 'cqes',
+    'UserFiles': 'user_files',
+    'UserBufs': 'user_bufs'
+}
+
+IO_URING_INT_FIELDS = {
+    'sqes': {'index', 'fd', 'off', 'buf_index', 'user_data'},
+    'cqes': {'index', 'user_data', 'res', 'extra1', 'extra2'},
+    'user_files': {'index'},
+    'user_bufs': {'index', 'length'}
+}
+
+# the kernel prints each entry as '%5u: ...'
+IO_URING_ENTRY_RE = re.compile(r'( *)([0-9]+): ')
+
+
+def _io_uring_entry(list_key: str, line: str) -> Optional[Dict]:
+    """Return an io_uring list entry from a '%5u: ...' line, or None."""
+    entry_match = IO_URING_ENTRY_RE.match(line)
+    if not entry_match:
+        return None
+
+    spaces, index = entry_match.groups()
+    if len(spaces) + len(index) != max(5, len(index)):
+        return None
+
+    entry: Dict = {'index': index}
+    rest = line[entry_match.end():]
+
+    if list_key == 'user_files':
+        entry['name'] = rest
+
+    elif list_key == 'user_bufs':
+        address, sep, length = rest.partition('/')
+        entry['address'] = address if sep else None
+        entry['length'] = length if sep else None
+
+    else:
+        # 'opcode:NOP, fd:-1, ... buf_index:0 user_data:8'
+        tokens = [x.rstrip(',') for x in rest.split()]
+        if tokens and all(':' in x for x in tokens):
+            for token in tokens:
+                key, val = token.split(':', maxsplit=1)
+                entry.setdefault(key, val)
+        else:
+            entry['error'] = rest
+
+    return entry
 
 
 def _process(proc_data: Dict) -> Dict:
@@ -204,6 +302,19 @@ def _process(proc_data: Dict) -> Dict:
             if key in inotify_hex_list:
                 item[key] = int(val, 16)
 
+    for list_key, int_list in IO_URING_INT_FIELDS.items():
+        items = proc_data.get(list_key)
+        if not isinstance(items, list):
+            continue
+
+        for item in items:
+            for key, val in item.items():
+                if key in int_list and val is not None:
+                    try:
+                        item[key] = int(val)
+                    except ValueError:
+                        item[key] = None
+
     return proc_data
 
 
@@ -230,10 +341,34 @@ def parse(
 
     raw_output: Dict = {}
     split_me = {'it_value:', 'it_interval:'}
+    io_uring_list = ''
+    file_entries: List[Dict] = []
 
     if jc.utils.has_data(data):
 
         for line in filter(None, jc.utils.splitlines(data)):
+
+            # io_uring files: numbered entries below the SQEs, CQEs,
+            # UserFiles and UserBufs lines
+            if io_uring_list:
+                entries = raw_output[io_uring_list]
+                entry = _io_uring_entry(io_uring_list, line)
+
+                if entry and (io_uring_list != 'user_files' or not entries
+                              or int(entry['index']) > int(entries[-1]['index'])):
+                    if io_uring_list == 'user_files':
+                        entry['name'] = [entry['name']]
+                        file_entries.append(entry)
+                    entries.append(entry)
+                    continue
+
+                # before Linux 6.14 file names are printed as is, so any
+                # other line up to UserBufs is part of the previous name
+                if io_uring_list == 'user_files' and entries and not line.startswith('UserBufs:\t'):
+                    entries[-1]['name'].append(line)
+                    continue
+
+                io_uring_list = ''
 
             # epoll files
             if line.startswith('tfd:'):
@@ -290,6 +425,15 @@ def parse(
             # the kernel prints its own fields (pos, flags, mnt_id, ino) first,
             # so a later line with the same name does not replace the value
             raw_output.setdefault(key, val.strip())
+
+            if key in IO_URING_LISTS:
+                io_uring_list = IO_URING_LISTS[key]
+                if not isinstance(raw_output.get(io_uring_list), list):
+                    raw_output[io_uring_list] = []
+
             continue
+
+        for entry in file_entries:
+            entry['name'] = '\n'.join(entry['name'])
 
     return raw_output if raw else _process(raw_output)
