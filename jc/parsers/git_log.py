@@ -65,7 +65,7 @@ Schema:
           ],
           "file_stats": [
             {
-              "name":           string,
+              "name":           string,         # [7]
               "lines_changed":  integer,        # [2]
               "insertions":     integer,        # [3]
               "deletions":      integer         # [3]
@@ -86,6 +86,8 @@ Schema:
         notes. Not included in "message"
     [6] null for the default notes ref (`Notes:`), else the ref name
         shown in `Notes (<ref>):`
+    [7] with `--stat`, a name that starts with three or more spaces or
+        ends with spaces is not shown exactly
 
 Examples:
 
@@ -513,7 +515,10 @@ def parse(
                     file_line_split = line.rsplit(' | ', maxsplit=1)
                 else:
                     file_line_split = line.split('|')
-                file_name = jc.utils.unquote_git_path(file_line_split[0].strip())
+                # git puts one space before the name and pads it on the
+                # right with spaces. Other leading spaces are part of the
+                # name.
+                file_name = jc.utils.unquote_git_path(file_line_split[0][1:].rstrip(' '))
                 file_list.append(file_name)
 
                 lines_changed_count_str = None

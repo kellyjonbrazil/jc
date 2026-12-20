@@ -239,6 +239,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/git-log-notes-short-stat-patch.json'), 'r', encoding='utf-8') as f:
         git_log_notes_short_stat_patch_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/git-log-stat-leading-space.out'), 'r', encoding='utf-8') as f:
+        git_log_stat_leading_space = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/git-log-stat-leading-space.json'), 'r', encoding='utf-8') as f:
+        git_log_stat_leading_space_json = json.loads(f.read())
+
     def test_git_log_nodata(self):
         """
         Test 'git_log' with no data
@@ -527,6 +533,12 @@ class MyTests(unittest.TestCase):
         Test 'git log --format=short --stat --patch' with notes on two notes refs
         """
         self.assertEqual(jc.parsers.git_log.parse(self.git_log_notes_short_stat_patch, quiet=True), self.git_log_notes_short_stat_patch_json)
+
+    def test_git_log_stat_leading_space(self):
+        """
+        Test 'git log --stat' with file names that start with spaces
+        """
+        self.assertEqual(jc.parsers.git_log.parse(self.git_log_stat_leading_space, quiet=True), self.git_log_stat_leading_space_json)
 
 
 if __name__ == '__main__':
