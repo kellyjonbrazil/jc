@@ -1,8 +1,13 @@
-import unittest
+import json
 import os
 import sys
+import unittest
+from pathlib import Path
+
 sys.path.append(os.getcwd())
+import jc
 from tests import utils_for_test as test_utils
+
 sys.path.pop()
 
 # Execute these steps for standard tests:
@@ -25,6 +30,12 @@ class MyTests(unittest.TestCase):
         Test 'apt-get -sqq' with various fixtures
         """
         test_utils.run_all_fixtures(self, __file__)
+
+    def test_apt_get_sqq_phased_updates(self):
+        fixture = Path(__file__).parent / 'fixtures' / 'generic' / 'apt_get_sqq--phased-updates'
+        data = fixture.with_suffix('.out').read_text(encoding='utf-8')
+        expected = json.loads(fixture.with_suffix('.json').read_text(encoding='utf-8'))
+        self.assertEqual(jc.parse('apt_get_sqq', data, quiet=True), expected)
 
 
 if __name__ == '__main__':

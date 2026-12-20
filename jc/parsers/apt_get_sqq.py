@@ -1,10 +1,11 @@
 r"""jc - JSON Convert `apt-get -sq` and `apt-get -sqq` command output parser
 
-Use `-sq` to include packages deferred due to phasing.
+Use `-sq` to include packages deferred due to phasing. The phasing heading
+is only recognized in English, so run `apt-get` with `LC_ALL=C`.
 
 Usage (cli):
 
-    $ apt-get -sq full-upgrade | jc --apt-get-sqq
+    $ LC_ALL=C apt-get -sq full-upgrade | jc --apt-get-sqq
 
 or
 
