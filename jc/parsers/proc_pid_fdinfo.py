@@ -121,6 +121,34 @@ Any unspecified fields are strings.
           "address":                string/null,
           "length":                 integer/null
         }
+      ],
+      "personalities": [                      # [6]
+        {
+          "id":                     integer,
+          "Uid": [
+                                    integer
+          ],
+          "Gid": [
+                                    integer
+          ],
+          "Groups": [
+                                    integer
+          ],
+          "CapEff":                 string
+        }
+      ],
+      "poll_list": [
+        {
+          "op":                     integer,
+          "task_works":             integer
+        }
+      ],
+      "cq_overflow_list": [                   # [7]
+        {
+          "user_data":              integer,
+          "res":                    integer,
+          "flags":                  string
+        }
       ]
     }
 
@@ -134,6 +162,8 @@ Any unspecified fields are strings.
     [5] before Linux 6.14: the file name without its directory, or
         `<none>` for an empty slot. Since Linux 6.14: the full path, with
         space, tab, newline and backslash as `\ooo` octal escapes
+    [6] Linux 6.15 and older
+    [7] Linux 6.1 and newer
 
 Examples:
 
@@ -220,18 +250,27 @@ IO_URING_LISTS = {
     'SQEs': 'sqes',
     'CQEs': 'cqes',
     'UserFiles': 'user_files',
-    'UserBufs': 'user_bufs'
+    'UserBufs': 'user_bufs',
+    'Personalities': 'personalities',
+    'PollList': 'poll_list',
+    'CqOverflowList': 'cq_overflow_list'
 }
 
 IO_URING_INT_FIELDS = {
     'sqes': {'index', 'fd', 'off', 'buf_index', 'user_data'},
     'cqes': {'index', 'user_data', 'res', 'extra1', 'extra2'},
     'user_files': {'index'},
-    'user_bufs': {'index', 'length'}
+    'user_bufs': {'index', 'length'},
+    'personalities': {'id'},
+    'poll_list': {'op', 'task_works'},
+    'cq_overflow_list': {'user_data', 'res'}
 }
 
 # the kernel prints each entry as '%5u: ...'
 IO_URING_ENTRY_RE = re.compile(r'( *)([0-9]+): ')
+
+# personality ids are printed as '%5d'
+IO_URING_ID_RE = re.compile(r'( *)([0-9]+)$')
 
 
 def _io_uring_entry(list_key: str, line: str) -> Optional[Dict]:
@@ -266,6 +305,14 @@ def _io_uring_entry(list_key: str, line: str) -> Optional[Dict]:
             entry['error'] = rest
 
     return entry
+
+
+def _to_int(value: str) -> Optional[int]:
+    """Return a decimal string as an integer, or None."""
+    try:
+        return int(value)
+    except ValueError:
+        return None
 
 
 def _process(proc_data: Dict) -> Dict:
@@ -310,10 +357,13 @@ def _process(proc_data: Dict) -> Dict:
         for item in items:
             for key, val in item.items():
                 if key in int_list and val is not None:
-                    try:
-                        item[key] = int(val)
-                    except ValueError:
-                        item[key] = None
+                    item[key] = _to_int(val)
+
+    personalities = proc_data.get('personalities')
+    for item in personalities if isinstance(personalities, list) else []:
+        for key in ('Uid', 'Gid', 'Groups'):
+            if isinstance(item.get(key), list):
+                item[key] = [_to_int(x) for x in item[key]]
 
     return proc_data
 
@@ -348,9 +398,45 @@ def parse(
 
         for line in filter(None, jc.utils.splitlines(data)):
 
+            # io_uring files: '  key=value, ...' entries below the PollList
+            # and CqOverflowList lines
+            if io_uring_list in ('poll_list', 'cq_overflow_list'):
+                if line.startswith('  '):
+                    entry = {}
+                    for token in line.split(', '):
+                        key, sep, val = token.strip().partition('=')
+                        if sep:
+                            entry.setdefault(key, val)
+                    if entry:
+                        raw_output[io_uring_list].append(entry)
+                    continue
+
+                io_uring_list = ''
+
+            # io_uring files: a '%5d' id line, then tab-indented fields, for
+            # each personality below the Personalities line
+            elif io_uring_list == 'personalities':
+                entries = raw_output[io_uring_list]
+                id_match = IO_URING_ID_RE.match(line)
+
+                if id_match and len(line) == max(5, len(id_match.group(2))):
+                    entries.append({'id': id_match.group(2)})
+                    continue
+
+                if line.startswith('\t') and ':' in line and entries:
+                    key, val = line.split(':', maxsplit=1)
+                    key = key.strip()
+                    if key in ('Uid', 'Gid', 'Groups'):
+                        entries[-1].setdefault(key, val.split())
+                    else:
+                        entries[-1].setdefault(key, val.strip())
+                    continue
+
+                io_uring_list = ''
+
             # io_uring files: numbered entries below the SQEs, CQEs,
             # UserFiles and UserBufs lines
-            if io_uring_list:
+            elif io_uring_list:
                 entries = raw_output[io_uring_list]
                 entry = _io_uring_entry(io_uring_list, line)
 
@@ -411,6 +497,10 @@ def parse(
             # file locks: one line per lock
             if line.startswith('lock:'):
                 raw_output.setdefault('lock', []).append(line[5:].strip())
+                continue
+
+            # a line without a key, such as an unknown io_uring list entry
+            if ':' not in line:
                 continue
 
             # timerfd files

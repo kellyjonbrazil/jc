@@ -46,7 +46,10 @@ class MyTests(unittest.TestCase):
                 'fixtures/linux-proc/pid_fdinfo_lock_multi.json'),
             'proc_pid_fdinfo_io_uring': (
                 'fixtures/generic/proc-pid-fdinfo-io-uring.out',
-                'fixtures/generic/proc-pid-fdinfo-io-uring.json')
+                'fixtures/generic/proc-pid-fdinfo-io-uring.json'),
+            'proc_pid_fdinfo_io_uring_poll': (
+                'fixtures/generic/proc-pid-fdinfo-io-uring-poll.out',
+                'fixtures/generic/proc-pid-fdinfo-io-uring-poll.json')
         }
 
         for file, filepaths in fixtures.items():
@@ -260,19 +263,105 @@ class MyTests(unittest.TestCase):
 
     def test_proc_pid_fdinfo_io_uring_5_10(self):
         """
-        Test 'proc_pid_fdinfo' io_uring file in the Linux 5.10 format, with an empty buffer list
+        Test 'proc_pid_fdinfo' io_uring file in the Linux 5.10 format, with an empty buffer list, a personality and a pending poll
         """
         data = (
             'pos:\t0\nflags:\t02000002\nmnt_id:\t14\n'
             'SqThread:\t-1\nSqThreadCpu:\t-1\n'
             'UserFiles:\t2\n    0: a\n    1: b\n'
             'UserBufs:\t0\n'
+            'Personalities:\n'
+            '%5d\n' % 1 +
+            '\tUid:\t%d\t\t%d\t\t%d\t\t%d' % (1000, 1000, 1000, 1000) +
+            '\n\tGid:\t%d\t\t%d\t\t%d\t\t%d' % (100, 100, 100, 100) +
+            '\n\tGroups:\t' + '%d %d' % (100, 10) +
+            '\n\tCapEff:\t' + '%08x%08x' % (0, 0) + '\n'
             'PollList:\n'
+            '  op=%d, task_works=%d\n' % (6, 0)
         )
         expected = {
             'pos': 0, 'flags': 524290, 'mnt_id': 14, 'SqThread': '-1', 'SqThreadCpu': '-1',
             'UserFiles': '2', 'user_files': [{'index': 0, 'name': 'a'}, {'index': 1, 'name': 'b'}],
-            'UserBufs': '0', 'user_bufs': [], 'PollList': ''
+            'UserBufs': '0', 'user_bufs': [],
+            'Personalities': '', 'personalities': [
+                {'id': 1, 'Uid': [1000, 1000, 1000, 1000], 'Gid': [100, 100, 100, 100], 'Groups': [100, 10],
+                 'CapEff': '0000000000000000'}],
+            'PollList': '', 'poll_list': [{'op': 6, 'task_works': 0}]
+        }
+        self.assertEqual(jc.parsers.proc_pid_fdinfo.parse(data, quiet=True), expected)
+
+    def test_proc_pid_fdinfo_io_uring_poll(self):
+        """
+        Test '/proc/<pid>/fdinfo/<fd>' io_uring file with a pending poll and an overflowed CQE (Linux 7.2)
+        """
+        self.assertEqual(jc.parsers.proc_pid_fdinfo.parse(self.f_in['proc_pid_fdinfo_io_uring_poll'], quiet=True),
+                                                          self.f_json['proc_pid_fdinfo_io_uring_poll'])
+
+    def test_proc_pid_fdinfo_io_uring_6_1_lists(self):
+        """
+        Test 'proc_pid_fdinfo' io_uring file in the Linux 6.1 format with personalities, poll list and CQ overflow list entries
+        """
+        data = (
+            'pos:\t0\nflags:\t02000002\nmnt_id:\t15\nino:\t18626\n'
+            'SQEs:\t0\nCQEs:\t0\nSqThread:\t-1\nSqThreadCpu:\t-1\n'
+            'UserFiles:\t0\nUserBufs:\t0\n'
+            'Personalities:\n'
+            '%5d\n' % 1 +
+            '\tUid:\t%d\t\t%d\t\t%d\t\t%d' % (0, 0, 0, 0) +
+            '\n\tGid:\t%d\t\t%d\t\t%d\t\t%d' % (0, 0, 0, 0) +
+            '\n\tGroups:\t' + '%d %d %d' % (0, 4, 24) +
+            '\n\tCapEff:\t' + '%08x%08x' % (0x1ff, 0xffffffff) + '\n' +
+            '%5d\n' % 2 +
+            '\tUid:\t%d\t\t%d\t\t%d\t\t%d' % (65534, 65534, 65534, 65534) +
+            '\n\tGid:\t%d\t\t%d\t\t%d\t\t%d' % (65534, 65534, 65534, 65534) +
+            '\n\tGroups:\t' +
+            '\n\tCapEff:\t' + '%08x%08x' % (0, 0) + '\n'
+            'PollList:\n'
+            '  op=%d, task_works=%d\n' % (6, 0) +
+            '  op=%d, task_works=%d\n' % (22, 1) +
+            'CqOverflowList:\n'
+            '  user_data=%d, res=%d, flags=%x\n' % (5, -11, 0x2) +
+            '  user_data=%d, res=%d, flags=%x\n' % (18446744073709551615, 0, 0)
+        )
+        result = jc.parsers.proc_pid_fdinfo.parse(data, quiet=True)
+        self.assertEqual(result['personalities'], [
+            {'id': 1, 'Uid': [0, 0, 0, 0], 'Gid': [0, 0, 0, 0], 'Groups': [0, 4, 24], 'CapEff': '000001ffffffffff'},
+            {'id': 2, 'Uid': [65534, 65534, 65534, 65534], 'Gid': [65534, 65534, 65534, 65534], 'Groups': [],
+             'CapEff': '0000000000000000'}])
+        self.assertEqual(result['poll_list'], [{'op': 6, 'task_works': 0}, {'op': 22, 'task_works': 1}])
+        self.assertEqual(result['cq_overflow_list'], [
+            {'user_data': 5, 'res': -11, 'flags': '2'},
+            {'user_data': 18446744073709551615, 'res': 0, 'flags': '0'}])
+        self.assertEqual((result['Personalities'], result['PollList'], result['CqOverflowList']), ('', '', ''))
+        self.assertEqual((result['pos'], result['flags'], result['mnt_id'], result['ino']), (0, 0o2000002, 15, 18626))
+        self.assertFalse(any(k.strip().isdigit() or k.startswith('\t') for k in result))
+
+        raw = jc.parsers.proc_pid_fdinfo.parse(data, raw=True, quiet=True)
+        self.assertEqual(raw['personalities'][0]['Groups'], ['0', '4', '24'])
+        self.assertEqual(raw['cq_overflow_list'][0], {'user_data': '5', 'res': '-11', 'flags': '2'})
+
+    def test_proc_pid_fdinfo_io_uring_unknown_line(self):
+        """
+        Test 'proc_pid_fdinfo' io_uring file with lines without a key that the parser does not know
+        """
+        data = (
+            'pos:\t0\nflags:\t02000002\nmnt_id:\t15\nino:\t7\n'
+            'UserBufs:\t0\n'
+            'Personalities:\n'
+            '  something new\n'
+            'PollList:\n'
+            '  op=6, task_works=0\n'
+            '  pending\n'
+            '  op=7, task_works=0\n'
+            'NewList:\n'
+            '  one two\n'
+            '   \n'
+        )
+        expected = {
+            'pos': 0, 'flags': 524290, 'mnt_id': 15, 'ino': 7, 'UserBufs': '0', 'user_bufs': [],
+            'Personalities': '', 'personalities': [],
+            'PollList': '', 'poll_list': [{'op': 6, 'task_works': 0}, {'op': 7, 'task_works': 0}],
+            'NewList': ''
         }
         self.assertEqual(jc.parsers.proc_pid_fdinfo.parse(data, quiet=True), expected)
 
