@@ -1,1 +1,1 @@
-[{"login": "alice", "full_name": "Alice Smith", "groups": "admins"}, {"login": "bob", "full_name": "Bob Jones", "groups": null}, {"login": "maureen", "full_name": "Maureen Lee admins", "groups": null}, {"login": "田中", "full_name": "田中 太郎 staff", "groups": "users"}]
+[{"login_账号": "alice", "full_name_姓名": "Alice Smith", "groups_组": "admins"}, {"login_账号": "bob", "full_name_姓名": "Bob Jones", "groups_组": null}, {"login_账号": "maureen", "full_name_姓名": "Maureen Lee admins", "groups_组": null}, {"login_账号": "田中", "full_name_姓名": "田中 太郎 staff", "groups_组": "users"}]
