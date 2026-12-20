@@ -1,0 +1,5 @@
+TARGET     SOURCE  FSTYPE  OPTIONS
+/mnt       tmpfs   tmpfs   rw,relatime,seclabel,uid=1000,gid=1000,inode64
+├─/mnt/app overlay overlay ro,relatime,seclabel,lowerdir+=/mnt/layers/top,lowerdir+=/mnt/layers/mid,lowerdir+=/mnt/layers/base,redirect_dir=on
+├─/mnt/rw  overlay overlay rw,relatime,seclabel,lowerdir+=/mnt/layers/mid,lowerdir+=/mnt/layers/base,upperdir=/mnt/upper,workdir=/mnt/work,redirect_dir=nofollow,uuid=null
+└─/mnt/old overlay overlay rw,relatime,seclabel,lowerdir=/mnt/layers/mid:/mnt/layers/base,upperdir=/mnt/oldup,workdir=/mnt/oldwk,redirect_dir=nofollow,uuid=null

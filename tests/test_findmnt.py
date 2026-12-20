@@ -186,6 +186,27 @@ class MyTests(unittest.TestCase):
             self.assertEqual(result[0]['fstype'], 'tmpfs', name)
             self.assertEqual(result[0]['options'], ['rw', 'nosuid'], name)
 
+    def test_findmnt_repeated_kv_options(self):
+        """
+        Test 'findmnt' with overlay mounts that repeat the lowerdir+ option
+        """
+        name = 'findmnt-overlay-lowerdir-plus'
+        with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/' + name + '.out'), 'r', encoding='utf-8') as f:
+            data = f.read()
+        with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/' + name + '.json'), 'r', encoding='utf-8') as f:
+            expected = json.loads(f.read())
+
+        result = parse(data, quiet=True)
+        self.assertEqual(result, expected)
+        self.assertEqual(result[1]['target'], '/mnt/app')
+        self.assertEqual(result[1]['kv_options'], {'lowerdir+': '/mnt/layers/base', 'redirect_dir': 'on'})
+        self.assertEqual(result[1]['kv_options_repeated'],
+                         {'lowerdir+': ['/mnt/layers/top', '/mnt/layers/mid', '/mnt/layers/base']})
+        self.assertEqual(result[2]['kv_options_repeated'],
+                         {'lowerdir+': ['/mnt/layers/mid', '/mnt/layers/base']})
+        self.assertNotIn('kv_options_repeated', result[0])
+        self.assertNotIn('kv_options_repeated', result[3])
+
 
 if __name__ == '__main__':
     unittest.main()

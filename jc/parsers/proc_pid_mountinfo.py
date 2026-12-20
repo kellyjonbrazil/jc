@@ -45,6 +45,11 @@ Schema:
         ],
         "super_options_fields": {
           "<key>":                  string/integer    # [2]
+        },
+        "super_options_repeated": {            # [3]
+          "<key>": [
+                                    string/integer    # [2]
+          ]
         }
       }
     ]
@@ -55,6 +60,9 @@ Schema:
         optionally followed by a size suffix (k, M, G, etc.). Other values
         are left as strings. Use --raw or raw=True for original string
         values.
+    [3] only present when a key appears more than once (e.g. overlay
+        `lowerdir+`). Lists every value of that key in order.
+        `super_options_fields` has the last value.
 
 Examples:
 
@@ -249,6 +257,7 @@ def _process(proc_data: List[Dict]) -> List[Dict]:
                     if not 'super_options_fields' in entry:
                         entry['super_options_fields'] = {}
 
+                    values: Dict = {}
                     for field in s_options_fields:
                         key, val = field.split('=', maxsplit=1)
 
@@ -261,6 +270,11 @@ def _process(proc_data: List[Dict]) -> List[Dict]:
                             val = jc.utils.convert_to_int(val)
 
                         entry['super_options_fields'][key] = val
+                        values.setdefault(key, []).append(val)
+
+                    repeated = {k: v for k, v in values.items() if len(v) > 1}
+                    if repeated:
+                        entry['super_options_repeated'] = repeated
 
             else:
                 del entry['super_options']
