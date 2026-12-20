@@ -301,6 +301,7 @@ Examples:
       }
     ]
 """
+import textwrap
 from typing import List, Dict, Tuple
 from jc.jc_types import JSONDictType
 import jc.utils
@@ -501,13 +502,20 @@ def parse(
 
     if jc.utils.has_data(data):
 
-        # Blank lines are dropped. A line that starts with whitespace
+        # wget -S and friends indent the whole message, and that shared
+        # indent is not part of the field lines, so it is removed first. The
+        # line terminators are stripped before the dedent because a lone CR
+        # left on an otherwise blank line counts as a line with no indent and
+        # would defeat it.
+        lines = textwrap.dedent('\n'.join(jc.utils.splitlines(data))).split('\n')
+
+        # Blank lines are dropped. A line that still starts with whitespace
         # continues the value of the field line before it (obs-fold), so it
         # is joined on with a single space, as a proxy has to do before
         # forwarding the message.
         cleandata: List[str] = []
 
-        for line in jc.utils.splitlines(data):
+        for line in lines:
             if not line.strip():
                 continue
 

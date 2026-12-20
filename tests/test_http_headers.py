@@ -107,6 +107,30 @@ class MyTests(unittest.TestCase):
         }]
         self.assertEqual(jc.parsers.http_headers.parse(data, quiet=True), expected)
 
+    def test_http_headers_indented_message(self):
+        """
+        Test 'http_headers' with every line indented, as `wget -S` prints it
+        """
+        data = '  HTTP/1.1 301 Moved Permanently\r\n  Location: https://example.com/\r\n  Content-Length: 0\r\n\r\n  HTTP/1.1 200 OK\r\n  Content-Length: 1256\r\n'
+        expected = [
+            {
+                '_type': 'response',
+                '_response_version': 'HTTP/1.1',
+                '_response_status': 301,
+                '_response_reason': ['Moved Permanently'],
+                'location': 'https://example.com/',
+                'content-length': 0,
+            },
+            {
+                '_type': 'response',
+                '_response_version': 'HTTP/1.1',
+                '_response_status': 200,
+                '_response_reason': ['OK'],
+                'content-length': 1256,
+            },
+        ]
+        self.assertEqual(jc.parsers.http_headers.parse(data, quiet=True), expected)
+
 
     def test_http_headers_line_separator(self):
         """
