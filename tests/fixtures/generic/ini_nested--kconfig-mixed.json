@@ -1,0 +1,24 @@
+{
+  "top_level": "hello",
+  "flag_only": "",
+  "App": {
+    "Window": {
+      "Size": {
+        "width": "1280",
+        "height": "720"
+      },
+      "title": "Main Window",
+      "notes": "first line\nsecond line",
+      "maximized": "true"
+    },
+    "version": "2.1",
+    "query": "filter=active"
+  },
+  "Colors:View": {
+    "BackgroundNormal": "255,255,255",
+    "wheel:Vertical;NoModifier": "org.kde.switchdesktop"
+  },
+  "Empty": {
+    "Subsection": {}
+  }
+}

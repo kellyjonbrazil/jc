@@ -1,0 +1,26 @@
+# Mixed nested INI and KConfig features
+top_level = "hello"
+flag_only
+
+[App][Window][Size]
+width = 1280
+height = 720
+
+[App][Window]
+title = 'Main Window'
+notes = first line
+    # comment inside multiline value
+    second line
+
+[App]
+version: 2.1
+query: filter=active
+
+[Colors:View]
+BackgroundNormal=255,255,255
+wheel:Vertical;NoModifier=org.kde.switchdesktop
+
+[Empty][Subsection]
+
+[App][Window]
+maximized = true

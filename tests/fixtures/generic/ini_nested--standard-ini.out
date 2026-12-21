@@ -1,0 +1,13 @@
+; Standard flat INI sample
+foo = fiz
+bar: buz
+
+[section1]
+fruit = "apple"
+color = 'blue'
+empty_val =
+no_val
+
+[section2]
+url = http://example.com:8080/path
+expr = a=b

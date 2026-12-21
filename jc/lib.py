@@ -84,6 +84,7 @@ parsers: List[str] = [
     'iftop',
     'ini',
     'ini-dup',
+    'ini-nested',
     'iostat',
     'iostat-s',
     'ip-address',
