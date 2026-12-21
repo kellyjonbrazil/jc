@@ -179,6 +179,17 @@ class MyTests(unittest.TestCase):
         self.assertEqual((result[0]['pid'], result[0]['ppid'], result[0]['pgid'], result[0]['user'], result[0]['fd']),
                          ('3074', '1', '3074', 'mary jones', '3u'))
 
+    def test_lsof_ppid_pgid_integers(self):
+        """
+        Test 'lsof -R -g' ppid and pgid are integers in processed output
+        """
+        data = (
+            'COMMAND  PID PPID PGID USER   FD   TYPE NAME\n'
+            'python3 3074    1 3074  kim    3u  IPv4 *:5306\n'
+        )
+        result = jc.parsers.lsof.parse(data, quiet=True)
+        self.assertEqual((result[0]['pid'], result[0]['ppid'], result[0]['pgid']), (3074, 1, 3074))
+
     def test_lsof_user_multibyte(self):
         """
         Test 'lsof' with user names lsof pads by their UTF-8 length
