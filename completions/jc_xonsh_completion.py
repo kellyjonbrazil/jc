@@ -150,7 +150,7 @@ jc_parsers = {
     '--ansible-list-tags': '`ansible-playbook --list-tags` command parser',
     '--apachectl': '`apachectl -S` command parser',
     '--apt-cache-show': '`apt-cache show` command parser',
-    '--apt-get-sqq': '`apt-get -sqq` command parser',
+    '--apt-get-sqq': '`apt-get -sq` and `apt-get -sqq` command parser',
     '--arp': '`arp` command parser',
     '--asciitable': 'ASCII and Unicode table parser',
     '--asciitable-m': 'multi-line ASCII and Unicode table parser',
