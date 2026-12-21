@@ -27,10 +27,11 @@ Schema:
       {
         "date":         string,
         "time":         string,
-        "epoch":        integer,    # naive timestamp
-        "dir":          boolean,    # true for <DIR>, <JUNCTION>, <SYMLINKD>
+        "epoch":        integer,      # naive timestamp
+        "dir":          boolean,      # true for <DIR>, <JUNCTION>, <SYMLINKD>
         "size":         integer,
-        "filename:      string,
+        "filename":     string,
+        "link_to":      string/null,  # <JUNCTION>, <SYMLINKD>, <SYMLINK> only
         "parent":       string
       }
     ]
@@ -128,6 +129,12 @@ _TYPE_COLUMN_WIDTH = 14
 # (`dir /AD` lists them)
 _DIR_TYPES = {'<DIR>', '<JUNCTION>', '<SYMLINKD>'}
 
+# rows that print the link target in brackets after the name
+_LINK_TYPES = {'<JUNCTION>', '<SYMLINKD>', '<SYMLINK>'}
+
+# start of an absolute target: drive letter, UNC, or \??\ (volume mount points)
+_TARGET_START_RE = re.compile(r'[A-Za-z]:\\|\\\\|\\\?\?\\')
+
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
@@ -158,6 +165,28 @@ def _filename(line, match):
     rest = line[size_end:]
     spaces = len(rest) - len(rest.lstrip(' '))
     return rest[min(spaces, pad):]
+
+
+def _split_link(name):
+    """
+    Split `name [target]` into the name and the link target. File names
+    can't contain a backslash or colon, so the first ` [` followed by an absolute
+    path starts the target. Otherwise use the last ` [`.
+    """
+    if not name.endswith(']'):
+        return name, None
+
+    pos = name.find(' [')
+    while pos != -1:
+        if _TARGET_START_RE.match(name, pos + 2):
+            return name[:pos], name[pos + 2:-1]
+        pos = name.find(' [', pos + 1)
+
+    pos = name.rfind(' [')
+    if pos != -1:
+        return name[:pos], name[pos + 2:-1]
+
+    return name, None
 
 
 def _process(proc_data):
@@ -237,7 +266,13 @@ def parse(data, raw=False, quiet=False):
             if parsed_line[3] != "<DIR>":
                 output_line["size"] = parsed_line[3]
 
-            output_line["filename"] = filename
+            if parsed_line[3] in _LINK_TYPES:
+                filename, link_to = _split_link(filename)
+                output_line["filename"] = filename
+                output_line["link_to"] = link_to
+            else:
+                output_line["filename"] = filename
+
             output_line["parent"] = parent_dir
 
             raw_output.append(output_line)

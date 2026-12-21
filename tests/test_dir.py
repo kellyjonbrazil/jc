@@ -60,6 +60,14 @@ class MyTests(unittest.TestCase):
                 'r', encoding='utf-8') as f:
         windows_10_dir_S_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/windows-10/dir-links.out'),
+                'r', encoding='utf-8') as f:
+        windows_10_dir_links = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/windows-10/dir-links.json'),
+                'r', encoding='utf-8') as f:
+        windows_10_dir_links_json = json.loads(f.read())
+
 
     def test_dir_error(self):
         self.assertEqual(jc.parsers.dir.parse("Access is denied.", quiet=True), [])
@@ -94,6 +102,10 @@ class MyTests(unittest.TestCase):
     def test_dir_windows_10_S(self):
         self.assertEqual(jc.parsers.dir.parse(self.windows_10_dir_S, quiet=True),
                          self.windows_10_dir_S_json)
+
+    def test_dir_windows_10_links(self):
+        self.assertEqual(jc.parsers.dir.parse(self.windows_10_dir_links, quiet=True),
+                         self.windows_10_dir_links_json)
 
     def test_dir_drive_letter_d(self):
         """
@@ -150,10 +162,30 @@ class MyTests(unittest.TestCase):
                 '03/24/2021  03:15 PM    <SYMLINKD>     sdir [C:\\Other]\n'
                 '03/24/2021  03:15 PM    <SYMLINK>      f.txt [g.txt]\n')
         result = jc.parsers.dir.parse(data, raw=True, quiet=True)
-        self.assertEqual([r['filename'] for r in result], ['my  link [C:\\Target]', 'sdir [C:\\Other]', 'f.txt [g.txt]'])
+        self.assertEqual([r['filename'] for r in result], ['my  link', 'sdir', 'f.txt'])
+        self.assertEqual([r['link_to'] for r in result], ['C:\\Target', 'C:\\Other', 'g.txt'])
         self.assertEqual([r['size'] for r in result], ['<JUNCTION>', '<SYMLINKD>', '<SYMLINK>'])
         self.assertEqual([r['dir'] for r in result], [True, True, False])
         self.assertEqual(result[0]['parent'], 'C:\\Shared')
+
+    def test_dir_link_to_brackets_in_name(self):
+        """
+        Test that link_to splits at the bracketed target, not at brackets
+        in the name, and that non-link rows are never split
+        """
+        data = (' Directory of C:\\Shared\n\n'
+                '03/24/2021  03:15 PM    <JUNCTION>     a [b] c [C:\\Target [1]]\n'
+                '03/24/2021  03:15 PM    <SYMLINKD>     d [e] [\\\\srv\\share]\n'
+                '03/24/2021  03:15 PM    <JUNCTION>     m [\\??\\Volume{1234}\\]\n'
+                '03/24/2021  03:15 PM    <SYMLINK>      f [g] [h i.txt]\n'
+                '03/24/2021  03:15 PM    <SYMLINK>      nolink\n'
+                '03/24/2021  03:15 PM    <DIR>          j [C:\\k]\n'
+                '03/24/2021  03:15 PM             1,088 a [b]\n')
+        result = jc.parsers.dir.parse(data, quiet=True)
+        self.assertEqual([r['filename'] for r in result],
+                         ['a [b] c', 'd [e]', 'm', 'f [g]', 'nolink', 'j [C:\\k]', 'a [b]'])
+        self.assertEqual([r.get('link_to', 'absent') for r in result],
+                         ['C:\\Target [1]', '\\\\srv\\share', '\\??\\Volume{1234}\\', 'h i.txt', None, 'absent', 'absent'])
 
 
 if __name__ == '__main__':
