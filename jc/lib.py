@@ -145,6 +145,7 @@ parsers: List[str] = [
     'pkg-index-apk',
     'pkg-index-deb',
     'plist',
+    'pmset',
     'postconf',
     'prometheus',
     'proc',

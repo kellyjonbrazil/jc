@@ -93,6 +93,7 @@ magic_commands: Dict[str, str] = {
     'pip show':                             '--pip-show',
     'pip3 list':                            '--pip-list',
     'pip3 show':                            '--pip-show',
+    'pmset -g':                             '--pmset',
     'postconf -M':                          '--postconf',
     'printenv':                             '--env',
     'ps':                                   '--ps',
