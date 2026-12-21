@@ -258,6 +258,30 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result['hostname'], 'etc')
         self.assertEqual(result['path'], '/passwd')
 
+    def test_url_query_blank_values(self):
+        """
+        Test URL query parameters with no value are kept in query_obj with '' values
+        """
+        result = jc.parsers.url.parse(r'http://example.com/?debug&role=user&role=', quiet=True)
+        self.assertEqual(result['query'], 'debug&role=user&role=')
+        self.assertEqual(result['query_obj'], {'debug': [''], 'role': ['user', '']})
+
+        result = jc.parsers.url.parse(r'http://example.com/?debug', quiet=True)
+        self.assertEqual(result['query_obj'], {'debug': ['']})
+
+        result = jc.parsers.url.parse(r'http://example.com/?=x', quiet=True)
+        self.assertEqual(result['query_obj'], {'': ['x']})
+
+        result = jc.parsers.url.parse(r'http://example.com/?a=1&&b=2', quiet=True)
+        self.assertEqual(result['query_obj'], {'a': ['1'], 'b': ['2']})
+
+        result = jc.parsers.url.parse(r'http://example.com/?&&', quiet=True)
+        self.assertEqual(result['query'], '&&')
+        self.assertEqual(result['query_obj'], None)
+
+        result = jc.parsers.url.parse(r'http://example.com/', quiet=True)
+        self.assertEqual(result['query_obj'], None)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -90,7 +90,8 @@ Schema:
     }
 
     [0] Duplicate query-keys will have their values consolidated into the
-        array of query-values
+        array of query-values. A query-key with no value (`key` or `key=`)
+        has an empty string as its query-value
 
     [1] Invalid port values will be converted to null/None and a warning
         message will be printed to `STDERR` if quiet=False
@@ -460,7 +461,8 @@ def parse(
             decoded_path_list = [unquote(x) for x in path_list]
 
         if normalized.query:
-            query_obj = parse_qs(normalized.query)
+            # keep parameters with no value (`key` or `key=`) as ''
+            query_obj = parse_qs(normalized.query, keep_blank_values=True)
 
         if normalized.username:
             encoded_username = quote(normalized.username, safe=NETLOC_SAFE)
