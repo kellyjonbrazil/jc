@@ -1,0 +1,106 @@
+[
+  {
+    "name": "_NET_WM_DESKTOP",
+    "type": "CARDINAL",
+    "value": 6
+  },
+  {
+    "name": "_NET_WM_STATE",
+    "type": "ATOM",
+    "value": null
+  },
+  {
+    "name": "WM_STATE",
+    "type": "WM_STATE",
+    "value": {
+      "window_state": "Normal",
+      "icon_window": "0x0"
+    }
+  },
+  {
+    "name": "_NET_STARTUP_ID",
+    "type": "UTF8_STRING",
+    "value": "i3/terminal/809-278-daniel-hpenvy14notebookpc_TIME974344783"
+  },
+  {
+    "name": "_NET_WM_PID",
+    "type": "CARDINAL",
+    "value": 1089
+  },
+  {
+    "name": "WM_PROTOCOLS",
+    "type": "ATOM",
+    "value": [
+      "WM_DELETE_WINDOW",
+      "_NET_WM_PING"
+    ]
+  },
+  {
+    "name": "WM_LOCALE_NAME",
+    "type": "STRING",
+    "value": "en_US.UTF-8"
+  },
+  {
+    "name": "WM_CLASS",
+    "type": "STRING",
+    "value": [
+      "urxvt",
+      "URxvt"
+    ]
+  },
+  {
+    "name": "WM_HINTS",
+    "type": "WM_HINTS",
+    "value": {
+      "client_accepts_input_or_input_focus": true,
+      "initial_state": "Normal State",
+      "window_id_of_group_leader": "0x1e17e9f"
+    }
+  },
+  {
+    "name": "WM_NORMAL_HINTS",
+    "type": "WM_SIZE_HINTS",
+    "value": {
+      "program_specified_minimum_size": "14 by 24",
+      "program_specified_resize_increment": "10 by 20",
+      "program_specified_base_size": "4 by 4",
+      "window_gravity": "NorthWest"
+    }
+  },
+  {
+    "name": "WM_CLIENT_MACHINE",
+    "type": "STRING",
+    "value": "daniel-hpenvy14notebookpc"
+  },
+  {
+    "name": "WM_COMMAND",
+    "type": "STRING",
+    "value": [
+      "urxvt",
+      "-cd",
+      "/home/daniel",
+      "-e",
+      "fish"
+    ]
+  },
+  {
+    "name": "_NET_WM_ICON_NAME",
+    "type": "UTF8_STRING",
+    "value": "~/proj"
+  },
+  {
+    "name": "WM_ICON_NAME",
+    "type": "STRING",
+    "value": "~/proj"
+  },
+  {
+    "name": "_NET_WM_NAME",
+    "type": "UTF8_STRING",
+    "value": "~/proj"
+  },
+  {
+    "name": "WM_NAME",
+    "type": "STRING",
+    "value": "~/proj"
+  }
+]

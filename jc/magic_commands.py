@@ -147,6 +147,7 @@ magic_commands: Dict[str, str] = {
     'wc':                                   '--wc',
     'wg show':                              '--wg-show',
     'who':                                  '--who',
+    'xprop':                                '--xprop',
     'xrandr':                               '--xrandr',
     'yay':                                  '--pacman',
     'zipinfo':                              '--zipinfo',

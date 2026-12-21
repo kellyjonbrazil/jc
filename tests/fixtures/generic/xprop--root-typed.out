@@ -1,0 +1,11 @@
+MY_INT(INTEGER) = -42
+MY_INTS(INTEGER) = -42, 0, 100
+MY_CARD(CARDINAL) = 10, 20, 30
+MY_ATOMS(ATOM) = ATOM1, ATOM2
+MY_HEX(CARDINAL) = 0x1a, 0x2b
+MY_STR(STRING) = "hello, world \"quoted\""
+MY_UTF8(UTF8_STRING) = "café"
+MY_BYTES(CARDINAL) = 0x1, 0xff, 0x10
+_XKB_RULES_NAMES(STRING) = "evdev", "pc105", "us", "", ""
+MY_MISSING:  not found.
+MY_NO_ATOM:  no such atom on any window.

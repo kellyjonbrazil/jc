@@ -1,0 +1,67 @@
+[
+  {
+    "name": "WM_PROTOCOLS",
+    "type": "ATOM",
+    "value": [
+      "WM_DELETE_WINDOW"
+    ]
+  },
+  {
+    "name": "WM_CLIENT_LEADER",
+    "type": "WINDOW",
+    "value": "0x200003"
+  },
+  {
+    "name": "WM_LOCALE_NAME",
+    "type": "STRING",
+    "value": "C"
+  },
+  {
+    "name": "WM_CLASS",
+    "type": "STRING",
+    "value": [
+      "xlogo",
+      "XLogo"
+    ]
+  },
+  {
+    "name": "WM_HINTS",
+    "type": "WM_HINTS",
+    "value": {
+      "client_accepts_input_or_input_focus": true,
+      "initial_state": "Normal State",
+      "bitmap_id_to_use_for_icon": "0x200001",
+      "bitmap_id_of_mask_for_icon": "0x200001"
+    }
+  },
+  {
+    "name": "WM_NORMAL_HINTS",
+    "type": "WM_SIZE_HINTS",
+    "value": {
+      "program_specified_size": "100 by 100",
+      "window_gravity": "NorthWest"
+    }
+  },
+  {
+    "name": "WM_CLIENT_MACHINE",
+    "type": "STRING",
+    "value": "t3code"
+  },
+  {
+    "name": "WM_COMMAND",
+    "type": "STRING",
+    "value": [
+      "xlogo"
+    ]
+  },
+  {
+    "name": "WM_ICON_NAME",
+    "type": "STRING",
+    "value": "xlogo"
+  },
+  {
+    "name": "WM_NAME",
+    "type": "STRING",
+    "value": "xlogo"
+  }
+]
