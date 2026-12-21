@@ -25,13 +25,17 @@ Schema:
         "bytes":                       integer,
         "description":                 string,
         "values": {                                 # null if empty
-          "lowercase_no_spaces_keys":  string,
-          "multiline_key_values": [
+          "lowercase_no_spaces_keys":  string,      # [0]
+          "multiline_key_values": [                 # [0]
                                        string,
           ]
         }
       }
     ]
+
+    [0] a key repeated within an entry is numbered from its second
+        occurrence: protocol_id, protocol_id_2, protocol_id_3, etc.
+        Indented lines under a key go in <key>_data (protocol_id_2_data)
 
 Examples:
 
@@ -146,6 +150,22 @@ __version__ = info.version
 _handle_pattern = re.compile(r'Handle (0x[0-9A-Fa-f]{4}), DMI type ([0-9]{1,3}), ([0-9]{1,3}) bytes')
 
 
+def _unique_key(key, values, key_count):
+    """
+    Number the second and later occurrences of a key that is repeated in an
+    entry (`key`, `key_2`, `key_3`, ...) so they do not replace the earlier
+    ones. `key_count` holds the last number used for each repeated key.
+    """
+    if key not in values:
+        return key
+
+    count = key_count.get(key, 1) + 1
+    while f'{key}_{count}' in values:
+        count += 1
+    key_count[key] = count
+    return f'{key}_{count}'
+
+
 def _process(proc_data):
     """
     Final processing to conform to the schema.
@@ -199,6 +219,7 @@ def parse(data, raw=False, quiet=False):
     attribute = None
     values = None
     key_data = None
+    key_count = {}
 
     raw_output = []
 
@@ -247,6 +268,7 @@ def parse(data, raw=False, quiet=False):
                 attribute = None
                 values = []
                 key_data = []
+                key_count = {}
                 continue
 
             # header
@@ -301,6 +323,7 @@ def parse(data, raw=False, quiet=False):
                 attribute = None
                 values = []
                 key_data = []
+                key_count = {}
                 continue
 
             # dmidecode prints `\tKey: value` for a single value and `\tKey:`
@@ -326,6 +349,7 @@ def parse(data, raw=False, quiet=False):
 
                 key = line.split(':', maxsplit=1)[0].strip().lower().replace(' ', '_')
                 val = line.split(':', maxsplit=1)[1].strip()
+                key = _unique_key(key, item['values'], key_count)
                 item['values'].update({key: val})
                 continue
 
@@ -346,6 +370,7 @@ def parse(data, raw=False, quiet=False):
                     key_data = []
 
                 attribute = line[:-1].strip().lower().replace(' ', '_')
+                attribute = _unique_key(attribute, item['values'], key_count)
                 values = []
                 continue
 
