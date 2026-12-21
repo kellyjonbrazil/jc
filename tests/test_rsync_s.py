@@ -58,6 +58,18 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/rsync-i-delete-logfile.out'), 'r', encoding='utf-8') as f:
         generic_rsync_i_delete_logfile = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/rsync-aivvu-summary-name.out'), 'r', encoding='utf-8') as f:
+        generic_rsync_aivvu_summary_name = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/rsync-aivvuh-logfile-summary-name.out'), 'r', encoding='utf-8') as f:
+        generic_rsync_aivvuh_logfile_summary_name = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/rsync-aivh.out'), 'r', encoding='utf-8') as f:
+        generic_rsync_aivh = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/rsync-aiuv-info-skip-first.out'), 'r', encoding='utf-8') as f:
+        generic_rsync_aiuv_info_skip_first = f.read()
+
     # output
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/centos-7.7/rsync-i-streaming.json'), 'r', encoding='utf-8') as f:
         centos_7_7_rsync_i_streaming_json = json.loads(f.read())
@@ -103,6 +115,18 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/rsync-i-delete-logfile-streaming.json'), 'r', encoding='utf-8') as f:
         generic_rsync_i_delete_logfile_streaming_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/rsync-aivvu-summary-name-streaming.json'), 'r', encoding='utf-8') as f:
+        generic_rsync_aivvu_summary_name_streaming_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/rsync-aivvuh-logfile-summary-name-streaming.json'), 'r', encoding='utf-8') as f:
+        generic_rsync_aivvuh_logfile_summary_name_streaming_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/rsync-aivh-streaming.json'), 'r', encoding='utf-8') as f:
+        generic_rsync_aivh_streaming_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/rsync-aiuv-info-skip-first-streaming.json'), 'r', encoding='utf-8') as f:
+        generic_rsync_aiuv_info_skip_first_streaming_json = json.loads(f.read())
 
 
     def test_rsync_s_nodata(self):
@@ -366,7 +390,7 @@ total size is 221.79G  speedup is 25,388.23
         Test a summary that can not be converted is reported once and later runs parse normally
         """
         data = [
-            'sent 1,708 bytes  received 502 bytes  ' + '9' * 400 + 'K bytes/sec',
+            '2022/01/28 03:50:00 [9189] sent 1,708 bytes  received 502 bytes  ' + '9' * 400 + 'K bytes/sec',
             '2022/01/28 03:53:52 [9190] >f+++++++++ a.txt',
             '2022/01/28 03:53:52 [9190] sent 1,713 bytes  received 507 bytes  total size 235',
             '2022/01/28 03:55:00 [9198] >f+++++++++ b.txt',
@@ -379,6 +403,54 @@ total size is 221.79G  speedup is 25,388.23
         self.assertEqual(result[2]['sent'], 1713)
         self.assertEqual(result[4]['sent'], 999)
 
+
+    def test_rsync_s_aivvu_summary_name(self):
+        """
+        Test 'rsync -aivvu' where a skipped file name looks like a log file summary line
+        """
+        self.assertEqual(list(jc.parsers.rsync_s.parse(self.generic_rsync_aivvu_summary_name.splitlines(), quiet=True)), self.generic_rsync_aivvu_summary_name_streaming_json)
+
+    def test_rsync_s_aivvuh_logfile_summary_name(self):
+        """
+        Test 'rsync -aivvuh --log-file' where a skipped file name looks like a summary line
+        """
+        self.assertEqual(list(jc.parsers.rsync_s.parse(self.generic_rsync_aivvuh_logfile_summary_name.splitlines(), quiet=True)), self.generic_rsync_aivvuh_logfile_summary_name_streaming_json)
+
+    def test_rsync_s_aivh(self):
+        """
+        Test 'rsync -aivh' with human-readable summary numbers
+        """
+        self.assertEqual(list(jc.parsers.rsync_s.parse(self.generic_rsync_aivh.splitlines(), quiet=True)), self.generic_rsync_aivh_streaming_json)
+
+    def test_rsync_s_summary_shaped_name_without_summary(self):
+        """
+        Test a skipped file name that looks like a summary line in a run without a summary
+        """
+        data = [
+            'total size is 9  speedup is 9 is newer',
+            '>f+++++++++ a.txt'
+        ]
+        result = list(jc.parsers.rsync_s.parse(data, quiet=True))
+        self.assertEqual([x['type'] for x in result], ['file'])
+        self.assertEqual(result[0]['filename'], 'a.txt')
+
+        data = [
+            '2026/12/20 21:50:41 [63255] sent 0 bytes  received 0 bytes  total size 0 is newer',
+            '2026/12/20 21:50:41 [63255] >f+++++++++ a.txt',
+            '2026/12/20 21:50:41 [63255] rsync error: received SIGINT, SIGTERM, or SIGHUP (code 20) at rsync.c(713) [sender=3.4.1]'
+        ]
+        result = list(jc.parsers.rsync_s.parse(data, quiet=True))
+        self.assertEqual([x['type'] for x in result], ['file'])
+        self.assertEqual(result[0]['process'], 63255)
+
+    def test_rsync_s_aiuv_info_skip_first(self):
+        """
+        Test 'rsync -aiuv --info=skip' where the first line is a skip message with a log-line-shaped file name
+        """
+        result = list(jc.parsers.rsync_s.parse(self.generic_rsync_aiuv_info_skip_first.splitlines(), quiet=True))
+        self.assertEqual(result, self.generic_rsync_aiuv_info_skip_first_streaming_json)
+        self.assertEqual([x.get('filename') for x in result][1:], ['2026/10/b.txt', '2026/10/c.txt', None])
+        self.assertEqual(result[-1], {'type': 'summary', 'sent': 272, 'received': 107, 'bytes_sec': 758.0, 'total_size': 5, 'speedup': 0.01})
 
 if __name__ == '__main__':
     unittest.main()

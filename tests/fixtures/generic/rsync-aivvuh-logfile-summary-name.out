@@ -1,0 +1,10 @@
+2026/12/20 21:50:41 [63255] building file list
+2026/12/20 21:50:41 [63255] delta-transmission disabled for local transfer or --whole-file
+2026/12/20 21:50:41 [63255] sent 0 bytes  received 0 bytes  total size 0 is newer
+2026/12/20 21:50:41 [63255] .d          ./
+2026/12/20 21:50:41 [63255] >f+++++++++ a.txt
+2026/12/20 21:50:41 [63255] >f+++++++++ big.bin
+2026/12/20 21:50:41 [63255] >f+++++++++ zz.txt
+2026/12/20 21:50:41 [63255] total: matches=0  hash_hits=0  false_alarms=0 data=5010
+2026/12/20 21:50:41 [63255] sent 5.32K bytes  received 201 bytes  11.04K bytes/sec
+2026/12/20 21:50:41 [63255] total size is 5.01K  speedup is 0.91

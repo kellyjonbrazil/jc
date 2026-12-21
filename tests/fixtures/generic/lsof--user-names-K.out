@@ -1,0 +1,34 @@
+COMMAND  PID  TID TASKCMD                   USER   FD   TYPE  DEVICE SIZE/OFF     NODE NAME
+python3 3073                            jane doe    3u  IPv4 2797981      0t0      TCP *:5301 (LISTEN)
+python3 3073 3079 worker                jane doe  cwd    DIR    0,74       70 16945466 /
+python3 3073 3079 worker                jane doe  rtd    DIR    0,74       70 16945466 /
+python3 3073 3079 worker                jane doe  txt    REG    0,74  6809944  1220726 /usr/bin/python3.11
+python3 3073 3079 worker                jane doe  mem    REG    0,74    27028 12387701 /usr/lib/x86_64-linux-gnu/gconv/gconv-modules.cache
+python3 3073 3079 worker                jane doe  mem    REG    0,74   353616 10849809 /usr/lib/locale/C.utf8/LC_CTYPE
+python3 3073 3079 worker                jane doe  mem    REG    0,74  1926232 25518124 /usr/lib/x86_64-linux-gnu/libc.so.6
+python3 3073 3079 worker                jane doe  mem    REG    0,74   190568  1220731 /usr/lib/x86_64-linux-gnu/libexpat.so.1.8.10
+python3 3073 3079 worker                jane doe  mem    REG    0,74   121280 29960225 /usr/lib/x86_64-linux-gnu/libz.so.1.2.13
+python3 3073 3079 worker                jane doe  mem    REG    0,74   911904 26630330 /usr/lib/x86_64-linux-gnu/libm.so.6
+python3 3073 3079 worker                jane doe  mem    REG    0,74   215000 25512822 /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2
+python3 3073 3079 worker                jane doe    0r   CHR     1,3      0t0        4 /dev/null
+python3 3073 3079 worker                jane doe    1w  FIFO    0,16      0t0  2794568 pipe
+python3 3073 3079 worker                jane doe    2w  FIFO    0,16      0t0  2794569 pipe
+python3 3073 3079 worker                jane doe    3u  IPv4 2797981      0t0      TCP *:5301 (LISTEN)
+python3 3074                     алексей2    3u  IPv4 2794994      0t0      TCP *:5302 (LISTEN)
+python3 3075                константин    3u  IPv4 2799637      0t0      TCP *:5303 (LISTEN)
+python3 3076                        山田太郎    3u  IPv4 2797325      0t0      TCP *:5304 (LISTEN)
+python3 3076 3080 w2                山田太郎  cwd    DIR    0,74       70 16945466 /
+python3 3076 3080 w2                山田太郎  rtd    DIR    0,74       70 16945466 /
+python3 3076 3080 w2                山田太郎  txt    REG    0,74  6809944  1220726 /usr/bin/python3.11
+python3 3076 3080 w2                山田太郎  mem    REG    0,74    27028 12387701 /usr/lib/x86_64-linux-gnu/gconv/gconv-modules.cache
+python3 3076 3080 w2                山田太郎  mem    REG    0,74   353616 10849809 /usr/lib/locale/C.utf8/LC_CTYPE
+python3 3076 3080 w2                山田太郎  mem    REG    0,74  1926232 25518124 /usr/lib/x86_64-linux-gnu/libc.so.6
+python3 3076 3080 w2                山田太郎  mem    REG    0,74   190568  1220731 /usr/lib/x86_64-linux-gnu/libexpat.so.1.8.10
+python3 3076 3080 w2                山田太郎  mem    REG    0,74   121280 29960225 /usr/lib/x86_64-linux-gnu/libz.so.1.2.13
+python3 3076 3080 w2                山田太郎  mem    REG    0,74   911904 26630330 /usr/lib/x86_64-linux-gnu/libm.so.6
+python3 3076 3080 w2                山田太郎  mem    REG    0,74   215000 25512822 /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2
+python3 3076 3080 w2                山田太郎    0r   CHR     1,3      0t0        4 /dev/null
+python3 3076 3080 w2                山田太郎    1w  FIFO    0,16      0t0  2794568 pipe
+python3 3076 3080 w2                山田太郎    2w  FIFO    0,16      0t0  2794569 pipe
+python3 3076 3080 w2                山田太郎    3u  IPv4 2797325      0t0      TCP *:5304 (LISTEN)
+python3 3077                                 kim    3u  IPv4 2796387      0t0      TCP *:5305 (LISTEN)
