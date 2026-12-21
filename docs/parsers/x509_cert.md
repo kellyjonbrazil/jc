@@ -5,7 +5,8 @@
 
 jc - JSON Convert X.509 Certificate format file parser
 
-This parser will convert DER and PEM encoded X.509 certificate files.
+This parser will convert DER and PEM encoded X.509 certificate files,
+including DER-encoded certificate chains (`SEQUENCE OF Certificate`).
 
 You can convert other certificate formats (e.g. PKCS #7, PKCS #12, etc.) by
 processing them through a program like `openssl` and sending the output to
