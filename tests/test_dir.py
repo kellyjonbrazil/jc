@@ -68,6 +68,14 @@ class MyTests(unittest.TestCase):
                 'r', encoding='utf-8') as f:
         windows_10_dir_links_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/windows-10/dir-a-profile.out'),
+                'r', encoding='utf-8') as f:
+        windows_10_dir_a_profile = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/windows-10/dir-a-profile.json'),
+                'r', encoding='utf-8') as f:
+        windows_10_dir_a_profile_json = json.loads(f.read())
+
 
     def test_dir_error(self):
         self.assertEqual(jc.parsers.dir.parse("Access is denied.", quiet=True), [])
@@ -106,6 +114,18 @@ class MyTests(unittest.TestCase):
     def test_dir_windows_10_links(self):
         self.assertEqual(jc.parsers.dir.parse(self.windows_10_dir_links, quiet=True),
                          self.windows_10_dir_links_json)
+
+    def test_dir_windows_a_profile(self):
+        """
+        Test 'dir /a C:\\Users\\<user>' (real output with the profile's junctions)
+        """
+        result = jc.parsers.dir.parse(self.windows_10_dir_a_profile, quiet=True)
+        self.assertEqual(result, self.windows_10_dir_a_profile_json)
+
+        # dir counts the junctions in its "Dir(s)" total
+        self.assertEqual(sum(1 for x in result if x['dir']), 26)
+        cookies = [x for x in result if x['filename'] == 'Cookies'][0]
+        self.assertEqual(cookies['link_to'], 'C:\\Users\\jdoe\\AppData\\Local\\Microsoft\\Windows\\INetCookies')
 
     def test_dir_drive_letter_d(self):
         """

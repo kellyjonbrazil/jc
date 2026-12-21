@@ -1,0 +1,43 @@
+ Volume in drive C has no label.
+ Volume Serial Number is 96BC-F6B6
+
+ Directory of C:\Users\jdoe
+
+12/06/2026  03:57 PM    <DIR>          .
+12/06/2026  02:23 PM    <DIR>          ..
+12/06/2026  02:50 PM    <DIR>          .ssh
+11/01/2026  03:46 PM    <DIR>          AppData
+11/01/2026  03:46 PM    <JUNCTION>     Application Data [C:\Users\jdoe\AppData\Roaming]
+11/01/2026  04:09 PM    <DIR>          Contacts
+11/01/2026  03:46 PM    <JUNCTION>     Cookies [C:\Users\jdoe\AppData\Local\Microsoft\Windows\INetCookies]
+11/01/2026  04:09 PM    <DIR>          Desktop
+12/06/2026  03:58 PM    <DIR>          Documents
+11/01/2026  04:12 PM    <DIR>          Downloads
+11/01/2026  04:09 PM    <DIR>          Favorites
+11/01/2026  04:09 PM    <DIR>          Links
+11/01/2026  03:46 PM    <JUNCTION>     Local Settings [C:\Users\jdoe\AppData\Local]
+11/01/2026  04:09 PM    <DIR>          Music
+11/01/2026  03:46 PM    <JUNCTION>     My Documents [C:\Users\jdoe\Documents]
+11/01/2026  03:46 PM    <JUNCTION>     NetHood [C:\Users\jdoe\AppData\Roaming\Microsoft\Windows\Network Shortcuts]
+12/06/2026  03:58 PM         1,835,008 NTUSER.DAT
+11/01/2026  03:46 PM           983,040 ntuser.dat.LOG1
+11/01/2026  03:46 PM           496,640 ntuser.dat.LOG2
+11/01/2026  04:05 PM            73,728 NTUSER.DAT{beae340c-d64d-11f1-83ab-d0884128f19c}.TM.blf
+12/06/2026  03:58 PM             4,096 NTUSER.DAT{beae340c-d64d-11f1-83ab-d0884128f19c}.TM.blf.cnpf
+11/01/2026  03:46 PM           561,152 NTUSER.DAT{beae340c-d64d-11f1-83ab-d0884128f19c}.TMContainer00000000000000000001.regtrans-ms
+12/06/2026  03:58 PM             4,096 NTUSER.DAT{beae340c-d64d-11f1-83ab-d0884128f19c}.TMContainer00000000000000000001.regtrans-ms.cnpf
+11/01/2026  04:05 PM           561,152 NTUSER.DAT{beae340c-d64d-11f1-83ab-d0884128f19c}.TMContainer00000000000000000002.regtrans-ms
+12/06/2026  03:58 PM             4,096 NTUSER.DAT{beae340c-d64d-11f1-83ab-d0884128f19c}.TMContainer00000000000000000002.regtrans-ms.cnpf
+11/01/2026  03:46 PM                20 ntuser.ini
+11/01/2026  04:11 PM    <DIR>          OneDrive
+11/01/2026  04:09 PM    <DIR>          Pictures
+11/01/2026  03:46 PM    <JUNCTION>     PrintHood [C:\Users\jdoe\AppData\Roaming\Microsoft\Windows\Printer Shortcuts]
+11/01/2026  03:46 PM    <JUNCTION>     Recent [C:\Users\jdoe\AppData\Roaming\Microsoft\Windows\Recent]
+11/01/2026  04:09 PM    <DIR>          Saved Games
+12/06/2026  02:23 PM    <DIR>          Searches
+11/01/2026  03:46 PM    <JUNCTION>     SendTo [C:\Users\jdoe\AppData\Roaming\Microsoft\Windows\SendTo]
+11/01/2026  03:46 PM    <JUNCTION>     Start Menu [C:\Users\jdoe\AppData\Roaming\Microsoft\Windows\Start Menu]
+11/01/2026  03:46 PM    <JUNCTION>     Templates [C:\Users\jdoe\AppData\Roaming\Microsoft\Windows\Templates]
+12/06/2026  02:23 PM    <DIR>          Videos
+              10 File(s)      4,523,028 bytes
+              26 Dir(s)  19,185,741,824 bytes free
