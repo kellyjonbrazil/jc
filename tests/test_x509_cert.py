@@ -3,7 +3,7 @@ import time
 import unittest
 import json
 import jc.parsers.x509_cert
-from jc.parsers.asn1crypto import pem, x509
+from jc.parsers.asn1crypto import core, pem, x509
 
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -73,6 +73,15 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-cert-zero-serial.pem'), 'rb') as f:
         x509_cert_zero_serial = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-cert-der-chain.der'), 'rb') as f:
+        x509_cert_der_chain = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-crl.der'), 'rb') as f:
+        x509_crl_der = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-csr.der'), 'rb') as f:
+        x509_csr_der = f.read()
 
     # output
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-ca-cert.json'), 'r', encoding='utf-8') as f:
@@ -470,6 +479,68 @@ class MyTests(unittest.TestCase):
         """
         data = b'0 s:CN = example.com\n' + self.x509_cert_trusted_label
         self.assertEqual(jc.parsers.x509_cert.parse(data, quiet=True), self.x509_cert_trusted_label_json)
+
+    def test_x509_cert_der_chain(self):
+        """
+        Test 'cat x509-cert-der-chain.der' (DER SEQUENCE OF Certificate)
+        """
+        result = jc.parsers.x509_cert.parse(self.x509_cert_der_chain, quiet=True)
+        self.assertEqual(result, self.x509_multi_cert_json)
+        self.assertEqual(len(result), 3)
+
+    def test_x509_cert_der_chain_trailing_data(self):
+        """
+        Test 'cat x509-cert-der-chain.der' with trailing newline
+        """
+        trailing = self.x509_cert_der_chain + b'\n'
+        self.assertEqual(jc.parsers.x509_cert.parse(trailing, quiet=True), self.x509_multi_cert_json)
+
+    def test_x509_cert_der_chain_single(self):
+        """
+        Test a single-element DER SEQUENCE OF Certificate
+        """
+        chain = jc.parsers.x509_cert._CertificateChain([
+            x509.Certificate.load(self.x509_ca_cert)
+        ]).dump()
+        self.assertEqual(jc.parsers.x509_cert.parse(chain, quiet=True), self.x509_ca_cert_json)
+
+    def test_x509_cert_der_chain_with_embedded_pem(self):
+        """
+        Test a DER SEQUENCE OF Certificate where a cert contains PEM text in an extension
+        """
+        chain = jc.parsers.x509_cert._CertificateChain([
+            x509.Certificate.load(self.x509_cert_pem_in_der),
+            x509.Certificate.load(self.x509_ca_cert)
+        ]).dump()
+        self.assertEqual(
+            jc.parsers.x509_cert.parse(chain, quiet=True),
+            self.x509_cert_pem_in_der_json + self.x509_ca_cert_json
+        )
+
+    def test_x509_cert_der_chain_invalid(self):
+        """
+        Test empty, truncated, mixed, and non-certificate DER SEQUENCE inputs raise ValueError
+        """
+        class _MixedSeq(core.Sequence):
+            _fields = [
+                ('cert', x509.Certificate),
+                ('extra', core.Integer)
+            ]
+
+        mixed = _MixedSeq({
+            'cert': x509.Certificate.load(self.x509_ca_cert),
+            'extra': 1
+        }).dump()
+
+        for bad_der in (
+            b'\x30\x00',
+            self.x509_cert_der_chain[:20],
+            mixed,
+            self.x509_crl_der,
+            self.x509_csr_der
+        ):
+            with self.assertRaises(ValueError):
+                jc.parsers.x509_cert.parse(bad_der, quiet=True)
 
 
 if __name__ == '__main__':
