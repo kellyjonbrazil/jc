@@ -71,6 +71,12 @@ class MyTests(unittest.TestCase):
         x509_crl_year_zero_json = json.loads(f.read())
 
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-crl-repeated-names.pem'), 'r', encoding='utf-8') as f:
+        x509_crl_repeated_names = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-crl-repeated-names.json'), 'r', encoding='utf-8') as f:
+        x509_crl_repeated_names_json = json.loads(f.read())
+
     def test_x509_crl_nodata(self):
         """
         Test 'x509_crl' with no data
@@ -223,6 +229,21 @@ class MyTests(unittest.TestCase):
         armored = pem.armor('X509 CRL', self.x509_crl_pem_in_der)
         self.assertEqual(jc.parsers.x509_crl.parse(armored, quiet=True), self.x509_crl_pem_in_der_json)
 
+
+    def test_x509_crl_repeated_names(self):
+        """
+        Test 'cat x509-crl-repeated-names.pem' (name that repeats CN, serialNumber and O)
+        """
+        result = jc.parsers.x509_crl.parse(self.x509_crl_repeated_names, quiet=True)
+        self.assertEqual(result, self.x509_crl_repeated_names_json)
+        tbs = result[0]['tbs_cert_list']
+        self.assertEqual(tbs['issuer'], {
+            'common_name': ['ca1.example.com', 'ca2.example.org'],
+            'serial_number': ['41:31:30:30:31', '42:32:30:30:32'],
+            'serial_number_str': ['A1001', 'B2002'],
+            'organization_name': ['Example Org One', 'Example Org Two'],
+            'country_name': 'US'
+        })
 
 if __name__ == '__main__':
     unittest.main()

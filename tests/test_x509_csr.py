@@ -42,6 +42,12 @@ class MyTests(unittest.TestCase):
         x509_csr_pem_in_der_json = json.loads(f.read())
 
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-csr-repeated-names.pem'), 'r', encoding='utf-8') as f:
+        x509_csr_repeated_names = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-csr-repeated-names.json'), 'r', encoding='utf-8') as f:
+        x509_csr_repeated_names_json = json.loads(f.read())
+
     def test_x509_csr_nodata(self):
         """
         Test 'x509_csr' with no data
@@ -108,6 +114,21 @@ class MyTests(unittest.TestCase):
         armored = pem.armor('CERTIFICATE REQUEST', self.x509_csr_pem_in_der)
         self.assertEqual(jc.parsers.x509_csr.parse(armored, quiet=True), self.x509_csr_pem_in_der_json)
 
+
+    def test_x509_csr_repeated_names(self):
+        """
+        Test 'cat x509-csr-repeated-names.pem' (name that repeats CN, serialNumber and O)
+        """
+        result = jc.parsers.x509_csr.parse(self.x509_csr_repeated_names, quiet=True)
+        self.assertEqual(result, self.x509_csr_repeated_names_json)
+        tbs = result[0]['certification_request_info']
+        self.assertEqual(tbs['subject'], {
+            'common_name': ['a.example.com', 'b.example.org'],
+            'serial_number': ['41:31:30:30:31', '42:32:30:30:32'],
+            'serial_number_str': ['A1001', 'B2002'],
+            'organization_name': ['Example Org One', 'Example Org Two'],
+            'country_name': 'US'
+        })
 
 if __name__ == '__main__':
     unittest.main()
