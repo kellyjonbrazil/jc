@@ -26,6 +26,7 @@ magic_commands: Dict[str, str] = {
     'chage -l':                             '--chage',
     'cksum':                                '--cksum',
     'conntrack':                            '--conntrack',
+    'cpuid':                                '--cpuid',
     'crontab':                              '--crontab',
     'curl':                                 '--curl-head',
     'date':                                 '--date',

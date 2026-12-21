@@ -37,6 +37,7 @@ parsers: List[str] = [
     'clf',
     'clf-s',
     'conntrack',
+    'cpuid',
     'crontab',
     'crontab-u',
     'csv',
