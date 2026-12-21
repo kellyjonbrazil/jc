@@ -9,7 +9,7 @@ Usage (cli):
 
 or
 
-    $ jc apt-get -sq full-upgrade
+    $ LC_ALL=C jc apt-get -sq full-upgrade
 
 Usage (module):
 
