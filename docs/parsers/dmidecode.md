@@ -30,13 +30,17 @@ Schema:
         "bytes":                       integer,
         "description":                 string,
         "values": {                                 # null if empty
-          "lowercase_no_spaces_keys":  string,
-          "multiline_key_values": [
+          "lowercase_no_spaces_keys":  string,      # [0]
+          "multiline_key_values": [                 # [0]
                                        string,
           ]
         }
       }
     ]
+
+    [0] a key repeated within an entry is numbered from its second
+        occurrence: protocol_id, protocol_id_2, protocol_id_3, etc.
+        Indented lines under a key go in <key>_data (protocol_id_2_data)
 
 Examples:
 
