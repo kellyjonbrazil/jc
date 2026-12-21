@@ -192,6 +192,99 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result[4]['device_name'], '* CorpWifi AP')
         self.assertEqual(result[5]['mesh_id'], '*corp-mesh')
 
+    def test_iw_scan_wpa_and_rsn(self):
+        """
+        Test 'iw dev wlan0 scan' with an access point in WPA/WPA2 mixed mode
+        (RSN and WPA elements), a WPA-only and an RSN-only access point: the
+        WPA sub-lines have a wpa_ prefix, the RSN and WPS ones keep their names
+        """
+        data = (
+            'BSS 02:00:00:00:00:01(on wlan0)\n'
+            '\tfreq: 2412\n'
+            '\tsignal: -52.00 dBm\n'
+            '\tSSID: mixed-wifi\n'
+            '\tRSN:\t * Version: 1\n'
+            '\t\t * Group cipher: TKIP\n'
+            '\t\t * Pairwise ciphers: CCMP TKIP\n'
+            '\t\t * Authentication suites: PSK\n'
+            '\t\t * Capabilities: 16-PTKSA-RC 1-GTKSA-RC (0x000c)\n'
+            '\tWPA:\t * Version: 1\n'
+            '\t\t * Group cipher: TKIP\n'
+            '\t\t * Pairwise ciphers: TKIP\n'
+            '\t\t * Authentication suites: PSK\n'
+            '\tWPS:\t * Version: 1.0\n'
+            '\t\t * Manufacturer: Corporation\n'
+            'BSS 02:00:00:00:00:02(on wlan0)\n'
+            '\tfreq: 2437\n'
+            '\tsignal: -60.00 dBm\n'
+            '\tSSID: wpa-wifi\n'
+            '\tWPA:\t * Version: 1\n'
+            '\t\t * Group cipher: TKIP\n'
+            '\t\t * Pairwise ciphers: TKIP CCMP\n'
+            '\t\t * Authentication suites: PSK\n'
+            '\tWMM:\t * Parameter version 1\n'
+            '\t\t * BE: CW 15-1023, AIFSN 3\n'
+            'BSS 02:00:00:00:00:03(on wlan0)\n'
+            '\tfreq: 5180\n'
+            '\tsignal: -70.00 dBm\n'
+            '\tSSID: rsn-wifi\n'
+            '\tRSN:\t * Version: 1\n'
+            '\t\t * Group cipher: CCMP\n'
+            '\t\t * Pairwise ciphers: CCMP\n'
+            '\t\t * Authentication suites: SAE\n'
+            '\t\t * Capabilities: 1-PTKSA-RC 1-GTKSA-RC MFP-required MFP-capable (0x00c0)\n'
+        )
+        expected = [
+            {
+                'bssid': '02:00:00:00:00:01',
+                'interface': 'wlan0',
+                'freq': 2412,
+                'ssid': 'mixed-wifi',
+                'rsn': 'Version: 1',
+                'group_cipher': 'TKIP',
+                'pairwise_ciphers': 'CCMP TKIP',
+                'authentication_suites': 'PSK',
+                'capabilities': '16-PTKSA-RC 1-GTKSA-RC (0x000c)',
+                'wpa': 'Version: 1',
+                'wpa_group_cipher': 'TKIP',
+                'wpa_pairwise_ciphers': 'TKIP',
+                'wpa_authentication_suites': 'PSK',
+                'wps': 'Version: 1.0',
+                'manufacturer': 'Corporation',
+                'signal_dbm': -52.0
+            },
+            {
+                'bssid': '02:00:00:00:00:02',
+                'interface': 'wlan0',
+                'freq': 2437,
+                'ssid': 'wpa-wifi',
+                'wpa': 'Version: 1',
+                'wpa_group_cipher': 'TKIP',
+                'wpa_pairwise_ciphers': 'TKIP CCMP',
+                'wpa_authentication_suites': 'PSK',
+                'wmm': 'Parameter version 1',
+                'be': 'CW 15-1023, AIFSN 3',
+                'signal_dbm': -60.0
+            },
+            {
+                'bssid': '02:00:00:00:00:03',
+                'interface': 'wlan0',
+                'freq': 5180,
+                'ssid': 'rsn-wifi',
+                'rsn': 'Version: 1',
+                'group_cipher': 'CCMP',
+                'pairwise_ciphers': 'CCMP',
+                'authentication_suites': 'SAE',
+                'capabilities': '1-PTKSA-RC 1-GTKSA-RC MFP-required MFP-capable (0x00c0)',
+                'signal_dbm': -70.0
+            }
+        ]
+        self.assertEqual(jc.parsers.iw_scan.parse(data, quiet=True), expected)
+
+        raw = jc.parsers.iw_scan.parse(data, raw=True, quiet=True)
+        self.assertEqual(raw[0]['wpa_pairwise_ciphers'], 'TKIP')
+        self.assertEqual(raw[0]['pairwise_ciphers'], 'CCMP TKIP')
+
 
 if __name__ == '__main__':
     unittest.main()

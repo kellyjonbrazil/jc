@@ -22,6 +22,9 @@ only available if the timezone field is UTC.
 > Note: File names that git quotes (e.g. non-ASCII characters) are
 > decoded to the actual name.
 
+> Note: File name bytes that are not valid UTF-8 are shown as `\xNN`
+> escapes, so the name can look the same as one containing that text.
+
 Usage (cli):
 
     $ git log | jc --git-log
@@ -49,6 +52,12 @@ Schema:
         "commit_by_email":      string/null,
         "commit_by_date":       string,
         "message":              string,
+        "notes": [                              # [5]
+          {
+            "ref":              string/null,    # [6]
+            "text":             string
+          }
+        ],
         "patch":                string,         # [4]
         "stats" : {
           "files_changed":      integer,
@@ -59,7 +68,7 @@ Schema:
           ],
           "file_stats": [
             {
-              "name":           string,
+              "name":           string,         # [7]
               "lines_changed":  integer,        # [2]
               "insertions":     integer,        # [3]
               "deletions":      integer         # [3]
@@ -76,6 +85,12 @@ Schema:
     [4] only available with `--patch`. Raw unified diff for the commit,
         absent if the commit has no patch. Binary diffs are kept as-is
         (e.g. "Binary files ... differ")
+    [5] git notes shown by `git log`. Only available if the commit has
+        notes. Not included in "message"
+    [6] null for the default notes ref (`Notes:`), else the ref name
+        shown in `Notes (<ref>):`
+    [7] with `--stat`, a name that starts with three or more spaces or
+        ends with spaces is not shown exactly
 
 Examples:
 
@@ -228,13 +243,14 @@ Examples:
     ]
 """
 import re
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional
 import jc.utils
 
 hash_pattern = re.compile(r'(?:[0-9a-f]{40}|[0-9a-f]{64})')
 changes_pattern = re.compile(r'^\s*(?P<files>\d+) files? changed(?:, (?P<insertions>\d+) insertions?\(\+\))?(?:, (?P<deletions>\d+) deletions?\(-\))?\s*$')
 numstat_pattern = re.compile(r'^(?P<insertions>\d+|-)\t(?P<deletions>\d+|-)\t(?P<name>.+)$')
 patch_start_pattern = re.compile(r'^diff --(?:git|cc|combined) ')
+notes_header_pattern = re.compile(r'Notes(?: \((?P<ref>.+)\))?:')
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
@@ -317,6 +333,20 @@ def _parse_name_email(line):
     return name, email
 
 
+def _notes_header(line: str) -> Optional[Dict]:
+    # git prints notes after the commit message with a header at column 0:
+    # `Notes:` for the default notes ref and `Notes (<ref>):` for any other
+    # ref. The note text is indented by 4 spaces like the message.
+    match = notes_header_pattern.fullmatch(line)
+    if match:
+        return {'ref': match['ref'], 'lines': []}
+    return None
+
+
+def _notes_output(notes: List[Dict]) -> List[Dict]:
+    return [{'ref': note['ref'], 'text': '\n'.join(note['lines'])} for note in notes]
+
+
 def parse(
     data: str,
     raw: bool = False,
@@ -345,6 +375,7 @@ def parse(
     file_stats_list: List[Dict[str, Any]] = []
     numstat_found: bool = False
     patch_lines: List[str] = []
+    notes: List[Dict] = []
 
     if jc.utils.has_data(data):
 
@@ -363,6 +394,9 @@ def parse(
                     if patch_lines:
                         output_line['patch'] = '\n'.join(patch_lines)
 
+                    if notes:
+                        output_line['notes'] = _notes_output(notes)
+
                     raw_output.append(output_line)
                     output_line = {}
                     message_lines = []
@@ -370,6 +404,7 @@ def parse(
                     file_stats_list = []
                     numstat_found = False
                     patch_lines = []
+                    notes = []
                 # the subject of a commit can be empty
                 output_line = {
                     'commit': line_list[0],
@@ -392,6 +427,9 @@ def parse(
                     if patch_lines:
                         output_line['patch'] = '\n'.join(patch_lines)
 
+                    if notes:
+                        output_line['notes'] = _notes_output(notes)
+
                     raw_output.append(output_line)
                     output_line = {}
                     message_lines = []
@@ -399,6 +437,7 @@ def parse(
                     file_stats_list = []
                     numstat_found = False
                     patch_lines = []
+                    notes = []
                 output_line['commit'] = line_list[1]
                 continue
 
@@ -435,11 +474,19 @@ def parse(
                     patch_lines.append(line)
                 continue
 
+            note = _notes_header(line) if output_line else None
+            if note:
+                notes.append(note)
+                continue
+
             if line.startswith('    '):
                 # only remove the 4-space indent added by git. Any other
                 # whitespace belongs to the message (e.g. a leading space
                 # continues the previous trailer)
-                message_lines.append(line[4:])
+                if notes:
+                    notes[-1]['lines'].append(line[4:])
+                else:
+                    message_lines.append(line[4:])
                 continue
 
             numstat = numstat_pattern.match(line)
@@ -471,7 +518,10 @@ def parse(
                     file_line_split = line.rsplit(' | ', maxsplit=1)
                 else:
                     file_line_split = line.split('|')
-                file_name = jc.utils.unquote_git_path(file_line_split[0].strip())
+                # git puts one space before the name and pads it on the
+                # right with spaces. Other leading spaces are part of the
+                # name.
+                file_name = jc.utils.unquote_git_path(file_line_split[0][1:].rstrip(' '))
                 file_list.append(file_name)
 
                 lines_changed_count_str = None
@@ -506,6 +556,9 @@ def parse(
 
         if patch_lines:
             output_line['patch'] = '\n'.join(patch_lines)
+
+        if notes:
+            output_line['notes'] = _notes_output(notes)
 
         raw_output.append(output_line)
 

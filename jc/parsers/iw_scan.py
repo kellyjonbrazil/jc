@@ -22,9 +22,16 @@ Schema:
       {
         "foo":     string/integer/float,      # best guess based on value
         "bar":     string/integer/float,
-        "baz":     string/integer/float
+        "baz":     string/integer/float,
+        "wpa_group_cipher":                 string,     # [0]
+        "wpa_pairwise_ciphers":             string,     # [0]
+        "wpa_authentication_suites":        string,     # [0]
+        "wpa_capabilities":                 string      # [0]
       }
     ]
+
+    [0] sub-lines of the WPA element have a wpa_ prefix; the same sub-lines
+        of the RSN element have none (e.g. group_cipher)
 
 Examples:
 
@@ -306,6 +313,7 @@ def parse(data, raw=False, quiet=False):
     raw_output = []
     section = {}
     header = ''
+    element = ''
 
     if jc.utils.has_data(data):
 
@@ -318,6 +326,7 @@ def parse(data, raw=False, quiet=False):
                 # a header line from the previous BSS must not prefix the
                 # keys of this one
                 header = ''
+                element = ''
 
                 split_line = line.replace('(', ' ').replace(')', ' ').split()
                 section['bssid'] = split_line[1]
@@ -329,6 +338,9 @@ def parse(data, raw=False, quiet=False):
                 # ignore problematic lines
                 if line.lstrip().startswith('Maximum RX AMPDU length'):
                     continue
+
+                # a line that starts with '*' belongs to the element above it
+                is_subline = line.lstrip().startswith('*')
 
                 split_line = line.split(':', maxsplit=1)
                 if len(split_line) == 2:
@@ -342,6 +354,13 @@ def parse(data, raw=False, quiet=False):
                     # list bullet. A value follows its label after a single
                     # space, so its text is kept as is: "SSID: *name".
                     split_line[1] = re.sub(r'^[ \t]{2,}\* ', '', split_line[1])
+
+                    # the WPA element has the same sub-line names as the RSN
+                    # element, so one would replace the other
+                    if not is_subline:
+                        element = split_line[0]
+                    elif element == 'wpa':
+                        split_line[0] = 'wpa_' + split_line[0]
 
                     key = header + split_line[0]
 

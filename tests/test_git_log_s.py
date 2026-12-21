@@ -216,6 +216,48 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/git-log-stat-no-bar-streaming.json'), 'r', encoding='utf-8') as f:
         generic_git_log_stat_no_bar_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/git-log-notes.out'), 'r', encoding='utf-8') as f:
+        generic_git_log_notes = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/git-log-notes-streaming.json'), 'r', encoding='utf-8') as f:
+        generic_git_log_notes_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/git-log-notes-review.out'), 'r', encoding='utf-8') as f:
+        generic_git_log_notes_review = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/git-log-notes-review-streaming.json'), 'r', encoding='utf-8') as f:
+        generic_git_log_notes_review_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/git-log-notes-stat.out'), 'r', encoding='utf-8') as f:
+        generic_git_log_notes_stat = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/git-log-notes-stat-streaming.json'), 'r', encoding='utf-8') as f:
+        generic_git_log_notes_stat_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/git-log-notes-fuller.out'), 'r', encoding='utf-8') as f:
+        generic_git_log_notes_fuller = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/git-log-notes-fuller-streaming.json'), 'r', encoding='utf-8') as f:
+        generic_git_log_notes_fuller_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/git-log-notes-oneline-stat.out'), 'r', encoding='utf-8') as f:
+        generic_git_log_notes_oneline_stat = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/git-log-notes-oneline-stat-streaming.json'), 'r', encoding='utf-8') as f:
+        generic_git_log_notes_oneline_stat_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/git-log-notes-short-stat-patch.out'), 'r', encoding='utf-8') as f:
+        generic_git_log_notes_short_stat_patch = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/git-log-notes-short-stat-patch-streaming.json'), 'r', encoding='utf-8') as f:
+        generic_git_log_notes_short_stat_patch_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/git-log-stat-leading-space.out'), 'r', encoding='utf-8') as f:
+        generic_git_log_stat_leading_space = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/git-log-stat-leading-space-streaming.json'), 'r', encoding='utf-8') as f:
+        generic_git_log_stat_leading_space_json = json.loads(f.read())
+
     def test_git_log_s_nodata(self):
         """
         Test 'git_log' with no data
@@ -524,6 +566,48 @@ class MyTests(unittest.TestCase):
         result = list(jc.parsers.git_log_s.parse(data, quiet=True, ignore_exceptions=True))
         self.assertEqual([(r['commit'], r['message']) for r in result], [('a' * 40, 'one'), ('b' * 40, ''), ('c' * 40, 'next')])
         self.assertNotIn('patch', result[2])
+
+    def test_git_log_notes_s(self):
+        """
+        Test 'git log' with git notes on the default notes ref
+        """
+        self.assertEqual(list(jc.parsers.git_log_s.parse(self.generic_git_log_notes.splitlines(), quiet=True)), self.generic_git_log_notes_json)
+
+    def test_git_log_notes_review_s(self):
+        """
+        Test 'git log --notes=review' with notes on another notes ref
+        """
+        self.assertEqual(list(jc.parsers.git_log_s.parse(self.generic_git_log_notes_review.splitlines(), quiet=True)), self.generic_git_log_notes_review_json)
+
+    def test_git_log_notes_stat_s(self):
+        """
+        Test 'git log --stat' with notes on two notes refs
+        """
+        self.assertEqual(list(jc.parsers.git_log_s.parse(self.generic_git_log_notes_stat.splitlines(), quiet=True)), self.generic_git_log_notes_stat_json)
+
+    def test_git_log_notes_fuller_s(self):
+        """
+        Test 'git log --format=fuller' with notes on two notes refs
+        """
+        self.assertEqual(list(jc.parsers.git_log_s.parse(self.generic_git_log_notes_fuller.splitlines(), quiet=True)), self.generic_git_log_notes_fuller_json)
+
+    def test_git_log_notes_oneline_stat_s(self):
+        """
+        Test 'git log --format=oneline --stat' with notes on two notes refs
+        """
+        self.assertEqual(list(jc.parsers.git_log_s.parse(self.generic_git_log_notes_oneline_stat.splitlines(), quiet=True)), self.generic_git_log_notes_oneline_stat_json)
+
+    def test_git_log_notes_short_stat_patch_s(self):
+        """
+        Test 'git log --format=short --stat --patch' with notes on two notes refs
+        """
+        self.assertEqual(list(jc.parsers.git_log_s.parse(self.generic_git_log_notes_short_stat_patch.splitlines(), quiet=True)), self.generic_git_log_notes_short_stat_patch_json)
+
+    def test_git_log_stat_leading_space_s(self):
+        """
+        Test 'git log --stat' with file names that start with spaces
+        """
+        self.assertEqual(list(jc.parsers.git_log_s.parse(self.generic_git_log_stat_leading_space.splitlines(), quiet=True)), self.generic_git_log_stat_leading_space_json)
 
 
 if __name__ == '__main__':
