@@ -130,6 +130,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-cert-zero-serial.json'), 'r', encoding='utf-8') as f:
         x509_cert_zero_serial_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-cert-repeated-names.pem'), 'r', encoding='utf-8') as f:
+        x509_cert_repeated_names = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-cert-repeated-names.json'), 'r', encoding='utf-8') as f:
+        x509_cert_repeated_names_json = json.loads(f.read())
+
     def test_x509_cert_nodata(self):
         """
         Test 'x509_cert' with no data
@@ -542,6 +548,44 @@ class MyTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 jc.parsers.x509_cert.parse(bad_der, quiet=True)
 
+
+    def test_x509_cert_repeated_names(self):
+        """
+        Test 'cat x509-cert-repeated-names.pem' (name that repeats CN, serialNumber and O)
+        """
+        result = jc.parsers.x509_cert.parse(self.x509_cert_repeated_names, quiet=True)
+        self.assertEqual(result, self.x509_cert_repeated_names_json)
+        tbs = result[0]['tbs_certificate']
+        self.assertEqual(tbs['issuer'], {
+            'common_name': ['a.example.com', 'b.example.org'],
+            'serial_number': ['41:31:30:30:31', '42:32:30:30:32'],
+            'serial_number_str': ['A1001', 'B2002'],
+            'organization_name': ['Example Org One', 'Example Org Two'],
+            'country_name': 'US'
+        })
+        self.assertEqual(tbs['subject'], {
+            'common_name': ['a.example.com', 'b.example.org'],
+            'serial_number': ['41:31:30:30:31', '42:32:30:30:32'],
+            'serial_number_str': ['A1001', 'B2002'],
+            'organization_name': ['Example Org One', 'Example Org Two'],
+            'country_name': 'US'
+        })
+        self.assertEqual(tbs['serial_number'], '7c:c2:e7:7a:da:b4:bf:c0:39:c2:74:00:8a:e8:87:6a:0a:2e:8a:b4')
+        self.assertEqual(tbs['serial_number_str'], '712261364893880248551400837291643100781874154164')
+
+    def test_x509_cert_repeated_bytes_name_attribute(self):
+        """
+        Test a name that repeats an attribute with a binary value (unique_identifier)
+        """
+        name = x509.Name.build({'common_name': 'x.example.com'})
+        rdns = list(name.chosen)
+        for value in (b'\x01\x02', b'\x03'):
+            rdns.append(x509.RelativeDistinguishedName([
+                x509.NameTypeAndValue({'type': 'unique_identifier', 'value': core.OctetBitString(value)})
+            ]))
+        name = x509.Name.load(x509.Name(name='', value=x509.RDNSequence(rdns)).dump())
+        result = jc.parsers.x509_cert._fix_objects({'subject': name.native})
+        self.assertEqual(result, {'subject': {'common_name': 'x.example.com', 'unique_identifier': ['01:02', '03']}})
 
 if __name__ == '__main__':
     unittest.main()
