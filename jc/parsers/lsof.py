@@ -114,13 +114,13 @@ Examples:
       ...
     ]
 """
+import re
 import jc.utils
-import jc.parsers.universal
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.7'
+    version = '1.8'
     description = '`lsof` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -130,6 +130,14 @@ class info():
 
 
 __version__ = info.version
+
+# columns lsof prints right-aligned before USER. The others it can print
+# there (TASKCMD, ZONE, SECURITY-CONTEXT) are left-aligned.
+_NUMBER_COLUMNS = {'pid', 'tid', 'ppid', 'pgid'}
+
+# the ASCII characters str.split() and str.strip() treat as whitespace
+_SPACE = ' \t\n\r\x0b\x0c\x1c\x1d\x1e\x1f'
+_WORD_RE = re.compile('[^' + _SPACE + ']+')
 
 
 def _process(proc_data):
@@ -152,6 +160,113 @@ def _process(proc_data):
                 entry[key] = jc.utils.convert_to_int(entry[key])
 
     return proc_data
+
+
+def _to_bytes(text):
+    """Return text as a string with one character per UTF-8 byte."""
+    return text.encode('utf-8', 'surrogatepass').decode('latin-1')
+
+
+def _from_bytes(text):
+    """Reverse _to_bytes()."""
+    return text.encode('latin-1').decode('utf-8', 'surrogatepass')
+
+
+def _user_cut(row, start, end, number):
+    """
+    Return the index of the blank that ends the column before USER, or None
+    if there is none. A number column ends where its header ends, a name
+    column ends at the first blank after its value.
+    """
+    i = end - 1 if number else start
+
+    if i < len(row) and row[i] not in _SPACE:
+        while i < len(row) and row[i] not in _SPACE:
+            i += 1
+    else:
+        i = end
+
+    if i < len(row) and row[i] in _SPACE:
+        return i
+
+    return None
+
+
+def _table_parse(data):
+    """
+    Parse the lsof table like jc.parsers.universal.sparse_table_parse(), but
+    measure the columns in UTF-8 bytes, as lsof pads them, and take USER
+    as everything between the column before it and the end of its header
+    (lsof right-aligns USER), so a user name with blanks stays whole.
+    """
+    output = []
+    header = _to_bytes(data[0])
+    header_list = _WORD_RE.findall(header)
+    header_names = [_from_bytes(name) for name in header_list]
+
+    starts = []
+    pos = 0
+    for column in header_list:
+        pos = header.find(column, pos)
+        starts.append(pos)
+        pos += len(column)
+
+    user = None
+    if 'user' in header_list[1:]:
+        user = header_list.index('user', 1)
+
+    for entry in data[1:]:
+        row = _to_bytes(entry)
+        row_len = len(row)
+        cuts = []
+
+        # positions past the end of the line give blank cells at the end
+        trailing_cuts = 0
+
+        # find the cut positions from the right
+        for i in reversed(range(len(header_list) - 1)):
+            h_end = starts[i + 1] - 1
+
+            if h_end >= row_len:
+                trailing_cuts += 1
+                continue
+
+            if i + 1 == user:
+                cut = _user_cut(row, starts[i], starts[i] + len(header_list[i]),
+                                header_list[i] in _NUMBER_COLUMNS)
+                if cut is not None and (not cuts or cut < cuts[-1]):
+                    cuts.append(cut)
+                    continue
+
+            if cuts and h_end >= cuts[-1]:
+                h_end = cuts[-1]
+                if h_end > 0:
+                    h_end -= 1
+
+            while h_end > 0 and row[h_end] not in _SPACE:
+                h_end -= 1
+
+            if h_end == 0 and row[0] not in _SPACE:
+                h_end = -1
+
+            if not cuts or h_end != cuts[-1]:
+                cuts.append(h_end)
+
+        entry_list = []
+        col_start = 0
+        for h_end in reversed(cuts):
+            entry_list.append(row[col_start:h_end] if h_end >= 0 else '')
+            col_start = h_end + 1
+        entry_list.append(row[col_start:])
+        entry_list.extend([''] * trailing_cuts)
+
+        clean_entry_list = []
+        for col in entry_list:
+            clean_entry_list.append(_from_bytes(col.strip(_SPACE)) or None)
+
+        output.append(dict(zip(header_names, clean_entry_list)))
+
+    return output
 
 
 def parse(data, raw=False, quiet=False):
@@ -181,7 +296,7 @@ def parse(data, raw=False, quiet=False):
         cleandata[0] = cleandata[0].lower()
         cleandata[0] = cleandata[0].replace('/', '_')
 
-        raw_output = jc.parsers.universal.sparse_table_parse(cleandata)
+        raw_output = _table_parse(cleandata)
 
     if raw:
         return raw_output

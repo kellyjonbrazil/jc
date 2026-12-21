@@ -24,6 +24,24 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/lsof--long-name.out'), 'r', encoding='utf-8') as f:
         generic_lsof_long_name = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/lsof--user-blank.out'), 'r', encoding='utf-8') as f:
+        generic_lsof_user_blank = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/lsof--user-blank-R-g.out'), 'r', encoding='utf-8') as f:
+        generic_lsof_user_blank_r_g = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/lsof--user-blank-K.out'), 'r', encoding='utf-8') as f:
+        generic_lsof_user_blank_k = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/lsof--user-names.out'), 'r', encoding='utf-8') as f:
+        generic_lsof_user_names = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/lsof--user-names-R-g.out'), 'r', encoding='utf-8') as f:
+        generic_lsof_user_names_r_g = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/lsof--user-names-K.out'), 'r', encoding='utf-8') as f:
+        generic_lsof_user_names_k = f.read()
+
     # output
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/centos-7.7/lsof.json'), 'r', encoding='utf-8') as f:
         centos_7_7_lsof_json = json.loads(f.read())
@@ -39,6 +57,24 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/lsof--long-name.json'), 'r', encoding='utf-8') as f:
         generic_lsof_long_name_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/lsof--user-blank.json'), 'r', encoding='utf-8') as f:
+        generic_lsof_user_blank_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/lsof--user-blank-R-g.json'), 'r', encoding='utf-8') as f:
+        generic_lsof_user_blank_r_g_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/lsof--user-blank-K.json'), 'r', encoding='utf-8') as f:
+        generic_lsof_user_blank_k_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/lsof--user-names.json'), 'r', encoding='utf-8') as f:
+        generic_lsof_user_names_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/lsof--user-names-R-g.json'), 'r', encoding='utf-8') as f:
+        generic_lsof_user_names_r_g_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/lsof--user-names-K.json'), 'r', encoding='utf-8') as f:
+        generic_lsof_user_names_k_json = json.loads(f.read())
 
 
     def test_lsof_line_separators(self):
@@ -85,6 +121,77 @@ class MyTests(unittest.TestCase):
         Test 'lsof' with one very long NAME value and many ordinary rows
         """
         self.assertEqual(jc.parsers.lsof.parse(self.generic_lsof_long_name, quiet=True), self.generic_lsof_long_name_json)
+
+    def test_lsof_user_blank(self):
+        """
+        Test 'lsof -nP -i' with a user name that has a blank on Debian 12 (lsof 4.95.0)
+        """
+        self.assertEqual(jc.parsers.lsof.parse(self.generic_lsof_user_blank, quiet=True), self.generic_lsof_user_blank_json)
+
+    def test_lsof_user_blank_r_g(self):
+        """
+        Test 'lsof -nP -i -R -g' with a user name that has a blank on Debian 12 (lsof 4.95.0)
+        """
+        self.assertEqual(jc.parsers.lsof.parse(self.generic_lsof_user_blank_r_g, quiet=True), self.generic_lsof_user_blank_r_g_json)
+
+    def test_lsof_user_blank_k(self):
+        """
+        Test 'lsof -nP -i -K' with a user name that has a blank and a task on Debian 12 (lsof 4.95.0)
+        """
+        self.assertEqual(jc.parsers.lsof.parse(self.generic_lsof_user_blank_k, quiet=True), self.generic_lsof_user_blank_k_json)
+
+    def test_lsof_user_names(self):
+        """
+        Test 'lsof -nP -i' with non-ASCII user names on Debian 12 (lsof 4.95.0)
+        """
+        self.assertEqual(jc.parsers.lsof.parse(self.generic_lsof_user_names, quiet=True), self.generic_lsof_user_names_json)
+
+    def test_lsof_user_names_r_g(self):
+        """
+        Test 'lsof -nP -i -R -g' with non-ASCII user names on Debian 12 (lsof 4.95.0)
+        """
+        self.assertEqual(jc.parsers.lsof.parse(self.generic_lsof_user_names_r_g, quiet=True), self.generic_lsof_user_names_r_g_json)
+
+    def test_lsof_user_names_k(self):
+        """
+        Test 'lsof -nP -i -K' with non-ASCII user names and tasks on Debian 12 (lsof 4.95.0)
+        """
+        self.assertEqual(jc.parsers.lsof.parse(self.generic_lsof_user_names_k, quiet=True), self.generic_lsof_user_names_k_json)
+
+    def test_lsof_user_blank_columns(self):
+        """
+        Test 'lsof' with a user name that has a blank after each column lsof can print before USER
+        """
+        data = (
+            'COMMAND  PID  TID TASKCMD         USER   FD   TYPE NAME\n'
+            'python3 3074                mary jones    3u  IPv4 *:5306\n'
+            'python3 3074 3077 worker    mary jones  rtd    DIR /\n'
+        )
+        result = jc.parsers.lsof.parse(data, quiet=True)
+        self.assertEqual([(r['pid'], r['tid'], r['taskcmd'], r['user'], r['fd']) for r in result],
+                         [(3074, None, None, 'mary jones', '3u'), (3074, 3077, 'worker', 'mary jones', 'rtd')])
+
+        data = (
+            'COMMAND  PID PPID PGID       USER   FD   TYPE NAME\n'
+            'python3 3074    1 3074 mary jones    3u  IPv4 *:5306\n'
+        )
+        result = jc.parsers.lsof.parse(data, raw=True, quiet=True)
+        self.assertEqual((result[0]['pid'], result[0]['ppid'], result[0]['pgid'], result[0]['user'], result[0]['fd']),
+                         ('3074', '1', '3074', 'mary jones', '3u'))
+
+    def test_lsof_user_multibyte(self):
+        """
+        Test 'lsof' with user names lsof pads by their UTF-8 length
+        """
+        data = (
+            'COMMAND  PID                 USER   FD   TYPE NAME\n'
+            'python3 3074      \u0430\u043b\u0435\u043a\u0441\u0435\u0439\u0032    3u  IPv4 *:5302\n'
+            'python3 3076         \u5c71\u7530\u592a\u90ce    3u  IPv4 *:5304\n'
+        )
+        result = jc.parsers.lsof.parse(data, quiet=True)
+        self.assertEqual([(r['pid'], r['user'], r['fd'], r['type'], r['name']) for r in result],
+                         [(3074, '\u0430\u043b\u0435\u043a\u0441\u0435\u0439\u0032', '3u', 'IPv4', '*:5302'),
+                          (3076, '\u5c71\u7530\u592a\u90ce', '3u', 'IPv4', '*:5304')])
 
 
 if __name__ == '__main__':
