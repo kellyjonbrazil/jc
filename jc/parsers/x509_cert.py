@@ -1,6 +1,7 @@
 r"""jc - JSON Convert X.509 Certificate format file parser
 
-This parser will convert DER and PEM encoded X.509 certificate files.
+This parser will convert DER and PEM encoded X.509 certificate files,
+including DER-encoded certificate chains (`SEQUENCE OF Certificate`).
 
 You can convert other certificate formats (e.g. PKCS #7, PKCS #12, etc.) by
 processing them through a program like `openssl` and sending the output to
@@ -549,7 +550,7 @@ from collections import OrderedDict
 from datetime import datetime, timezone
 from typing import List, Dict, Union
 import jc.utils
-from jc.parsers.asn1crypto import pem, x509, jc_global
+from jc.parsers.asn1crypto import core, pem, x509, jc_global
 from jc.parsers.asn1crypto.util import extended_datetime
 
 
@@ -751,6 +752,31 @@ def _fix_objects(obj):
     return obj
 
 
+class _CertificateChain(core.SequenceOf):
+    _child_spec = x509.Certificate
+
+
+def _parse_der(der_bytes: bytes) -> List[Dict]:
+    """
+    Parse a single DER-encoded X.509 certificate or a DER-encoded
+    SEQUENCE OF Certificate (certificate chain).
+    """
+    try:
+        cert = x509.Certificate.load(der_bytes)
+        return [_fix_objects(cert.native)]
+    except ValueError as err:
+        try:
+            chain = _CertificateChain.load(der_bytes)
+            certs = [_fix_objects(cert.native) for cert in chain]
+        except ValueError:
+            raise err
+
+        if not certs:
+            raise err
+
+        return certs
+
+
 def parse(
     data: Union[str, bytes],
     raw: bool = False,
@@ -782,15 +808,15 @@ def parse(
         except TypeError:
             der_bytes = data  # type: ignore
 
-        certs = []
         if not _is_der(der_bytes) and pem.detect(der_bytes):
+            certs = []
             for type_name, headers, der_bytes in pem.unarmor(der_bytes, multiple=True):
                 if type_name in ('CERTIFICATE', 'X509 CERTIFICATE', 'TRUSTED CERTIFICATE'):
                     certs.append(x509.Certificate.load(der_bytes))
 
-        else:
-            certs.append(x509.Certificate.load(der_bytes))
+            raw_output = [_fix_objects(cert.native) for cert in certs]
 
-        raw_output = [_fix_objects(cert.native) for cert in certs]
+        else:
+            raw_output = _parse_der(der_bytes)
 
     return raw_output if raw else _process(raw_output)
