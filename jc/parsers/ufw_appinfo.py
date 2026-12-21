@@ -322,16 +322,16 @@ def parse(data, raw=False, quiet=False):
                 continue
 
             if line.startswith('Profile:'):
-                item_obj['profile'] = line.split(': ')[1]
+                item_obj['profile'] = line.split(': ', maxsplit=1)[1]
                 continue
 
             if line.startswith('Title:'):
-                item_obj['title'] = line.split(': ')[1]
+                item_obj['title'] = line.split(': ', maxsplit=1)[1]
                 text_field = 'title'
                 continue
 
             if line.startswith('Description:'):
-                item_obj['description'] = line.split(': ')[1]
+                item_obj['description'] = line.split(': ', maxsplit=1)[1]
                 text_field = 'description'
                 continue
 

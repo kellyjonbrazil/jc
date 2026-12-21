@@ -37,6 +37,9 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/ubuntu-22.04/ufw-appinfo-apache-full.out'), 'r', encoding='utf-8') as f:
         ubuntu_22_04_ufw_appinfo_apache_full = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/ubuntu-22.04/ufw-appinfo-all.out'), 'r', encoding='utf-8') as f:
+        ubuntu_22_04_ufw_appinfo_all = f.read()
+
     # output
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/ubuntu-18.04/ufw-appinfo-all.json'), 'r', encoding='utf-8') as f:
         ubuntu_18_04_ufw_appinfo_all_json = json.loads(f.read())
@@ -58,6 +61,9 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/ubuntu-22.04/ufw-appinfo-apache-full.json'), 'r', encoding='utf-8') as f:
         ubuntu_22_04_ufw_appinfo_apache_full_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/ubuntu-22.04/ufw-appinfo-all.json'), 'r', encoding='utf-8') as f:
+        ubuntu_22_04_ufw_appinfo_all_json = json.loads(f.read())
 
 
     def test_ufw_appinfo_line_separators(self):
@@ -154,6 +160,21 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result[1]['profile'], 'WWW')
         self.assertEqual(result[1]['description'], 'Web server')
         self.assertEqual(result[1]['tcp_list'], [80])
+
+    def test_ufw_appinfo_ubuntu_22_04_all(self):
+        """
+        Test 'ufw app info all' on Ubuntu 22.04 (wrapped title and description containing ': ')
+        """
+        self.assertEqual(jc.parsers.ufw_appinfo.parse(self.ubuntu_22_04_ufw_appinfo_all, quiet=True), self.ubuntu_22_04_ufw_appinfo_all_json)
+
+    def test_ufw_appinfo_colon_space_in_value(self):
+        """
+        Test 'ufw app info' with ': ' inside the title and description
+        """
+        data = 'Profile: App\nTitle: App: server\nDescription: Foo: bar: baz\n\nPort:\n  80/tcp\n'
+        result = jc.parsers.ufw_appinfo.parse(data, quiet=True)
+        self.assertEqual(result[0]['title'], 'App: server')
+        self.assertEqual(result[0]['description'], 'Foo: bar: baz')
 
     def test_ufw_appinfo_many_profiles(self):
         """
