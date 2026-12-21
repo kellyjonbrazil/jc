@@ -1,0 +1,20 @@
+[
+  {
+    "operation": "defer",
+    "package": "distro-info",
+    "broken": null,
+    "proposed_pkg_ver": null,
+    "existing_pkg_ver": null,
+    "origins": [],
+    "architecture": null
+  },
+  {
+    "operation": "defer",
+    "package": "python3-distro-info",
+    "broken": null,
+    "proposed_pkg_ver": null,
+    "existing_pkg_ver": null,
+    "origins": [],
+    "architecture": null
+  }
+]
