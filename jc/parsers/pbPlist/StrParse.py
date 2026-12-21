@@ -235,15 +235,17 @@ def UnQuotifyString(string_data, start_index, end_index): # pylint: disable=too-
                             raise Exception(message)
                     formatted_string += unichr(int(unicode_numbers, 16))
                 if IsOctalNumber(next_char) is True: # https://twitter.com/Catfish_Man/status/658014170055507968
-                    starting_index = index
-                    ending_index = starting_index + 1
-                    for oct_index in range(3):
-                        test_index = starting_index + oct_index
-                        test_oct = extracted_string[test_index]
-                        if IsOctalNumber(test_oct) is True:
-                            ending_index += 1
-                    octal_numbers = extracted_string[starting_index:ending_index]
-                    hex_number = int(octal_numbers, 8)
+                    # an octal escape is three digits at most, as in
+                    # getSlashedChar(), and its digits are consumed so they
+                    # are not also kept as literal characters
+                    octal_numbers = next_char
+                    while len(octal_numbers) < 3 \
+                            and index + 1 < string_length \
+                            and IsOctalNumber(extracted_string[index+1]) is True:
+                        index += 1
+                        octal_numbers += extracted_string[index]
+                    # the value is held in a byte, so it wraps like one
+                    hex_number = int(octal_numbers, 8) & 0xff
                     hex_str = format(hex_number, 'x')
                     if hex_number >= 0x80:
                         hex_str = ConvertNEXTSTEPToUnicode(hex_str)
