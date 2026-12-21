@@ -205,6 +205,36 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result['path_list'], ['api', 'queues', '%2F', 'orders', '2026%2Fq1'])
         self.assertEqual(result['encoded']['path_list'], ['api', 'queues', '%252F', 'orders', '2026%252Fq1'])
         self.assertEqual(result['decoded']['path_list'], ['api', 'queues', '/', 'orders', '2026/q1'])
+        self.assertEqual(result['decoded']['parent'], '/api/queues///orders')
+        self.assertEqual(result['decoded']['filename'], '2026/q1')
+        self.assertEqual(result['decoded']['stem'], '2026/q1')
+        self.assertIsNone(result['decoded']['extension'])
+
+    def test_url_encoded_slash_in_filename(self):
+        """
+        Test that the decoded parent, filename, stem and extension come from
+        the path as written, so an encoded '/' (%2F) is not a separator
+        """
+        result = jc.parsers.url.parse('https://example.com/docs/Q3%2Freport.pdf', quiet=True)
+        self.assertEqual(result['decoded']['path_list'], ['docs', 'Q3/report.pdf'])
+        self.assertEqual(result['decoded']['parent'], '/docs')
+        self.assertEqual(result['decoded']['filename'], 'Q3/report.pdf')
+        self.assertEqual(result['decoded']['stem'], 'Q3/report')
+        self.assertEqual(result['decoded']['extension'], 'pdf')
+
+        result = jc.parsers.url.parse('https://example.com/api/vhosts/%2F', quiet=True)
+        self.assertEqual(result['decoded']['parent'], '/api/vhosts')
+        self.assertEqual(result['decoded']['filename'], '/')
+
+        result = jc.parsers.url.parse('https://example.com/files/..%2F..%2Fetc%2Fpasswd', quiet=True)
+        self.assertEqual(result['decoded']['parent'], '/files')
+        self.assertEqual(result['decoded']['filename'], '../../etc/passwd')
+        self.assertIsNone(result['decoded']['extension'])
+
+        # an encoded '.' (%2E) is the same as '.'
+        result = jc.parsers.url.parse('https://example.com/file%2Etxt', quiet=True)
+        self.assertEqual(result['decoded']['stem'], 'file')
+        self.assertEqual(result['decoded']['extension'], 'txt')
 
     def test_url_encoded_at_sign_in_port(self):
         """

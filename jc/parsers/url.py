@@ -73,8 +73,8 @@ Schema:
         "scheme":                  string or null,
         "netloc":                  string or null,
         "path":                    string or null,
-        "parent":                  string or null,
-        "filename":                string or null,
+        "parent":                  string or null,  # [2]
+        "filename":                string or null,  # [2]
         "stem":                    string or null,
         "extension":               string or null,
         "path_list": [             array or null
@@ -95,6 +95,10 @@ Schema:
 
     [1] Invalid port values will be converted to null/None and a warning
         message will be printed to `STDERR` if quiet=False
+
+    [2] The parent and filename of the path as written, decoded. An encoded
+        `/` (%2F) belongs to its path segment, so decoded values can contain
+        `/` that is not a separator. Only path_list keeps the segments apart
 
 Examples:
 
@@ -235,7 +239,7 @@ import re
 from urllib.parse import (
     urlsplit, unwrap, parse_qs, urlunsplit, quote, quote_plus, unquote, unquote_plus
 )
-from typing import Dict
+from typing import Dict, Tuple
 import jc.utils
 
 
@@ -277,6 +281,19 @@ def _urlunsplit(parts) -> str:
         url = url + '#' + fragment
 
     return url
+
+
+def _stem_extension(filename: str) -> Tuple[str, str]:
+    """
+    Return the stem and extension of a file name, as pathlib's stem and
+    suffix do for a name without `/`. A decoded name can contain `/` (%2F):
+    the extension never does.
+    """
+    i = filename.rfind('.')
+    if 0 < i < len(filename) - 1 and '/' not in filename[i:]:
+        return filename[:i], filename[i + 1:]
+
+    return filename, ''
 
 
 def _process(proc_data: Dict) -> Dict:
@@ -432,19 +449,22 @@ def parse(
             # get parent, file, stem, and extension info from path
             parent = str(pathlib.PurePosixPath(my_path).parent)
             encoded_parent = str(pathlib.PurePosixPath(encoded_path).parent)
-            decoded_parent = str(pathlib.PurePosixPath(decoded_path).parent)
 
             filename = str(pathlib.PurePosixPath(my_path).name)
             encoded_filename = str(pathlib.PurePosixPath(encoded_path).name)
-            decoded_filename = str(pathlib.PurePosixPath(decoded_path).name)
 
             stem = str(pathlib.PurePosixPath(my_path).stem)
             encoded_stem = str(pathlib.PurePosixPath(encoded_path).stem)
-            decoded_stem = str(pathlib.PurePosixPath(decoded_path).stem)
 
             extension = str(pathlib.PurePosixPath(my_path).suffix)[1:]
             encoded_extension = str(pathlib.PurePosixPath(encoded_path).suffix)[1:]
-            decoded_extension = str(pathlib.PurePosixPath(decoded_path).suffix)[1:]
+
+            # the decoded parent and filename are the decoded parent and
+            # filename of the path as written, so a decoded `/` (%2F) stays
+            # part of the filename and is not a separator
+            decoded_parent = unquote(parent)
+            decoded_filename = unquote(filename)
+            decoded_stem, decoded_extension = _stem_extension(decoded_filename)
 
             # remove the leading '/', if there is one, and split
             path_list = my_path.lstrip('/').split('/')
