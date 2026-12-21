@@ -16,7 +16,10 @@ class MyTests(unittest.TestCase):
         fixtures = {
             'proc_locks': (
                 'fixtures/linux-proc/locks',
-                'fixtures/linux-proc/locks.json')
+                'fixtures/linux-proc/locks.json'),
+            'proc_locks_blocked': (
+                'fixtures/linux-proc/locks_blocked',
+                'fixtures/linux-proc/locks_blocked.json')
         }
 
         for file, filepaths in fixtures.items():
@@ -38,6 +41,13 @@ class MyTests(unittest.TestCase):
         """
         self.assertEqual(jc.parsers.proc_locks.parse(self.f_in['proc_locks'], quiet=True),
                                                      self.f_json['proc_locks'])
+
+    def test_proc_locks_blocked(self):
+        """
+        Test '/proc/locks' with requests that wait for a lock or a lease break
+        """
+        self.assertEqual(jc.parsers.proc_locks.parse(self.f_in['proc_locks_blocked'], quiet=True),
+                                                     self.f_json['proc_locks_blocked'])
 
 
 if __name__ == '__main__':
