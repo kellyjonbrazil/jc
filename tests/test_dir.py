@@ -152,6 +152,7 @@ class MyTests(unittest.TestCase):
         result = jc.parsers.dir.parse(data, raw=True, quiet=True)
         self.assertEqual([r['filename'] for r in result], ['my  link [C:\\Target]', 'sdir [C:\\Other]', 'f.txt [g.txt]'])
         self.assertEqual([r['size'] for r in result], ['<JUNCTION>', '<SYMLINKD>', '<SYMLINK>'])
+        self.assertEqual([r['dir'] for r in result], [True, True, False])
         self.assertEqual(result[0]['parent'], 'C:\\Shared')
 
 

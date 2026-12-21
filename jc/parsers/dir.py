@@ -28,7 +28,7 @@ Schema:
         "date":         string,
         "time":         string,
         "epoch":        integer,    # naive timestamp
-        "dir":          boolean,
+        "dir":          boolean,    # true for <DIR>, <JUNCTION>, <SYMLINKD>
         "size":         integer,
         "filename:      string,
         "parent":       string
@@ -124,10 +124,14 @@ _ROW_RE = re.compile(r'(\d{2}/\d{2}/\d{4})[ \t]+([^ \t]+)[ \t]+([^ \t]+)[ \t]+([
 # the <DIR> column is padded to this width, followed by one space
 _TYPE_COLUMN_WIDTH = 14
 
+# junctions and directory symbolic links have the directory attribute too
+# (`dir /AD` lists them)
+_DIR_TYPES = {'<DIR>', '<JUNCTION>', '<SYMLINKD>'}
+
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.8'
+    version = '1.9'
     description = '`dir` command parser'
     author = 'Rasheed Elsaleh'
     author_email = 'rasheed@rebelliondefense.com'
@@ -228,9 +232,9 @@ def parse(data, raw=False, quiet=False):
             output_line["time"] = " ".join(parsed_line[1:3])
             output_line.setdefault("dir", False)
             output_line.setdefault("size", None)
-            if parsed_line[3] == "<DIR>":
+            if parsed_line[3] in _DIR_TYPES:
                 output_line["dir"] = True
-            else:
+            if parsed_line[3] != "<DIR>":
                 output_line["size"] = parsed_line[3]
 
             output_line["filename"] = filename
