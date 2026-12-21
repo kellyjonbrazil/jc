@@ -142,21 +142,35 @@ def _json_name(key):
     raise ParseError(f'Plist contains a dictionary key of type {type(key).__name__}, which has no name in JSON.')
 
 
-def _fix_keys(obj):
+class _JsonNameDict(dict):
     """
-    Replace the number and boolean keys of a dictionary (binary plists
-    can have them) with their names in JSON, in place. Raises
-    `ParseError` if two keys end up with the same name.
+    The dictionary type for plistlib.loads(). Binary plists can have number
+    and boolean keys: each key is stored under its name in JSON as it is
+    added, so loading stays linear (integer keys that hash alike would make
+    it quadratic) and keys that Python treats as equal (1, 1.0, True) stay
+    apart. Raises `ParseError` if keys of different types get the same name.
+    A key repeated as it is replaces the earlier value, as in a plain dict.
     """
-    names = {}
-    for k, v in obj.items():
-        name = _json_name(k)
-        if name in names:
-            raise ParseError(f'Keys {names[name][0]!r} and {k!r} of a dictionary have the same name in JSON.')
-        names[name] = (k, v)
+    # the original key of each name that came from a key that isn't a str
+    _originals = None
 
-    obj.clear()
-    obj.update((name, v) for name, (k, v) in names.items())
+    def __setitem__(self, key, value):
+        name = _json_name(key)
+
+        if self._originals is None:
+            if type(key) is str:
+                dict.__setitem__(self, name, value)
+                return
+            self._originals = {}
+
+        earlier = self._originals.get(name, name) if name in self else None
+        if name in self and (type(earlier) is not type(key) or earlier != key):
+            raise ParseError(f'Keys {earlier!r} and {key!r} of a dictionary have the same name in JSON.')
+
+        if type(key) is not str:
+            self._originals[name] = key
+
+        dict.__setitem__(self, name, value)
 
 
 def _fix_value(value, _memo):
@@ -210,9 +224,6 @@ def _fix_objects(obj, _memo=None):
     if isinstance(obj, dict):
         entry = [obj, obj, False]
         _memo[obj_id] = entry
-
-        if not all(isinstance(k, str) for k in obj):
-            _fix_keys(obj)
 
         for k, v in obj.copy().items():
 
@@ -356,7 +367,10 @@ def parse(
         _binary_size_check(data)
 
         try:
-            raw_output = plistlib.loads(data)
+            raw_output = plistlib.loads(data, dict_type=_JsonNameDict)
+
+        except ParseError:
+            raise
 
         except Exception:
             # Try parsing as an old-style NeXTSTEP Plist format

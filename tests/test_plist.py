@@ -1,4 +1,5 @@
 import os
+import time
 import sys
 import pathlib
 import importlib
@@ -441,6 +442,62 @@ class MyTests(unittest.TestCase):
                 # [{<key1>: 'a', <key2>: 'b'}]
                 data = self._bin_plist([b'\xa1\x01', b'\xd2\x02\x03\x04\x05', key1, key2, b'\x51a', b'\x51b'])
                 self.assertRaisesRegex(ParseError, '^' + message, jc.parsers.plist.parse, data, quiet=True)
+
+    def test_plist_bin_equal_number_keys(self):
+        """
+        Test binary 'plist' with keys that Python treats as equal (1, 1.0,
+        True): each keeps its value under its own name
+        """
+        # {1: 'a', 1.0: 'b', True: 'c'}
+        data = self._bin_plist([
+            b'\xd3\x01\x02\x03\x04\x05\x06',
+            b'\x10\x01',
+            b'\x23' + struct.pack('>d', 1.0),
+            b'\x09',
+            b'\x51a', b'\x51b', b'\x51c'
+        ])
+        self.assertEqual(jc.parsers.plist.parse(data, quiet=True), {'1': 'a', '1.0': 'b', 'true': 'c'})
+
+    def test_plist_repeated_keys(self):
+        """
+        Test 'plist' with a key repeated as it is: the last value is kept, as
+        before
+        """
+        # binary {501: 'a', 501: 'b'}
+        data = self._bin_plist([b'\xd2\x01\x01\x02\x03', b'\x11\x01\xf5', b'\x51a', b'\x51b'])
+        self.assertEqual(jc.parsers.plist.parse(data, quiet=True), {'501': 'b'})
+
+        data = ('<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict>'
+                '<key>k</key><string>a</string><key>k</key><string>b</string></dict></plist>\n')
+        self.assertEqual(jc.parsers.plist.parse(data, quiet=True), {'k': 'b'})
+
+    def test_plist_bin_same_hash_keys_speed(self):
+        """
+        Test binary 'plist' with many 16-byte integer keys that have the same
+        hash value: loading stays linear
+        """
+        count = 20000
+        keys = [5 + n * ((1 << 61) - 1) for n in range(count)]
+        objects = [b'\xdf\x12' + struct.pack('>I', count)
+                   + b''.join(struct.pack('>I', 1 + n) for n in range(count))
+                   + struct.pack('>I', count + 1) * count]
+        objects += [b'\x14' + key.to_bytes(16, 'big', signed=True) for key in keys]
+        objects.append(b'\x10\x00')
+
+        data = b'bplist00'
+        offsets = []
+        for obj in objects:
+            offsets.append(len(data))
+            data += obj
+        table = len(data)
+        data += b''.join(struct.pack('>I', offset) for offset in offsets)
+        data += struct.pack('>6xBBQQQ', 4, 4, len(objects), 0, table)
+
+        start = time.time()
+        result = jc.parsers.plist.parse(data, quiet=True)
+        self.assertLess(time.time() - start, 2)
+        self.assertEqual(len(result), count)
+        self.assertEqual(result[str(keys[-1])], 0)
 
     def test_plist_bin_unnamed_keys(self):
         """
