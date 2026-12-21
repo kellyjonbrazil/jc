@@ -138,7 +138,7 @@ from bisect import bisect_right
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.4'
+    version = '1.5'
     description = '`ufw app info [application]` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -298,8 +298,21 @@ def parse(data, raw=False, quiet=False):
     if jc.utils.has_data(data):
 
         ports = False
+        # ufw wraps the title and description at 75 columns without indent
+        text_field = None
 
-        for line in filter(None, jc.utils.splitlines(data)):
+        for line in jc.utils.splitlines(data):
+
+            if text_field:
+                if not line.strip() or line.startswith(('--', 'Port:', 'Ports:')) \
+                   or (text_field == 'title' and line.startswith('Description:')):
+                    text_field = None
+                else:
+                    item_obj[text_field] += ' ' + line
+                    continue
+
+            if not line:
+                continue
 
             if line.startswith('--'):
                 if item_obj:
@@ -314,10 +327,12 @@ def parse(data, raw=False, quiet=False):
 
             if line.startswith('Title:'):
                 item_obj['title'] = line.split(': ')[1]
+                text_field = 'title'
                 continue
 
             if line.startswith('Description:'):
                 item_obj['description'] = line.split(': ')[1]
+                text_field = 'description'
                 continue
 
             if line.startswith('Port'):

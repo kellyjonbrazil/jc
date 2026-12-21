@@ -34,6 +34,9 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ufw-appinfo-multiline-description.out'), 'r', encoding='utf-8') as f:
         generic_ufw_appinfo_multiline_description = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/ubuntu-22.04/ufw-appinfo-apache-full.out'), 'r', encoding='utf-8') as f:
+        ubuntu_22_04_ufw_appinfo_apache_full = f.read()
+
     # output
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/ubuntu-18.04/ufw-appinfo-all.json'), 'r', encoding='utf-8') as f:
         ubuntu_18_04_ufw_appinfo_all_json = json.loads(f.read())
@@ -52,6 +55,9 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ufw-appinfo-multiline-description.json'), 'r', encoding='utf-8') as f:
         generic_ufw_appinfo_multiline_description_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/ubuntu-22.04/ufw-appinfo-apache-full.json'), 'r', encoding='utf-8') as f:
+        ubuntu_22_04_ufw_appinfo_apache_full_json = json.loads(f.read())
 
 
     def test_ufw_appinfo_line_separators(self):
@@ -105,6 +111,49 @@ class MyTests(unittest.TestCase):
         Test 'ufw app info all' with mult-line description field
         """
         self.assertEqual(jc.parsers.ufw_appinfo.parse(self.generic_ufw_appinfo_multiline_description, quiet=True), self.generic_ufw_appinfo_multiline_description_json)
+
+    def test_ufw_appinfo_ubuntu_22_04_apache_full(self):
+        """
+        Test 'ufw app info "Apache Full"' on Ubuntu 22.04 (wrapped description)
+        """
+        self.assertEqual(jc.parsers.ufw_appinfo.parse(self.ubuntu_22_04_ufw_appinfo_apache_full, quiet=True), self.ubuntu_22_04_ufw_appinfo_apache_full_json)
+
+    def test_ufw_appinfo_wrapped_title_and_description(self):
+        """
+        Test 'ufw app info all' with a wrapped title and a wrapped description
+        line that starts with a field name
+        """
+        data = (
+            'Profile: Relay\n'
+            'Title: Backup relay agent for the offsite storage service with control and\n'
+            'data channels\n'
+            'Description: Relay agent that the backup service uses to reach its control\n'
+            'server. It needs no inbound connections except the ones that are opened by\n'
+            'Profile: OpenSSH\n'
+            '\n'
+            'Ports:\n'
+            '  4444/tcp\n'
+            '  5555/udp\n'
+            '\n'
+            '--\n'
+            '\n'
+            'Profile: WWW\n'
+            'Title: Web Server\n'
+            'Description: Web server\n'
+            '\n'
+            'Port:\n'
+            '  80/tcp\n'
+        )
+        result = jc.parsers.ufw_appinfo.parse(data, quiet=True)
+        self.assertEqual(len(result), 2)
+        self.assertEqual(result[0]['profile'], 'Relay')
+        self.assertEqual(result[0]['title'], 'Backup relay agent for the offsite storage service with control and data channels')
+        self.assertEqual(result[0]['description'], 'Relay agent that the backup service uses to reach its control server. It needs no inbound connections except the ones that are opened by Profile: OpenSSH')
+        self.assertEqual(result[0]['tcp_list'], [4444])
+        self.assertEqual(result[0]['udp_list'], [5555])
+        self.assertEqual(result[1]['profile'], 'WWW')
+        self.assertEqual(result[1]['description'], 'Web server')
+        self.assertEqual(result[1]['tcp_list'], [80])
 
     def test_ufw_appinfo_many_profiles(self):
         """
