@@ -1,0 +1,77 @@
+[
+  {
+    "ifname": "lo",
+    "state": "UNKNOWN",
+    "addr_info": [
+      {
+        "family": "inet",
+        "local": "127.0.0.1",
+        "prefixlen": 8
+      },
+      {
+        "family": "inet6",
+        "local": "::1",
+        "prefixlen": 128
+      }
+    ]
+  },
+  {
+    "ifname": "ens18",
+    "state": "UP",
+    "addr_info": [
+      {
+        "family": "inet",
+        "local": "10.0.0.7",
+        "prefixlen": 24
+      },
+      {
+        "family": "inet6",
+        "local": "fe80::be24:11ff:fe24:69fc",
+        "prefixlen": 64
+      }
+    ]
+  },
+  {
+    "ifname": "eth0.100",
+    "link": "eth0",
+    "state": "UP",
+    "addr_info": [
+      {
+        "family": "inet",
+        "local": "192.168.100.10",
+        "prefixlen": 24
+      },
+      {
+        "family": "inet",
+        "local": "192.168.100.11",
+        "prefixlen": 24
+      }
+    ]
+  },
+  {
+    "ifname": "docker0",
+    "state": "DOWN",
+    "addr_info": []
+  },
+  {
+    "ifname": "tailscale0",
+    "state": "UNKNOWN",
+    "addr_info": [
+      {
+        "family": "inet",
+        "local": "100.103.208.84",
+        "prefixlen": 32
+      },
+      {
+        "family": "inet6",
+        "local": "fd7a:115c:a1e0::f637:d055",
+        "prefixlen": 128
+      },
+      {
+        "family": "inet6",
+        "local": "fe80::c416:39bd:4eee:29d0",
+        "prefixlen": 64
+      }
+    ]
+  }
+]

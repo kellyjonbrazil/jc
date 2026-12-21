@@ -1,0 +1,5 @@
+1: lo    inet 127.0.0.1/8 scope host lo\       valid_lft forever preferred_lft forever
+1: lo    inet6 ::1/128 scope host noprefixroute \       valid_lft forever preferred_lft forever
+2: ens18    inet 10.0.0.7/24 brd 10.0.0.255 scope global dynamic noprefixroute ens18\       valid_lft 122895sec preferred_lft 122895sec
+2: ens18    inet6 fe80::be24:11ff:fe24:69fc/64 scope link \       valid_lft forever preferred_lft forever
+4: eth0.100@eth0    inet 192.168.100.10/24 brd 192.168.100.255 scope global eth0.100\       valid_lft forever preferred_lft forever

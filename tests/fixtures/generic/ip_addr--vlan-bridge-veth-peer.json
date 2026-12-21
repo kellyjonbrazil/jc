@@ -1,0 +1,145 @@
+[
+  {
+    "ifindex": 4,
+    "ifname": "eth0.100",
+    "link": "eth0",
+    "flags": [
+      "BROADCAST",
+      "MULTICAST",
+      "UP",
+      "LOWER_UP"
+    ],
+    "mtu": 1500,
+    "qdisc": "noqueue",
+    "state": "UP",
+    "mode": "DEFAULT",
+    "group": "default",
+    "qlen": 1000,
+    "link_type": "ether",
+    "address": "52:54:00:12:34:56",
+    "broadcast": "ff:ff:ff:ff:ff:ff",
+    "permaddr": "52:54:00:12:34:00",
+    "alias": "uplink vlan 100",
+    "altnames": [
+      "enp1s0.100",
+      "enx525400123456"
+    ],
+    "addr_info": [
+      {
+        "family": "inet",
+        "local": "192.168.100.10",
+        "prefixlen": 24,
+        "broadcast": "192.168.100.255",
+        "scope": "global",
+        "metric": 100,
+        "label": "eth0.100",
+        "valid_lft": "forever",
+        "preferred_lft": "forever",
+        "valid_lft_sec": null,
+        "preferred_lft_sec": null
+      },
+      {
+        "family": "inet",
+        "local": "192.168.100.11",
+        "prefixlen": 24,
+        "broadcast": "192.168.100.255",
+        "scope": "global",
+        "label": "eth0.100:1",
+        "flags": [
+          "secondary"
+        ],
+        "valid_lft": "forever",
+        "preferred_lft": "forever",
+        "valid_lft_sec": null,
+        "preferred_lft_sec": null
+      }
+    ]
+  },
+  {
+    "ifindex": 5,
+    "ifname": "veth3a7b9c1",
+    "link": "if4",
+    "flags": [
+      "BROADCAST",
+      "MULTICAST",
+      "UP",
+      "LOWER_UP"
+    ],
+    "mtu": 1500,
+    "qdisc": "noqueue",
+    "master": "docker0",
+    "state": "UP",
+    "group": "default",
+    "link_netnsid": 0,
+    "link_type": "ether",
+    "address": "6a:7b:8c:9d:0e:1f",
+    "broadcast": "ff:ff:ff:ff:ff:ff",
+    "link_netns": "cni-abc123",
+    "addr_info": []
+  },
+  {
+    "ifindex": 6,
+    "ifname": "tun0",
+    "flags": [
+      "POINTOPOINT",
+      "MULTICAST",
+      "NOARP",
+      "UP",
+      "LOWER_UP"
+    ],
+    "mtu": 1500,
+    "qdisc": "fq_codel",
+    "state": "UNKNOWN",
+    "group": "default",
+    "qlen": 500,
+    "link_type": "none",
+    "addr_info": [
+      {
+        "family": "inet",
+        "local": "10.8.0.6",
+        "peer": "10.8.0.5",
+        "prefixlen": 32,
+        "scope": "global",
+        "label": "tun0",
+        "valid_lft": "forever",
+        "preferred_lft": "forever",
+        "valid_lft_sec": null,
+        "preferred_lft_sec": null
+      },
+      {
+        "family": "inet6",
+        "local": "2001:db8::1234",
+        "prefixlen": 64,
+        "scope": "global",
+        "protocol": "kernel_ra",
+        "flags": [
+          "temporary",
+          "deprecated",
+          "dynamic",
+          "mngtmpaddr"
+        ],
+        "valid_lft": "86400sec",
+        "preferred_lft": "0sec",
+        "valid_lft_sec": 86400,
+        "preferred_lft_sec": 0
+      }
+    ]
+  },
+  {
+    "ifindex": 7,
+    "ifname": "sit0",
+    "link": "NONE",
+    "flags": [
+      "NOARP"
+    ],
+    "mtu": 1480,
+    "qdisc": "noop",
+    "state": "DOWN",
+    "group": "default",
+    "qlen": 1000,
+    "link_type": "sit",
+    "address": "0.0.0.0",
+    "broadcast": "0.0.0.0",
+    "addr_info": []
+  }
+]

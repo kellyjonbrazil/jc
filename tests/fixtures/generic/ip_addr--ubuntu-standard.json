@@ -1,0 +1,188 @@
+[
+  {
+    "ifindex": 1,
+    "ifname": "lo",
+    "flags": [
+      "LOOPBACK",
+      "UP",
+      "LOWER_UP"
+    ],
+    "mtu": 65536,
+    "qdisc": "noqueue",
+    "state": "UNKNOWN",
+    "group": "default",
+    "qlen": 1000,
+    "link_type": "loopback",
+    "address": "00:00:00:00:00:00",
+    "broadcast": "00:00:00:00:00:00",
+    "addr_info": [
+      {
+        "family": "inet",
+        "local": "127.0.0.1",
+        "prefixlen": 8,
+        "scope": "host",
+        "label": "lo",
+        "valid_lft": "forever",
+        "preferred_lft": "forever",
+        "valid_lft_sec": null,
+        "preferred_lft_sec": null
+      },
+      {
+        "family": "inet6",
+        "local": "::1",
+        "prefixlen": 128,
+        "scope": "host",
+        "flags": [
+          "noprefixroute"
+        ],
+        "valid_lft": "forever",
+        "preferred_lft": "forever",
+        "valid_lft_sec": null,
+        "preferred_lft_sec": null
+      }
+    ]
+  },
+  {
+    "ifindex": 2,
+    "ifname": "ens18",
+    "flags": [
+      "BROADCAST",
+      "MULTICAST",
+      "UP",
+      "LOWER_UP"
+    ],
+    "mtu": 1500,
+    "qdisc": "fq_codel",
+    "state": "UP",
+    "group": "default",
+    "qlen": 1000,
+    "link_type": "ether",
+    "address": "bc:24:11:24:69:fc",
+    "broadcast": "ff:ff:ff:ff:ff:ff",
+    "altnames": [
+      "enp0s18"
+    ],
+    "addr_info": [
+      {
+        "family": "inet",
+        "local": "10.0.0.7",
+        "prefixlen": 24,
+        "broadcast": "10.0.0.255",
+        "scope": "global",
+        "label": "ens18",
+        "flags": [
+          "dynamic",
+          "noprefixroute"
+        ],
+        "valid_lft": "122991sec",
+        "preferred_lft": "122991sec",
+        "valid_lft_sec": 122991,
+        "preferred_lft_sec": 122991
+      },
+      {
+        "family": "inet6",
+        "local": "fe80::be24:11ff:fe24:69fc",
+        "prefixlen": 64,
+        "scope": "link",
+        "valid_lft": "forever",
+        "preferred_lft": "forever",
+        "valid_lft_sec": null,
+        "preferred_lft_sec": null
+      }
+    ]
+  },
+  {
+    "ifindex": 3,
+    "ifname": "docker0",
+    "flags": [
+      "NO-CARRIER",
+      "BROADCAST",
+      "MULTICAST",
+      "UP"
+    ],
+    "mtu": 1500,
+    "qdisc": "noqueue",
+    "state": "DOWN",
+    "group": "default",
+    "link_type": "ether",
+    "address": "42:9f:a8:04:72:ff",
+    "broadcast": "ff:ff:ff:ff:ff:ff",
+    "addr_info": [
+      {
+        "family": "inet",
+        "local": "172.17.0.1",
+        "prefixlen": 16,
+        "broadcast": "172.17.255.255",
+        "scope": "global",
+        "label": "docker0",
+        "valid_lft": "forever",
+        "preferred_lft": "forever",
+        "valid_lft_sec": null,
+        "preferred_lft_sec": null
+      },
+      {
+        "family": "inet6",
+        "local": "fe80::409f:a8ff:fe04:72ff",
+        "prefixlen": 64,
+        "scope": "link",
+        "valid_lft": "forever",
+        "preferred_lft": "forever",
+        "valid_lft_sec": null,
+        "preferred_lft_sec": null
+      }
+    ]
+  },
+  {
+    "ifindex": 55,
+    "ifname": "tailscale0",
+    "flags": [
+      "POINTOPOINT",
+      "MULTICAST",
+      "NOARP",
+      "UP",
+      "LOWER_UP"
+    ],
+    "mtu": 1280,
+    "qdisc": "mq",
+    "state": "UNKNOWN",
+    "group": "default",
+    "qlen": 500,
+    "link_type": "none",
+    "addr_info": [
+      {
+        "family": "inet",
+        "local": "100.103.208.84",
+        "prefixlen": 32,
+        "scope": "global",
+        "label": "tailscale0",
+        "valid_lft": "forever",
+        "preferred_lft": "forever",
+        "valid_lft_sec": null,
+        "preferred_lft_sec": null
+      },
+      {
+        "family": "inet6",
+        "local": "fd7a:115c:a1e0::f637:d055",
+        "prefixlen": 128,
+        "scope": "global",
+        "valid_lft": "forever",
+        "preferred_lft": "forever",
+        "valid_lft_sec": null,
+        "preferred_lft_sec": null
+      },
+      {
+        "family": "inet6",
+        "local": "fe80::c416:39bd:4eee:29d0",
+        "prefixlen": 64,
+        "scope": "link",
+        "flags": [
+          "stable-privacy"
+        ],
+        "valid_lft": "forever",
+        "preferred_lft": "forever",
+        "valid_lft_sec": null,
+        "preferred_lft_sec": null
+      }
+    ]
+  }
+]

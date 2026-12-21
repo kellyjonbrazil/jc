@@ -1,0 +1,83 @@
+[
+  {
+    "ifindex": 1,
+    "ifname": "lo",
+    "addr_info": [
+      {
+        "family": "inet",
+        "local": "127.0.0.1",
+        "prefixlen": 8,
+        "scope": "host",
+        "label": "lo",
+        "valid_lft": "forever",
+        "preferred_lft": "forever",
+        "valid_lft_sec": null,
+        "preferred_lft_sec": null
+      },
+      {
+        "family": "inet6",
+        "local": "::1",
+        "prefixlen": 128,
+        "scope": "host",
+        "flags": [
+          "noprefixroute"
+        ],
+        "valid_lft": "forever",
+        "preferred_lft": "forever",
+        "valid_lft_sec": null,
+        "preferred_lft_sec": null
+      }
+    ]
+  },
+  {
+    "ifindex": 2,
+    "ifname": "ens18",
+    "addr_info": [
+      {
+        "family": "inet",
+        "local": "10.0.0.7",
+        "prefixlen": 24,
+        "broadcast": "10.0.0.255",
+        "scope": "global",
+        "label": "ens18",
+        "flags": [
+          "dynamic",
+          "noprefixroute"
+        ],
+        "valid_lft": "122895sec",
+        "preferred_lft": "122895sec",
+        "valid_lft_sec": 122895,
+        "preferred_lft_sec": 122895
+      },
+      {
+        "family": "inet6",
+        "local": "fe80::be24:11ff:fe24:69fc",
+        "prefixlen": 64,
+        "scope": "link",
+        "valid_lft": "forever",
+        "preferred_lft": "forever",
+        "valid_lft_sec": null,
+        "preferred_lft_sec": null
+      }
+    ]
+  },
+  {
+    "ifindex": 4,
+    "ifname": "eth0.100",
+    "link": "eth0",
+    "addr_info": [
+      {
+        "family": "inet",
+        "local": "192.168.100.10",
+        "prefixlen": 24,
+        "broadcast": "192.168.100.255",
+        "scope": "global",
+        "label": "eth0.100",
+        "valid_lft": "forever",
+        "preferred_lft": "forever",
+        "valid_lft_sec": null,
+        "preferred_lft_sec": null
+      }
+    ]
+  }
+]

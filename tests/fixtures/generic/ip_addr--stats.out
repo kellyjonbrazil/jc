@@ -1,0 +1,20 @@
+1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN group default qlen 1000
+    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00
+    inet 127.0.0.1/8 scope host lo
+       valid_lft forever preferred_lft forever
+    RX:   bytes  packets errors dropped  missed   mcast           
+    27946903418 19214928      0       0       0       0 
+    RX errors:    length    crc   frame    fifo overrun
+                       0      0       0       0       0 
+    TX:   bytes  packets errors dropped carrier collsns           
+    27946903418 19214928      0       0       0       0 
+    TX errors:   aborted   fifo  window heartbt transns
+                       0      0       0       0       0 
+2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc pfifo_fast state UP qlen 1000
+    link/ether 00:0c:29:3b:58:0e brd ff:ff:ff:ff:ff:ff
+    inet 192.168.1.20/24 brd 192.168.1.255 scope global eth0
+       valid_lft forever preferred_lft forever
+    RX: bytes  packets  errors  dropped overrun mcast   
+    60525770052 63473854 1      1062    2       3       
+    TX: bytes  packets  errors  dropped carrier collsns 
+    35162657286 42966756 0      0       4       5       

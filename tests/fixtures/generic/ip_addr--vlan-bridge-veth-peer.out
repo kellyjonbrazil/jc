@@ -1,0 +1,19 @@
+4: eth0.100@eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP mode DEFAULT group default qlen 1000
+    link/ether 52:54:00:12:34:56 brd ff:ff:ff:ff:ff:ff permaddr 52:54:00:12:34:00
+    alias uplink vlan 100
+    altname enp1s0.100
+    altname enx525400123456
+    inet 192.168.100.10/24 brd 192.168.100.255 scope global metric 100 eth0.100
+       valid_lft forever preferred_lft forever
+    inet 192.168.100.11/24 brd 192.168.100.255 scope global secondary eth0.100:1
+       valid_lft forever preferred_lft forever
+5: veth3a7b9c1@if4: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue master docker0 state UP group default link-netnsid 0
+    link/ether 6a:7b:8c:9d:0e:1f brd ff:ff:ff:ff:ff:ff link-netns cni-abc123
+6: tun0: <POINTOPOINT,MULTICAST,NOARP,UP,LOWER_UP> mtu 1500 qdisc fq_codel state UNKNOWN group default qlen 500
+    link/none 
+    inet 10.8.0.6 peer 10.8.0.5/32 scope global tun0
+       valid_lft forever preferred_lft forever
+    inet6 2001:db8::1234/64 scope global temporary deprecated dynamic mngtmpaddr proto kernel_ra 
+       valid_lft 86400sec preferred_lft 0sec
+7: sit0@NONE: <NOARP> mtu 1480 qdisc noop state DOWN group default qlen 1000
+    link/sit 0.0.0.0 brd 0.0.0.0

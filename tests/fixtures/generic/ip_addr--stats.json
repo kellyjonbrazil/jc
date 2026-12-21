@@ -1,0 +1,97 @@
+[
+  {
+    "ifindex": 1,
+    "ifname": "lo",
+    "flags": [
+      "LOOPBACK",
+      "UP",
+      "LOWER_UP"
+    ],
+    "mtu": 65536,
+    "qdisc": "noqueue",
+    "state": "UNKNOWN",
+    "group": "default",
+    "qlen": 1000,
+    "link_type": "loopback",
+    "address": "00:00:00:00:00:00",
+    "broadcast": "00:00:00:00:00:00",
+    "addr_info": [
+      {
+        "family": "inet",
+        "local": "127.0.0.1",
+        "prefixlen": 8,
+        "scope": "host",
+        "label": "lo",
+        "valid_lft": "forever",
+        "preferred_lft": "forever",
+        "valid_lft_sec": null,
+        "preferred_lft_sec": null
+      }
+    ],
+    "rx_bytes": 27946903418,
+    "rx_packets": 19214928,
+    "rx_errors": 0,
+    "rx_dropped": 0,
+    "rx_missed": 0,
+    "rx_mcast": 0,
+    "rx_errors_length": 0,
+    "rx_errors_crc": 0,
+    "rx_errors_frame": 0,
+    "rx_errors_fifo": 0,
+    "rx_errors_overrun": 0,
+    "tx_bytes": 27946903418,
+    "tx_packets": 19214928,
+    "tx_errors": 0,
+    "tx_dropped": 0,
+    "tx_carrier": 0,
+    "tx_collsns": 0,
+    "tx_errors_aborted": 0,
+    "tx_errors_fifo": 0,
+    "tx_errors_window": 0,
+    "tx_errors_heartbt": 0,
+    "tx_errors_transns": 0
+  },
+  {
+    "ifindex": 2,
+    "ifname": "eth0",
+    "flags": [
+      "BROADCAST",
+      "MULTICAST",
+      "UP",
+      "LOWER_UP"
+    ],
+    "mtu": 1500,
+    "qdisc": "pfifo_fast",
+    "state": "UP",
+    "qlen": 1000,
+    "link_type": "ether",
+    "address": "00:0c:29:3b:58:0e",
+    "broadcast": "ff:ff:ff:ff:ff:ff",
+    "addr_info": [
+      {
+        "family": "inet",
+        "local": "192.168.1.20",
+        "prefixlen": 24,
+        "broadcast": "192.168.1.255",
+        "scope": "global",
+        "label": "eth0",
+        "valid_lft": "forever",
+        "preferred_lft": "forever",
+        "valid_lft_sec": null,
+        "preferred_lft_sec": null
+      }
+    ],
+    "rx_bytes": 60525770052,
+    "rx_packets": 63473854,
+    "rx_errors": 1,
+    "rx_dropped": 1062,
+    "rx_overrun": 2,
+    "rx_mcast": 3,
+    "tx_bytes": 35162657286,
+    "tx_packets": 42966756,
+    "tx_errors": 0,
+    "tx_dropped": 0,
+    "tx_carrier": 4,
+    "tx_collsns": 5
+  }
+]

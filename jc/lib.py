@@ -86,6 +86,7 @@ parsers: List[str] = [
     'ini-dup',
     'iostat',
     'iostat-s',
+    'ip-addr',
     'ip-address',
     'ipconfig',
     'iptables',
