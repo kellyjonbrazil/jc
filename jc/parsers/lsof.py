@@ -119,6 +119,7 @@ Examples:
 """
 import re
 import jc.utils
+import jc.parsers.universal
 
 
 class info():
@@ -195,81 +196,50 @@ def _user_cut(row, start, end, number):
     return None
 
 
-def _table_parse(data):
+def _join_user_names(data):
     """
-    Parse the lsof table like jc.parsers.universal.sparse_table_parse(), but
-    measure the columns in UTF-8 bytes, as lsof pads them, and take USER
-    as everything between the column before it and the end of its header
-    (lsof right-aligns USER), so a user name with blanks stays whole.
+    Return the table with the blanks inside each user name changed to NUL
+    (lsof never prints one), so the table parser keeps the name in one
+    cell, and the indexes of the rows that were changed. lsof right-aligns
+    USER, so the name is the text between the end of the column before it
+    and the end of the USER header.
     """
-    output = []
     header = _to_bytes(data[0])
-    header_list = _WORD_RE.findall(header)
-    header_names = [_from_bytes(name) for name in header_list]
+    words = list(_WORD_RE.finditer(header))
+    names = [word.group() for word in words]
 
-    starts = []
-    pos = 0
-    for column in header_list:
-        pos = header.find(column, pos)
-        starts.append(pos)
-        pos += len(column)
+    if 'user' not in names[1:]:
+        return data, []
 
-    user = None
-    if 'user' in header_list[1:]:
-        user = header_list.index('user', 1)
+    user = names.index('user', 1)
+    before = words[user - 1]
+    user_end = words[user].end()
+    number = before.group() in _NUMBER_COLUMNS
 
-    for entry in data[1:]:
+    table = [data[0]]
+    joined = []
+    for i, entry in enumerate(data[1:]):
         row = _to_bytes(entry)
-        row_len = len(row)
-        cuts = []
+        cut = _user_cut(row, before.start(), before.end(), number)
 
-        # positions past the end of the line give blank cells at the end
-        trailing_cuts = 0
+        # only a name that ends at the end of the USER header (or a row
+        # that is cut short inside the USER column) is joined
+        lined_up = (len(row) < user_end
+                    or (row[user_end - 1] not in _SPACE
+                        and (user_end == len(row) or row[user_end] in _SPACE)))
 
-        # find the cut positions from the right
-        for i in reversed(range(len(header_list) - 1)):
-            h_end = starts[i + 1] - 1
+        if cut is not None and lined_up and '\x00' not in row:
+            name = row[cut + 1:user_end].strip(_SPACE)
 
-            if h_end >= row_len:
-                trailing_cuts += 1
-                continue
+            if ' ' in name:
+                start = row.index(name, cut + 1)
+                row = row[:start] + name.replace(' ', '\x00') + row[start + len(name):]
+                entry = _from_bytes(row)
+                joined.append(i)
 
-            if i + 1 == user:
-                cut = _user_cut(row, starts[i], starts[i] + len(header_list[i]),
-                                header_list[i] in _NUMBER_COLUMNS)
-                if cut is not None and (not cuts or cut < cuts[-1]):
-                    cuts.append(cut)
-                    continue
+        table.append(entry)
 
-            if cuts and h_end >= cuts[-1]:
-                h_end = cuts[-1]
-                if h_end > 0:
-                    h_end -= 1
-
-            while h_end > 0 and row[h_end] not in _SPACE:
-                h_end -= 1
-
-            if h_end == 0 and row[0] not in _SPACE:
-                h_end = -1
-
-            if not cuts or h_end != cuts[-1]:
-                cuts.append(h_end)
-
-        entry_list = []
-        col_start = 0
-        for h_end in reversed(cuts):
-            entry_list.append(row[col_start:h_end] if h_end >= 0 else '')
-            col_start = h_end + 1
-        entry_list.append(row[col_start:])
-        entry_list.extend([''] * trailing_cuts)
-
-        clean_entry_list = []
-        for col in entry_list:
-            clean_entry_list.append(_from_bytes(col.strip(_SPACE)) or None)
-
-        output.append(dict(zip(header_names, clean_entry_list)))
-
-    return output
+    return table, joined
 
 
 def parse(data, raw=False, quiet=False):
@@ -299,7 +269,14 @@ def parse(data, raw=False, quiet=False):
         cleandata[0] = cleandata[0].lower()
         cleandata[0] = cleandata[0].replace('/', '_')
 
-        raw_output = _table_parse(cleandata)
+        # lsof pads its columns to a number of bytes
+        table, joined = _join_user_names(cleandata)
+        raw_output = jc.parsers.universal.sparse_table_parse(table, byte_columns=True)
+
+        for i in joined:
+            for key, value in raw_output[i].items():
+                if value:
+                    raw_output[i][key] = value.replace('\x00', ' ')
 
     if raw:
         return raw_output
