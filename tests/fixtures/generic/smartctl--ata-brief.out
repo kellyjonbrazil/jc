@@ -1,0 +1,11 @@
+smartctl 7.4 2023-08-01 r5530 [x86_64-linux-6.6.0] (local build)
+Copyright (C) 2002-23, Bruce Allen, Christian Franke, www.smartmontools.org
+
+=== START OF READ SMART DATA SECTION ===
+SMART Attributes Data Structure revision number: 16
+Vendor Specific SMART Attributes with Thresholds:
+ID# ATTRIBUTE_NAME          FLAGS    VALUE WORST THRESH FAIL RAW_VALUE
+  1 Raw_Read_Error_Rate     POSR-K   200   200   051    -    0
+  5 Reallocated_Sector_Ct   PO--CK   200   200   140    -    0
+  9 Power_On_Hours          -O--CK   095   095   ---    -    3812
+194 Temperature_Celsius     -O---K   112   102   ---    -    35

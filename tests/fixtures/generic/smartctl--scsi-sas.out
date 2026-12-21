@@ -1,0 +1,51 @@
+smartctl 7.3 2022-02-28 r5338 [x86_64-linux-5.15.0-91-generic] (local build)
+Copyright (C) 2002-22, Bruce Allen, Christian Franke, www.smartmontools.org
+
+=== START OF INFORMATION SECTION ===
+Vendor:               SEAGATE
+Product:              ST12000NM0027
+Revision:             E004
+Compliance:           SPC-4
+User Capacity:        12,000,138,625,024 bytes [12.0 TB]
+Logical block size:   512 bytes
+Physical block size:  4096 bytes
+LU is fully provisioned
+Rotation Rate:        7200 rpm
+Form Factor:          3.5 inches
+Logical Unit id:      0x5000c500a1b2c3d4
+Serial number:        ZJV12345
+Device type:          disk
+Transport protocol:   SAS (SPL-3)
+Local Time is:        Fri Jun  2 14:57:28 2023 UTC
+SMART support is:     Available - device has SMART capability.
+SMART support is:     Enabled
+Temperature Warning:  Enabled
+
+=== START OF READ SMART DATA SECTION ===
+SMART Health Status: OK
+
+Current Drive Temperature:     35 C
+Drive Trip Temperature:        65 C
+
+Manufactured in week 42 of year 2021
+Specified cycle count over device lifetime:  50000
+Accumulated start-stop cycles:  18
+Specified load-unload count over device lifetime:  600000
+Accumulated load-unload cycles:  142
+Elements in grown defect list: 0
+
+Error counter log:
+           Errors Corrected by           Total   Correction     Gigabytes    Total
+               ECC          rereads/    errors   algorithm      processed    uncorrected
+           fast | delayed   rewrites  corrected  invocations   [10^9 bytes]  errors
+read:    123456        0         0    123456          0       4567.890           0
+write:        0        0         0         0          0       1234.567           0
+verify:   98765        0         0     98765          0        100.250           0
+
+Non-medium error count:        4
+
+SMART Self-test log
+Num  Test              Status                 segment  LifeTime  LBA_first_err [SK ASC ASQ]
+     Description                              number   (hours)
+# 1  Background short  Completed                   -      1024                 - [-   -    -]
+# 2  Background long   Failed in segment -->       5       800          12345678 [0x3 0x11 0x0]

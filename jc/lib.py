@@ -211,6 +211,7 @@ parsers: List[str] = [
     'semver',
     'sfdisk',
     'shadow',
+    'smartctl',
     'srt',
     'ss',
     'ssh-conf',
