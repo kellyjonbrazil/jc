@@ -7,8 +7,6 @@ Use a parser by piping text into it (`COMMAND | jc --FLAG`) or, for the commands
 ## Parsers
 
 - [--acpi](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/acpi.md): `acpi` command parser (magic: `acpi`; platforms: linux)
-- [--airport](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/airport.md): `airport -I` command parser (magic: `airport -I`; platforms: darwin)
-- [--airport-s](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/airport_s.md): `airport -s` command parser (magic: `airport -s`; platforms: darwin)
 - [--amixer](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/amixer.md): `amixer` command parser (magic: `amixer`; platforms: linux)
 - [--ansible-list-tags](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/ansible_list_tags.md): `ansible-playbook --list-tags` command parser (magic: `ansible-playbook --list-tags`)
 - [--apachectl](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/apachectl.md): `apachectl -S` command parser (magic: `apachectl -S`, `apache2ctl -S`, `apache2 -S`, `httpd -S`)

@@ -29,8 +29,12 @@ Usage (module):
 Schema:
 
     {
-      "<key>":            string/integer/float/boolean/object/array/null
+      "<key>":            string/integer/float/boolean/object/array/null  # [0]
     }
+
+    [0] number and boolean keys (binary PLIST files) are strings: their
+        names in JSON. Two keys with the same name in one dictionary
+        (e.g. 501 and "501") are an error.
 
 Examples:
 

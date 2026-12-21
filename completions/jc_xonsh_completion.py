@@ -14,7 +14,6 @@ from xonsh.parsers.completion_context import CommandContext, CompletionContext
 
 jc_commands = {
     'acpi': 'run "acpi" command with magic syntax.',
-    'airport': 'run "airport" command with magic syntax.',
     'amixer': 'run "amixer" command with magic syntax.',
     'ansible-playbook': 'run "ansible-playbook" command with magic syntax.',
     'apache2': 'run "apache2" command with magic syntax.',
@@ -144,8 +143,6 @@ jc_commands = {
 }
 jc_parsers = {
     '--acpi': '`acpi` command parser',
-    '--airport': '`airport -I` command parser',
-    '--airport-s': '`airport -s` command parser',
     '--amixer': '`amixer` command parser',
     '--ansible-list-tags': '`ansible-playbook --list-tags` command parser',
     '--apachectl': '`apachectl -S` command parser',
