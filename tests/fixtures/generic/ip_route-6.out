@@ -1,0 +1,11 @@
+fd00::/64 dev d0 proto kernel metric 256 pref medium
+fd01::/64 dev d1 proto kernel metric 256 pref medium
+fd02::/64 via fd00::1 dev d0 metric 1024 expires 3599sec pref medium
+fd03::/64 metric 1024 pref medium
+	nexthop via fd00::1 dev d0 weight 1 
+	nexthop via fd01::1 dev d1 weight 3 
+unreachable fd04::/64 dev lo metric 1024 pref medium
+fe80::/64 dev d0 proto kernel metric 256 pref medium
+fe80::/64 dev d1 proto kernel metric 256 pref medium
+fe80::/64 dev d2 proto kernel metric 256 linkdown pref medium
+default via fd00::1 dev d0 metric 1024 pref high
