@@ -24,8 +24,12 @@ Usage (module):
 Schema:
 
     {
-      "<key>":            string/integer/float/boolean/object/array/null
+      "<key>":            string/integer/float/boolean/object/array/null  # [0]
     }
+
+    [0] number and boolean keys (binary PLIST files) are strings: their
+        names in JSON. Two keys with the same name in one dictionary
+        (e.g. 501 and "501") are an error.
 
 Examples:
 
@@ -116,6 +120,45 @@ def _b2a(byte_string: bytes) -> str:
       return colon_separated
 
 
+def _json_name(key):
+    """
+    Return the name json.dumps() writes for a dictionary key. Raises
+    `ParseError` for a key it can't write.
+    """
+    if isinstance(key, str):
+        return key
+    if key is True:
+        return 'true'
+    if key is False:
+        return 'false'
+    if isinstance(key, int):
+        return int.__repr__(key)
+    if isinstance(key, float):
+        if key != key:
+            return 'NaN'
+        if math.isinf(key):
+            return 'Infinity' if key > 0 else '-Infinity'
+        return float.__repr__(key)
+    raise ParseError(f'Plist contains a dictionary key of type {type(key).__name__}, which has no name in JSON.')
+
+
+def _fix_keys(obj):
+    """
+    Replace the number and boolean keys of a dictionary (binary plists
+    can have them) with their names in JSON, in place. Raises
+    `ParseError` if two keys end up with the same name.
+    """
+    names = {}
+    for k, v in obj.items():
+        name = _json_name(k)
+        if name in names:
+            raise ParseError(f'Keys {names[name][0]!r} and {k!r} of a dictionary have the same name in JSON.')
+        names[name] = (k, v)
+
+    obj.clear()
+    obj.update((name, v) for name, (k, v) in names.items())
+
+
 def _fix_value(value, _memo):
     """
     Convert a value that is not a dictionary or list (an array item or the
@@ -167,6 +210,9 @@ def _fix_objects(obj, _memo=None):
     if isinstance(obj, dict):
         entry = [obj, obj, False]
         _memo[obj_id] = entry
+
+        if not all(isinstance(k, str) for k in obj):
+            _fix_keys(obj)
 
         for k, v in obj.copy().items():
 
