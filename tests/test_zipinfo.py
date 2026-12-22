@@ -18,6 +18,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/rhel-8/zipinfo-space-in-name.out'), 'r', encoding='utf-8') as f:
         rhel_8_zipinfo_space_in_name = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/zipinfo-empty.out'), 'r', encoding='utf-8') as f:
+        generic_zipinfo_empty = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/zipinfo-multi-empty.out'), 'r', encoding='utf-8') as f:
+        generic_zipinfo_multi_empty = f.read()
+
     # output
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/rhel-8/zipinfo.json'), 'r', encoding='utf-8') as f:
         rhel_8_zipinfo_json = json.loads(f.read())
@@ -27,6 +33,12 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/rhel-8/zipinfo-space-in-name.json'), 'r', encoding='utf-8') as f:
         rhel_8_zipinfo_space_in_name_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/zipinfo-empty.json'), 'r', encoding='utf-8') as f:
+        generic_zipinfo_empty_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/zipinfo-multi-empty.json'), 'r', encoding='utf-8') as f:
+        generic_zipinfo_multi_empty_json = json.loads(f.read())
 
 
     def test_zipinfo_line_separators(self):
@@ -80,6 +92,29 @@ class MyTests(unittest.TestCase):
         """
         data = self.rhel_8_zipinfo + '\n2 archives were successfully processed.\n'
         self.assertEqual(jc.parsers.zipinfo.parse(data, quiet=True), self.rhel_8_zipinfo_json)
+
+    def test_zipinfo_empty_zipfile(self):
+        """
+        Test 'zipinfo' with an archive that has no entries
+        """
+        self.assertEqual(jc.parsers.zipinfo.parse(self.generic_zipinfo_empty, quiet=True), self.generic_zipinfo_empty_json)
+
+    def test_zipinfo_multi_empty_zipfile(self):
+        """
+        Test 'zipinfo' with an empty archive among several, which adds a warnings summary line
+        """
+        self.assertEqual(jc.parsers.zipinfo.parse(self.generic_zipinfo_multi_empty, quiet=True), self.generic_zipinfo_multi_empty_json)
+
+    def test_zipinfo_unzip_summary_lines(self):
+        """
+        Test 'zipinfo' with each of the unzip summary lines after the last archive
+        """
+        for footer in ['2 archives had warnings but no fatal errors.\n',
+                       '1 archive was successfully processed.\n1 archive had fatal errors.\n',
+                       '1 archive was successfully processed.\n1 file had no zipfile directory.\n']:
+            with self.subTest(footer=footer):
+                data = self.rhel_8_zipinfo + '\n' + footer
+                self.assertEqual(jc.parsers.zipinfo.parse(data, quiet=True), self.rhel_8_zipinfo_json)
 
 
 if __name__ == '__main__':
