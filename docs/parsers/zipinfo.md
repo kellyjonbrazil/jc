@@ -28,10 +28,10 @@ Schema:
         "size":                 integer,
         "size_unit":            string,
         "number_entries":       integer,
-        "number_files":         integer,
-        "bytes_uncompressed":   integer,
-        "bytes_compressed":     integer,
-        "percent_compressed":   float,
+        "number_files":         integer/null,
+        "bytes_uncompressed":   integer/null,
+        "bytes_compressed":     integer/null,
+        "percent_compressed":   float/null,
         "files": [
           {
             "flags":            string,
