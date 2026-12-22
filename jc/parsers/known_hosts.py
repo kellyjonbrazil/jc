@@ -1,14 +1,4 @@
-r"""jc - JSON Convert `~/.ssh/known_hosts`, `ssh-keygen -F`, and `ssh-keyscan` parser
-
-Parses OpenSSH `known_hosts` files as well as the output of `ssh-keygen -F`
-and `ssh-keyscan`.
-
-When `ssh-keygen -F` headers (`# Host <host> found: line <N> ...`) are
-present, `matched_host` is populated with the matched host from the header
-and remains active for consecutive key lines until the next `#` comment line
-or blank line. Other comment lines (including `ssh-keyscan` `# host:22 ...`
-banners) and blank lines are ignored and reset `matched_host` to `null`.
-Note: `ssh-keygen -F -l` fingerprint output is not supported.
+r"""jc - JSON Convert `known_hosts` file parser
 
 Usage (cli):
 
@@ -35,7 +25,7 @@ Schema:
 
     [
       {
-        "matched_host":    string/null,
+        "matched_host":    string/null,     # [0]
         "hosts": [
                            string
         ],
@@ -46,6 +36,9 @@ Schema:
         "comment":         string/null
       }
     ]
+
+    [0] The host from the `# Host <host> found:` header that `ssh-keygen -F`
+        prints before each match, otherwise null.
 
 Examples:
 
@@ -105,9 +98,9 @@ import jc.utils
 class info():
     """Provides parser metadata (version, author, etc.)"""
     version = '1.0'
-    description = '`~/.ssh/known_hosts`, `ssh-keygen -F`, and `ssh-keyscan` parser'
-    author = 'Kelly Brazil'
-    author_email = 'kellyjonbrazil@gmail.com'
+    description = '`known_hosts` file parser'
+    author = 'Michael Bianco'
+    author_email = '150855+iloveitaly@users.noreply.github.com'
     compatible = ['linux', 'darwin', 'cygwin', 'win32', 'aix', 'freebsd']
     magic_commands = ['ssh-keygen -F', 'ssh-keyscan']
     tags = ['command', 'file']
@@ -120,6 +113,7 @@ _FOUND_HEADER_RE = re.compile(
     r'^#[ \t]+Host[ \t]+([^ \t]+)[ \t]+found:[ \t]+line[ \t]+[0-9]+(?:[ \t]+.*)?$'
 )
 _VALID_MARKERS = {'@cert-authority', '@revoked'}
+_FINGERPRINT_PREFIXES = ('SHA256:', 'MD5:')
 
 
 def _process(proc_data: List[JSONDictType]) -> List[JSONDictType]:
@@ -218,6 +212,13 @@ def parse(
         key_type = fields[1]
         key = fields[2]
         comment = fields[3] if len(fields) > 3 and fields[3] else None
+
+        # `ssh-keygen -F -l` prints a fingerprint instead of the key
+        if key.startswith(_FINGERPRINT_PREFIXES):
+            if not quiet:
+                jc.utils.warning_message([f'Skipping fingerprint line (ssh-keygen -l output is not supported): {stripped}'])
+            current_matched_host = None
+            continue
 
         raw_output.append({
             'matched_host': current_matched_host,

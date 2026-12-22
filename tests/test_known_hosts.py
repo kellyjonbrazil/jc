@@ -297,6 +297,28 @@ class MyTests(unittest.TestCase):
                     ['alpha.example.com', None]
                 )
 
+    def test_known_hosts_fingerprint_lines_skipped(self):
+        """
+        Test 'ssh-keygen -F -l' fingerprint lines (OpenSSH 10.2, SHA256 and MD5)
+        are skipped with a warning instead of being parsed as keys
+        """
+        data = (
+            '# Host example.com found: line 1 \n'
+            'example.com ED25519 SHA256:Z5yO31lMCOZXP18WzArxkMl3mKx2yIIUg7snTcTK7KI ops\n'
+            '# Host example.com found: line 3 \n'
+            'example.com RSA MD5:3e:56:c9:d2:81:25:2b:72:46:0d:f1:94:ca:9b:39:15 ops\n'
+        )
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr):
+            result = jc.parse('known_hosts', data, quiet=False)
+        self.assertEqual(result, [])
+        self.assertIn('Skipping fingerprint line', stderr.getvalue())
+
+        stderr_quiet = io.StringIO()
+        with contextlib.redirect_stderr(stderr_quiet):
+            self.assertEqual(jc.parse('known_hosts', data, quiet=True), [])
+        self.assertEqual(stderr_quiet.getvalue(), '')
+
     def test_known_hosts_warning_escapes_control_chars(self):
         """
         Test warning messages escape control characters on malformed lines
