@@ -20,6 +20,10 @@ Usage (cli):
 
     $ cat headers.txt | jc --http-headers
 
+or
+
+    $ wget -q -S -O /dev/null https://example.com 2>&1 | jc --http-headers
+
 Usage (module):
 
     import jc
@@ -577,6 +581,34 @@ def _split_list(value: str, header_name: str) -> List[str]:
     return value_list
 
 
+def _shared_indent(lines: List[str]) -> str:
+    """
+    Return the spaces and tabs that start every line with text (an empty
+    string if one of them has no indent)
+    """
+    indent: Optional[str] = None
+    for line in lines:
+        if not line.strip(' \t'):
+            continue
+
+        line_indent = line[:len(line) - len(line.lstrip(' \t'))]
+        if not line_indent:
+            return ''
+
+        if indent is None:
+            indent = line_indent
+            continue
+
+        i = 0
+        while i < len(indent) and i < len(line_indent) and indent[i] == line_indent[i]:
+            i += 1
+        indent = indent[:i]
+        if not indent:
+            return ''
+
+    return indent or ''
+
+
 def _split_header(line: str) -> Tuple[str, str]:
     """Split a header line at the first ':' into a lower-case name and value"""
     key, value = line.split(':', maxsplit=1)
@@ -609,12 +641,22 @@ def parse(
 
     if jc.utils.has_data(data):
 
+        lines = jc.utils.splitlines(data)
+
+        # `wget -S` indents every line it prints. Remove the indent that all
+        # lines with text share, so its lines are not read as continuation
+        # lines. A start line is never indented, so other output has no
+        # shared indent. Lines of spaces or tabs are kept as they are.
+        indent = _shared_indent(lines)
+        if indent:
+            lines = [line[len(indent):] if line.strip(' \t') else line for line in lines]
+
         # unfold continuation lines: a line that begins with a space or tab
         # continues the line before it (obs-fold). The parts are joined once
         # with a single space
         unfolded: List[List[str]] = []
 
-        for line in jc.utils.splitlines(data):
+        for line in lines:
             if line[:1] in (' ', '\t') and unfolded and unfolded[-1]:
                 part = line.strip(' \t')
                 if part:
