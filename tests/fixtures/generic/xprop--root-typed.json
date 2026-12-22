@@ -2,7 +2,11 @@
   {
     "name": "MY_INT",
     "type": "INTEGER",
-    "value": -42
+    "value": [
+      -42
+    ],
+    "properties": {},
+    "message": ""
   },
   {
     "name": "MY_INTS",
@@ -11,7 +15,9 @@
       -42,
       0,
       100
-    ]
+    ],
+    "properties": {},
+    "message": ""
   },
   {
     "name": "MY_CARD",
@@ -20,7 +26,9 @@
       10,
       20,
       30
-    ]
+    ],
+    "properties": {},
+    "message": ""
   },
   {
     "name": "MY_ATOMS",
@@ -28,7 +36,9 @@
     "value": [
       "ATOM1",
       "ATOM2"
-    ]
+    ],
+    "properties": {},
+    "message": ""
   },
   {
     "name": "MY_HEX",
@@ -36,17 +46,27 @@
     "value": [
       "0x1a",
       "0x2b"
-    ]
+    ],
+    "properties": {},
+    "message": ""
   },
   {
     "name": "MY_STR",
     "type": "STRING",
-    "value": "hello, world \"quoted\""
+    "value": [
+      "hello, world \"quoted\""
+    ],
+    "properties": {},
+    "message": ""
   },
   {
     "name": "MY_UTF8",
     "type": "UTF8_STRING",
-    "value": "café"
+    "value": [
+      "café"
+    ],
+    "properties": {},
+    "message": ""
   },
   {
     "name": "MY_BYTES",
@@ -55,7 +75,9 @@
       "0x1",
       "0xff",
       "0x10"
-    ]
+    ],
+    "properties": {},
+    "message": ""
   },
   {
     "name": "_XKB_RULES_NAMES",
@@ -66,16 +88,22 @@
       "us",
       "",
       ""
-    ]
+    ],
+    "properties": {},
+    "message": ""
   },
   {
     "name": "MY_MISSING",
     "type": null,
-    "value": null
+    "value": [],
+    "properties": {},
+    "message": "not found."
   },
   {
     "name": "MY_NO_ATOM",
     "type": null,
-    "value": null
+    "value": [],
+    "properties": {},
+    "message": "no such atom on any window."
   }
 ]

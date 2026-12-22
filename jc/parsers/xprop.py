@@ -1,7 +1,5 @@
 r"""jc - JSON Convert `xprop` command output parser
 
-Returns one entry per X11 property in the order printed by `xprop`.
-
 Usage (cli):
 
     $ xprop -root | jc --xprop
@@ -21,7 +19,9 @@ Schema:
       {
         "name":             string,
         "type":             string/null,
-        "value":            string/integer/boolean/array/object/null
+        "value":            array,
+        "properties":       object,
+        "message":          string
       }
     ]
 
@@ -34,12 +34,16 @@ Examples:
         "type": "ATOM",
         "value": [
           "WM_DELETE_WINDOW"
-        ]
+        ],
+        "properties": {},
+        "message": ""
       },
       {
         "name": "WM_CLIENT_LEADER",
         "type": "WINDOW",
-        "value": "0x20000a"
+        "value": ["0x20000a"],
+        "properties": {},
+        "message": ""
       },
       {
         "name": "WM_CLASS",
@@ -47,7 +51,9 @@ Examples:
         "value": [
           "xeyes",
           "XEyes"
-        ]
+        ],
+        "properties": {},
+        "message": ""
       },
       ...
     ]
@@ -92,11 +98,11 @@ class info():
 __version__ = info.version
 
 _PROP_EQ_RE = re.compile(
-    r'^([A-Za-z0-9_.-]+)\(([A-Za-z0-9_.-]+)\) = ?(.*)$',
+    r'^([A-Za-z0-9_.-]+)(?:\(([A-Za-z0-9_.-]+)\))? = ?(.*)$',
     re.ASCII
 )
 _PROP_COLON_RE = re.compile(
-    r'^([A-Za-z0-9_.-]+)\(([A-Za-z0-9_.-]+)\):(.*)$',
+    r'^([A-Za-z0-9_.-]+)(?:\(([A-Za-z0-9_.-]+)\))?:(.*)$',
     re.ASCII
 )
 _PROP_MISSING_RE = re.compile(
@@ -123,10 +129,14 @@ _ESCAPES = {
 def _unescape_xprop_string(value: str) -> str:
     """Decode xprop backslash escapes inside a double-quoted string."""
     out: List[str] = []
+    octets = bytearray()
     i = 0
     length = len(value)
     while i < length:
         ch = value[i]
+        if octets and not (ch == '\\' and i + 1 < length and value[i + 1] in '01234567'):
+            out.append(octets.decode('utf-8', errors='surrogateescape'))
+            octets.clear()
         if ch == '\\' and i + 1 < length:
             nxt = value[i + 1]
             if nxt in _ESCAPES:
@@ -137,11 +147,13 @@ def _unescape_xprop_string(value: str) -> str:
                 j = i + 1
                 while j < min(i + 4, length) and value[j] in '01234567':
                     j += 1
-                out.append(chr(int(value[i + 1:j], 8)))
+                octets.append(int(value[i + 1:j], 8) % 256)
                 i = j
                 continue
         out.append(ch)
         i += 1
+    if octets:
+        out.append(octets.decode('utf-8', errors='surrogateescape'))
     return ''.join(out)
 
 
@@ -220,45 +232,28 @@ def _parse_block(text: str) -> Dict[str, Any]:
     return result
 
 
-def _process_value(prop_type: Optional[str], value: str, is_block: bool) -> Any:
-    """Convert one raw xprop property value according to its format."""
-    if value in _MISSING_VALUES:
-        return None
-
+def _process_value(name: str, prop_type: Optional[str], value: str) -> List[Any]:
+    """Convert an xprop value into a list of items."""
     stripped = value.strip(' \t')
     if not stripped:
-        return None
-
-    if is_block:
-        return _parse_block(value)
-
+        return []
+    if name in ('WM_NAME', 'WM_ICON_NAME', 'WM_CLIENT_MACHINE'):
+        if stripped.startswith('"') and stripped.endswith('"'):
+            stripped = stripped[1:-1]
+        return [stripped]
     if stripped.startswith('protocols  '):
-        items = [item.strip(' \t') for item in stripped[len('protocols  '):].split(',')]
-        return [item for item in items if item]
-
+        stripped = stripped[len('protocols  '):]
     if stripped.startswith('window id # '):
-        return stripped[len('window id # '):].strip(' \t')
-
+        stripped = stripped[len('window id # '):]
     if '\n' in value:
-        return value
-
-    numeric = prop_type in ('CARDINAL', 'INTEGER')
-
+        return [value]
     if stripped.startswith('{') and stripped.endswith('}'):
-        inner = stripped[1:-1].strip(' \t')
-        if not inner:
+        stripped = stripped[1:-1].strip(' \t')
+        if not stripped:
             return []
-        tokens, _ = _split_tokens(inner)
-        return [_convert_scalar(tok, numeric=numeric) for tok in tokens]
-
-    tokens, saw_quote = _split_tokens(stripped)
-    if len(tokens) > 1:
-        return [_convert_scalar(tok, numeric=numeric) for tok in tokens]
-
-    if saw_quote:
-        return _convert_scalar(tokens[0], numeric=False)
-
-    return _convert_scalar(tokens[0], numeric=numeric)
+    tokens, _ = _split_tokens(stripped)
+    return [_convert_scalar(tok, numeric=prop_type in ('CARDINAL', 'INTEGER'))
+            for tok in tokens]
 
 
 def _process(proc_data: List[JSONDictType]) -> List[JSONDictType]:
@@ -280,15 +275,15 @@ def _process(proc_data: List[JSONDictType]) -> List[JSONDictType]:
         prop_type = entry.get('type')
         is_block = bool(entry.pop('_is_block', False))
 
-        if isinstance(raw_val, str):
-            val = _process_value(prop_type, raw_val, is_block)
-        else:
-            val = raw_val
-
+        message = raw_val if entry.pop('_missing', False) else ''
+        properties = _parse_block(raw_val) if is_block else {}
+        value = [] if message or is_block else _process_value(entry['name'], prop_type, raw_val)
         processed.append({
             'name': entry['name'],
             'type': prop_type,
-            'value': val,
+            'value': value,
+            'properties': properties,
+            'message': message,
         })
 
     return processed
@@ -345,6 +340,14 @@ def parse(
                 i += 1
                 continue
 
+            missing_match = _PROP_MISSING_RE.match(line)
+            if missing_match:
+                name, msg = missing_match.groups()
+                raw_output.append({'name': name, 'type': None, 'value': msg,
+                                   **({'_missing': True} if not raw else {})})
+                i += 1
+                continue
+
             colon_match = _PROP_COLON_RE.match(line)
             if colon_match:
                 name, prop_type, rest = colon_match.groups()
@@ -361,20 +364,11 @@ def parse(
                     'type': prop_type,
                     'value': val,
                 }
+                if not raw and val in _MISSING_VALUES:
+                    entry['_missing'] = True
                 if is_block and not raw:
                     entry['_is_block'] = True
                 raw_output.append(entry)
-                i += 1
-                continue
-
-            missing_match = _PROP_MISSING_RE.match(line)
-            if missing_match:
-                name, msg = missing_match.groups()
-                raw_output.append({
-                    'name': name,
-                    'type': None,
-                    'value': msg,
-                })
                 i += 1
                 continue
 

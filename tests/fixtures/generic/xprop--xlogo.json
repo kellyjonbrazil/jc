@@ -4,17 +4,27 @@
     "type": "ATOM",
     "value": [
       "WM_DELETE_WINDOW"
-    ]
+    ],
+    "properties": {},
+    "message": ""
   },
   {
     "name": "WM_CLIENT_LEADER",
     "type": "WINDOW",
-    "value": "0x200003"
+    "value": [
+      "0x200003"
+    ],
+    "properties": {},
+    "message": ""
   },
   {
     "name": "WM_LOCALE_NAME",
     "type": "STRING",
-    "value": "C"
+    "value": [
+      "C"
+    ],
+    "properties": {},
+    "message": ""
   },
   {
     "name": "WM_CLASS",
@@ -22,46 +32,66 @@
     "value": [
       "xlogo",
       "XLogo"
-    ]
+    ],
+    "properties": {},
+    "message": ""
   },
   {
     "name": "WM_HINTS",
     "type": "WM_HINTS",
-    "value": {
+    "value": [],
+    "properties": {
       "client_accepts_input_or_input_focus": true,
       "initial_state": "Normal State",
       "bitmap_id_to_use_for_icon": "0x200001",
       "bitmap_id_of_mask_for_icon": "0x200001"
-    }
+    },
+    "message": ""
   },
   {
     "name": "WM_NORMAL_HINTS",
     "type": "WM_SIZE_HINTS",
-    "value": {
+    "value": [],
+    "properties": {
       "program_specified_size": "100 by 100",
       "window_gravity": "NorthWest"
-    }
+    },
+    "message": ""
   },
   {
     "name": "WM_CLIENT_MACHINE",
     "type": "STRING",
-    "value": "t3code"
+    "value": [
+      "t3code"
+    ],
+    "properties": {},
+    "message": ""
   },
   {
     "name": "WM_COMMAND",
     "type": "STRING",
     "value": [
       "xlogo"
-    ]
+    ],
+    "properties": {},
+    "message": ""
   },
   {
     "name": "WM_ICON_NAME",
     "type": "STRING",
-    "value": "xlogo"
+    "value": [
+      "xlogo"
+    ],
+    "properties": {},
+    "message": ""
   },
   {
     "name": "WM_NAME",
     "type": "STRING",
-    "value": "xlogo"
+    "value": [
+      "xlogo"
+    ],
+    "properties": {},
+    "message": ""
   }
 ]

@@ -61,21 +61,30 @@ class MyTests(unittest.TestCase):
             '\t\tClient accepts input or input focus: True\r\n'
         )
         expected = [
-            {'name': 'ESC_STR', 'type': 'STRING', 'value': 'a\nb\tc\\d"A'},
-            {'name': 'EMPTY_LIST', 'type': 'STRING', 'value': []},
-            {'name': 'DEFINED_NONE', 'type': 'ATOM', 'value': None},
-            {'name': 'UNICODE_SEP', 'type': 'UTF8_STRING', 'value': 'before\u2028after'},
-            {'name': '_NET_WM_ICON', 'type': 'CARDINAL', 'value': '\tIcon (2 x 2):\n\t##'},
-            {
-                'name': 'WM_HINTS',
-                'type': 'WM_HINTS',
-                'value': {
-                    'client_accepts_input_or_input_focus': True,
-                    'details': ['Some custom flag'],
-                },
-            },
+            {'name': 'ESC_STR', 'type': 'STRING', 'value': ['a\nb\tc\\d"A'], 'properties': {}, 'message': ''},
+            {'name': 'EMPTY_LIST', 'type': 'STRING', 'value': [], 'properties': {}, 'message': ''},
+            {'name': 'DEFINED_NONE', 'type': 'ATOM', 'value': [], 'properties': {}, 'message': 'not defined.'},
+            {'name': 'UNICODE_SEP', 'type': 'UTF8_STRING', 'value': ['before\u2028after'], 'properties': {}, 'message': ''},
+            {'name': '_NET_WM_ICON', 'type': 'CARDINAL', 'value': ['\tIcon (2 x 2):\n\t##'], 'properties': {}, 'message': ''},
+            {'name': 'WM_HINTS', 'type': 'WM_HINTS', 'value': [],
+             'properties': {'client_accepts_input_or_input_focus': True,
+                            'details': ['Some custom flag']}, 'message': ''},
         ]
         self.assertEqual(jc.parse('xprop', data, quiet=True), expected)
+
+    def test_xprop_schema_and_notype(self):
+        data = ('NUMBER(CARDINAL) = 42\nEMPTY(ATOM) = \n'
+                'WINDOWS(WINDOW): window id # 0x400003, 0x20000a\n'
+                'MY_INT = 42\nNO_TYPE: protocols  A, B\nTEXT = not found.\n')
+        result = jc.parse('xprop', data, quiet=True)
+        self.assertEqual([entry['value'] for entry in result],
+                         [[42], [], ['0x400003', '0x20000a'], ['42'], ['A', 'B'], ['not found.']])
+        self.assertIsNone(result[3]['type'])
+        self.assertIsNone(result[4]['type'])
+        for entry in result:
+            self.assertIsInstance(entry['value'], list)
+            self.assertIsInstance(entry['properties'], dict)
+            self.assertIsInstance(entry['message'], str)
 
 
 if __name__ == '__main__':
