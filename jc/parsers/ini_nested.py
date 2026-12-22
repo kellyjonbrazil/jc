@@ -2,14 +2,22 @@ r"""jc - JSON Convert INI with nested sections file parser
 
 Parses INI files that use bracket-nested section headers such as
 `[Top][Middle][42]` (for example KDE KConfig files) into nested
-dictionaries, while also supporting standard flat INI files.
+dictionaries. Use `--ini` for plain INI files.
 
 - Nested sections like `[a][b][c]` are merged into nested objects,
   preserving all section names (including numeric IDs) as keys.
-- Delimiter can be `=` or `:`. Missing values are supported. When a line
-  contains both `:` and `=`, `=` takes precedence unless `:` has adjacent
-  whitespace before `=` (so keys like `wheel:Vertical;NoModifier=value`
-  split on `=`, while `key: a=b` splits on `:`).
+- A trailing `[$i]` immutability flag on a section header (such as
+  `[Group][$i]`) is stripped rather than creating a `$i` subgroup, and
+  a lone `[$i]` header is ignored.
+- Key flags and locale suffixes (such as `Exec[$e]` and `Name[de]`)
+  stay part of the key name. KConfig escape sequences (`\s`, `\t`,
+  `\n`, `\xNN`) are not decoded.
+- Delimiter can be `=` or `:`. Missing values are supported. Unlike
+  `--ini` (which always splits at the first delimiter), when a line
+  contains both `:` and `=`, this parser splits at `=` unless `:` has
+  adjacent whitespace before `=`. For example, `key:value=1` produces
+  `{"key:value": "1"}` here, whereas `--ini` produces
+  `{"key": "value=1"}`.
 - Comment prefix can be `#` or `;`. Comments must be on their own line.
 - If duplicate keys are found in the same section, only the last value
   will be used.
@@ -55,7 +63,7 @@ Examples:
     plugin=org.kde.plasma_applet_dict
 
     [Containments][1][Applets][26][Configuration][General]
-    dictionary="all,fd-eng-rus"
+    dictionary=all,fd-eng-rus
 
     $ cat example.ini | jc --ini-nested -p
     {
@@ -69,26 +77,6 @@ Examples:
               "Configuration": {
                 "General": {
                   "dictionary": "all,fd-eng-rus"
-                }
-              }
-            }
-          }
-        }
-      }
-    }
-
-    $ cat example.ini | jc --ini-nested -p -r
-    {
-      "Containments": {
-        "1": {
-          "plugin": "org.kde.plasma.folder",
-          "Applets": {
-            "26": {
-              "immutability": "1",
-              "plugin": "org.kde.plasma_applet_dict",
-              "Configuration": {
-                "General": {
-                  "dictionary": "\"all,fd-eng-rus\""
                 }
               }
             }
@@ -133,6 +121,9 @@ def _parse_section_header(stripped: str) -> Optional[List[str]]:
     parts = header.split('][')
     if any(not part for part in parts):
         raise ParseError(f'Found an empty nested section name in "{stripped}".')
+
+    if parts[-1] == '$i':
+        parts.pop()
 
     return parts
 
@@ -290,7 +281,8 @@ def parse(
 
             section_parts = _parse_section_header(stripped)
             if section_parts is not None:
-                current_section = _get_or_create_section(raw_output, section_parts)
+                if section_parts:
+                    current_section = _get_or_create_section(raw_output, section_parts)
                 continue
 
             key, value = _split_key_value(line)

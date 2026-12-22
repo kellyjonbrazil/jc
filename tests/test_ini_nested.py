@@ -290,6 +290,76 @@ z
         }
         self.assertEqual(jc.parsers.ini_nested.parse(data, quiet=True), expected)
 
+    def test_ini_nested_immutable_group_flag(self):
+        """
+        Test trailing [$i] group flags are stripped and lone [$i] headers are ignored
+        """
+        data = '''
+[$i]
+top = 1
+
+[Group][$i]
+a = 1
+
+[Top][Middle][$i]
+b = 2
+
+[Group]
+c = 3
+
+[EmptyImmutable][$i]
+'''
+        expected = {
+            'top': '1',
+            'Group': {'a': '1', 'c': '3'},
+            'Top': {'Middle': {'b': '2'}},
+            'EmptyImmutable': {}
+        }
+        self.assertEqual(jc.parsers.ini_nested.parse(data, quiet=True), expected)
+        self.assertEqual(jc.parsers.ini_nested.parse('[$i]\n', quiet=True), {})
+        self.assertEqual(
+            jc.parsers.ini_nested.parse('[$i]\n[Group]\nk = v\n', quiet=True),
+            {'Group': {'k': 'v'}}
+        )
+        with self.assertRaises(ParseError):
+            jc.parsers.ini_nested.parse('[][$i]\nx=1\n', quiet=True)
+
+    def test_ini_nested_key_flags_locales_and_escapes(self):
+        """
+        Test KConfig key flags and locale suffixes stay in key names and
+        KConfig escape sequences are kept literal
+        """
+        data = (
+            '[Desktop Entry]\n'
+            'Exec[$e]=/usr/bin/app\n'
+            'Name[de]=Hauptfenster\n'
+            'Name[pt_BR]=Janela Principal\n'
+            'Label=a\\sb\\tc\\nd\\x20\n'
+        )
+        expected = {
+            'Desktop Entry': {
+                'Exec[$e]': '/usr/bin/app',
+                'Name[de]': 'Hauptfenster',
+                'Name[pt_BR]': 'Janela Principal',
+                'Label': r'a\sb\tc\nd\x20'
+            }
+        }
+        self.assertEqual(jc.parsers.ini_nested.parse(data, quiet=True), expected)
+
+    def test_ini_nested_delimiter_differs_from_ini(self):
+        """
+        Test colon-and-equals delimiter precedence differs from --ini
+        """
+        data = '[s]\nkey:value=1\n'
+        self.assertEqual(
+            jc.parsers.ini_nested.parse(data, quiet=True),
+            {'s': {'key:value': '1'}}
+        )
+        self.assertEqual(
+            jc.parsers.ini.parse(data, quiet=True),
+            {'s': {'key': 'value=1'}}
+        )
+
     def test_ini_nested_deep_nesting_no_recursion_error(self):
         """
         Test deeply nested sections do not hit Python's recursion limit

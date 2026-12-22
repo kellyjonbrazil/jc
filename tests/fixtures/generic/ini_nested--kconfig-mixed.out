@@ -1,4 +1,5 @@
 # Mixed nested INI and KConfig features
+[$i]
 top_level = "hello"
 flag_only
 
@@ -6,8 +7,10 @@ flag_only
 width = 1280
 height = 720
 
-[App][Window]
+[App][Window][$i]
 title = 'Main Window'
+Name[de] = Hauptfenster
+Exec[$e] = /usr/bin/app
 notes = first line
     # comment inside multiline value
     second line
