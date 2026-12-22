@@ -29,10 +29,10 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/fstab-optional-fields.json'), 'r', encoding='utf-8') as f:
         generic_fstab_optional_fields_json = json.loads(f.read())
 
-    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/fstab--missing-mntops.out'), 'r', encoding='utf-8') as f:
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/fstab-missing-mntops.out'), 'r', encoding='utf-8') as f:
         generic_fstab_missing_mntops = f.read()
 
-    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/fstab--missing-mntops.json'), 'r', encoding='utf-8') as f:
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/fstab-missing-mntops.json'), 'r', encoding='utf-8') as f:
         generic_fstab_missing_mntops_json = json.loads(f.read())
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/fstab-octal-escapes.out'), 'r', encoding='utf-8') as f:

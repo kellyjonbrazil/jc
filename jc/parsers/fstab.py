@@ -16,7 +16,7 @@ Schema:
         "fs_spec":      string,
         "fs_file":      string,
         "fs_vfstype":   string,
-        "fs_mntops":    string or null,
+        "fs_mntops":    string/null,
         "fs_freq":      integer,
         "fs_passno":    integer
       }
