@@ -1,0 +1,29 @@
+# Mixed KDE KConfig features
+[$i]
+top_level="hello"
+flag_only
+
+[App][Window][Size]
+width=1280
+height=720
+
+[App][Window][$i]
+title='Main Window'
+Name[de]=Hauptfenster
+Exec[$e]=/usr/bin/app
+greeting=\shello\tworld\nline2\r\n\s
+path=C:\\dir\\file\x20(caf\xc3\xa9)
+
+[App]
+version=2.1
+;semicolon_entry=kept
+key:with:colons=a=b
+
+[Colors:View]
+BackgroundNormal=255,255,255
+wheel:Vertical;NoModifier=org.kde.switchdesktop
+
+[Empty][Subsection]
+
+[App][Window]
+maximized=true

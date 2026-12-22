@@ -1,5 +1,5 @@
 {
-  "top_level": "hello",
+  "top_level": "\"hello\"",
   "flag_only": "",
   "App": {
     "Window": {
@@ -7,14 +7,16 @@
         "width": "1280",
         "height": "720"
       },
-      "title": "Main Window",
+      "title": "'Main Window'",
       "Name[de]": "Hauptfenster",
       "Exec[$e]": "/usr/bin/app",
-      "notes": "first line\nsecond line",
+      "greeting": " hello\tworld\nline2\r\n ",
+      "path": "C:\\dir\\file (caf\u00e9)",
       "maximized": "true"
     },
     "version": "2.1",
-    "query": "filter=active"
+    ";semicolon_entry": "kept",
+    "key:with:colons": "a=b"
   },
   "Colors:View": {
     "BackgroundNormal": "255,255,255",
