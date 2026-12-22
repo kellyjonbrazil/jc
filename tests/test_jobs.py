@@ -180,6 +180,32 @@ class MyTests(unittest.TestCase):
         ]
         self.assertEqual(jc.parsers.jobs.parse(data, quiet=True), expected)
 
+    def test_jobs_status_longer_than_padding(self):
+        """
+        Test dash and ksh93 'jobs' with one space between the status and the command
+        """
+        data = (
+            '[7]   Segmentation fault (core dumped) sh -c "kill -SEGV \\$\\$"\n'
+            '[6] + Trace/breakpoint trap (core dumped) sh -c "kill -TRAP  $$"\n'
+            '[5] + Aborted (core dumped)      sh -c "kill -ABRT $$"\n'
+            '[4] + Quit (core dumped) sh -c "kill -QUIT $$"\n'
+            '[9]   Exceeded CPU time limit(coredump) <command unknown>\n'
+            '[8]   Memory fault(coredump)   sleep 5 &\n'
+            '[3]   Abort(coredump)          sleep 6 &\n'
+            '[2]   Exceeded file size limit sleep 7 &\n'
+        )
+        expected = [
+            {"job_number":7,"status":"Segmentation fault (core dumped)","command":'sh -c "kill -SEGV \\$\\$"'},
+            {"job_number":6,"history":"current","status":"Trace/breakpoint trap (core dumped)","command":'sh -c "kill -TRAP  $$"'},
+            {"job_number":5,"history":"current","status":"Aborted (core dumped)","command":'sh -c "kill -ABRT $$"'},
+            {"job_number":4,"history":"current","status":"Quit (core dumped)","command":'sh -c "kill -QUIT $$"'},
+            {"job_number":9,"status":"Exceeded CPU time limit (coredump)","command":"<command unknown>"},
+            {"job_number":8,"status":"Memory fault (coredump)","command":"sleep 5 &"},
+            {"job_number":3,"status":"Abort (coredump)","command":"sleep 6 &"},
+            {"job_number":2,"status":"Exceeded file size limit","command":"sleep 7 &"}
+        ]
+        self.assertEqual(jc.parsers.jobs.parse(data, quiet=True), expected)
+
     def test_jobs_not_jobs_data(self):
         """
         Test 'jobs' with data that is not 'jobs' output

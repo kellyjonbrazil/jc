@@ -3,9 +3,6 @@ r"""jc - JSON Convert `jobs` command output parser
 Also supports the `-l` option. The output of bash, zsh, ksh, and dash is
 supported.
 
-When the shell prints a pipeline with one line per process, each process is a
-separate object with the `job_number` and `history` of its job.
-
 The "Magic" syntax is not supported since the `jobs` command is a shell
 builtin.
 
@@ -32,6 +29,9 @@ Schema:
 
     `status` includes the exit code or the detail the shell prints with it
     (e.g. `Exit 1` or `Stopped (tty input)`)
+
+    Pipelines printed with one line per process have one object per process,
+    with the `job_number` and `history` of the job.
 
 Example:
 
@@ -145,35 +145,65 @@ _JOB_ROW = re.compile(r'\[(?P<job>\d+)\][ \t]*(?P<history>[+-]?)[ \t]*(?:(?P<pid
 # and dash if it is the same as the status of the process before it.
 _PROCESS_ROW = re.compile(r'[ \t]+(?P<pid>\d+)(?P<gap>[ \t]+)(?P<rest>.*)', re.DOTALL)
 
-# bash pads the status to 24 characters, so these have one space or none after
-# them. The shorter names are the ones used on macOS and BSD.
-_FULL_WIDTH_STATUS = re.compile(r'(?:CPU time|Cputime|File size|Filesize) limit exceeded(?=[ (])')
-
-_CORE_DUMPED = '(core dumped)'
+# A status that is longer than the padding has one space or none before the
+# command, so the names with several words are matched. They are the strsignal()
+# texts of Linux, macOS, and BSD (used by bash and dash) and the names in ksh.
+_SIGNAL_STATUS = re.compile(r"""
+    (?P<signal>
+        (?:
+            Abort[ ]trap |
+            Alarm[ ](?:call|clock) |
+            Bad[ ]system[ ]call |
+            Broken[ ][Pp]ipe |
+            Bus[ ]error |
+            (?:CPU[ ]time|Cputime|File[ ]size|Filesize)[ ]limit[ ]exceeded |
+            EMT[ ]trap |
+            Exceeded[ ](?:CPU[ ]time|file[ ]size)[ ]limit |
+            Floating[ ](?:point[ ])?exception |
+            (?:Highest|Lowest)[ ]priority[ ]realtime[ ]signal |
+            I/O[ ]possible |
+            IO[ ]signal |
+            Illegal[ ]instruction |
+            Memory[ ]fault |
+            Polling[ ]alarm |
+            Power[ ]fail(?:ure)? |
+            (?:Profiling|Virtual)[ ](?:timer[ ]expired|time[ ]alarm) |
+            (?:Real-time[ ]signal|Signal|Unknown[ ]signal)[ ]\#?\d+ |
+            Segmentation[ ]fault |
+            Stack[ ][Ff]ault |
+            Trace/(?:breakpoint|BPT)[ ]trap |
+            User[ ](?:defined[ ])?signal[ ]\d
+        )
+        # macOS and BSD add the signal number
+        (?: :[ ]\d+ | (?=[ (]|$) )
+        |
+        # Quit, Aborted, etc. only need this if a core file was written
+        [^\s(]+ (?=[ ]*\(core[ ]?dump)
+    )
+    (?:[ ]*(?P<core>\(core[ ]dumped\)|\(coredump\)))?
+""", re.VERBOSE)
 
 
 def _split_status(text):
     """
     Split the status from the command. The status can have several words, so
-    it ends at the padding that lines up the commands.
+    it ends after the name of a signal or at the padding that lines up the
+    commands.
     """
-    full_width = _FULL_WIDTH_STATUS.match(text)
+    signal = _SIGNAL_STATUS.match(text)
 
-    if full_width:
-        status, command = full_width.group(), text[full_width.end():]
+    if signal:
+        status, command = signal.group('signal'), text[signal.end():]
+
+        if signal.group('core'):
+            status = f'{status} {signal.group("core")}'
+
     elif '  ' in text:
         status, command = text.split('  ', maxsplit=1)
     else:
         status, _, command = text.partition(' ')
 
-    command = command.strip(' ')
-
-    # bash prints this after the padding
-    if command.startswith(_CORE_DUMPED):
-        status = f'{status} {_CORE_DUMPED}'
-        command = command[len(_CORE_DUMPED):].lstrip(' ')
-
-    return status, command
+    return status, command.strip(' ')
 
 
 def parse(data, raw=False, quiet=False):
