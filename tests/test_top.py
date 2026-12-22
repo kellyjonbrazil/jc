@@ -1,6 +1,9 @@
 import os
+import io
+import contextlib
 import unittest
 import json
+from unittest import mock
 import jc.parsers.top
 
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -24,6 +27,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/ubuntu-20.10/top-b-allfields.out'), 'r', encoding='utf-8') as f:
         ubuntu_20_10_top_b_allfields = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/top-b-n2-command-first.out'), 'r', encoding='utf-8') as f:
+        generic_top_b_n2_command_first = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/top-b-n1-procps4-columns.out'), 'r', encoding='utf-8') as f:
+        generic_top_b_n1_procps4_columns = f.read()
+
     # output
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/centos-7.7/top-b-n3.json'), 'r', encoding='utf-8') as f:
         centos_7_7_top_b_n3_json = json.loads(f.read())
@@ -39,6 +48,9 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/ubuntu-20.10/top-b-allfields.json'), 'r', encoding='utf-8') as f:
         ubuntu_20_10_top_b_allfields_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/top-b-n1-procps4-columns.json'), 'r', encoding='utf-8') as f:
+        generic_top_b_n1_procps4_columns_json = json.loads(f.read())
 
 
     def test_top_nodata(self):
@@ -76,6 +88,255 @@ class MyTests(unittest.TestCase):
         Test 'top -b -n 1' with units as MiB and all fields on Ubuntu 20.10
         """
         self.assertEqual(jc.parsers.top.parse(self.ubuntu_20_10_top_b_allfields, quiet=True), self.ubuntu_20_10_top_b_allfields_json)
+
+
+    def test_top_line_separator(self):
+        """
+        Test 'top' with a line-break character other than LF inside a field
+        """
+        data = 'top - 11:24:50 up 2 min,  2 users,  load average: 0.55, 0.28, 0.11\n\n    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND\n   1183 nobody    20   0    2500    900    800 S   0.0   0.0   0:00.00 x\u2028 999999 root      20   0  167000  11000   8000 S   0.0   0.1   0:01.00 /usr/sbin/sshd -D\n'
+        result = jc.parsers.top.parse(data, quiet=True)
+        self.assertEqual(len(result[0]['processes']), 1)
+        self.assertEqual(result[0]['processes'][0]['pid'], 1183)
+        self.assertEqual(result[0]['processes'][0]['command'], 'x\u2028 999999 root      20   0  167000  11000   8000 S   0.0   0.1   0:01.00 /usr/sbin/sshd -D')
+
+
+    def test_top_glued_summary_fields(self):
+        """
+        Test 'top -b' summary lines where a full-width number touches its label
+        """
+        data = ('top - 11:10:47 up  1:08,  2 users,  load average: 0.00, 0.01, 0.05\n'
+                'Tasks:12345 total,1000 running,11345 sleeping,   0 stopped,   0 zombie\n'
+                '%Cpu(s):100.0 us,  0.0 sy,  0.0 ni,100.0 id,  0.0 wa,  0.0 hi,  0.0 si,  0.0 st\n'
+                'KiB Mem :1234567890 total,1234567891 free,1234567892 used,1234567893 buff/cache\n'
+                'KiB Swap:1234567894 total,1234567895 free,1234567896 used.1234567897 avail Mem \n')
+        result = jc.parsers.top.parse(data, raw=True, quiet=True)
+        r = result[0]
+        self.assertEqual((r['tasks_total'], r['tasks_running'], r['tasks_sleeping'], r['tasks_stopped'], r['tasks_zombie']),
+                         ('12345', '1000', '11345', '0', '0'))
+        self.assertEqual((r['cpu_user'], r['cpu_sys'], r['cpu_nice'], r['cpu_idle'], r['cpu_wait'], r['cpu_hardware'], r['cpu_software'], r['cpu_steal']),
+                         ('100.0', '0.0', '0.0', '100.0', '0.0', '0.0', '0.0', '0.0'))
+        self.assertEqual((r['mem_total'], r['mem_free'], r['mem_used'], r['mem_buff_cache']),
+                         ('1234567890', '1234567891', '1234567892', '1234567893'))
+        self.assertEqual((r['swap_total'], r['swap_free'], r['swap_used'], r['mem_available']),
+                         ('1234567894', '1234567895', '1234567896', '1234567897'))
+
+    def test_top_no_process_table(self):
+        """
+        Test 'top -b -n1' output cut before the process table, e.g.
+        `top -b -n1 | head -5 | jc --top`. _process() used to index
+        item['processes'] unconditionally and raise KeyError.
+        """
+        summary_only = (
+            'top - 10:00:00 up 1 day,  2:03,  1 user,  load average: 0.00, 0.01, 0.05\n'
+            'Tasks: 123 total,   1 running, 122 sleeping,   0 stopped,   0 zombie\n'
+        )
+        parsed = jc.parsers.top.parse(summary_only, quiet=True)
+        self.assertIsInstance(parsed, list)
+        self.assertEqual(parsed[0]['tasks_total'], 123)
+        self.assertNotIn('processes', parsed[0])
+
+    def test_top_truncated_number_is_null(self):
+        """
+        Test 'top' with a number cut short by top (ends with '+')
+        """
+        data = (
+            'top - 10:00:00 up 1 day,  2:03,  1 user,  load average: 0.00, 0.01, 0.05\n'
+            'Tasks:   2 total,   1 running,   1 sleeping,   0 stopped,   0 zombie\n'
+            '%Cpu(s):  0.0 us,  0.0 sy,  0.0 ni,100.0 id,  0.0 wa,  0.0 hi,  0.0 si,  0.0 st\n'
+            'MiB Mem :   1000.0 total,    500.0 free,    300.0 used,    200.0 buff/cache\n'
+            'MiB Swap:      0.0 total,      0.0 free,      0.0 used.    600.0 avail Mem\n\n'
+            '    PID   UID  %CPU COMMAND\n'
+            '    246 1001+   0.0 tar -xzf -\n'
+            '    247  1002  0.0+ ssh -d -\n')
+        procs = jc.parsers.top.parse(data, quiet=True)[0]['processes']
+        self.assertEqual((procs[0]['uid'], procs[0]['percent_cpu']), (None, 0.0))
+        self.assertEqual((procs[1]['uid'], procs[1]['percent_cpu']), (1002, None))
+
+    def test_top_command_keeps_trailing_dash(self):
+        """
+        Test 'top' with commands that end in ' -'
+        """
+        data = (
+            'top - 10:00:00 up 1 day,  2:03,  1 user,  load average: 0.00, 0.01, 0.05\n'
+            'Tasks:   2 total,   1 running,   1 sleeping,   0 stopped,   0 zombie\n'
+            '%Cpu(s):  0.0 us,  0.0 sy,  0.0 ni,100.0 id,  0.0 wa,  0.0 hi,  0.0 si,  0.0 st\n'
+            'MiB Mem :   1000.0 total,    500.0 free,    300.0 used,    200.0 buff/cache\n'
+            'MiB Swap:      0.0 total,      0.0 free,      0.0 used.    600.0 avail Mem\n\n'
+            '    PID COMMAND\n'
+            '    246 tar -xzf -\n'
+            '    247 ssh -d -\n')
+        procs = jc.parsers.top.parse(data, quiet=True)[0]['processes']
+        self.assertEqual([p['command'] for p in procs], ['tar -xzf -', 'ssh -d -'])
+
+    def test_top_hanging_dash_before_empty_namespace(self):
+        """
+        Test 'top' still removes the placeholder dash before an empty namespace column
+        """
+        data = (
+            'top - 10:00:00 up 1 day,  2:03,  1 user,  load average: 0.00, 0.01, 0.05\n'
+            'Tasks:   2 total,   1 running,   1 sleeping,   0 stopped,   0 zombie\n'
+            '%Cpu(s):  0.0 us,  0.0 sy,  0.0 ni,100.0 id,  0.0 wa,  0.0 hi,  0.0 si,  0.0 st\n'
+            'MiB Mem :   1000.0 total,    500.0 free,    300.0 used,    200.0 buff/cache\n'
+            'MiB Swap:      0.0 total,      0.0 free,      0.0 used.    600.0 avail Mem\n\n'
+            '    PID COMMAND               nsIPC\n'
+            '    246 sshd -                    -\n'
+            '    247 tar -xzf -       4026531839\n')
+        procs = jc.parsers.top.parse(data, quiet=True)[0]['processes']
+        self.assertEqual([p['command'] for p in procs], ['sshd', 'tar -xzf -'])
+        self.assertEqual([p['ipc_namespace_inode'] for p in procs], [None, 4026531839])
+
+    def test_top_environ_plus_item_kept(self):
+        """
+        Test 'top' keeps items inside the environment list that end in '+'
+        """
+        data = (
+            'top - 10:00:00 up 1 day,  2:03,  1 user,  load average: 0.00, 0.01, 0.05\n'
+            'Tasks:   2 total,   1 running,   1 sleeping,   0 stopped,   0 zombie\n'
+            '%Cpu(s):  0.0 us,  0.0 sy,  0.0 ni,100.0 id,  0.0 wa,  0.0 hi,  0.0 si,  0.0 st\n'
+            'MiB Mem :   1000.0 total,    500.0 free,    300.0 used,    200.0 buff/cache\n'
+            'MiB Swap:      0.0 total,      0.0 free,      0.0 used.    600.0 avail Mem\n\n'
+            '    PID ENVIRON\n'
+            '    246 A=1 LD_LIBRARY_PATH=/tmp/lib+ B=2\n'
+            '    247 A=1 B=2 HOSTNAME=loc+\n')
+        procs = jc.parsers.top.parse(data, quiet=True)[0]['processes']
+        self.assertEqual(procs[0]['environment_variables'], ['A=1', 'LD_LIBRARY_PATH=/tmp/lib+', 'B=2'])
+        self.assertEqual(procs[1]['environment_variables'], ['A=1', 'B=2'])
+
+    def test_top_summary_like_command_names(self):
+        """
+        Test 'top -b -n 2' with COMMAND as the first column and processes
+        named like the summary lines ('top - ', 'Tasks:', '%Cpu(s):',
+        'MiB Mem :', 'MiB Swap:'). They are rows of the process table and do
+        not start a new sample or change the summary.
+        """
+        result = jc.parsers.top.parse(self.generic_top_b_n2_command_first, quiet=True)
+        self.assertEqual([sample['time'] for sample in result], ['19:12:44', '19:12:45'])
+        for sample in result:
+            self.assertEqual([p['pid'] for p in sample['processes']], [298, 299, 300, 301, 302, 303, 304])
+            self.assertEqual((sample['tasks_total'], sample['cpu_user'], sample['mem_total'], sample['swap_total']),
+                             (7, 50.0, 7939.2, 0.0))
+
+    def test_top_leading_blank_line(self):
+        """
+        Test 'top -b -n 1' output that starts with a blank line
+        """
+        self.assertEqual(jc.parsers.top.parse('\n' + self.ubuntu_20_10_top_b_n1, quiet=True), self.ubuntu_20_10_top_b_n1_json)
+
+    def test_top_n1_outputs_joined(self):
+        """
+        Test the output of two 'top -b -n 1' runs with no blank line between them
+        """
+        result = jc.parsers.top.parse(self.ubuntu_20_10_top_b_n1 + self.ubuntu_20_10_top_b_n1, quiet=True)
+        self.assertEqual(result, self.ubuntu_20_10_top_b_n1_json + self.ubuntu_20_10_top_b_n1_json)
+
+    def test_top_summary_line_in_command_line(self):
+        """
+        Test 'top -b -c -w' with COMMAND as the first column and a command
+        line that is a complete first summary line. The row has more columns
+        after it, so it does not start a new sample.
+        """
+        data = ('top - 19:13:09 up 1 min,  0 user,  load average: 0.24, 0.07, 0.02\n'
+                'Tasks:   3 total,   0 running,   3 sleeping,   0 stopped,   0 zombie\n'
+                '\n'
+                'COMMAND                                                                      PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+\n'
+                'sleep 30                                                                     431 1002      20   0    2868    872    784 S   0.0   0.0   0:00.00\n'
+                'top - 11:11:11 up 1 min,  1 user,  load average: 0.00, 0.00, 0.00 30         432 1002      20   0    2868    884    792 S   0.0   0.0   0:00.00\n'
+                'sleep 31                                                                     433 1001      20   0    2868    892    800 S   0.0   0.0   0:00.00\n')
+        result = jc.parsers.top.parse(data, quiet=True)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]['time'], '19:13:09')
+        self.assertEqual([p['pid'] for p in result[0]['processes']], [431, 432, 433])
+
+    def test_top_joined_samples_uptime_formats(self):
+        """
+        Test joined 'top -b -n 1' outputs whose first summary lines show days and an unknown user count
+        """
+        data = ('top - 10:00:00 up 1 day,  2:03,  1 user,  load average: 0.00, 0.01, 0.05\n'
+                '\n'
+                '    PID COMMAND\n'
+                '      1 systemd\n'
+                'top - 10:00:03 up 400 days, 10 min, ? users,  load average: 1.00, 0.50, 0.25\n'
+                '\n'
+                '    PID COMMAND\n'
+                '      2 kthreadd\n')
+        result = jc.parsers.top.parse(data, quiet=True)
+        self.assertEqual([s['time'] for s in result], ['10:00:00', '10:00:03'])
+        self.assertEqual([[p['pid'] for p in s['processes']] for s in result], [[1], [2]])
+
+    def test_top_unsuffixed_mem_is_kib(self):
+        """
+        Test 'top' process memory values: no unit suffix means KiB
+        """
+        data = ('top - 10:00:00 up 1 day,  2:03,  1 user,  load average: 0.00, 0.01, 0.05\n'
+                '\n'
+                '    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND\n'
+                '    180 root      20   0 1140264   1.1g   5312 S   0.0  14.0   0:00.29 python3\n')
+        proc = jc.parsers.top.parse(data, quiet=True)[0]['processes'][0]
+        self.assertEqual((proc['virtual_mem'], proc['virtual_mem_unit'], proc['virtual_mem_bytes']), (1140264.0, 'k', 1167630336))
+        self.assertEqual((proc['resident_mem'], proc['resident_mem_unit'], proc['resident_mem_bytes']), (1.1, 'g', 1181116006))
+        self.assertEqual((proc['shared_mem'], proc['shared_mem_unit'], proc['shared_mem_bytes']), (5312.0, 'k', 5439488))
+
+    def test_top_scaled_int_columns(self):
+        """
+        Test 'top' integer columns that top shows with a scale suffix: RS* columns are KiB, fault columns are counts
+        """
+        data = ('top - 10:00:00 up 1 day,  2:03,  1 user,  load average: 0.00, 0.01, 0.05\n'
+                '\n'
+                '    PID COMMAND      RSan   RSfd   RSlk   RSsh nMaj nMin  vMj  vMn\n'
+                '    183 python3      1.2g 992.6m      0   9164 1.5m 489k    0   12\n')
+        proc = jc.parsers.top.parse(data, quiet=True)[0]['processes'][0]
+        self.assertEqual(
+            (proc['resident_anon_mem'], proc['resident_file_backed_mem'], proc['resident_locked_mem'], proc['resident_shared_mem']),
+            (1258291, 1016422, 0, 9164))
+        self.assertEqual(
+            (proc['major_page_fault_count'], proc['minor_page_fault_count'],
+             proc['major_page_fault_count_delta'], proc['minor_page_fault_count_delta']),
+            (1572864, 500736, 0, 12))
+
+    def test_top_procps4_columns(self):
+        """
+        Test 'top -b -n 1' (procps-ng 4) with the RSS, PSS, USS, ioR, ioW and ELAPSED columns
+        """
+        self.assertEqual(jc.parsers.top.parse(self.generic_top_b_n1_procps4_columns, quiet=True), self.generic_top_b_n1_procps4_columns_json)
+
+    def test_top_unknown_column(self):
+        """
+        Test 'top' with a column jc doesn't know: the header is the key and one warning is printed
+        """
+        data = ('top - 10:00:00 up 2 min,  1 user,  load average: 0.00, 0.01, 0.05\n'
+                '\n'
+                '    PID COMMAND      RSS ELAPSED\n'
+                '      1 systemd    21356 11d+10h\n'
+                '      2 kthreadd       - 11d+10h\n')
+        stderr = io.StringIO()
+        with mock.patch('sys.platform', 'linux'), contextlib.redirect_stderr(stderr):
+            procs = jc.parsers.top.parse(data, quiet=False)[0]['processes']
+        self.assertEqual([(p['pid'], p['RSS'], p['ELAPSED']) for p in procs], [(1, '21356', '11d+10h'), (2, None, '11d+10h')])
+        self.assertEqual(stderr.getvalue().count('Unknown field detected'), 2)
+        self.assertIn('Unknown field detected at item[0]["processes"]: RSS', stderr.getvalue())
+
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr):
+            jc.parsers.top.parse(data, quiet=True)
+        self.assertEqual(stderr.getvalue(), '')
+
+    def test_top_uptime_fields(self):
+        """
+        Test 'top' uptime: the text as top prints it, plus days, hours, minutes and total seconds
+        """
+        data = ''
+        for uptime in ('2 min', '1:18', '1 day, 23 min', '11 days, 10:43'):
+            data += 'top - 10:00:00 up ' + uptime + ',  1 user,  load average: 0.00, 0.01, 0.05\n\n'
+        result = jc.parsers.top.parse(data, quiet=True)
+        self.assertEqual(
+            [(s['uptime'], s['uptime_days'], s['uptime_hours'], s['uptime_minutes'], s['uptime_total_seconds']) for s in result],
+            [('2 min', 0, 0, 2, 120), ('1:18', 0, 1, 18, 4680), ('1 day, 23 min', 1, 0, 23, 87780), ('11 days, 10:43', 11, 10, 43, 988980)])
+        self.assertEqual(list(result[0])[:7], ['time', 'uptime', 'uptime_days', 'uptime_hours', 'uptime_minutes', 'uptime_total_seconds', 'users'])
+
+        raw_result = jc.parsers.top.parse(data, raw=True, quiet=True)
+        self.assertEqual([s['uptime'] for s in raw_result], ['2 min', '1:18', '1 day, 23 min', '11 days, 10:43'])
+        self.assertNotIn('uptime_days', raw_result[0])
 
 
 if __name__ == '__main__':

@@ -42,10 +42,22 @@ Schema:
       ],
       "FDSize":                             integer,
       "Groups":                             string,
-      "NStgid":                             integer,
-      "NSpid":                              integer,
-      "NSpgid":                             integer,
-      "NSsid":                              integer,
+      "NStgid":                             integer,  # [0]
+      "NStgid_list": [
+                                            integer
+      ],
+      "NSpid":                              integer,  # [0]
+      "NSpid_list": [
+                                            integer
+      ],
+      "NSpgid":                             integer,  # [0]
+      "NSpgid_list": [
+                                            integer
+      ],
+      "NSsid":                              integer,  # [0]
+      "NSsid_list": [
+                                            integer
+      ],
       "VmPeak":                             integer,
       "VmSize":                             integer,
       "VmLck":                              integer,
@@ -92,6 +104,10 @@ Schema:
       "voluntary_ctxt_switches":            integer,
       "nonvoluntary_ctxt_switches":         integer
     }
+
+    [0] These lines have one ID for each nested PID namespace the process
+        is in, outermost first. The integer field is the first
+        (outermost) ID. The `_list` field has all of the IDs.
 
 Examples:
 
@@ -200,6 +216,18 @@ Examples:
       "Mems_allowed_list": "0",
       "voluntary_ctxt_switches": 1856,
       "nonvoluntary_ctxt_switches": 6620,
+      "NStgid_list": [
+        1
+      ],
+      "NSpid_list": [
+        1
+      ],
+      "NSpgid_list": [
+        1
+      ],
+      "NSsid_list": [
+        1
+      ],
       "State_pretty": "sleeping",
       "SigQ_current": 0,
       "SigQ_limit": 15245
@@ -264,13 +292,13 @@ Examples:
       "nonvoluntary_ctxt_switches": "6620"
     }
 """
-from typing import Dict
+from typing import Dict, Optional
 import jc.utils
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.0'
+    version = '1.2'
     description = '`/proc/<pid>/status` file parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -280,6 +308,13 @@ class info():
 
 
 __version__ = info.version
+
+
+def _to_int_or_none(value: str) -> Optional[int]:
+    try:
+        return int(value)
+    except ValueError:
+        return None
 
 
 def _process(proc_data: Dict) -> Dict:
@@ -294,8 +329,8 @@ def _process(proc_data: Dict) -> Dict:
 
         Dictionary. Structured to conform to the schema.
     """
-    int_list = {'Tgid', 'Ngid', 'Pid', 'PPid', 'TracerPid', 'FDSize', 'NStgid',
-      'NSpid', 'NSpgid', 'NSsid', 'VmPeak', 'VmSize', 'VmLck', 'VmPin', 'VmHWM',
+    int_list = {'Tgid', 'Ngid', 'Pid', 'PPid', 'TracerPid', 'FDSize',
+      'VmPeak', 'VmSize', 'VmLck', 'VmPin', 'VmHWM',
       'VmRSS', 'RssAnon', 'RssFile', 'RssShmem', 'VmData', 'VmStk', 'VmExe', 'VmLib',
       'VmPTE', 'VmSwap', 'HugetlbPages', 'CoreDumping', 'THP_enabled', 'Threads',
       'NoNewPrivs', 'Seccomp', 'voluntary_ctxt_switches', 'nonvoluntary_ctxt_switches'}
@@ -304,16 +339,23 @@ def _process(proc_data: Dict) -> Dict:
         if key in int_list:
             proc_data[key] = jc.utils.convert_to_int(val)
 
+    # one ID for each nested PID namespace, outermost first
+    for key in ('NStgid', 'NSpid', 'NSpgid', 'NSsid'):
+        if key in proc_data:
+            ns_ids = [_to_int_or_none(x) for x in proc_data[key].split()]
+            proc_data[key] = ns_ids[0] if ns_ids else None
+            proc_data[key + '_list'] = ns_ids
+
     if 'State' in proc_data:
-        st, st_pretty = proc_data['State'].split()
+        st, _, st_pretty = proc_data['State'].partition(' ')
         proc_data['State'] = st
-        proc_data['State_pretty'] = st_pretty.strip('()')
+        proc_data['State_pretty'] = st_pretty.strip().strip('()') or None
 
     if 'Uid' in proc_data:
-        proc_data['Uid'] = [int(x) for x in proc_data['Uid'].split()]
+        proc_data['Uid'] = [_to_int_or_none(x) for x in proc_data['Uid'].split()]
 
     if 'Gid' in proc_data:
-        proc_data['Gid'] = [int(x) for x in proc_data['Gid'].split()]
+        proc_data['Gid'] = [_to_int_or_none(x) for x in proc_data['Gid'].split()]
 
     if 'SigQ' in proc_data:
         current_q, limit_q = proc_data['SigQ'].split('/')
@@ -355,7 +397,7 @@ def parse(
 
     if jc.utils.has_data(data):
 
-        for line in filter(None, data.splitlines()):
+        for line in filter(None, jc.utils.splitlines(data)):
             key, val = line.split(':', maxsplit=1)
             raw_output[key] = val.strip()
 

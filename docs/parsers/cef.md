@@ -53,7 +53,8 @@ See: https://www.microfocus.com/documentation/arcsight/arcsight-smartconnectors-
         <extended fields>"_epoch":        integer/null,  # [1]
         <extended fields>"_epoch_utc":    integer/null,  # [2]
         <custom fields>                   string,
-        "unparsable":                     string  # [3]
+        "extension_"<name>:               string/integer/float,  # [3]
+        "unparsable":                     string  # [4]
       }
     ]
 
@@ -64,7 +65,12 @@ See: https://www.microfocus.com/documentation/arcsight/arcsight-smartconnectors-
     [2] Timezone-aware calculated epoch timestamp. (UTC only) This value
         will be null if a UTC timezone cannot be extracted from the original
         timestamp string value.
-    [3] This field exists if the CEF line is not parsable. The value
+    [3] An extended or custom field whose name (after relabeling and key
+        name normalization) is already used by another field, such as a
+        header field. The other field keeps its value. If the name
+        "extension_"<name> is also used, "extension_"<name>"_2", and so on.
+        "_epoch" and "_epoch_utc" fields follow the same name.
+    [4] This field exists if the CEF line is not parsable. The value
         is the original syslog line.
 
 Examples:
@@ -145,4 +151,4 @@ Compatibility:  linux, darwin, cygwin, win32, aix, freebsd
 
 Source: [`jc/parsers/cef.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/cef.py)
 
-Version 1.0 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.2 by Kelly Brazil (kellyjonbrazil@gmail.com)

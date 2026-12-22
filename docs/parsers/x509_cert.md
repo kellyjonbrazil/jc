@@ -5,7 +5,8 @@
 
 jc - JSON Convert X.509 Certificate format file parser
 
-This parser will convert DER and PEM encoded X.509 certificate files.
+This parser will convert DER and PEM encoded X.509 certificate files,
+including DER-encoded certificate chains (`SEQUENCE OF Certificate`).
 
 You can convert other certificate formats (e.g. PKCS #7, PKCS #12, etc.) by
 processing them through a program like `openssl` and sending the output to
@@ -37,12 +38,12 @@ Schema:
             "algorithm":                  string,
             "parameters":                 string/null,
           },
-          "issuer": {
+          "issuer": {  # [5]
             "country_name":               string,
             "state_or_province_name"      string,
             "locality_name":              string,
-            "organization_name":          array/string,
-            "organizational_unit_name":   array/string,
+            "organization_name":          string,
+            "organizational_unit_name":   string,
             "common_name":                string,
             "email_address":              string,
             "serial_number":              string,   # [0]
@@ -54,12 +55,12 @@ Schema:
             "not_before_iso":             string,
             "not_after_iso":              string
           },
-          "subject": {
+          "subject": {  # [5]
             "country_name":               string,
             "state_or_province_name":     string,
             "locality_name":              string,
-            "organization_name":          array/string,
-            "organizational_unit_name":   array/string,
+            "organization_name":          string,
+            "organizational_unit_name":   string,
             "common_name":                string,
             "email_address":              string,
             "serial_number":              string,   # [0]
@@ -129,7 +130,13 @@ Schema:
           "critical":                         boolean,
           "extn_value": {
             "key_identifier":                 string,  # [0]
-            "authority_cert_issuer":          string/null,
+            "authority_cert_issuer":          array/null,
+            "authority_cert_issuer_general_names": [  # [3]
+              {
+                "type":                       string,  # [4]
+                "value":                      string/object
+              }
+            ],
             "authority_cert_serial_number":   string/null
           }
         }
@@ -139,7 +146,28 @@ Schema:
           "extn_id":                          "subject_alt_name",
           "critical":                         boolean,
           "extn_value": [
-                                              string
+                                              string/object
+          ],
+          "extn_value_general_names": [  # [3]
+            {
+              "type":                         string,  # [4]
+              "value":                        string/object
+            }
+          ]
+        }
+
+        Issuer Alternative Name:
+        {
+          "extn_id":                          "issuer_alt_name",
+          "critical":                         boolean,
+          "extn_value": [
+                                              string/object
+          ],
+          "extn_value_general_names": [  # [3]
+            {
+              "type":                         string,  # [4]
+              "value":                        string/object
+            }
           ]
         }
 
@@ -166,6 +194,121 @@ Schema:
           "critical":                   boolean,
           "extn_value":                 string  # [0]
         }
+
+        Authority Information Access:
+        {
+          "extn_id":                          "authority_information_access",
+          "critical":                         boolean,
+          "extn_value": [
+            {
+              "access_method":                string,
+              "access_location":              string/object,
+              "access_location_type":         string  # [4]
+            }
+          ]
+        }
+
+        Subject Information Access:
+        {
+          "extn_id":                          "subject_information_access",
+          "critical":                         boolean,
+          "extn_value": [
+            {
+              "access_method":                string,
+              "access_location":              string/object,
+              "access_location_type":         string  # [4]
+            }
+          ]
+        }
+
+        CRL Distribution Points:
+        {
+          "extn_id":                          "crl_distribution_points",
+          "critical":                         boolean,
+          "extn_value": [
+            {
+              "distribution_point": [
+                                              string/object
+              ],
+              "distribution_point_general_names": [  # [3]
+                {
+                  "type":                     string,  # [4]
+                  "value":                    string/object
+                }
+              ],
+              "reasons":                      array/null,
+              "crl_issuer": [
+                                              string/object
+              ],
+              "crl_issuer_general_names": [  # [3]
+                {
+                  "type":                     string,  # [4]
+                  "value":                    string/object
+                }
+              ]
+            }
+          ]
+        }
+
+        Freshest CRL:
+        {
+          "extn_id":                          "freshest_crl",
+          "critical":                         boolean,
+          "extn_value": [
+            {
+              "distribution_point": [
+                                              string/object
+              ],
+              "distribution_point_general_names": [  # [3]
+                {
+                  "type":                     string,  # [4]
+                  "value":                    string/object
+                }
+              ],
+              "reasons":                      array/null,
+              "crl_issuer": [
+                                              string/object
+              ],
+              "crl_issuer_general_names": [  # [3]
+                {
+                  "type":                     string,  # [4]
+                  "value":                    string/object
+                }
+              ]
+            }
+          ]
+        }
+
+        Name Constraints:
+        {
+          "extn_id":                          "name_constraints",
+          "critical":                         boolean,
+          "extn_value": {
+            "permitted_subtrees": [
+              {
+                "base":                       string/object,
+                "base_type":                  string,  # [4]
+                "minimum":                    integer,
+                "maximum":                    integer/null
+              }
+            ],
+            "excluded_subtrees": [
+              {
+                "base":                       string/object,
+                "base_type":                  string,  # [4]
+                "minimum":                    integer,
+                "maximum":                    integer/null
+              }
+            ]
+          }
+        }
+
+    [3] present when the field before it is a list of GeneralNames
+    [4] GeneralName type: dns_name, rfc822_name, uniform_resource_identifier,
+        ip_address, directory_name, registered_id, other_name, x400_address
+        or edi_party_name
+    [5] a name attribute that appears more than once is an array of its
+        values (e.g. two organizational_unit_name values)
 
 Examples:
 
@@ -413,7 +556,7 @@ Examples:
 ### parse
 
 ```python
-def parse(data: Union[str, bytes],
+def parse(data: str | bytes,
           raw: bool = False,
           quiet: bool = False) -> List[Dict]
 ```
@@ -435,4 +578,4 @@ Compatibility:  linux, darwin, cygwin, win32, aix, freebsd
 
 Source: [`jc/parsers/x509_cert.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/x509_cert.py)
 
-Version 1.4 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.6 by Kelly Brazil (kellyjonbrazil@gmail.com)

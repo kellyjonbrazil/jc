@@ -6,7 +6,11 @@ Binary values are converted into an ASCII hex representation.
 
 Datetime objects are converted into Unix epoch timestamps and ISO strings.
 The timestamp and ISO string will maintain the same naive or timezone-aware
-properties as the object in the original PLIST file.
+properties as the object in the original PLIST file. Datetime objects inside
+arrays are converted into ISO strings.
+
+UID objects (binary PLIST files) are converted into `{"CF$UID": <integer>}`
+objects.
 
 Usage (cli):
 
@@ -20,8 +24,12 @@ Usage (module):
 Schema:
 
     {
-      "<key>":            string/integer/float/boolean/object/array/null
+      "<key>":            string/integer/float/boolean/object/array/null  # [0]
     }
+
+    [0] number and boolean keys (binary PLIST files) are strings: their
+        names in JSON. Two keys with the same name in one dictionary
+        (e.g. 501 and "501") are an error.
 
 Examples:
 
@@ -48,18 +56,29 @@ import sys
 
 # ugly hack because I accidentally shadowed the xml module from the
 # standard library with the xml parser. :(
-sys.path = [x for x in sys.path if 'jc/jc/parsers' not in x]
+# sys.path belongs to the whole process, so it is only filtered (in place)
+# for the import that needs it and then put back.
+_sys_path = sys.path[:]
+sys.path[:] = [x for x in sys.path if 'jc/jc/parsers' not in str(x)]
 
+try:
+    import plistlib
+finally:
+    sys.path[:] = _sys_path
+    del _sys_path
+
+import math
+import struct
 from typing import Dict, Union
-import plistlib
 import binascii
 from datetime import datetime
 import jc.utils
+from jc.exceptions import ParseError
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.2'
+    version = '1.4'
     description = 'PLIST file parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -69,6 +88,9 @@ class info():
 
 
 __version__ = info.version
+
+# plistlib.UID was added in python 3.8
+_UID = getattr(plistlib, 'UID', ())
 
 
 def _process(proc_data: Dict) -> Dict:
@@ -98,43 +120,213 @@ def _b2a(byte_string: bytes) -> str:
       return colon_separated
 
 
-def _fix_objects(obj):
+def _json_name(key):
+    """
+    Return the name json.dumps() writes for a dictionary key. Raises
+    `ParseError` for a key it can't write.
+    """
+    if isinstance(key, str):
+        return key
+    if key is True:
+        return 'true'
+    if key is False:
+        return 'false'
+    if isinstance(key, int):
+        return int.__repr__(key)
+    if isinstance(key, float):
+        if key != key:
+            return 'NaN'
+        if math.isinf(key):
+            return 'Infinity' if key > 0 else '-Infinity'
+        return float.__repr__(key)
+    raise ParseError(f'Plist contains a dictionary key of type {type(key).__name__}, which has no name in JSON.')
+
+
+class _JsonNameDict(dict):
+    """
+    The dictionary type for plistlib.loads(). Binary plists can have number
+    and boolean keys: each key is stored under its name in JSON as it is
+    added, so loading stays linear (integer keys that hash alike would make
+    it quadratic) and keys that Python treats as equal (1, 1.0, True) stay
+    apart. Raises `ParseError` if keys of different types get the same name.
+    A key repeated as it is replaces the earlier value, as in a plain dict.
+    """
+    # the original key of each name that came from a key that isn't a str
+    _originals = None
+
+    def __setitem__(self, key, value):
+        name = _json_name(key)
+
+        if self._originals is None:
+            if type(key) is str:
+                dict.__setitem__(self, name, value)
+                return
+            self._originals = {}
+
+        earlier = self._originals.get(name, name) if name in self else None
+        if name in self and (type(earlier) is not type(key) or earlier != key):
+            raise ParseError(f'Keys {earlier!r} and {key!r} of a dictionary have the same name in JSON.')
+
+        if type(key) is not str:
+            self._originals[name] = key
+
+        dict.__setitem__(self, name, value)
+
+
+def _fix_value(value, _memo):
+    """
+    Convert a value that is not a dictionary or list (an array item or the
+    root object) into a JSON serializable type. Datetime objects become ISO
+    strings, since there is no key to hold the timestamp next to it.
+    """
+    if isinstance(value, (bytes, bytearray)):
+        # binary data referenced more than once is only converted once
+        if id(value) not in _memo:
+            _memo[id(value)] = [value, _b2a(value), True]
+        return _memo[id(value)][1]
+
+    # JSON has no inf or nan
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+
+    if isinstance(value, datetime):
+        return value.isoformat()
+
+    if isinstance(value, _UID):
+        return {'CF$UID': value.data}
+
+    return value
+
+
+def _fix_objects(obj, _memo=None):
     """
     Recursively traverse the nested dictionary or list and convert objects
     into JSON serializable types.
+
+    Objects referenced more than once (binary plist object references) are
+    only converted once and stay shared, so the work and memory used here
+    follow the size of the input.
     """
+    if _memo is None:
+        _memo = {}
+
+    if not isinstance(obj, (dict, list)):
+        return _fix_value(obj, _memo)
+
+    # converted objects keyed by id(): [original, converted, finished]
+    # The original is kept so its id cannot be reused during the walk.
+    obj_id = id(obj)
+    if obj_id in _memo:
+        if not _memo[obj_id][2]:
+            raise ParseError('Plist contains a circular reference.')
+        return _memo[obj_id][1]
+
     if isinstance(obj, dict):
+        entry = [obj, obj, False]
+        _memo[obj_id] = entry
+
         for k, v in obj.copy().items():
 
             if isinstance(v, datetime):
                 iso = v.isoformat()
                 v = int(round(v.timestamp()))
-                obj.update({k: v, f'{k}_iso': iso})
-                continue
-
-            if isinstance(v, bytes):
-                v = _b2a(v)
                 obj.update({k: v})
+                # do not replace a key of the same name from the document
+                if f'{k}_iso' not in obj:
+                    obj.update({f'{k}_iso': iso})
                 continue
 
-            if isinstance(v, dict):
-                obj.update({k: _fix_objects(v)})
+            if isinstance(v, (bytes, bytearray, _UID)):
+                obj.update({k: _fix_value(v, _memo)})
                 continue
 
-            if isinstance(v, list):
-                newlist = []
-                for i in v:
-                    newlist.append(_fix_objects(i))
-                obj.update({k: newlist})
+            if isinstance(v, (dict, list)):
+                obj.update({k: _fix_objects(v, _memo)})
                 continue
 
-    if isinstance(obj, list):
-        new_list = []
-        for i in obj:
-            new_list.append(_fix_objects(i))
-        obj = new_list
+            if isinstance(v, float) and not math.isfinite(v):
+                obj.update({k: None})
+                continue
 
-    return obj
+        entry[2] = True
+        return obj
+
+    new_list = []
+    entry = [obj, new_list, False]
+    _memo[obj_id] = entry
+
+    for i in obj:
+        new_list.append(_fix_objects(i, _memo))
+
+    entry[2] = True
+    return new_list
+
+
+def _binary_size_check(data: bytes) -> None:
+    """
+    Ensure the objects of a binary plist are not larger than the file in
+    total. plistlib creates a separate object for every entry of the offset
+    table, even if several entries point to the same or overlapping bytes,
+    so a small file could otherwise be loaded as objects many times its
+    size. Raises `ParseError` if they are. Files that are not binary plists
+    or have an unusable trailer are left for plistlib to report.
+    """
+    file_size = len(data)
+
+    # 8 byte header and 32 byte trailer
+    if data[:8] != b'bplist00' or file_size < 40:
+        return
+
+    offset_size, ref_size, num_objects, _, table_start = struct.unpack('>6xBBQQQ', data[-32:])
+    table_end = table_start + num_objects * offset_size
+
+    if not offset_size or table_end > file_size:
+        return
+
+    # bytes per item for the objects that have an item count:
+    # data, ASCII string, UTF-16 string, array, dictionary
+    item_sizes = {0x40: 1, 0x50: 1, 0x60: 2, 0xA0: ref_size, 0xD0: 2 * ref_size}
+    total = 0
+    offset_format = {1: '>B', 2: '>H', 4: '>L', 8: '>Q'}.get(offset_size)
+
+    if offset_format:
+        offsets = (x[0] for x in struct.iter_unpack(offset_format, data[table_start:table_end]))
+    else:
+        offsets = (
+            int.from_bytes(data[pos:pos + offset_size], 'big')
+            for pos in range(table_start, table_end, offset_size)
+        )
+
+    for offset in offsets:
+        if offset >= file_size:
+            continue
+
+        marker = data[offset]
+        kind = marker & 0xF0
+
+        if kind == 0x10:
+            # integer of 2 ** length bytes
+            size = 1 << (marker & 0x0F)
+
+        elif kind in item_sizes:
+            length = marker & 0x0F
+
+            if length == 0x0F and offset + 1 < file_size:
+                # the item count follows as an integer of 1, 2, 4 or 8 bytes
+                count_size = 1 << (data[offset + 1] & 0x03)
+                length = int.from_bytes(data[offset + 2:offset + 2 + count_size], 'big')
+
+            size = length * item_sizes[kind]
+
+        else:
+            # the other objects are 16 bytes or less
+            continue
+
+        # an object cannot use more bytes than follow its offset
+        total += min(size, file_size - offset)
+
+        if total > file_size:
+            raise ParseError('Binary plist objects overlap: their total size is larger than the file.')
 
 
 def parse(
@@ -164,8 +356,21 @@ def parse(
         if isinstance(data, str):
             data = bytes(data, 'utf-8')
 
+        # attribute default values declared in the DTD of an XML plist are
+        # added to every matching element by the XML parser, so limit how
+        # much they can add
+        jc.utils.xml_defaults_check(data)
+
+        # offset table entries of a binary plist that point to the same or
+        # overlapping bytes are loaded as separate objects, so check their
+        # total size before loading
+        _binary_size_check(data)
+
         try:
-            raw_output = plistlib.loads(data)
+            raw_output = plistlib.loads(data, dict_type=_JsonNameDict)
+
+        except ParseError:
+            raise
 
         except Exception:
             # Try parsing as an old-style NeXTSTEP Plist format
@@ -175,17 +380,25 @@ def parse(
             import os
 
             # use delete=False for windows compatibility
-            with tempfile.NamedTemporaryFile(mode='w+b', delete=False) as plist_file:
-                plist_file_name = plist_file.name
-                plist_file.write(data)
-                plist_file.seek(0)
-                parsed_plist = PBPlist(plist_file_name)
-                raw_output = parsed_plist.root.nativeType()
+            plist_file = tempfile.NamedTemporaryFile(mode='w+b', delete=False)
+            plist_file_name = plist_file.name
 
-            # try to delete the temp file
-            if os.path.exists(plist_file_name):
-                os.remove(plist_file_name)
+            # always delete the temp file, even if parsing fails
+            try:
+                with plist_file:
+                    plist_file.write(data)
+                    plist_file.seek(0)
+                    parsed_plist = PBPlist(plist_file_name)
+                    raw_output = parsed_plist.root.nativeType()
+
+            finally:
+                if os.path.exists(plist_file_name):
+                    os.remove(plist_file_name)
 
         raw_output = _fix_objects(raw_output)
+
+        # objects referenced more than once are written out in full for
+        # each reference, so limit how much the output can grow from them
+        jc.utils.expansion_check(raw_output, len(data))
 
     return raw_output if raw else _process(raw_output)

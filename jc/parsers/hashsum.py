@@ -73,10 +73,21 @@ Examples:
 import re
 import jc.utils
 
+_BSD_LINE_RE = re.compile(r'(?![0-9a-fA-F]+ )([\w-]+) \((.*)\) = ([0-9a-fA-F]+)[ \t]*\Z')
+
+_PLAIN_LINE_RE = re.compile(r'([0-9a-f]+) (.+)$')
+
+# mode characters of md5sum, sha*sum and Perl shasum
+_MODE_CHARS = ' *U^?'
+
+# GNU coreutils and Perl shasum start the line with a backslash when the file
+# name contains a backslash, newline or carriage return and escape them
+_FILENAME_ESCAPES = {'\\': '\\', 'n': '\n', 'r': '\r'}
+
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.3'
+    version = '1.5'
     description = 'hashsum command parser (`md5sum`, `shasum`, etc.)'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -139,9 +150,36 @@ def parse(data, raw=False, quiet=False):
 
     if jc.utils.has_data(data):
 
-        for line in filter(None, data.splitlines()):
+        lines = list(filter(None, jc.utils.splitlines(data)))
+
+        # `md5 -r` prints 'hash name' without a mode character. If a line of
+        # the listing has no mode character, none of them has one.
+        no_modes = False
+        for line in lines:
+            body = line[1:] if line.startswith('\\') else line
+            if _BSD_LINE_RE.match(body) or body.startswith('MD5 ('):
+                continue
+
+            plain = _PLAIN_LINE_RE.match(body)
+            if plain and plain.group(2)[0] not in _MODE_CHARS:
+                no_modes = True
+                break
+
+        for line in lines:
+            original_line = line
+            escaped = line.startswith('\\')
+            if escaped:
+                line = line[1:]
+
+            # BSD style output: `MD5 (file name) = hash`. The file name is
+            # everything between the first ` (` and the last `) = `
+            bsd = _BSD_LINE_RE.match(line)
+            if bsd:
+                file_name, file_hash = bsd.group(2), bsd.group(3)
+                # filler, BSD style output does not show a mode
+                file_mode = None
             # check for legacy md5 command output
-            if line.startswith('MD5 ('):
+            elif line.startswith('MD5 ('):
                 file_hash = line.split('=', maxsplit=1)[1].strip()
                 file_name = line.split('=', maxsplit=1)[0].strip()
                 file_name = file_name[5:]
@@ -149,11 +187,20 @@ def parse(data, raw=False, quiet=False):
                 # filler, legacy md5 always uses binary mode
                 file_mode = None
             # standard md5sum and shasum command output
+            elif no_modes:
+                m = _PLAIN_LINE_RE.match(line)
+                if not m:
+                    raise ValueError(f'Invalid line format: "{original_line}"')
+                file_hash, file_name = m.groups()
+                file_mode = None
             else:
                 m = re.match('([0-9a-f]+) (.)(.*)$', line)
                 if not m:
-                    raise ValueError(f'Invalid line format: "{line}"')
+                    raise ValueError(f'Invalid line format: "{original_line}"')
                 file_hash, file_mode, file_name = m.groups()
+
+            if escaped:
+                file_name = jc.utils.unescape_backslashes(file_name, '', _FILENAME_ESCAPES)
 
             item = {
                 'filename': file_name,

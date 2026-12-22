@@ -23,12 +23,12 @@ Schema:
             "algorithm":                  string,
             "parameters":                 string/null,
           },
-          "issuer": {
+          "issuer": {  # [5]
             "country_name":               string,
             "state_or_province_name"      string,
             "locality_name":              string,
-            "organization_name":          array/string,
-            "organizational_unit_name":   array/string,
+            "organization_name":          string,
+            "organizational_unit_name":   string,
             "common_name":                string,
             "email_address":              string,
             "serial_number":              string,   # [0]
@@ -40,12 +40,12 @@ Schema:
             "not_before_iso":             string,
             "not_after_iso":              string
           },
-          "subject": {
+          "subject": {  # [5]
             "country_name":               string,
             "state_or_province_name":     string,
             "locality_name":              string,
-            "organization_name":          array/string,
-            "organizational_unit_name":   array/string,
+            "organization_name":          string,
+            "organizational_unit_name":   string,
             "common_name":                string,
             "email_address":              string,
             "serial_number":              string,   # [0]
@@ -115,7 +115,13 @@ Schema:
           "critical":                         boolean,
           "extn_value": {
             "key_identifier":                 string,  # [0]
-            "authority_cert_issuer":          string/null,
+            "authority_cert_issuer":          array/null,
+            "authority_cert_issuer_general_names": [  # [3]
+              {
+                "type":                       string,  # [4]
+                "value":                      string/object
+              }
+            ],
             "authority_cert_serial_number":   string/null
           }
         }
@@ -125,7 +131,28 @@ Schema:
           "extn_id":                          "subject_alt_name",
           "critical":                         boolean,
           "extn_value": [
-                                              string
+                                              string/object
+          ],
+          "extn_value_general_names": [  # [3]
+            {
+              "type":                         string,  # [4]
+              "value":                        string/object
+            }
+          ]
+        }
+
+        Issuer Alternative Name:
+        {
+          "extn_id":                          "issuer_alt_name",
+          "critical":                         boolean,
+          "extn_value": [
+                                              string/object
+          ],
+          "extn_value_general_names": [  # [3]
+            {
+              "type":                         string,  # [4]
+              "value":                        string/object
+            }
           ]
         }
 
@@ -152,6 +179,121 @@ Schema:
           "critical":                   boolean,
           "extn_value":                 string  # [0]
         }
+
+        Authority Information Access:
+        {
+          "extn_id":                          "authority_information_access",
+          "critical":                         boolean,
+          "extn_value": [
+            {
+              "access_method":                string,
+              "access_location":              string/object,
+              "access_location_type":         string  # [4]
+            }
+          ]
+        }
+
+        Subject Information Access:
+        {
+          "extn_id":                          "subject_information_access",
+          "critical":                         boolean,
+          "extn_value": [
+            {
+              "access_method":                string,
+              "access_location":              string/object,
+              "access_location_type":         string  # [4]
+            }
+          ]
+        }
+
+        CRL Distribution Points:
+        {
+          "extn_id":                          "crl_distribution_points",
+          "critical":                         boolean,
+          "extn_value": [
+            {
+              "distribution_point": [
+                                              string/object
+              ],
+              "distribution_point_general_names": [  # [3]
+                {
+                  "type":                     string,  # [4]
+                  "value":                    string/object
+                }
+              ],
+              "reasons":                      array/null,
+              "crl_issuer": [
+                                              string/object
+              ],
+              "crl_issuer_general_names": [  # [3]
+                {
+                  "type":                     string,  # [4]
+                  "value":                    string/object
+                }
+              ]
+            }
+          ]
+        }
+
+        Freshest CRL:
+        {
+          "extn_id":                          "freshest_crl",
+          "critical":                         boolean,
+          "extn_value": [
+            {
+              "distribution_point": [
+                                              string/object
+              ],
+              "distribution_point_general_names": [  # [3]
+                {
+                  "type":                     string,  # [4]
+                  "value":                    string/object
+                }
+              ],
+              "reasons":                      array/null,
+              "crl_issuer": [
+                                              string/object
+              ],
+              "crl_issuer_general_names": [  # [3]
+                {
+                  "type":                     string,  # [4]
+                  "value":                    string/object
+                }
+              ]
+            }
+          ]
+        }
+
+        Name Constraints:
+        {
+          "extn_id":                          "name_constraints",
+          "critical":                         boolean,
+          "extn_value": {
+            "permitted_subtrees": [
+              {
+                "base":                       string/object,
+                "base_type":                  string,  # [4]
+                "minimum":                    integer,
+                "maximum":                    integer/null
+              }
+            ],
+            "excluded_subtrees": [
+              {
+                "base":                       string/object,
+                "base_type":                  string,  # [4]
+                "minimum":                    integer,
+                "maximum":                    integer/null
+              }
+            ]
+          }
+        }
+
+    [3] present when the field before it is a list of GeneralNames
+    [4] GeneralName type: dns_name, rfc822_name, uniform_resource_identifier,
+        ip_address, directory_name, registered_id, other_name, x400_address
+        or edi_party_name
+    [5] a name attribute that appears more than once is an array of its
+        values (e.g. two organizational_unit_name values)
 
 Examples:
 
@@ -187,6 +329,12 @@ Examples:
                       "critical": false,
                       "extn_value": [
                         "myserver.for.example"
+                      ],
+                      "extn_value_general_names": [
+                        {
+                          "type": "dns_name",
+                          "value": "myserver.for.example"
+                        }
                       ]
                     }
                   ]
@@ -234,6 +382,12 @@ Examples:
                       "critical": false,
                       "extn_value": [
                         "myserver.for.example"
+                      ],
+                      "extn_value_general_names": [
+                        {
+                          "type": "dns_name",
+                          "value": "myserver.for.example"
+                        }
                       ]
                     }
                   ]
@@ -252,12 +406,12 @@ Examples:
 from typing import List, Dict, Union
 import jc.utils
 from jc.parsers.asn1crypto import pem, csr, jc_global
-from jc.parsers.x509_cert import _fix_objects, _process
+from jc.parsers.x509_cert import _is_der, _fix_objects, _process
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.0'
+    version = '1.2'
     description = 'X.509 PEM and DER certificate request file parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -301,7 +455,7 @@ def parse(
             der_bytes = data  # type: ignore
 
         certs = []
-        if pem.detect(der_bytes):
+        if not _is_der(der_bytes) and pem.detect(der_bytes):
             for type_name, headers, der_bytes in pem.unarmor(der_bytes, multiple=True):
                 if type_name == 'CERTIFICATE REQUEST' or type_name == 'NEW CERTIFICATE REQUEST':
                     certs.append(csr.CertificationRequest.load(der_bytes))

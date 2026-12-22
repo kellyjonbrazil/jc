@@ -23,10 +23,10 @@ Schema:
         "size":                 integer,
         "size_unit":            string,
         "number_entries":       integer,
-        "number_files":         integer,
-        "bytes_uncompressed":   integer,
-        "bytes_compressed":     integer,
-        "percent_compressed":   float,
+        "number_files":         integer/null,
+        "bytes_uncompressed":   integer/null,
+        "bytes_compressed":     integer/null,
+        "percent_compressed":   float/null,
         "files": [
           {
             "flags":            string,
@@ -71,13 +71,13 @@ Examples:
           },
     ...
 """
+import re
 import jc.utils
-import jc.parsers.universal
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.2'
+    version = '1.4'
     description = '`zipinfo` command parser'
     author = 'Matt J'
     author_email = 'https://github.com/listuser'
@@ -87,6 +87,19 @@ class info():
 
 
 __version__ = info.version
+
+_ENTRY_FIELDS = ('flags', 'zipversion', 'zipunder', 'filesize', 'type',
+                 'method', 'date', 'time', 'filename')
+
+# eight columns separated by spaces, one space, then the filename
+_ENTRY_RE = re.compile(r' *' + r'([^ ]+) +' * 7 + r'([^ ]+) (.*)$')
+
+# summary lines unzip prints after the last archive when it lists several
+_FOOTER_RE = re.compile(
+    r'\d+ (?:archive(?: was|s were) successfully processed'
+    r'|archives? had (?:fatal errors|warnings but no fatal errors)'
+    r'|files? had no zipfile directory)\.$'
+)
 
 
 def _process(proc_data):
@@ -143,10 +156,12 @@ def parse(data, raw=False, quiet=False):
     archives = []
 
     if jc.utils.has_data(data):
-        datalines = data.splitlines()
+        datalines = jc.utils.splitlines(data)
 
-        # remove last line of multi-archive output since it is not needed
-        if datalines[-1].endswith('archives were successfully processed.'):
+        # remove the summary lines of multi-archive output since they are
+        # not needed. match the whole unzip summary line so other text that
+        # ends with the same words is kept
+        while datalines and _FOOTER_RE.match(datalines[-1]):
             datalines.pop(-1)
 
         # extract each archive into its own list of lines.
@@ -179,16 +194,27 @@ def parse(data, raw=False, quiet=False):
             _, _, _, size, size_unit, *_, number_entries = line.split()
             size_unit = size_unit.rstrip(',')
 
-            # last line
-            # 1218 files, 3974141 bytes uncompressed, 1515455 bytes compressed:  61.9%
-            line = archive_item.pop(-1)
-            number_files, _, bytes_uncompressed, _, _, bytes_compressed, *_, percent_compressed = line.split()
-            percent_compressed = percent_compressed.rstrip("%")
+            # an archive without entries has this line instead of the file
+            # list and the summary line
+            if archive_item == ['Empty zipfile.']:
+                archive_item = []
+                number_files = bytes_uncompressed = bytes_compressed = percent_compressed = None
 
-            # Add header row for parsing
-            archive_item[:0] = ['flags zipversion zipunder filesize type method date time filename']
+            else:
+                # last line
+                # 1218 files, 3974141 bytes uncompressed, 1515455 bytes compressed:  61.9%
+                line = archive_item.pop(-1)
+                number_files, _, bytes_uncompressed, _, _, bytes_compressed, *_, percent_compressed = line.split()
+                percent_compressed = percent_compressed.rstrip("%")
 
-            file_list = jc.parsers.universal.simple_table_parse(archive_item)
+            # zipinfo prints exactly one space between the time and the
+            # filename, so the filename keeps any leading or trailing
+            # whitespace
+            file_list = []
+            for row in archive_item:
+                entry = _ENTRY_RE.match(row)
+                values = entry.groups() if entry else row.split(None, 8)
+                file_list.append(dict(zip(_ENTRY_FIELDS, values)))
 
             archive_info = {
                 'archive': archive,

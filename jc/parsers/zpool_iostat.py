@@ -99,7 +99,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.0'
+    version = '1.2'
     description = '`zpool iostat` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -133,7 +133,7 @@ def _process(proc_data: List[JSONDictType]) -> List[JSONDictType]:
                 obj[k] = jc.utils.convert_to_float(v[:-1])
 
             if k in int_list:
-                obj[k] = jc.utils.convert_to_int(v)
+                obj[k] = jc.utils.convert_count_to_int(v)
 
     return proc_data
 
@@ -165,7 +165,7 @@ def parse(
 
     if jc.utils.has_data(data):
 
-        for line in filter(None, data.splitlines()):
+        for line in filter(None, jc.utils.splitlines(data)):
 
             # skip non-data lines
             if '---' in line or \

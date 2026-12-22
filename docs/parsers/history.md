@@ -13,6 +13,10 @@ function.
 The "Magic" syntax is not supported since the `history` command is a shell
 builtin.
 
+> Note: Lines of a multi-line command are joined with `\n`. A continuation
+> line that starts with a number and a blank (e.g. `2  b`) is read as
+> history entry 2.
+
 Usage (cli):
 
     $ history | jc --history
@@ -89,4 +93,4 @@ Compatibility:  linux, darwin, cygwin, aix, freebsd
 
 Source: [`jc/parsers/history.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/history.py)
 
-Version 1.7 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.9 by Kelly Brazil (kellyjonbrazil@gmail.com)

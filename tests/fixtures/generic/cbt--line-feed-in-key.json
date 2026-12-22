@@ -1,0 +1,26 @@
+[
+  {
+    "key": "admin",
+    "cells": {
+      "acct": {
+        "email": "admin@corp.example"
+      }
+    }
+  },
+  {
+    "key": "maureen\nadmin",
+    "cells": {
+      "acct": {
+        "email": "maureen@else.example"
+      }
+    }
+  },
+  {
+    "key": "plain",
+    "cells": {
+      "acct": {
+        "email": "plain@corp.example"
+      }
+    }
+  }
+]

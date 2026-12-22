@@ -8,6 +8,10 @@ function.
 The "Magic" syntax is not supported since the `history` command is a shell
 builtin.
 
+> Note: Lines of a multi-line command are joined with `\n`. A continuation
+> line that starts with a number and a blank (e.g. `2  b`) is read as
+> history entry 2.
+
 Usage (cli):
 
     $ history | jc --history
@@ -58,12 +62,13 @@ Examples:
       ...
     }
 """
+import re
 import jc.utils
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.7'
+    version = '1.9'
     description = '`history` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -73,6 +78,9 @@ class info():
 
 
 __version__ = info.version
+
+
+NUMBERED_LINE_RE = re.compile(r'\s*\d+\*?(?:\s|$)')
 
 
 def _process(proc_data):
@@ -118,12 +126,21 @@ def parse(data, raw=False, quiet=False):
     raw_output = {}
 
     if jc.utils.has_data(data):
-        linedata = data.splitlines()
+        linedata = jc.utils.splitlines(data)
+
+        last_number = None
 
         for entry in filter(None, linedata):
+            # unnumbered lines continue the previous multi-line command
+            if not NUMBERED_LINE_RE.match(entry):
+                if last_number is not None:
+                    raw_output[last_number] += '\n' + entry
+                continue
+
             try:
                 number, command = entry.split(maxsplit=1)
                 raw_output[number] = command
+                last_number = number
             except ValueError:
                 # need to catch ValueError in case there is weird input from prior commands
                 pass

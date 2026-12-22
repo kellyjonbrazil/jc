@@ -19,6 +19,12 @@ local time of the system the parser is run on)
 The `epoch_utc` calculated timestamp field is timezone-aware and is
 only available if the timezone field is UTC.
 
+> Note: File names that git quotes (e.g. non-ASCII characters) are
+> decoded to the actual name.
+
+> Note: File name bytes that are not valid UTF-8 are shown as `\xNN`
+> escapes, so the name can look the same as one containing that text.
+
 Usage (cli):
 
     $ git log | jc --git-log
@@ -46,6 +52,12 @@ Schema:
         "commit_by_email":      string/null,
         "commit_by_date":       string,
         "message":              string,
+        "notes": [                              # [5]
+          {
+            "ref":              string/null,    # [6]
+            "text":             string
+          }
+        ],
         "patch":                string,         # [4]
         "stats" : {
           "files_changed":      integer,
@@ -56,7 +68,7 @@ Schema:
           ],
           "file_stats": [
             {
-              "name":           string,
+              "name":           string,         # [7]
               "lines_changed":  integer,        # [2]
               "insertions":     integer,        # [3]
               "deletions":      integer         # [3]
@@ -73,6 +85,12 @@ Schema:
     [4] only available with `--patch`. Raw unified diff for the commit,
         absent if the commit has no patch. Binary diffs are kept as-is
         (e.g. "Binary files ... differ")
+    [5] git notes shown by `git log`. Only available if the commit has
+        notes. Not included in "message"
+    [6] null for the default notes ref (`Notes:`), else the ref name
+        shown in `Notes (<ref>):`
+    [7] with `--stat`, a name that starts with three or more spaces or
+        ends with spaces is not shown exactly
 
 Examples:
 
@@ -225,17 +243,18 @@ Examples:
     ]
 """
 import re
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional
 import jc.utils
 
-hash_pattern = re.compile(r'(?:[0-9]|[a-f]){40}')
-changes_pattern = re.compile(r'\s(?P<files>\d+)\s+(files? changed)(?:,\s+(?P<insertions>\d+)\s+(insertions?\(\+\)))?(?:,\s+(?P<deletions>\d+)\s+(deletions?\(\-\)))?')
+hash_pattern = re.compile(r'(?:[0-9a-f]{40}|[0-9a-f]{64})')
+changes_pattern = re.compile(r'^\s*(?P<files>\d+) files? changed(?:, (?P<insertions>\d+) insertions?\(\+\))?(?:, (?P<deletions>\d+) deletions?\(-\))?\s*$')
 numstat_pattern = re.compile(r'^(?P<insertions>\d+|-)\t(?P<deletions>\d+|-)\t(?P<name>.+)$')
 patch_start_pattern = re.compile(r'^diff --(?:git|cc|combined) ')
+notes_header_pattern = re.compile(r'Notes(?: \((?P<ref>.+)\))?:')
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.7'
+    version = '1.9'
     description = '`git log` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -283,29 +302,28 @@ def _process(proc_data: List[Dict]) -> List[Dict]:
 
 
 def _is_commit_hash(hash_string: str) -> bool:
-    # 0c55240e9da30ac4293dc324f1094de2abd3da91
-    if len(hash_string) != 40:
+    # SHA-1:   0c55240e9da30ac4293dc324f1094de2abd3da91
+    # SHA-256: 64 hex digits (repos created with --object-format=sha256)
+    if len(hash_string) not in (40, 64):
         return False
 
-    if hash_pattern.match(hash_string):
+    if hash_pattern.fullmatch(hash_string):
         return True
 
     return False
 
 def _parse_name_email(line):
-    values = line.rsplit(maxsplit=1)
-    name = None
-    email = None
+    # git prints an identity as `name <email>` and reads the email as the
+    # text from the first `<` to the next `>`. A name cannot contain `<` and
+    # an email cannot contain `>`, but both can contain whitespace.
+    line = line.strip(' \t\r\n')
+    name, _, rest = line.partition('<')
+    email, email_end, _ = rest.partition('>')
 
-    if len(values) == 2:
-        name = values[0]
-        if values[1].startswith('<') and values[1].endswith('>'):
-            email = values[1][1:-1]
-    else:
-        if values[0].lstrip().startswith('<') and values[0].endswith('>'):
-            email = values[0].lstrip()[1:-1]
-        else:
-            name = values[0]
+    if not email_end:
+        name, email = line, None
+
+    name = name.rstrip(' \t')
 
     if not name:
         name = None
@@ -313,6 +331,20 @@ def _parse_name_email(line):
         email = None # covers '<>' case turning into null, not ''
 
     return name, email
+
+
+def _notes_header(line: str) -> Optional[Dict]:
+    # git prints notes after the commit message with a header at column 0:
+    # `Notes:` for the default notes ref and `Notes (<ref>):` for any other
+    # ref. The note text is indented by 4 spaces like the message.
+    match = notes_header_pattern.fullmatch(line)
+    if match:
+        return {'ref': match['ref'], 'lines': []}
+    return None
+
+
+def _notes_output(notes: List[Dict]) -> List[Dict]:
+    return [{'ref': note['ref'], 'text': '\n'.join(note['lines'])} for note in notes]
 
 
 def parse(
@@ -343,10 +375,11 @@ def parse(
     file_stats_list: List[Dict[str, Any]] = []
     numstat_found: bool = False
     patch_lines: List[str] = []
+    notes: List[Dict] = []
 
     if jc.utils.has_data(data):
 
-        for line in data.splitlines():
+        for line in jc.utils.splitlines(data):
             line_list = line.split(maxsplit=1)
 
             # oneline style
@@ -361,6 +394,9 @@ def parse(
                     if patch_lines:
                         output_line['patch'] = '\n'.join(patch_lines)
 
+                    if notes:
+                        output_line['notes'] = _notes_output(notes)
+
                     raw_output.append(output_line)
                     output_line = {}
                     message_lines = []
@@ -368,9 +404,11 @@ def parse(
                     file_stats_list = []
                     numstat_found = False
                     patch_lines = []
+                    notes = []
+                # the subject of a commit can be empty
                 output_line = {
                     'commit': line_list[0],
-                    'message': line_list[1]
+                    'message': line_list[1] if len(line_list) > 1 else ''
                 }
                 continue
 
@@ -389,6 +427,9 @@ def parse(
                     if patch_lines:
                         output_line['patch'] = '\n'.join(patch_lines)
 
+                    if notes:
+                        output_line['notes'] = _notes_output(notes)
+
                     raw_output.append(output_line)
                     output_line = {}
                     message_lines = []
@@ -396,6 +437,7 @@ def parse(
                     file_stats_list = []
                     numstat_found = False
                     patch_lines = []
+                    notes = []
                 output_line['commit'] = line_list[1]
                 continue
 
@@ -404,7 +446,7 @@ def parse(
                 continue
 
             if line.startswith('Author: '):
-                output_line['author'], output_line['author_email'] = _parse_name_email(line_list[1])
+                output_line['author'], output_line['author_email'] = _parse_name_email(line.split(':', maxsplit=1)[1])
                 continue
 
             if line.startswith('Date: '):
@@ -420,7 +462,7 @@ def parse(
                 continue
 
             if line.startswith('Commit: '):
-                output_line['commit_by'], output_line['commit_by_email'] = _parse_name_email(line_list[1])
+                output_line['commit_by'], output_line['commit_by_email'] = _parse_name_email(line.split(':', maxsplit=1)[1])
                 continue
 
             if patch_start_pattern.match(line) or patch_lines:
@@ -432,34 +474,57 @@ def parse(
                     patch_lines.append(line)
                 continue
 
+            note = _notes_header(line) if output_line else None
+            if note:
+                notes.append(note)
+                continue
+
             if line.startswith('    '):
-                message_lines.append(line.strip())
+                # only remove the 4-space indent added by git. Any other
+                # whitespace belongs to the message (e.g. a leading space
+                # continues the previous trailer)
+                if notes:
+                    notes[-1]['lines'].append(line[4:])
+                else:
+                    message_lines.append(line[4:])
                 continue
 
             numstat = numstat_pattern.match(line)
             if numstat:
                 # this is a --numstat line
+                numstat_name = jc.utils.unquote_git_path(numstat['name'])
                 file_stats_list.append({
-                    'name': numstat['name'],
+                    'name': numstat_name,
                     'insertions': numstat['insertions'],
                     'deletions': numstat['deletions']
                 })
-                file_list.append(numstat['name'])
+                file_list.append(numstat_name)
                 output_line.setdefault('stats', {})
                 numstat_found = True
                 continue
 
-            if line.startswith(' ') and 'changed, ' not in line:
+            changes = changes_pattern.match(line) if line.startswith(' ') else None
+
+            if line.startswith(' ') and not changes:
                 # this is a file name from `--stat`. Ignore if `--numstat`
                 # output was already found for this commit since it is
                 # more detailed.
                 if numstat_found:
                     continue
 
-                file_line_split = line.split('|')
-                file_name = file_line_split[0].strip()
+                # git separates the name from the stats with the last ` | `
+                # (a name can contain ` | ` too)
+                if ' | ' in line:
+                    file_line_split = line.rsplit(' | ', maxsplit=1)
+                else:
+                    file_line_split = line.split('|')
+                # git puts one space before the name and pads it on the
+                # right with spaces. Other leading spaces are part of the
+                # name.
+                file_name = jc.utils.unquote_git_path(file_line_split[0][1:].rstrip(' '))
                 file_list.append(file_name)
 
+                lines_changed_count_str = None
                 if len(file_line_split) > 1:
                     file_stats = file_line_split[1].strip()
                     lines_changed_str = file_stats.split(' ')
@@ -471,18 +536,12 @@ def parse(
                 file_stats_list.append(file_stat)
                 continue
 
-            if line.startswith(' ') and 'changed, ' in line:
+            if changes:
                 # this is the stat summary
-                changes = changes_pattern.match(line)
-                if changes:
-                    files = changes['files']
-                    insertions = changes['insertions']
-                    deletions = changes['deletions']
-
                 output_line['stats'] = {
-                    'files_changed': files or '0',
-                    'insertions': insertions or '0',
-                    'deletions':  deletions or '0'
+                    'files_changed': changes['files'],
+                    'insertions': changes['insertions'] or '0',
+                    'deletions': changes['deletions'] or '0'
                 }
 
     if output_line:
@@ -497,6 +556,9 @@ def parse(
 
         if patch_lines:
             output_line['patch'] = '\n'.join(patch_lines)
+
+        if notes:
+            output_line['notes'] = _notes_output(notes)
 
         raw_output.append(output_line)
 

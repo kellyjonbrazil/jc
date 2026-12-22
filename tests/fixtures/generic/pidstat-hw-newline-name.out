@@ -1,0 +1,8 @@
+Linux 7.2.13-200.fc44.x86_64 (myhost) 	12/19/26 	_x86_64_	(8 CPU)
+
+# Time        UID       PID   cswch/s nvcswch/s  Command
+1797707200      0         1      0.00      0.00  sh
+1797707200      0       546      0.00      0.00  python3
+1797707200      0       547      0.00      0.00  
+1 0 1 9 9 init
+1797707200      0       552      0.99      0.00  pidstat

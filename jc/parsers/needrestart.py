@@ -20,7 +20,10 @@ Schema:
       "running_kernel_version":         string,
       "expected_kernel_version":        string,
       "kernel_status":                  integer,
-      "container":                      string,
+      "container":                      string,    # [0]
+      "container_list": [
+                                        string
+      ],
       "session": [
                                         string
       ],
@@ -32,6 +35,9 @@ Schema:
       ]
     }
 
+    [0] the last container if there is more than one. All containers are
+        in container_list
+
 Examples:
 
     $ needrestart -b | jc --needrestart -p
@@ -41,6 +47,9 @@ Examples:
       "expected_kernel_version": "3.19.3-tl1+",
       "kernel_status": 1,
       "container": "LXC web1",
+      "container_list": [
+        "LXC web1"
+      ],
       "session": [
         "metabase @ user manager service",
         "root @ session #28017"
@@ -58,6 +67,9 @@ Examples:
       "needrestart_kexp": "3.19.3-tl1+",
       "needrestart_ksta": "1",
       "needrestart_cont": "LXC web1",
+      "needrestart_cont_list": [
+        "LXC web1"
+      ],
       "needrestart_sess": [
         "metabase @ user manager service",
         "root @ session #28017"
@@ -75,7 +87,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.0'
+    version = '1.2'
     description = '`needrestart -b` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -106,6 +118,7 @@ def _process(proc_data: JSONDictType) -> JSONDictType:
         'needrestart_ksta': 'kernel_status',
         'needrestart_svc': 'service',
         'needrestart_cont': 'container',
+        'needrestart_cont_list': 'container_list',
         'needrestart_sess': 'session',
         'needrestart_pid': 'pid'
     }
@@ -143,24 +156,30 @@ def parse(
     jc.utils.input_type_check(data)
 
     raw_output: Dict = {}
+    cont_list: List[str] = []
     sess_list: List[str] = []
     svc_list: List[str] = []
     pid_list: List[str] = []
 
     if jc.utils.has_data(data):
 
-        for line in filter(None, data.splitlines()):
+        for line in filter(None, jc.utils.splitlines(data)):
 
             if any([
                 line.startswith('NEEDRESTART-VER'),
                 line.startswith('NEEDRESTART-KCUR'),
                 line.startswith('NEEDRESTART-KEXP'),
-                line.startswith('NEEDRESTART-KSTA'),
-                line.startswith('NEEDRESTART-CONT')
+                line.startswith('NEEDRESTART-KSTA')
             ]):
                 key, val = line.split(':', maxsplit=1)
                 key = jc.utils.normalize_key(key)
                 raw_output[key] = val.strip()
+                continue
+
+            # one line per container
+            if line.startswith('NEEDRESTART-CONT'):
+                _, val = line.split(':', maxsplit=1)
+                cont_list.append(val.strip())
                 continue
 
             if line.startswith('NEEDRESTART-SESS'):
@@ -177,6 +196,10 @@ def parse(
                 _, val = line.split(':', maxsplit=1)
                 pid_list.append(val.strip())
                 continue
+
+        if cont_list:
+            raw_output['needrestart_cont'] = cont_list[-1]
+            raw_output['needrestart_cont_list'] = cont_list
 
         if sess_list:
             raw_output['needrestart_sess'] = sess_list

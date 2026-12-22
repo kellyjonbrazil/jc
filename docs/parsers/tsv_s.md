@@ -22,7 +22,7 @@ Usage (cli):
 Usage (module):
 
     import jc
-    result = jc.parse('tsv_s', tsv_output.splitlines())
+    result = jc.parse('tsv_s', tsv_output.split('\n'))
 
 Schema:
 
@@ -60,7 +60,7 @@ Examples:
 ### parse
 
 ```python
-def parse(data: Union[str, bytes],
+def parse(data: str | bytes,
           raw: bool = False,
           quiet: bool = False,
           ignore_exceptions: bool = False) -> List[Dict[str, Any]]
@@ -83,4 +83,4 @@ Compatibility:  linux, darwin, cygwin, win32, aix, freebsd
 
 Source: [`jc/parsers/tsv_s.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/tsv_s.py)
 
-Version 1.0 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.1 by Kelly Brazil (kellyjonbrazil@gmail.com)

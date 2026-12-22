@@ -3,18 +3,21 @@
 
 # jc.parsers.pidstat
 
-jc - JSON Convert `pidstat -H` command output parser
+jc - JSON Convert `pidstat -h -H` command output parser
 
-Must use the `-H` (or `-h`, if `-H` is not available) option in `pidstat`.
-All other `pidstat` options are supported in combination with this option.
+Must use the `-h -H` options in `pidstat` (only `-h` on older versions of
+`sysstat` that don't have `-H`). All other `pidstat` options are supported
+in combination with these options.
+
+> Note: Process names and command lines with newlines are not supported.
 
 Usage (cli):
 
-    $ pidstat -H | jc --pidstat
+    $ pidstat -h -H | jc --pidstat
 
 or
 
-    $ jc pidstat -H
+    $ jc pidstat -h -H
 
 Usage (module):
 
@@ -54,7 +57,7 @@ Schema:
 
 Examples:
 
-    $ pidstat -Hl | jc --pidstat -p
+    $ pidstat -hHl | jc --pidstat -p
     [
       {
         "time": 1646859134,
@@ -91,7 +94,7 @@ Examples:
       }
     ]
 
-    $ pidstat -Hl | jc --pidstat -p -r
+    $ pidstat -hHl | jc --pidstat -p -r
     [
       {
         "time": "1646859134",
@@ -153,4 +156,4 @@ Compatibility:  linux
 
 Source: [`jc/parsers/pidstat.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/pidstat.py)
 
-Version 1.3 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.5 by Kelly Brazil (kellyjonbrazil@gmail.com)

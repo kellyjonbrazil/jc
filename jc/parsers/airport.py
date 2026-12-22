@@ -2,6 +2,10 @@ r"""jc - JSON Convert `airport -I` command output parser
 
 The `airport` program can be found at `/System/Library/PrivateFrameworks/Apple80211.framework/Versions/Current/Resources/airport`.
 
+> Note: This parser is deprecated and will be removed in a future version.
+> Apple deprecated the `airport` command in macOS 14.4. For Wi-Fi details
+> in JSON use `system_profiler SPAirPortDataType -json`.
+
 Usage (cli):
 
     $ airport -I | jc --airport
@@ -80,13 +84,14 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.5'
-    description = '`airport -I` command parser'
+    version = '1.7'
+    description = 'Deprecated - `airport -I` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
     compatible = ['darwin']
     magic_commands = ['airport -I']
     tags = ['command']
+    deprecated = True
 
 
 __version__ = info.version
@@ -129,13 +134,21 @@ def parse(data, raw=False, quiet=False):
         Dictionary. Raw or processed structured data.
     """
     jc.utils.compatibility(__name__, info.compatible, quiet)
+
+    if not quiet:
+        jc.utils.warning_message([
+            'airport parser is deprecated and will be removed in a future version.',
+            'Apple deprecated the airport command in macOS 14.4.',
+            'For Wi-Fi details in JSON use: system_profiler SPAirPortDataType -json'
+        ])
+
     jc.utils.input_type_check(data)
 
     raw_output = {}
 
     if jc.utils.has_data(data):
 
-        for line in filter(None, data.splitlines()):
+        for line in filter(None, jc.utils.splitlines(data)):
             linedata = line.split(':', maxsplit=1)
             key = linedata[0].strip().lower().replace(' ', '_').replace('.', '_')
             value = linedata[1].strip()

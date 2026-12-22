@@ -294,13 +294,15 @@ Examples:
       ...
     ]
 """
+import re
 import jc.utils
 import jc.parsers.universal
+from jc.exceptions import ParseError
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.10'
+    version = '1.12'
     description = '`lsblk` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -310,6 +312,8 @@ class info():
 
 
 __version__ = info.version
+
+_TREE_RE = re.compile(r'^(?:[|\u2502][ \t]+)*(?:[|\u2502]$|[|`\u251c\u2514][-\u2500])?')
 
 
 def _process(proc_data):
@@ -345,6 +349,15 @@ def _process(proc_data):
     return proc_data
 
 
+# lsblk column headers are upper case (e.g. NAME, MAJ:MIN, FSUSE%, LOG-SEC)
+_HEADER_RE = re.compile(r'[A-Z][A-Z0-9:%_.-]*')
+
+
+def _clean_name(name):
+    """Remove the ASCII or Unicode tree-drawing prefix from a NAME cell"""
+    return _TREE_RE.sub('', name) if name else name
+
+
 def parse(data, raw=False, quiet=False):
     """
     Main text parsing function
@@ -363,13 +376,20 @@ def parse(data, raw=False, quiet=False):
     jc.utils.input_type_check(data)
 
     # Clear any blank lines
-    cleandata = list(filter(None, data.splitlines()))
+    cleandata = list(filter(None, jc.utils.splitlines(data)))
     raw_output = []
     new_list = []
 
     if jc.utils.has_data(data):
 
-        cleandata = data.splitlines()
+        cleandata = jc.utils.splitlines(data)
+
+        # `lsblk -o` can leave out the NAME column, so only check that the
+        # first line is a header, e.g. not a data row from a capture that is
+        # missing its header line
+        header = cleandata[0].split()
+        if 'NAME' not in header and not all(_HEADER_RE.fullmatch(x) for x in header):
+            raise ParseError('No lsblk header line found.')
 
         cleandata[0] = cleandata[0].lower()
         cleandata[0] = cleandata[0].replace(':', '_')
@@ -379,21 +399,23 @@ def parse(data, raw=False, quiet=False):
 
         # find multiple mount points and add to a single entry
         for entry in raw_output:
-            if entry['name']:
+            if 'name' in entry:
+                # remove the tree characters, if any, before checking for a device
+                entry['name'] = _clean_name(entry['name'])
+                is_device = bool(entry['name'])
+            else:
+                # custom -o column list without NAME: a row is a device unless
+                # it only carries a continuation mount point
+                is_device = any(v for k, v in entry.items() if k != 'mountpoints')
+
+            if is_device:
                 if 'mountpoints' in entry:
                     if entry['mountpoints']:
                         entry['mountpoints'] = [entry['mountpoints']]
                     else:
                         entry['mountpoints'] = []
                 new_list.append(entry)
-            elif 'mountpoints' in entry and entry['mountpoints']:
+            elif new_list and 'mountpoints' in entry and entry['mountpoints']:
                 new_list[-1]['mountpoints'].append(entry['mountpoints'])
-
-        # clean up tree characters, if any
-        for entry in new_list:
-            tree_chars = ['`-', '|-', '├─', '└─']
-            for chars in tree_chars:
-                if entry['name'][0:2] == chars:
-                    entry['name'] = entry['name'][2:]
 
     return new_list if raw else _process(new_list)

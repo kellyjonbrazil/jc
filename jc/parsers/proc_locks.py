@@ -27,17 +27,22 @@ Schema:
     [
       {
         "id":                   integer,
+        "blocked":              boolean,    # [0]
         "class":                string,
         "type":                 string,
         "access":               string,
         "pid":                  integer,
-        "maj":                  string,
-        "min":                  string,
-        "inode":                integer,
+        "maj":                  string,     # [1]
+        "min":                  string,     # [1]
+        "inode":                integer,    # [1]
         "start":                string,
         "end":                  string
       }
     ]
+
+    [0] true if the entry is a request that is waiting for the lock with
+        the same id (the kernel marks these lines with `->`)
+    [1] null if the kernel does not list a file for the entry (`<none>:0`)
 
 Examples:
 
@@ -45,6 +50,7 @@ Examples:
     [
       {
         "id": 1,
+        "blocked": false,
         "class": "POSIX",
         "type": "ADVISORY",
         "access": "WRITE",
@@ -57,6 +63,7 @@ Examples:
       },
       {
         "id": 2,
+        "blocked": false,
         "class": "FLOCK",
         "type": "ADVISORY",
         "access": "WRITE",
@@ -74,6 +81,7 @@ Examples:
     [
       {
         "id": "1",
+        "blocked": false,
         "class": "POSIX",
         "type": "ADVISORY",
         "access": "WRITE",
@@ -86,6 +94,7 @@ Examples:
       },
       {
         "id": "2",
+        "blocked": false,
         "class": "FLOCK",
         "type": "ADVISORY",
         "access": "WRITE",
@@ -105,7 +114,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.0'
+    version = '1.2'
     description = '`/proc/locks` file parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -133,7 +142,7 @@ def _process(proc_data: List[Dict]) -> List[Dict]:
 
     for entry in proc_data:
         for key in entry:
-            if key in int_list:
+            if key in int_list and entry[key] is not None:
                 entry[key] = int(entry[key])
 
     return proc_data
@@ -164,14 +173,26 @@ def parse(
 
     if jc.utils.has_data(data):
 
-        for line in filter(None, data.splitlines()):
+        for line in filter(None, jc.utils.splitlines(data)):
 
-            id, class_, type_, access, pid, file, start, end  = line.split()
-            maj, min, inode = file.split(':')
+            fields = line.split()
+
+            # a request that is waiting for a lock has '->' after the id
+            blocked = fields[1:2] == ['->']
+            if blocked:
+                del fields[1]
+
+            id, class_, type_, access, pid, file, start, end = fields
+
+            # a request that is waiting for a lease break has no file
+            maj, min, inode = None, None, None
+            if file != '<none>:0':
+                maj, min, inode = file.split(':')
 
             raw_output.append(
                 {
                     'id': id[:-1],
+                    'blocked': blocked,
                     'class': class_,
                     'type': type_,
                     'access': access,

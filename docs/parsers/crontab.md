@@ -59,16 +59,16 @@ Examples:
     {
       "variables": [
         {
-          "name": "MAILTO",
-          "value": "root"
+          "name": "SHELL",
+          "value": "/bin/bash"
         },
         {
           "name": "PATH",
           "value": "/sbin:/bin:/usr/sbin:/usr/bin"
         },
         {
-          "name": "SHELL",
-          "value": "/bin/bash"
+          "name": "MAILTO",
+          "value": "root"
         }
       ],
       "schedule": [
@@ -110,16 +110,16 @@ Examples:
           "command": "/var/www/devdaily.com/bin/create-all-backups.sh"
         },
         {
-          "occurrence": "yearly",
-          "command": "/home/maverick/bin/annual-maintenance"
+          "occurrence": "monthly",
+          "command": "/home/maverick/bin/tape-backup"
         },
         {
           "occurrence": "reboot",
           "command": "/home/cleanup"
         },
         {
-          "occurrence": "monthly",
-          "command": "/home/maverick/bin/tape-backup"
+          "occurrence": "yearly",
+          "command": "/home/maverick/bin/annual-maintenance"
         }
       ]
     }
@@ -128,16 +128,16 @@ Examples:
     {
       "variables": [
         {
-          "name": "MAILTO",
-          "value": "root"
+          "name": "SHELL",
+          "value": "/bin/bash"
         },
         {
           "name": "PATH",
           "value": "/sbin:/bin:/usr/sbin:/usr/bin"
         },
         {
-          "name": "SHELL",
-          "value": "/bin/bash"
+          "name": "MAILTO",
+          "value": "root"
         }
       ],
       "schedule": [
@@ -158,16 +158,16 @@ Examples:
           "command": "/var/www/devdaily.com/bin/create-all-backups.sh"
         },
         {
-          "occurrence": "yearly",
-          "command": "/home/maverick/bin/annual-maintenance"
+          "occurrence": "monthly",
+          "command": "/home/maverick/bin/tape-backup"
         },
         {
           "occurrence": "reboot",
           "command": "/home/cleanup"
         },
         {
-          "occurrence": "monthly",
-          "command": "/home/maverick/bin/tape-backup"
+          "occurrence": "yearly",
+          "command": "/home/maverick/bin/annual-maintenance"
         }
       ]
     }
@@ -197,4 +197,4 @@ Compatibility:  linux, darwin, aix, freebsd
 
 Source: [`jc/parsers/crontab.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/crontab.py)
 
-Version 1.9 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.13 by Kelly Brazil (kellyjonbrazil@gmail.com)

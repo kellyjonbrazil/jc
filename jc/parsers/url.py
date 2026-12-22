@@ -3,9 +3,9 @@ r"""jc - JSON Convert URL string parser
 Normalized, Encoded, and Decoded versions of the original URL and URL parts
 are included in the output. Encoding and Decoding is best effort.
 
-> Note: Do not use the Encoded fields for a URL that has already been
-> Encoded. Similarly, do not use the Decoded fields for a URL that has
-> already been Decoded.
+> Note: The Encoded fields keep characters that are already percent-encoded
+> (`%XX`), so they work for raw, partly encoded and encoded URLs. Do not use
+> the Decoded fields for a URL that has already been Decoded.
 
 This parser will work with naked and wrapped URL strings:
 
@@ -73,8 +73,8 @@ Schema:
         "scheme":                  string or null,
         "netloc":                  string or null,
         "path":                    string or null,
-        "parent":                  string or null,
-        "filename":                string or null,
+        "parent":                  string or null,  # [2]
+        "filename":                string or null,  # [2]
         "stem":                    string or null,
         "extension":               string or null,
         "path_list": [             array or null
@@ -90,10 +90,15 @@ Schema:
     }
 
     [0] Duplicate query-keys will have their values consolidated into the
-        array of query-values
+        array of query-values. A query-key with no value (`key` or `key=`)
+        has an empty string as its query-value
 
     [1] Invalid port values will be converted to null/None and a warning
         message will be printed to `STDERR` if quiet=False
+
+    [2] The parent and filename of the path as written, decoded. An encoded
+        `/` (%2F) belongs to its path segment, so decoded values can contain
+        `/` that is not a separator. Only path_list keeps the segments apart
 
 Examples:
 
@@ -234,13 +239,13 @@ import re
 from urllib.parse import (
     urlsplit, unwrap, parse_qs, urlunsplit, quote, quote_plus, unquote, unquote_plus
 )
-from typing import Dict
+from typing import Dict, Tuple
 import jc.utils
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.1'
+    version = '1.4'
     description = 'URL string parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -249,6 +254,69 @@ class info():
 
 
 __version__ = info.version
+
+
+def _urlunsplit(parts) -> str:
+    """
+    Join the split URL parts like `urlunsplit()`, but keep an empty netloc in
+    front of a path that starts with `//`.
+
+    Depending on the python version, `urlunsplit()` drops it and the first
+    path segment is then read as the netloc when the URL is split again.
+    """
+    scheme, netloc, path, query, fragment = parts
+
+    if netloc or path[:2] != '//':
+        return urlunsplit(parts)
+
+    url = '//' + path
+
+    if scheme:
+        url = scheme + ':' + url
+
+    if query:
+        url = url + '?' + query
+
+    if fragment:
+        url = url + '#' + fragment
+
+    return url
+
+
+# an existing percent-encoded character
+_ESCAPE = re.compile(r'%[0-9A-Fa-f]{2}')
+
+
+def _quote_keep_escapes(text: str, safe: str, plus: bool = False) -> str:
+    """
+    Percent-encode text like quote() (or quote_plus()), but keep existing
+    percent-encoded characters (`%XX`) as they are, so a URL that is already
+    partly or fully encoded is not encoded twice. A `%` that does not start
+    a valid escape is encoded as `%25`.
+    """
+    quote_func = quote_plus if plus else quote
+    out = []
+    pos = 0
+    for match in _ESCAPE.finditer(text):
+        out.append(quote_func(text[pos:match.start()], safe=safe))
+        out.append(match.group())
+        pos = match.end()
+
+    out.append(quote_func(text[pos:], safe=safe))
+    return ''.join(out)
+
+
+def _stem_extension(filename: str) -> Tuple[str, str]:
+    """
+    Return the stem and extension of a file name, as pathlib's stem and
+    suffix do for a name without `/`. A decoded name can contain `/` (%2F):
+    the extension never does.
+    """
+    i = filename.rfind('.')
+    if 0 < i < len(filename) - 1 and '/' not in filename[i:]:
+        return filename[:i], filename[i + 1:]
+
+    return filename, ''
 
 
 def _process(proc_data: Dict) -> Dict:
@@ -264,6 +332,41 @@ def _process(proc_data: Dict) -> Dict:
         Dictionary. Structured to conform to the schema.
     """
     return proc_data
+
+
+def _urlsplit(url: str):
+    """
+    urlsplit() wrapper. Python 3.16+ urlsplit() raises ValueError when
+    the port in the netloc is not a valid integer. Retry with the port
+    removed and restore the original netloc so the invalid port is
+    still reported (as null) in the output.
+    """
+    try:
+        return urlsplit(url)
+    except ValueError:
+        m = re.match(r'\s*(?:[a-zA-Z][a-zA-Z0-9+.-]*:)?//([^/?#]*)', url)
+        if m is None:
+            raise
+        netloc = m.group(1)
+        host, sep, _ = netloc.rpartition(':')
+        if not sep or not host:
+            raise
+        return urlsplit(url.replace(netloc, host, 1))._replace(netloc=netloc)
+
+
+def _port_text(netloc: str) -> str:
+    """
+    Return the port text of a netloc, the same part urlsplit() reads the
+    port from. Returns an empty string if there is no port.
+    """
+    hostinfo = netloc.rpartition('@')[2]
+    _, have_open_br, bracketed = hostinfo.partition('[')
+    if have_open_br:
+        _, _, port = bracketed.partition(']')
+        _, _, port = port.partition(':')
+    else:
+        _, _, port = hostinfo.partition(':')
+    return port
 
 
 def parse(
@@ -311,23 +414,25 @@ def parse(
     FRAGMENT_SAFE = '+/@:;,=&?'
 
     if jc.utils.has_data(data):
-        parts = urlsplit(unwrap(data))
-        normalized = urlsplit(urlunsplit(parts))
+        parts = _urlsplit(unwrap(data))
+        normalized = _urlsplit(_urlunsplit(parts))
 
-        quoted = normalized._replace(scheme=quote(normalized.scheme, safe=SCHEME_SAFE),
-                                     netloc=quote(normalized.netloc, safe=NETLOC_SAFE),
-                                     path=quote(normalized.path, safe=PATH_SAFE),
-                                     query=quote_plus(normalized.query, safe=QUERY_SAFE),
-                                     fragment=quote(normalized.fragment, safe=FRAGMENT_SAFE)).geturl()
-
-        unquoted = normalized._replace(scheme=unquote(normalized.scheme),
-                                       netloc=unquote(normalized.netloc),
-                                       path=unquote(normalized.path),
-                                       query=unquote_plus(normalized.query),
-                                       fragment=unquote(normalized.fragment)).geturl()
-
-        quoted_parts = urlsplit(quoted)
-        unquoted_parts = urlsplit(unquoted)
+        # Encode or decode each component of the already split URL. The
+        # results are used as they are and are not joined and split again,
+        # because a decoded component can contain a delimiter (`/`, `?`, `#`,
+        # `@`, `[`) that would then move text into a different component.
+        quoted_parts = normalized._replace(scheme=_quote_keep_escapes(normalized.scheme, SCHEME_SAFE),
+                                           netloc=_quote_keep_escapes(normalized.netloc, NETLOC_SAFE),
+                                           path=_quote_keep_escapes(normalized.path, PATH_SAFE),
+                                           query=_quote_keep_escapes(normalized.query, QUERY_SAFE, plus=True),
+                                           fragment=_quote_keep_escapes(normalized.fragment, FRAGMENT_SAFE))
+        unquoted_parts = normalized._replace(scheme=unquote(normalized.scheme),
+                                             netloc=unquote(normalized.netloc),
+                                             path=unquote(normalized.path),
+                                             query=unquote_plus(normalized.query),
+                                             fragment=unquote(normalized.fragment))
+        quoted = _urlunsplit(quoted_parts)
+        unquoted = _urlunsplit(unquoted_parts)
 
         my_path = None
         encoded_path = None
@@ -367,24 +472,26 @@ def parse(
             # get parent, file, stem, and extension info from path
             parent = str(pathlib.PurePosixPath(my_path).parent)
             encoded_parent = str(pathlib.PurePosixPath(encoded_path).parent)
-            decoded_parent = str(pathlib.PurePosixPath(decoded_path).parent)
 
             filename = str(pathlib.PurePosixPath(my_path).name)
             encoded_filename = str(pathlib.PurePosixPath(encoded_path).name)
-            decoded_filename = str(pathlib.PurePosixPath(decoded_path).name)
 
             stem = str(pathlib.PurePosixPath(my_path).stem)
             encoded_stem = str(pathlib.PurePosixPath(encoded_path).stem)
-            decoded_stem = str(pathlib.PurePosixPath(decoded_path).stem)
 
             extension = str(pathlib.PurePosixPath(my_path).suffix)[1:]
             encoded_extension = str(pathlib.PurePosixPath(encoded_path).suffix)[1:]
-            decoded_extension = str(pathlib.PurePosixPath(decoded_path).suffix)[1:]
 
-            # remove first '/' and split
-            path_list = my_path.replace('/', '', 1).split('/')
-            encoded_path_list = encoded_path.replace('/', '', 1).split('/')
-            decoded_path_list = decoded_path.replace('/', '', 1).split('/')
+            # the decoded parent and filename are the decoded parent and
+            # filename of the path as written, so a decoded `/` (%2F) stays
+            # part of the filename and is not a separator
+            decoded_parent = unquote(parent)
+            decoded_filename = unquote(filename)
+            decoded_stem, decoded_extension = _stem_extension(decoded_filename)
+
+            # remove the leading '/', if there is one, and split
+            path_list = my_path.lstrip('/').split('/')
+            encoded_path_list = encoded_path.lstrip('/').split('/')
 
             if path_list[-1] == '':
                 path_list.pop()
@@ -392,22 +499,24 @@ def parse(
             if encoded_path_list[-1] == '':
                 encoded_path_list.pop()
 
-            if decoded_path_list[-1] == '':
-                decoded_path_list.pop()
+            # decode each segment of the split path, so a decoded `/` (%2F)
+            # stays part of its segment and is not a separator
+            decoded_path_list = [unquote(x) for x in path_list]
 
         if normalized.query:
-            query_obj = parse_qs(normalized.query)
+            # keep parameters with no value (`key` or `key=`) as ''
+            query_obj = parse_qs(normalized.query, keep_blank_values=True)
 
         if normalized.username:
-            encoded_username = quote(normalized.username, safe=NETLOC_SAFE)
+            encoded_username = _quote_keep_escapes(normalized.username, NETLOC_SAFE)
             decoded_username = unquote(normalized.username)
 
         if normalized.password:
-            encoded_password = quote(normalized.password, safe=NETLOC_SAFE)
+            encoded_password = _quote_keep_escapes(normalized.password, NETLOC_SAFE)
             decoded_password = unquote(normalized.password)
 
         if normalized.hostname:
-            encoded_hostname = quote(normalized.hostname, safe=NETLOC_SAFE)
+            encoded_hostname = _quote_keep_escapes(normalized.hostname, NETLOC_SAFE)
             decoded_hostname = unquote(normalized.hostname)
 
         # handle port differently since an encoded port can cause a ValueError if it's not an integer
@@ -418,13 +527,20 @@ def parse(
                 decoded_port = int(unquote(str(normalized.port)))
 
         except ValueError:
-            # Non-integer decoded port values can also cause a ValueError
-            # try unquoting, otherwise set to None if it can't be converted
+            # The port may be percent-encoded: decode the port text taken
+            # from the original netloc, otherwise set to None if it can't be
+            # converted. The decoded netloc is not split again, since a
+            # decoded `@` or `:` would move a different part of it into the
+            # port.
             try:
-                if unquoted_parts.port:
-                    normalized_port = int(unquote(str(unquoted_parts.port)))
-                    encoded_port = int(quote(str(unquoted_parts.port), safe=NETLOC_SAFE))
-                    decoded_port = int(unquote(str(unquoted_parts.port)))
+                port_text = unquote(_port_text(normalized.netloc))
+                if port_text:
+                    if not re.fullmatch(r'[0-9]+', port_text) or int(port_text) > 65535:
+                        raise ValueError('invalid port')
+
+                    normalized_port = int(port_text)
+                    encoded_port = normalized_port
+                    decoded_port = normalized_port
 
             except ValueError:
                 if not quiet:
@@ -435,7 +551,7 @@ def parse(
                 decoded_port = None
 
         raw_output = {
-            'url': normalized.geturl() or None,
+            'url': _urlunsplit(normalized) or None,
             'scheme': normalized.scheme or None,
             'netloc': normalized.netloc or None,
             'path': my_path or None,

@@ -1,14 +1,17 @@
-r"""jc - JSON Convert `pidstat -H` command output streaming parser
+r"""jc - JSON Convert `pidstat -h -H` command output streaming parser
 
 > This streaming parser outputs JSON Lines (cli) or returns an Iterable of
 > Dictionaries (module)
 
-Must use the `-H` (or `-h`, if `-H` is not available) option in `pidstat`.
-All other `pidstat` options are supported in combination with this option.
+Must use the `-h -H` options in `pidstat` (only `-h` on older versions of
+`sysstat` that don't have `-H`). All other `pidstat` options are supported
+in combination with these options.
+
+> Note: Process names and command lines with newlines are not supported.
 
 Usage (cli):
 
-    $ pidstat -H | jc --pidstat-s
+    $ pidstat -h -H | jc --pidstat-s
 
 > Note: When piping `jc` converted `pidstat` output to other processes it
 > may appear the output is hanging due to the OS pipe buffers. This is
@@ -21,7 +24,7 @@ Usage (module):
 
     import jc
 
-    result = jc.parse('pidstat_s', pidstat_command_output.splitlines())
+    result = jc.parse('pidstat_s', pidstat_command_output.split('\n'))
     for item in result:
         # do something
 
@@ -64,13 +67,13 @@ Schema:
 
 Examples:
 
-    $ pidstat -Hl | jc --pidstat-s
+    $ pidstat -hHl | jc --pidstat-s
     {"time":1646859134,"uid":0,"pid":1,"percent_usr":0.0,"percent_syste...}
     {"time":1646859134,"uid":0,"pid":6,"percent_usr":0.0,"percent_syste...}
     {"time":1646859134,"uid":0,"pid":9,"percent_usr":0.0,"percent_syste...}
     ...
 
-    $ pidstat -Hl | jc --pidstat-s -r
+    $ pidstat -hHl | jc --pidstat-s -r
     {"time":"1646859134","uid":"0","pid":"1","percent_usr":"0.00","perc...}
     {"time":"1646859134","uid":"0","pid":"6","percent_usr":"0.00","perc...}
     {"time":"1646859134","uid":"0","pid":"9","percent_usr":"0.00","perc...}
@@ -81,14 +84,13 @@ import jc.utils
 from jc.streaming import (
     add_jc_meta, streaming_input_type_check, streaming_line_input_type_check, raise_or_yield
 )
-from jc.parsers.universal import simple_table_parse
 from jc.exceptions import ParseError
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.2'
-    description = '`pidstat -H` command streaming parser'
+    version = '1.4'
+    description = '`pidstat -h -H` command streaming parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
     compatible = ['linux']
@@ -132,12 +134,62 @@ def _process(proc_data: Dict) -> Dict:
     return proc_data
 
 
+# id columns: one of these is in every pidstat header
+_ID_COLUMNS = {'PID', 'UID', 'TGID', 'TID', 'USER'}
+
+
+def _is_header(line: str) -> bool:
+    """
+    True for a pidstat -h header line such as
+    '#      Time   UID       PID    %usr ... Command'. Other lines that start
+    with '#' (e.g. part of a command name) are not headers.
+    """
+    if not line.startswith('#'):
+        return False
+
+    words = line[1:].split()
+    return (
+        len(words) > 2
+        and words[0] == 'Time'
+        and words[-1] == 'Command'
+        and any(w in _ID_COLUMNS for w in words)
+    )
+
+
 def normalize_header(header: str) -> str:
     return header.replace('#', ' ')\
                  .replace('-', '_')\
                  .replace('/', '_')\
                  .replace('%', 'percent_')\
                  .lower()
+
+
+def _parse_row(header_list: List[str], line: str) -> Dict:
+    """
+    Same result as `simple_table_parse([header, line])[0]` for a header that
+    has already been split into `header_list`.
+    """
+    return dict(zip(header_list, line.strip().split(None, len(header_list) - 1)))
+
+
+def _check_row(header_list: List[str], line: str, first_row: str = '') -> None:
+    """
+    The last column (Command) takes the rest of the line, so a row can have
+    more fields than the header, and may have no Command at all, but it
+    cannot have fewer fields than that. The Time column of `pidstat -h` is
+    always an epoch integer.
+
+    `first_row` is the first row under the header, which is always a real
+    row. A later line with a shorter Time is not a row: it is the rest of a
+    process name that has a line break in it. At most 14 bytes of a name can
+    follow the line break, too few for a row with a 10-digit epoch Time.
+    """
+    fields = line.split()
+    if len(fields) < len(header_list) - 1 or not fields[0].isdecimal():
+        raise ParseError('Not pidstat data')
+
+    if first_row and len(fields[0]) < len(first_row.split()[0]):
+        raise ParseError('Not pidstat data')
 
 
 @add_jc_meta
@@ -153,7 +205,7 @@ def parse(
     Parameters:
 
         data:              (iterable)  line-based text data to parse
-                                       (e.g. sys.stdin or str.splitlines())
+                                       (e.g. sys.stdin or str.split('\\n'))
 
         raw:               (boolean)   unprocessed output if True
         quiet:             (boolean)   suppress warning messages if True
@@ -168,6 +220,8 @@ def parse(
 
     table_list: List = []
     header: str = ''
+    header_list: List[str] = []
+    first_row: str = ''
 
     for line in data:
         try:
@@ -178,19 +232,24 @@ def parse(
                 # skip blank lines
                 continue
 
-            if line.startswith('#'):
+            if _is_header(line):
                 if len(table_list) > 1:
-                    output_line = simple_table_parse(table_list)[0]
+                    output_line = _parse_row(table_list[0].split(), table_list[1])
                     yield output_line if raw else _process(output_line)
                     header = ''
 
                 header = normalize_header(line)
+                header_list = header.split()
                 table_list = [header]
+                first_row = ''
                 continue
 
-            if header:
+            # a data row never starts with '#'
+            if header and not line.startswith('#'):
+                _check_row(header_list, line, first_row)
+                first_row = first_row or line
                 table_list.append(line)
-                output_line = simple_table_parse(table_list)[0]
+                output_line = _parse_row(header_list, table_list[1])
                 yield output_line if raw else _process(output_line)
                 table_list = [header]
                 continue
@@ -200,7 +259,7 @@ def parse(
 
     try:
         if len(table_list) > 1:
-            output_line = simple_table_parse(table_list)[0]
+            output_line = _parse_row(table_list[0].split(), table_list[1])
             yield output_line if raw else _process(output_line)
 
     except Exception as e:

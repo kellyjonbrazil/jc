@@ -115,13 +115,14 @@ Examples:
       }
     ]
 """
-import shlex
+import re
 import jc.utils
+from jc.exceptions import ParseError
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.6'
+    version = '1.8'
     description = '`blkid` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -163,6 +164,123 @@ def _process(proc_data):
     return proc_data
 
 
+_UNESCAPE_RE = re.compile(r'\\(["\\])')
+
+# `blkid -o export` puts a backslash before each of these characters
+_EXPORT_UNESCAPE_RE = re.compile(r'\\([ \\"\'$`<>])')
+
+
+def _word_start(line, end):
+    """Index where the word ending at line[end - 1] starts"""
+    while end > 0 and line[end - 1] not in ' \t':
+        end -= 1
+    return end
+
+
+def _parse_device_line(line):
+    r"""
+    Parse a `DEVICE: NAME="value" NAME="value" ...` line.
+
+    blkid escapes `"` and `\` inside of values with a backslash, but prints
+    the 0x1c and 0x9c characters as `^\` and `M-^\` without escaping that
+    backslash. A `"` inside of a value always follows a backslash, so `="`
+    can only start a value. The line is read from the end: the last `="`
+    before a closing `"` starts that value. Unquoted `NAME=value` and
+    single-quoted `NAME='value'` words are also accepted.
+
+    The device name is printed as is, so it can contain spaces, quotation
+    marks and `NAME=value` words. The first word from the end that is not a
+    quoted value and ends with `:` ends the device name: nothing before it
+    is read as a tag.
+    """
+    tags = []
+    end = len(line)
+
+    # a single-quoted value is opened by a `='`. Find the first one once:
+    # searching the rest of the line again for every word is quadratic.
+    first_single_quoted = line.find("='")
+
+    while True:
+        while end > 0 and line[end - 1] in ' \t':
+            end -= 1
+
+        if end == 0:
+            break
+
+        if line[end - 1] == '"':
+            value_start = line.rfind('="', 0, end - 1)
+            if value_start == -1:
+                raise ParseError('Unable to parse blkid line: ' + line)
+            key_start = _word_start(line, value_start)
+            value = _UNESCAPE_RE.sub(r'\1', line[value_start + 2:end - 1])
+
+        elif line[end - 1] == "'" and -1 < first_single_quoted < end - 2:
+            # hand-written single-quoted value
+            value_start = line.rfind("='", 0, end - 1)
+            key_start = _word_start(line, value_start)
+            value = line[value_start + 2:end - 1]
+
+        else:
+            key_start = _word_start(line, end)
+            value_start = line.find('=', key_start, end)
+            if value_start == -1 or key_start == 0 or line[end - 1] == ':':
+                # no more NAME=value words: the rest is the device name. It
+                # ends with `:` and is not quoted, so it can contain `=`
+                break
+            value = line[value_start + 1:end]
+
+        if key_start == 0:
+            raise ParseError('Unable to parse blkid line: ' + line)
+
+        tags.append((line[key_start:value_start].lower(), value))
+        end = key_start
+
+    device = line[:end].lstrip(' \t')
+    if not device.endswith(':'):
+        raise ParseError('Unable to parse blkid line: ' + line)
+
+    output_line = {'device': device[:-1]}
+    for key, value in reversed(tags):
+        output_line[key] = value
+
+    return output_line
+
+
+_DEVICE_END_RE = re.compile(r': [A-Z0-9_]+="')
+_KEY_VALUE_RE = re.compile(r'[A-Z0-9_]+=')
+
+
+def _is_device_format(data):
+    """
+    True for the default `DEVICE: KEY="value" ...` format, False for the
+    `KEY=value` lines of `-o udev` and `-o export`. A value or a device name
+    can contain `:`, `=` and spaces, so look at the structure of the lines.
+    """
+    first_line = ''
+    for line in jc.utils.splitlines(data):
+        if line.strip():
+            first_line = line.strip()
+            break
+
+    # the device ends at a `: ` that a quoted tag follows. The device name
+    # can contain `: ` itself, so that is not always the first one
+    if _DEVICE_END_RE.search(first_line):
+        # a device name can start with `KEY=` and a `DEVNAME=` value can
+        # contain `: KEY="`, but only the default format has it on every line
+        if _KEY_VALUE_RE.match(first_line):
+            return all(
+                _DEVICE_END_RE.search(line)
+                for line in jc.utils.splitlines(data) if line.strip()
+            )
+
+        return True
+
+    if _KEY_VALUE_RE.match(first_line):
+        return False
+
+    return first_line.split(maxsplit=1)[0].endswith(':')
+
+
 def parse(data, raw=False, quiet=False):
     """
     Main text parsing function
@@ -184,25 +302,19 @@ def parse(data, raw=False, quiet=False):
 
     if jc.utils.has_data(data):
 
-        # if the first field is a device, use normal parsing:
-        if data.split(maxsplit=1)[0][-1] == ':':
-            linedata = data.splitlines()
+        # if the first line starts with a device, use normal parsing:
+        if _is_device_format(data):
+            linedata = jc.utils.splitlines(data)
 
             for line in linedata:
-                output_line = {}
-                entries = shlex.split(line)
-                output_line['device'] = entries.pop(0)[:-1]
+                if not line.strip(' \t'):
+                    continue
 
-                for entry in entries:
-                    key = entry.split('=', maxsplit=1)[0].lower()
-                    value = entry.split('=', maxsplit=1)[1]
-                    output_line[key] = value
-
-                raw_output.append(output_line)
+                raw_output.append(_parse_device_line(line))
 
         # else use key/value per line parsing
         else:
-            linedata = data.splitlines()
+            linedata = jc.utils.splitlines(data)
             output_line = {}
             for line in linedata:
                 if line == '':
@@ -214,6 +326,12 @@ def parse(data, raw=False, quiet=False):
 
                 key = line.split('=', maxsplit=1)[0].lower()
                 value = line.split('=', maxsplit=1)[1]
+
+                # `-o export` escapes every value except DEVNAME. The ID_*
+                # values of `-o udev` are not escaped this way.
+                if key != 'devname' and not key.startswith('id_'):
+                    value = _EXPORT_UNESCAPE_RE.sub(r'\1', value)
+
                 output_line[key] = value
 
             if output_line:

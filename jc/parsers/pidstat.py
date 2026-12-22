@@ -1,15 +1,18 @@
-r"""jc - JSON Convert `pidstat -H` command output parser
+r"""jc - JSON Convert `pidstat -h -H` command output parser
 
-Must use the `-H` (or `-h`, if `-H` is not available) option in `pidstat`.
-All other `pidstat` options are supported in combination with this option.
+Must use the `-h -H` options in `pidstat` (only `-h` on older versions of
+`sysstat` that don't have `-H`). All other `pidstat` options are supported
+in combination with these options.
+
+> Note: Process names and command lines with newlines are not supported.
 
 Usage (cli):
 
-    $ pidstat -H | jc --pidstat
+    $ pidstat -h -H | jc --pidstat
 
 or
 
-    $ jc pidstat -H
+    $ jc pidstat -h -H
 
 Usage (module):
 
@@ -49,7 +52,7 @@ Schema:
 
 Examples:
 
-    $ pidstat -Hl | jc --pidstat -p
+    $ pidstat -hHl | jc --pidstat -p
     [
       {
         "time": 1646859134,
@@ -86,7 +89,7 @@ Examples:
       }
     ]
 
-    $ pidstat -Hl | jc --pidstat -p -r
+    $ pidstat -hHl | jc --pidstat -p -r
     [
       {
         "time": "1646859134",
@@ -131,8 +134,8 @@ from jc.exceptions import ParseError
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.3'
-    description = '`pidstat -H` command parser'
+    version = '1.5'
+    description = '`pidstat -h -H` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
     compatible = ['linux']
@@ -177,12 +180,54 @@ def _process(proc_data: List[Dict]) -> List[Dict]:
     return proc_data
 
 
+# id columns: one of these is in every pidstat header
+_ID_COLUMNS = {'PID', 'UID', 'TGID', 'TID', 'USER'}
+
+
+def _is_header(line: str) -> bool:
+    """
+    True for a pidstat -h header line such as
+    '#      Time   UID       PID    %usr ... Command'. Other lines that start
+    with '#' (e.g. part of a command name) are not headers.
+    """
+    if not line.startswith('#'):
+        return False
+
+    words = line[1:].split()
+    return (
+        len(words) > 2
+        and words[0] == 'Time'
+        and words[-1] == 'Command'
+        and any(w in _ID_COLUMNS for w in words)
+    )
+
+
 def normalize_header(header: str) -> str:
     return header.replace('#', ' ')\
                  .replace('-', '_')\
                  .replace('/', '_')\
                  .replace('%', 'percent_')\
                  .lower()
+
+
+def _check_row(header: str, line: str, first_row: str = '') -> None:
+    """
+    The last column (Command) takes the rest of the line, so a row can have
+    more fields than the header, and may have no Command at all, but it
+    cannot have fewer fields than that. The Time column of `pidstat -h` is
+    always an epoch integer.
+
+    `first_row` is the first row under the header, which is always a real
+    row. A later line with a shorter Time is not a row: it is the rest of a
+    process name that has a line break in it. At most 14 bytes of a name can
+    follow the line break, too few for a row with a 10-digit epoch Time.
+    """
+    fields = line.split()
+    if len(fields) < len(header.split()) - 1 or not fields[0].isdecimal():
+        raise ParseError('Not pidstat data')
+
+    if first_row and len(fields[0]) < len(first_row.split()[0]):
+        raise ParseError('Not pidstat data')
 
 
 def parse(
@@ -208,27 +253,34 @@ def parse(
 
     raw_output: List = []
     table_list: List = []
+    first_row: str = ''
     header_found = False
 
     if jc.utils.has_data(data):
 
-        data_list = list(filter(None, data.splitlines()))
+        for line in jc.utils.splitlines(data):
+            # skip blank lines
+            if not line.strip():
+                continue
 
-        for line in data_list:
-            if line.startswith('#'):
+            if _is_header(line):
                 header_found = True
                 if len(table_list) > 1:
                     raw_output.extend(simple_table_parse(table_list))
                 table_list = [normalize_header(line)]
+                first_row = ''
                 continue
 
-            if header_found:
+            # a data row never starts with '#'
+            if header_found and not line.startswith('#'):
+                _check_row(table_list[0], line, first_row)
+                first_row = first_row or line
                 table_list.append(line)
 
         if len(table_list) > 1:
             raw_output.extend(simple_table_parse(table_list))
 
         if not header_found:
-            raise ParseError('Could not parse pidstat output. Make sure to use "pidstat -h".')
+            raise ParseError('Could not parse pidstat output. Make sure to use "pidstat -h -H".')
 
     return raw_output if raw else _process(raw_output)

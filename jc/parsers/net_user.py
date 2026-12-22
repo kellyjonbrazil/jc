@@ -186,7 +186,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.0'
+    version = '1.2'
     description = '`net user` command parser'
     author = 'joehacksalot'
     author_email = 'joehacksalot@gmail.com'
@@ -334,13 +334,30 @@ def _parse_groups(line_iter):
             break
     return group_list
 
+def _parse_logon_hours(line_iter, value_column):
+    hours_list = []
+    # Logon hours can span several lines. The lines after the first have no
+    # label and are indented to the value column.
+    while True:
+        try:
+            next_line = next(line_iter)
+            if next_line.startswith(' ' * value_column):
+                hours_list.append(next_line.strip())
+            else:
+                # Not a continuation line; push it back and exit
+                line_iter.pushback(next_line)
+                break
+        except StopIteration:
+            break
+    return hours_list
+
 def _parse(data):
     result = {
         "domain": "",
         "user_accounts": []
     }
 
-    lines = data.splitlines()
+    lines = jc.utils.splitlines(data)
     lines = [line.rstrip() for line in lines if line.strip() != ""]
 
     line_iter = _PushbackIterator(iter(lines))
@@ -367,13 +384,13 @@ def _parse(data):
                 # Process each line
                 # Break when done
                 try:
-                    line = next(line_iter)
-                    line = line.strip()
+                    raw_line = next(line_iter)
+                    line = raw_line.strip()
                     if not line:
                         continue  # Skip empty lines
 
                     match = kv_pattern.match(line)
-                    if "The command completed" in line:
+                    if line.startswith("The command completed"):
                         break
                     elif match:
                         key_raw = match.group(1).strip()
@@ -381,8 +398,17 @@ def _parse(data):
                         if len(match.groups()) == 2 and match.group(2) is not None:
                             value = match.group(2).strip()
                             if key in ["local_group_memberships", "global_group_memberships"]:
-                                line_iter.pushback(value)
-                                user_account_keypairs[key] = _parse_groups(line_iter)
+                                if value.startswith('*'):
+                                    line_iter.pushback(value)
+                                    user_account_keypairs[key] = _parse_groups(line_iter)
+                                else:
+                                    # not a group list, so don't parse it again
+                                    user_account_keypairs[key] = []
+                            elif key == "logon_hours_allowed":
+                                # one line per logon window. The label column is 29 wide
+                                value_column = len(raw_line) - len(raw_line.lstrip(' ')) + 29
+                                hours = [value] + _parse_logon_hours(line_iter, value_column)
+                                user_account_keypairs[key] = ', '.join(hours)
                             else:
                                 user_account_keypairs[key] = value
                         else:
@@ -408,17 +434,19 @@ def _parse(data):
                     if not line:
                         continue  # Skip empty lines
 
-                    # Check for domain line
-                    domain_pattern = re.compile(r'^User accounts for (.+)$')
-                    account_origin_match = domain_pattern.match(line)
-                    if account_origin_match:
-                        result["account_origin"] = account_origin_match.group(1)
-                        continue
+                    # Check for the domain line and the line of dashes that
+                    # starts the user list. Only above the list, since a user
+                    # row can start with the same text.
+                    if not collecting_users:
+                        domain_pattern = re.compile(r'^User accounts for (.+)$')
+                        account_origin_match = domain_pattern.match(line)
+                        if account_origin_match:
+                            result["account_origin"] = account_origin_match.group(1)
+                            continue
 
-                    # Check for the line of dashes indicating start of user list
-                    if line.startswith('---'):
-                        collecting_users = True
-                        continue
+                        if line.startswith('---'):
+                            collecting_users = True
+                            continue
 
                     # Check for the completion message
                     if line.startswith('The command completed'):

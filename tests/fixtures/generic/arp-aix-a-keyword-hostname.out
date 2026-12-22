@@ -1,0 +1,12 @@
+  ? (9.3.63.1) at 0:0:5e:0:1:5c [ethernet] permanent published stored in bucket 97
+
+  permanent (9.3.63.2) at 4c:96:14:59:d7:f0 [ethernet] stored in bucket 98
+
+  permanent (9.3.63.3) at 3c:8a:b0:0:8f:f0 [ethernet] permanent published stored in bucket 99
+
+  permanent (9.3.63.4) at (incomplete)
+  (incomplete) (9.3.63.5) at b6:1b:da:7e:1f:2 [ethernet] stored in bucket 101
+
+bucket:    0     contains:    0 entries
+bucket:    1     contains:    0 entries
+There are 5 entries in the arp table.

@@ -23,10 +23,14 @@ See https://pypi.org/project/ruamel.yaml for details.
 
     [
       {
-        "key1":     string/int/float/boolean/null/array/object,
+        "key1":     string/int/float/boolean/null/array/object,  # [0]
         "key2":     string/int/float/boolean/null/array/object
       }
     ]
+
+    [0] number, boolean and null keys are strings: their names in JSON.
+        Two keys with the same name in one mapping (e.g. 22 and "22")
+        are an error.
 
 Examples:
 
@@ -111,4 +115,4 @@ Compatibility:  linux, darwin, cygwin, win32, aix, freebsd
 
 Source: [`jc/parsers/yaml.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/yaml.py)
 
-Version 1.8 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.10 by Kelly Brazil (kellyjonbrazil@gmail.com)

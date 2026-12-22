@@ -1,4 +1,48 @@
 r"""jc - JSON Convert FreeBSD and OSX netstat Parser"""
+import re
+
+# complete header lines of the routing and interface tables. Matching the
+# whole header keeps a row whose first word is `Name` or `Destination` (for
+# example a route to a host with that name) from being read as a header.
+_ROUTE_HEADER_RE = re.compile(r'Destination\s+Gateway\s+Flags\s')
+_INTERFACE_HEADER_RE = re.compile(r'Name\s+Mtu\s+Network\s+Address\s')
+_TRANSPORT_SUFFIX_RE = re.compile(r'(tcp|udp|sctp)(46|4|6)')
+
+# service names in the FreeBSD and OSX services files that contain a dot
+# themselves. Without `-n` the port is printed as its service name, so the
+# last dot of `address.port` is not always the one in front of the port.
+# `z39.5` is what is left of `z39.50` when netstat cuts a full column.
+_DOTTED_SERVICES = ('z39.50', 'z39.5')
+
+# protocols that netstat prints no state (and no -T counters) for: only tcp
+# and sctp sockets have one. netstat cuts the name to three characters before
+# the address family suffix: udp, icm (icmp), igm (igmp), ip (raw ip),
+# div (divert) and pim.
+_NO_STATE_PROTOS = ('udp', 'icm', 'igm', 'ip', 'div', 'pim')
+
+# a row of the UNIX domain socket table: the address, the socket type (cut to
+# six characters), Recv-Q, Send-Q and the four hex columns up to Nextref.
+# netstat prints the path of a socket as it is and a path can contain
+# newlines, so a line of this table that is not a row is a part of the path
+# of the row before it, also when it is the text of a section title or of a
+# header.
+_SOCKET_ROW_RE = re.compile(
+    r' *[0-9a-f]+ +(?:stream|dgram|seqpac|rdm|raw) +[0-9]+ +[0-9]+'
+    r' +[0-9a-f]+ +[0-9a-f]+ +[0-9a-f]+ +[0-9a-f]+(?: |$)'
+)
+
+# the sections that netstat prints after the UNIX domain sockets on macOS.
+# On FreeBSD the UNIX domain sockets are the last section.
+_KERNEL_TITLES = (
+    'Registered kernel control modules',
+    'Active kernel event sockets',
+    'Active kernel control sockets'
+)
+
+
+def _is_counter(value):
+    """True for a value that can only come from a counter column (`-` or digits)."""
+    return value == '-' or value.isdigit()
 
 
 def normalize_headers(header):
@@ -31,30 +75,81 @@ def normalize_interface_headers(header):
     return header
 
 
-def parse_item(headers, entry, kind):
+def header_flags(headers):
+    """Check the header once for the columns that change how rows are parsed."""
+    return 'socket' in headers, '0_win' in headers, 'state' in headers
+
+
+def _is_socket_row(line, row_width):
+    """True for a row of the UNIX domain socket table, see _SOCKET_ROW_RE."""
+    row = _SOCKET_ROW_RE.match(line)
+    return bool(row) and len(row.group(0).rstrip(' ')) >= row_width
+
+
+def _socket_row_width(cleandata):
+    """
+    The width of a UNIX domain socket row up to the end of the Nextref
+    column, from the header of the table. netstat pads the columns to the
+    header width, and a value wider than its column makes the row longer.
+    """
+    for line in cleandata:
+        if line.startswith('Address ') and 'Nextref' in line:
+            return line.index('Nextref') + len('Nextref')
+
+    return 0
+
+
+def parse_item(headers, entry, kind, flags):
+    has_socket, has_0win, has_state = flags
     entry = entry.split(maxsplit=len(headers) - 1)
 
-    # fixup udp records with no state field entry
-    if kind == 'network' and entry[0].startswith('udp'):
+    # only the protocol column says whether this is a row with no state: other
+    # columns (for example a peer host name) can contain the text `udp`
+    proto_has_no_state = False
+    if 'proto' in headers:
+        proto_index = headers.index('proto')
+        proto_has_no_state = proto_index < len(entry) and entry[proto_index].startswith(_NO_STATE_PROTOS)
+
+    # fixup udp, icmp, raw ip... records with no state field entry. There is
+    # nothing to fix up when the header has no state column (FreeBSD -x, -T)
+    if kind == 'network' and has_state and entry[0].startswith(_NO_STATE_PROTOS):
         entry.insert(5, None)
 
-    if kind == 'network' and 'socket' in headers and 'udp' in str(entry):
+    if kind == 'network' and has_socket and proto_has_no_state:
         entry.insert(7, None)
 
-    # fixup -T output on FreeBSD
-    if kind == 'network' and '0_win' in headers and entry[0].startswith('udp'):
-        entry.insert(1, '')
-        entry.insert(1, '')
-        entry.insert(1, '')
+    # fixup -T output on FreeBSD: the three blank columns follow the protocol
+    # column, which is not the first column when -A is also used
+    if kind == 'network' and has_0win and proto_has_no_state:
+        entry[proto_index + 1:proto_index + 1] = ['', '', '']
 
-    # fixup interface records with no address field entry
-    if kind == 'interface' and len(entry) == 8:
-        entry.insert(3, None)
+    # fixup interface records with no address field entry. The Address column
+    # is empty on <Link#> rows, and the number of columns is not fixed:
+    # `netstat -i` on OSX has 9, `netstat -ib` on OSX has 11, and
+    # `netstat -ib` on FreeBSD has 12. Compare against the header width instead
+    # of a hardcoded count so the counters after the empty column do not shift
+    # into the wrong keys. Only insert when the value sitting where the address
+    # belongs is a counter value: a row that has lost a different column (an
+    # empty Coll, for example) still has its address in place, and inserting
+    # there would push the address out of its key.
+    if kind == 'interface' and 'address' in headers and len(entry) == len(headers) - 1:
+        address_index = headers.index('address')
+        if address_index < len(entry) and _is_counter(entry[address_index]):
+            entry.insert(address_index, None)
 
     output_line = dict(zip(headers, entry))
     output_line['kind'] = kind
 
     return output_line
+
+
+def split_address_port(value):
+    """Split `address.port` at the dot in front of the port."""
+    for service in _DOTTED_SERVICES:
+        if value.endswith('.' + service):
+            return [value[:-len(service) - 1], service]
+
+    return value.rsplit('.', maxsplit=1)
 
 
 def parse_post(raw_data):
@@ -67,26 +162,32 @@ def parse_post(raw_data):
         # create network and transport protocol fields
         if 'local_address' in entry:
             if entry['local_address']:
-                ladd = entry['local_address'].rsplit('.', maxsplit=1)[0]
-                lport = entry['local_address'].rsplit('.', maxsplit=1)[1]
+                ladd_lport = split_address_port(entry['local_address'])
+                ladd = ladd_lport[0]
+                lport = ladd_lport[1]
                 entry['local_address'] = ladd
                 entry['local_port'] = lport
 
         if 'foreign_address' in entry:
             if entry['foreign_address']:
-                fadd = entry['foreign_address'].rsplit('.', maxsplit=1)[0]
-                fport = entry['foreign_address'].rsplit('.', maxsplit=1)[1]
+                fadd_fport = split_address_port(entry['foreign_address'])
+                fadd = fadd_fport[0]
+                fport = fadd_fport[1]
                 entry['foreign_address'] = fadd
                 entry['foreign_port'] = fport
 
         if 'proto' in entry and 'kind' in entry:
             if entry['kind'] == 'network':
-                if entry['proto'] == 'udp46':
-                    entry['transport_protocol'] = entry['proto'][:-2]
-                elif entry['proto'].startswith('icm'):
+                if entry['proto'].startswith('icm'):
                     entry['transport_protocol'] = 'icmp'
                 else:
-                    entry['transport_protocol'] = entry['proto'][:-1]
+                    # remove the address family suffix (4, 6 or 46) only
+                    # from tcp, udp and sctp
+                    suffixed = _TRANSPORT_SUFFIX_RE.fullmatch(entry['proto'])
+                    if suffixed:
+                        entry['transport_protocol'] = suffixed.group(1)
+                    else:
+                        entry['transport_protocol'] = entry['proto']
 
                 if '6' in entry['proto']:
                     entry['network_protocol'] = 'ipv6'
@@ -157,10 +258,33 @@ def parse(cleandata):
     active_kernel_control = False
     routing_table = False
     interface_table = False
+    # the lines that follow a socket row and belong to its path. None until
+    # the first socket row is read. A path is joined once, after the loop.
+    socket_path = None
+    socket_paths = []
+    row_width = _socket_row_width(cleandata)
+    socket_rows = set(i for i, text in enumerate(cleandata) if _is_socket_row(text, row_width))
+    last_socket_row = max(socket_rows) if socket_rows else -1
+    # netstat prints a title once: a line with the text of a title is in a
+    # path, and not the title, when the same text follows again later
+    kernel_titles = {title: i for i, text in enumerate(cleandata)
+                     for title in _KERNEL_TITLES if text.startswith(title)}
+    next_titles = ()
 
-    for line in cleandata:
+    for index, line in enumerate(cleandata):
 
-        if line.startswith('Active Internet'):
+        # a line after a socket row that is not a row itself is a part of the
+        # path of that row. Only after the last row of the table can it be
+        # the title of the next section.
+        if socket and socket_path is not None and index not in socket_rows \
+           and (index < last_socket_row or index not in next_titles):
+            socket_path.append(line)
+            continue
+
+        # the sections that are only read while `socket_path is None` do not
+        # start after a socket row: netstat prints them before the socket
+        # table, and the socket table once
+        if socket_path is None and line.startswith('Active Internet'):
             network = True
             multipath = False
             socket = False
@@ -171,7 +295,7 @@ def parse(cleandata):
             interface_table = False
             continue
 
-        if line.startswith('Active Multipath Internet connections'):
+        if socket_path is None and line.startswith('Active Multipath Internet connections'):
             network = False
             multipath = True
             socket = False
@@ -182,7 +306,8 @@ def parse(cleandata):
             interface_table = False
             continue
 
-        if line.startswith('Active LOCAL (UNIX) domain sockets') or line.startswith('Active UNIX domain sockets'):
+        if socket_path is None \
+           and (line.startswith('Active LOCAL (UNIX) domain sockets') or line.startswith('Active UNIX domain sockets')):
             network = False
             multipath = False
             socket = True
@@ -191,6 +316,8 @@ def parse(cleandata):
             active_kernel_control = False
             routing_table = False
             interface_table = False
+            # only macOS prints sections after this one
+            next_titles = kernel_titles.values() if line.startswith('Active LOCAL') else ()
             continue
 
         if line.startswith('Registered kernel control modules'):
@@ -226,7 +353,7 @@ def parse(cleandata):
             interface_table = False
             continue
 
-        if line.startswith('Routing tables'):
+        if socket_path is None and line.startswith('Routing tables'):
             network = False
             multipath = False
             socket = False
@@ -237,7 +364,7 @@ def parse(cleandata):
             interface_table = False
             continue
 
-        if line.startswith('Name  '):
+        if socket_path is None and _INTERFACE_HEADER_RE.match(line):
             network = False
             multipath = False
             socket = False
@@ -252,41 +379,48 @@ def parse(cleandata):
         if network and (line.startswith('Socket ') or line.startswith('Proto ') or line.startswith('Tcpcb ')):
             header_text = normalize_headers(line)
             headers = header_text.split()
+            flags = header_flags(headers)
             continue
 
         if socket and line.startswith('Address '):
             header_text = normalize_headers(line)
             headers = header_text.split()
+            flags = header_flags(headers)
             continue
 
         if reg_kernel_control and (line.startswith('id ') or line.startswith('kctlref ')):
             header_text = normalize_headers(line)
             headers = header_text.split()
+            flags = header_flags(headers)
             continue
 
         if active_kernel_event and (line.startswith('Proto ') or line.startswith('             pcb ')):
             header_text = normalize_headers(line)
             headers = header_text.split()
+            flags = header_flags(headers)
             continue
 
         if active_kernel_control and (line.startswith('Proto ') or line.startswith('             pcb ')):
             header_text = normalize_headers(line)
             headers = header_text.split()
+            flags = header_flags(headers)
             continue
 
-        if routing_table and line.startswith('Destination '):
+        if routing_table and _ROUTE_HEADER_RE.match(line):
             header_text = normalize_route_headers(line)
             headers = header_text.split()
+            flags = header_flags(headers)
             continue
 
-        if interface_table and line.startswith('Name  '):
+        if interface_table and _INTERFACE_HEADER_RE.match(line):
             header_text = normalize_interface_headers(line)
             headers = header_text.split()
+            flags = header_flags(headers)
             continue
 
         # get items
         if network:
-            raw_output.append(parse_item(headers, line, 'network'))
+            raw_output.append(parse_item(headers, line, 'network', flags))
             continue
 
         if multipath:
@@ -294,27 +428,41 @@ def parse(cleandata):
             continue
 
         if socket:
-            raw_output.append(parse_item(headers, line, 'socket'))
+            raw_output.append(parse_item(headers, line, 'socket', flags))
+            if index in socket_rows:
+                socket_path = []
+                socket_paths.append((raw_output[-1], headers[-1], socket_path))
             continue
 
         if reg_kernel_control:
-            raw_output.append(parse_item(headers, line, 'Registered kernel control module'))
+            raw_output.append(parse_item(headers, line, 'Registered kernel control module', flags))
             continue
 
         if active_kernel_event:
-            raw_output.append(parse_item(headers, line, 'Active kernel event socket'))
+            raw_output.append(parse_item(headers, line, 'Active kernel event socket', flags))
             continue
 
         if active_kernel_control:
-            raw_output.append(parse_item(headers, line, 'Active kernel control socket'))
+            raw_output.append(parse_item(headers, line, 'Active kernel control socket', flags))
             continue
 
         if routing_table and not (line.startswith('Internet:') or line.startswith('Internet6:')):
-            raw_output.append(parse_item(headers, line, 'route'))
+            raw_output.append(parse_item(headers, line, 'route', flags))
             continue
 
         if interface_table:
-            raw_output.append(parse_item(headers, line, 'interface'))
+            # with -a the multicast groups of each address are listed on
+            # indented lines below it. An interface row always starts with
+            # the interface name in the first column.
+            if line.startswith(' '):
+                continue
+
+            raw_output.append(parse_item(headers, line, 'interface', flags))
             continue
+
+    # add the other lines of a socket path to its first line
+    for entry, path_key, path_lines in socket_paths:
+        if path_lines:
+            entry[path_key] = '\n'.join([entry.get(path_key, '')] + path_lines)
 
     return parse_post(raw_output)

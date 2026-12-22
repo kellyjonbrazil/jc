@@ -100,7 +100,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.0'
+    version = '1.2'
     description = '`cbt` (Google Bigtable) command parser'
     author = 'Andreas Weiden'
     author_email = 'andreas.weiden@gmail.com'
@@ -130,10 +130,16 @@ def _process(proc_data: List[JSONDictType]) -> List[JSONDictType]:
         key_func = lambda cell: (cell["column_family"], cell["column"])
         all_cells = sorted(row["cells"], key=key_func)
         for (column_family, column), group in groupby(all_cells, key=key_func):
-            group_list = sorted(group, key=lambda cell: cell["timestamp_iso"], reverse=True)
+            # the latest version has the latest timestamp: cbt sorts the cells
+            # of a family by column only, with an unstable sort, so versions
+            # are not always listed newest first. If a timestamp can't be
+            # converted, keep the order cbt printed.
+            versions = list(group)
+            if all(cell["timestamp_iso"] for cell in versions):
+                versions.sort(key=lambda cell: cell["timestamp_iso"], reverse=True)
             if column_family not in cells:
                 cells[column_family] = {}
-            cells[column_family][column] = group_list[0]["value"]
+            cells[column_family][column] = versions[0]["value"]
         row["cells"] = cells
         out_data.append(row)
     return out_data
@@ -163,33 +169,65 @@ def parse(
     raw_output: List[Dict] = []
 
     if jc.utils.has_data(data):
-        for line in filter(None, data.split("-" * 40)):
-            key = None
-            cells = []
-            column_name = ""
-            timestamp = ""
-            value_next = False
-            for field in line.splitlines():
-                if not field.strip():
-                    continue
-                if field.startswith(" " * 4):
-                    value = field.strip(' "')
-                    if value_next:
-                        dt = jc.utils.timestamp(timestamp, format_hint=(1750, 1755))
-                        cells.append({
-                            "column_family": column_name.split(":", 1)[0],
-                            "column": column_name.split(":", 1)[1],
-                            "value": value,
-                            "timestamp_iso": dt.iso,
-                            "timestamp_epoch": dt.naive,
-                            "timestamp_epoch_utc": dt.utc
-                        })
-                elif field.startswith(" " * 2):
-                    column_name, timestamp = map(str.strip, field.split("@"))
+        separator = "-" * 40
+        key_lines: List[str] = []
+        in_key = True
+        cells: List[Dict] = []
+        column_name = ""
+        timestamp = ""
+        value_next = False
+
+        # a row starts after a line that is exactly the separator
+        for field in jc.utils.splitlines(data):
+            if field == separator:
+                if any(key_lines):
+                    raw_output.append({"key": "\n".join(key_lines), "cells": cells})
+                key_lines = []
+                in_key = True
+                cells = []
+                column_name = ""
+                timestamp = ""
+                value_next = False
+                continue
+            # the key is positional: the lines after the separator up to the
+            # first column line. A key can contain line feeds, and the first
+            # line is part of the key whatever it looks like. A later line
+            # never sets the key.
+            if in_key and (not key_lines or not field.startswith(" " * 2)):
+                key_lines.append(field)
+                continue
+            in_key = False
+            if not field.strip():
+                continue
+            if field.startswith(" " * 4):
+                # remove the indent and exactly one pair of surrounding quotes
+                value = field[4:]
+                if len(value) >= 2 and value.startswith('"') and value.endswith('"'):
+                    value = value[1:-1]
+                # each column line has exactly one value line
+                if value_next:
+                    value_next = False
+                    dt = jc.utils.timestamp(timestamp, format_hint=(1750, 1755))
+                    cells.append({
+                        "column_family": column_name.split(":", 1)[0],
+                        "column": column_name.split(":", 1)[1],
+                        "value": value,
+                        "timestamp_iso": dt.iso,
+                        "timestamp_epoch": dt.naive,
+                        "timestamp_epoch_utc": dt.utc
+                    })
+            elif field.startswith(" " * 2):
+                # the column name can contain `@`, the timestamp can't
+                column_part, at, timestamp_part = field.rpartition("@")
+                if at and ":" in column_part:
+                    column_name, timestamp = column_part.strip(), timestamp_part.strip()
                     value_next = True
                 else:
-                    key = field
-            if key is not None:
-                raw_output.append({"key": key, "cells": cells})
+                    value_next = False
+            # any other line is the rest of a column name that contains a
+            # line feed. It is not a row key.
+
+        if any(key_lines):
+            raw_output.append({"key": "\n".join(key_lines), "cells": cells})
 
     return raw_output if raw else _process(raw_output)

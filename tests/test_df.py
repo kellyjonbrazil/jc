@@ -36,8 +36,32 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/osx-10.14.6/df-hh.out'), 'r', encoding='utf-8') as f:
         osx_10_14_6_df_hh = f.read()
 
-    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/df-long-filesystem.out'), 'r', encoding='utf-8') as f:
-        generic_df_long_filesystem = f.read()
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/df-linux-long-filesystem.out'), 'r', encoding='utf-8') as f:
+        generic_df_linux_long_filesystem = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/df-linux-wide-chars.out'), 'r', encoding='utf-8') as f:
+        generic_df_linux_wide_chars = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/df-linux-wide-chars.json'), 'r', encoding='utf-8') as f:
+        generic_df_linux_wide_chars_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/df-linux-long-filesystem-in-mount-point.out'), 'r', encoding='utf-8') as f:
+        generic_df_linux_long_filesystem_in_mount_point = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/df-linux-long-filesystem-in-mount-point.json'), 'r', encoding='utf-8') as f:
+        generic_df_linux_long_filesystem_in_mount_point_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/df-linux-long-filesystem-blanks.out'), 'r', encoding='utf-8') as f:
+        generic_df_linux_long_filesystem_blanks = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/df-linux-long-filesystem-blanks.json'), 'r', encoding='utf-8') as f:
+        generic_df_linux_long_filesystem_blanks_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/df-linux-ih.out'), 'r', encoding='utf-8') as f:
+        generic_df_linux_ih = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/df-linux-ih.json'), 'r', encoding='utf-8') as f:
+        generic_df_linux_ih_json = json.loads(f.read())
 
     # output
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/centos-7.7/df.json'), 'r', encoding='utf-8') as f:
@@ -67,8 +91,14 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/osx-10.14.6/df-hh.json'), 'r', encoding='utf-8') as f:
         osx_10_14_6_df_hh_json = json.loads(f.read())
 
-    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/df-long-filesystem.json'), 'r', encoding='utf-8') as f:
-        generic_df_long_filesystem_json = json.loads(f.read())
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/df-linux-long-filesystem.json'), 'r', encoding='utf-8') as f:
+        generic_df_linux_long_filesystem_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/df-linux-long-filesystem-many-rows.out'), 'r', encoding='utf-8') as f:
+        generic_df_linux_long_filesystem_many_rows = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/df-linux-long-filesystem-many-rows.json'), 'r', encoding='utf-8') as f:
+        generic_df_linux_long_filesystem_many_rows_json = json.loads(f.read())
 
 
     def test_df_nodata(self):
@@ -135,7 +165,23 @@ class MyTests(unittest.TestCase):
         """
         Test older version of 'df' with long filesystem data
         """
-        self.assertEqual(jc.parsers.df.parse(self.generic_df_long_filesystem, quiet=True), self.generic_df_long_filesystem_json)
+        self.assertEqual(jc.parsers.df.parse(self.generic_df_linux_long_filesystem, quiet=True), self.generic_df_linux_long_filesystem_json)
+
+    def test_df_long_filesystem_in_mount_point(self):
+        """
+        Test older version of 'df' with a long filesystem name that is also
+        part of the mount point
+        """
+        result = jc.parsers.df.parse(self.generic_df_linux_long_filesystem_in_mount_point, quiet=True)
+        self.assertEqual(result, self.generic_df_linux_long_filesystem_in_mount_point_json)
+        self.assertEqual(result[0]['filesystem'], '/dev/mapper/VolGroup00-LogVol00')
+        self.assertEqual(result[0]['mounted_on'], '/mnt//dev/mapper/VolGroup00-LogVol00')
+
+    def test_df_long_filesystem_many_rows(self):
+        """
+        Test older version of 'df' with a wide filesystem column and many rows
+        """
+        self.assertEqual(jc.parsers.df.parse(self.generic_df_linux_long_filesystem_many_rows, quiet=True), self.generic_df_linux_long_filesystem_many_rows_json)
 
     def test_df_centos_7_7_trailing_newline(self):
         """
@@ -143,6 +189,100 @@ class MyTests(unittest.TestCase):
         """
         cmd_output = self.centos_7_7_df + '\n'
         self.assertEqual(jc.parsers.df.parse(cmd_output, quiet=True), self.centos_7_7_df_json)
+
+
+    def test_df_line_separator(self):
+        """
+        Test 'df' with a line-break character other than LF inside a field
+        """
+        data = 'Filesystem     1K-blocks  Used Available Use% Mounted on\ntmpfs               1024     0      1024   0% /mnt/x\u2028/dev/sda1         100000 99999         1 100% /data\n'
+        result = jc.parsers.df.parse(data, quiet=True)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]['mounted_on'], '/mnt/x\u2028/dev/sda1         100000 99999         1 100% /data')
+
+
+    def test_df_wide_chars(self):
+        """
+        Test 'df' with wide, combining, zero-width and U+2063 characters
+        """
+        self.assertEqual(jc.parsers.df.parse(self.generic_df_linux_wide_chars, quiet=True), self.generic_df_linux_wide_chars_json)
+    def test_df_whitespace_only_line(self):
+        """
+        Test 'df' with a line that has only spaces between rows
+        """
+        data = ('Filesystem     1K-blocks    Used Available Use% Mounted on\n'
+                '/dev/sda1            100      50        50  50% /\n'
+                '   \n'
+                'tmpfs                 10       0        10   0% /tmp\n')
+        result = jc.parsers.df.parse(data, quiet=True)
+        self.assertEqual([x['filesystem'] for x in result], ['/dev/sda1', 'tmpfs'])
+        self.assertEqual(result[1]['mounted_on'], '/tmp')
+
+    def test_df_short_row(self):
+        """
+        Test 'df' with a row shorter than the header
+        """
+        data = 'Filesystem      Size  Used Avail Use% Mounted on\n/dev/sdd       1008'
+        result = jc.parsers.df.parse(data, quiet=True)
+        self.assertEqual(result[0]['filesystem'], '/dev/sdd')
+        self.assertEqual(result[0]['size'], 1008)
+        self.assertIsNone(result[0]['used'])
+        self.assertIsNone(result[0]['use_percent'])
+        self.assertIsNone(result[0]['mounted_on'])
+
+    def test_df_long_filesystem_blanks(self):
+        """
+        Test older version of 'df' with long filesystem names that contain blanks
+        """
+        result = jc.parsers.df.parse(self.generic_df_linux_long_filesystem_blanks, quiet=True)
+        self.assertEqual(result, self.generic_df_linux_long_filesystem_blanks_json)
+        self.assertEqual(result[0]['filesystem'], '//nas/Team Photos 2024')
+        self.assertEqual(result[0]['capacity_percent'], 100)
+        self.assertEqual(result[0]['mounted_on'], '/mnt/share')
+        self.assertEqual(result[1]['mounted_on'], '/mnt/My Share')
+        self.assertEqual(result[3]['filesystem'], '//nas/Team\u00a0Photos\u00a02024')
+
+    def test_df_inodes_human_readable(self):
+        """
+        Test 'df -ih' inode counts with unit suffixes
+        """
+        result = jc.parsers.df.parse(self.generic_df_linux_ih, quiet=True)
+        self.assertEqual(result, self.generic_df_linux_ih_json)
+        self.assertEqual([x['iused'] for x in result], [20480, 1536, 121])
+        self.assertEqual([x['ifree'] for x in result], [499, 3040870, 779])
+
+    def test_df_long_filesystem_same_placeholder(self):
+        """
+        Test a short filesystem equal to the placeholder of another row stays in its own row
+        """
+        import hashlib
+        long_name = '/dev/mapper/vg0-home-extremely-long-name'
+        tail = '       100         1        99   1% /a'
+        tail2 = '       200         2       198   1% /b'
+        short_name = hashlib.sha256(long_name.encode('utf-8')).hexdigest()[:14]
+        data = (
+            'Filesystem     1K-blocks      Used Available Use% Mounted on\n'
+            + long_name + tail + '\n'
+            + short_name.ljust(14) + tail2 + '\n'
+        )
+        result = jc.parsers.df.parse(data, quiet=True)
+        self.assertEqual([x['filesystem'] for x in result], [long_name, short_name])
+        self.assertEqual([x['mounted_on'] for x in result], ['/a', '/b'])
+
+    def test_df_zero_width_filesystem(self):
+        """
+        Test a filesystem name wider in characters than in display cells is not replaced
+        """
+        name = 'data' + '\u200b' * 20
+        data = (
+            'Filesystem     1K-blocks      Used Available Use% Mounted on\n'
+            'overlay        123638648 106862528  16759736  87% /\n'
+            + name + ' ' * 11 + '     1000       200       800  20% /x\n'
+        )
+        result = jc.parsers.df.parse(data, quiet=True)
+        self.assertEqual(len(result), 2)
+        self.assertEqual(result[1]['filesystem'], name)
+        self.assertEqual(result[1]['mounted_on'], '/x')
 
 
 if __name__ == '__main__':

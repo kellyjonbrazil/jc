@@ -89,6 +89,18 @@ class MyTests(unittest.TestCase):
         centos_7_7_last_wixF_json = json.loads(f.read())
 
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/last-linux-ipv6-hostname.out'), 'r', encoding='utf-8') as f:
+        generic_last_linux_ipv6_hostname = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/last-linux-ipv6-hostname.json'), 'r', encoding='utf-8') as f:
+        generic_last_linux_ipv6_hostname_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/last-linux-boot-time-user.out'), 'r', encoding='utf-8') as f:
+        generic_last_linux_boot_time_user = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/last-linux-boot-time-user.json'), 'r', encoding='utf-8') as f:
+        generic_last_linux_boot_time_user_json = json.loads(f.read())
+
     def test_last_nodata(self):
         """
         Test plain 'last' with no data
@@ -172,6 +184,210 @@ class MyTests(unittest.TestCase):
         Test 'last -wixF' on Centos 7.7
         """
         self.assertEqual(jc.parsers.last.parse(self.centos_7_7_last_wixF, quiet=True), self.centos_7_7_last_wixF_json)
+
+
+    def test_last_blank_in_user(self):
+        """
+        Test 'lastb -w' with spaces in, and an empty, user name
+        """
+        with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/last-linux-blank-in-user.out'), 'r', encoding='utf-8') as f:
+            data = f.read()
+        with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/last-linux-blank-in-user.json'), 'r', encoding='utf-8') as f:
+            expected = json.loads(f.read())
+        self.assertEqual(jc.parsers.last.parse(data, quiet=True), expected)
+
+    def test_last_w_blank_in_hostname(self):
+        """
+        Test 'last -w' with spaces in the hostname column
+        """
+        with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/last-linux-w-blank-in-hostname.out'), 'r', encoding='utf-8') as f:
+            data = f.read()
+        with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/last-linux-w-blank-in-hostname.json'), 'r', encoding='utf-8') as f:
+            expected = json.loads(f.read())
+        self.assertEqual(jc.parsers.last.parse(data, quiet=True), expected)
+
+    def test_last_hostname_leading_blank(self):
+        """
+        Test 'last' with hostnames that start with a space
+        """
+        with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/last-linux-hostname-leading-blank.out'), 'r', encoding='utf-8') as f:
+            data = f.read()
+        with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/last-linux-hostname-leading-blank.json'), 'r', encoding='utf-8') as f:
+            expected = json.loads(f.read())
+        self.assertEqual(jc.parsers.last.parse(data, quiet=True), expected)
+
+    def test_last_w_hostname_leading_blank(self):
+        """
+        Test 'last -w' with hostnames that start with a space
+        """
+        with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/last-linux-w-hostname-leading-blank.out'), 'r', encoding='utf-8') as f:
+            data = f.read()
+        with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/last-linux-w-hostname-leading-blank.json'), 'r', encoding='utf-8') as f:
+            expected = json.loads(f.read())
+        self.assertEqual(jc.parsers.last.parse(data, quiet=True), expected)
+
+    def test_last_wF_hostname_leading_blank(self):
+        """
+        Test 'last -w -F' row where the hostname starts with a space and
+        contains a login and logout time
+        """
+        data = 'kbrazil  pts/1         10.0.0.5 Mon Nov  2 09:00:00 2026 - Mon Nov  2 09:05:00 2026  (00:05) Mon Nov  2 08:39:00 2026   gone - no logout\n'
+        result = jc.parsers.last.parse(data, quiet=True)
+        self.assertEqual(result[0]['user'], 'kbrazil')
+        self.assertEqual(result[0]['tty'], 'pts/1')
+        self.assertEqual(result[0]['hostname'], ' 10.0.0.5 Mon Nov  2 09:00:00 2026 - Mon Nov  2 09:05:00 2026  (00:05)')
+        self.assertEqual(result[0]['login'], 'Mon Nov 2 08:39:00 2026')
+        self.assertEqual(result[0]['logout'], 'gone - no logout')
+        self.assertNotIn('duration', result[0])
+
+    def test_last_w_blank_tty(self):
+        """
+        Test 'lastb -w' with a blank tty column
+        """
+        with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/last-linux-w-blank-tty.out'), 'r', encoding='utf-8') as f:
+            data = f.read()
+        with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/last-linux-w-blank-tty.json'), 'r', encoding='utf-8') as f:
+            expected = json.loads(f.read())
+        self.assertEqual(jc.parsers.last.parse(data, quiet=True), expected)
+
+    def test_last_F_blank_tty(self):
+        """
+        Test 'lastb -F' row with a blank tty and hostname
+        """
+        data = 'root                                   Tue Nov 14 22:14:01 2023 - Tue Nov 14 22:14:05 2023  (00:00)\n'
+        result = jc.parsers.last.parse(data, quiet=True)
+        self.assertEqual(result[0]['user'], 'root')
+        self.assertEqual(result[0]['tty'], None)
+        self.assertEqual(result[0]['hostname'], None)
+        self.assertEqual(result[0]['login'], 'Tue Nov 14 22:14:01 2023')
+        self.assertEqual(result[0]['logout'], 'Tue Nov 14 22:14:05 2023')
+        self.assertEqual(result[0]['duration_seconds'], 4)
+
+    def test_last_user_with_blanks_and_address(self):
+        """
+        Test 'lastb -w' row where the user name contains a tty and an address
+        """
+        data = 'root pts/0 198.51.100.7 ssh:notty    203.0.113.5      Tue Nov 14 22:14 - 22:14  (00:00)\n'
+        result = jc.parsers.last.parse(data, quiet=True)
+        self.assertEqual(result[0]['user'], 'root pts/0 198.51.100.7')
+        self.assertEqual(result[0]['tty'], 'ssh:notty')
+        self.assertEqual(result[0]['hostname'], '203.0.113.5')
+        self.assertEqual(result[0]['login'], 'Tue Nov 14 22:14')
+
+    def test_last_F_blank_in_user(self):
+        """
+        Test 'lastb -w -F' row with spaces in the user name
+        """
+        data = 'a b host ssh:notty    203.0.113.5      Tue Nov 14 22:14:01 2023 - Tue Nov 14 22:14:05 2023  (00:00)\n'
+        result = jc.parsers.last.parse(data, quiet=True)
+        self.assertEqual(result[0]['user'], 'a b host')
+        self.assertEqual(result[0]['hostname'], '203.0.113.5')
+        self.assertEqual(result[0]['duration_seconds'], 4)
+
+    def test_last_line_feed_in_user(self):
+        """
+        Test 'lastb -w' with line feeds in user names. Such a row is spread
+        over several lines and is still one record.
+        """
+        with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/last-linux-line-feed-in-user.out'), 'r', encoding='utf-8') as f:
+            data = f.read()
+        with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/last-linux-line-feed-in-user.json'), 'r', encoding='utf-8') as f:
+            expected = json.loads(f.read())
+        self.assertEqual(jc.parsers.last.parse(data, quiet=True), expected)
+
+        # the same output with CRLF line endings
+        for entry in expected:
+            entry['user'] = entry['user'].replace('\n', '\r\n')
+        self.assertEqual(jc.parsers.last.parse(data.replace('\n', '\r\n'), quiet=True), expected)
+
+    def test_last_F_line_feed_in_user(self):
+        """
+        Test 'lastb -F' row with a line feed in the user name
+        """
+        data = 'x\ny      ssh:notty    203.0.113.5      Tue Nov 14 22:14:01 2023 - Tue Nov 14 22:14:05 2023  (00:00)\n'
+        result = jc.parsers.last.parse(data, quiet=True)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]['user'], 'x\ny')
+        self.assertEqual(result[0]['tty'], 'ssh:notty')
+        self.assertEqual(result[0]['hostname'], '203.0.113.5')
+        self.assertEqual(result[0]['duration_seconds'], 4)
+
+    def test_last_blank_line_before_row(self):
+        """
+        Test 'lastb -f btmp -f btmp': the blank line and the closing line of
+        the first file are not part of the user name in the row after them
+        """
+        data = '''
+root     ssh:notty    203.0.113.5      Tue Nov 14 22:13 - 22:13  (00:00)
+
+btmp begins Tue Nov 14 22:13:20 2023
+guest    ssh:notty    203.0.113.7      Tue Nov 14 22:11 - 22:11  (00:00)
+
+btmp begins Tue Nov 14 22:11:20 2023
+'''
+        result = jc.parsers.last.parse(data, quiet=True)
+        self.assertEqual([entry['user'] for entry in result], ['root', 'guest'])
+        self.assertEqual([entry['hostname'] for entry in result], ['203.0.113.5', '203.0.113.7'])
+
+    def test_last_short_line_skipped(self):
+        """
+        Test 'last' with a line of fewer than three words that is not part
+        of a row: it is skipped
+        """
+        data = 'root     ssh:notty    203.0.113.5      Tue Nov 14 22:14 - 22:14  (00:00)\nx\n'
+        result = jc.parsers.last.parse(data, quiet=True)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]['user'], 'root')
+        self.assertEqual(result[0]['tty'], 'ssh:notty')
+        self.assertEqual(result[0]['hostname'], '203.0.113.5')
+
+    def test_last_ipv6_hostname(self):
+        """
+        Test 'last' with IPv6 addresses and X displays as the hostname
+        """
+        self.assertEqual(jc.parsers.last.parse(self.generic_last_linux_ipv6_hostname, quiet=True), self.generic_last_linux_ipv6_hostname_json)
+
+    def test_last_linux_boot_time_user(self):
+        """
+        Test 'last' on Linux with a user named boot_time keeps the user
+        name unchanged (only the FreeBSD/macOS boot time row is renamed)
+        """
+        self.assertEqual(jc.parsers.last.parse(self.generic_last_linux_boot_time_user, quiet=True), self.generic_last_linux_boot_time_user_json)
+        self.assertEqual(jc.parsers.last.parse(self.generic_last_linux_boot_time_user, raw=True, quiet=True)[0]['user'], 'boot_time')
+
+    def test_last_w_blank_in_hostname_tty_width(self):
+        """
+        Test 'last -w' with spaces in a long hostname, where the words in
+        front of the last 16 characters are as wide as the tty column
+        """
+        with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/last-linux-w-mosh.out'), 'r', encoding='utf-8') as f:
+            data = f.read()
+        with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/last-linux-w-mosh.json'), 'r', encoding='utf-8') as f:
+            expected = json.loads(f.read())
+        self.assertEqual(jc.parsers.last.parse(data, quiet=True), expected)
+
+    def test_last_wF_blank_in_hostname_tty_width(self):
+        """
+        Test 'last -w -F' row with a mosh hostname whose address is as wide
+        as the tty column
+        """
+        data = 'kbrazil  pts/0        192.168.1.20 via mosh [12345] Tue Nov 14 22:13:20 2023 - Tue Nov 14 22:18:20 2023  (00:05)\n'
+        result = jc.parsers.last.parse(data, quiet=True)
+        self.assertEqual(result[0]['user'], 'kbrazil')
+        self.assertEqual(result[0]['tty'], 'pts/0')
+        self.assertEqual(result[0]['hostname'], '192.168.1.20 via mosh [12345]')
+        self.assertEqual(result[0]['duration_seconds'], 300)
+
+    def test_last_user_with_blanks_and_tty(self):
+        """
+        Test 'lastb -w' row where the user name is padded like the user and
+        tty columns
+        """
+        data = 'root     pts/0        ssh:notty    203.0.113.5      Tue Nov 14 22:14 - 22:14  (00:00)\n'
+        result = jc.parsers.last.parse(data, quiet=True)
+        self.assertEqual(result[0]['user'], 'root     pts/0')
+        self.assertEqual(result[0]['tty'], 'ssh:notty')
+        self.assertEqual(result[0]['hostname'], '203.0.113.5')
 
 
 if __name__ == '__main__':

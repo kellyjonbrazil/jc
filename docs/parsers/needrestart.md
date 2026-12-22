@@ -25,7 +25,10 @@ Schema:
       "running_kernel_version":         string,
       "expected_kernel_version":        string,
       "kernel_status":                  integer,
-      "container":                      string,
+      "container":                      string,    # [0]
+      "container_list": [
+                                        string
+      ],
       "session": [
                                         string
       ],
@@ -37,6 +40,9 @@ Schema:
       ]
     }
 
+    [0] the last container if there is more than one. All containers are
+        in container_list
+
 Examples:
 
     $ needrestart -b | jc --needrestart -p
@@ -46,6 +52,9 @@ Examples:
       "expected_kernel_version": "3.19.3-tl1+",
       "kernel_status": 1,
       "container": "LXC web1",
+      "container_list": [
+        "LXC web1"
+      ],
       "session": [
         "metabase @ user manager service",
         "root @ session #28017"
@@ -63,6 +72,9 @@ Examples:
       "needrestart_kexp": "3.19.3-tl1+",
       "needrestart_ksta": "1",
       "needrestart_cont": "LXC web1",
+      "needrestart_cont_list": [
+        "LXC web1"
+      ],
       "needrestart_sess": [
         "metabase @ user manager service",
         "root @ session #28017"
@@ -98,4 +110,4 @@ Compatibility:  linux
 
 Source: [`jc/parsers/needrestart.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/needrestart.py)
 
-Version 1.0 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.2 by Kelly Brazil (kellyjonbrazil@gmail.com)

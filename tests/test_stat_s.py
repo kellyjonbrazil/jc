@@ -1,6 +1,9 @@
 import os
 import json
 import unittest
+import io
+import contextlib
+from unittest import mock
 from jc.exceptions import ParseError
 import jc.parsers.stat_s
 
@@ -12,6 +15,10 @@ THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
 class MyTests(unittest.TestCase):
+
+    BSD_OWNER_LINE = ('16777221 73839387 -rw-r--r-- 1 jdoe CORP\\Domain Users 0 307 "May 22 16:15:02 2020" '
+                      '"Mar 11 13:47:39 2020" "Mar 11 13:47:39 2020" "Mar 11 13:47:39 2020" 4096 8 0 airport-I.json\n')
+    BSD_RAW_LINE = '16777220 8619420 0100644 1 501 20 0 307 1590189302 1583959659 1583959659 1583959659 4096 8 0 my  file.txt\n'
 
     # input
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/centos-7.7/stat.out'), 'r', encoding='utf-8') as f:
@@ -45,6 +52,11 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd12/stat-streaming.json'), 'r', encoding='utf-8') as f:
         freebsd12_stat_streaming_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/stat-linux-arrows.out'), 'r', encoding='utf-8') as f:
+        generic_stat_linux_arrows = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/stat-linux-arrows-streaming.json'), 'r', encoding='utf-8') as f:
+        generic_stat_linux_arrows_streaming_json = json.loads(f.read())
 
     def test_stat_s_nodata(self):
         """
@@ -87,6 +99,223 @@ class MyTests(unittest.TestCase):
         Test 'stat /foo/*' on FreeBSD12
         """
         self.assertEqual(list(jc.parsers.stat_s.parse(self.freebsd12_stat.splitlines(), quiet=True)), self.freebsd12_stat_streaming_json)
+
+    def test_stat_s_arrows(self):
+        """
+        Test 'stat' with ' -> ' in the names of files, directories, and symbolic links
+        """
+        self.assertEqual(list(jc.parsers.stat_s.parse(self.generic_stat_linux_arrows.splitlines(), quiet=True)), self.generic_stat_linux_arrows_streaming_json)
+
+    def test_stat_s_arrows_link_to(self):
+        """
+        Test that only symbolic links get link_to, split at the first ' -> '
+        """
+        result = list(jc.parsers.stat_s.parse(self.generic_stat_linux_arrows.splitlines(), raw=True, quiet=True))
+        self.assertEqual([(r['file'], r.get('link_to')) for r in result], [('arrowtarget', 'a -> b'), ('deploy.key', None), ('deploy.key -> old', None), ('dir -> y', None), ('lnk', 'x -> target'), ('normallnk', 'tgt')])
+        self.assertEqual(result[2]['type'], 'regular empty file')
+
+    def test_stat_s_link_quoted(self):
+        """
+        Test a symbolic link in the quoted format of older 'stat' versions
+        """
+        data = '  File: \u2018lnk\u2019 -> \u2018a -> b\u2019\n  Size: 6         \tBlocks: 0          IO Block: 4096   symbolic link\n'
+        result = list(jc.parsers.stat_s.parse(data.splitlines(), raw=True, quiet=True))
+        self.assertEqual(result, [{'file': 'lnk', 'link_to': 'a -> b', 'size': '6', 'blocks': '0', 'io_blocks': '4096', 'type': 'symbolic link'}])
+
+
+    def test_stat_s_bsd_apostrophe(self):
+        """
+        Test 'stat' on macOS/FreeBSD with an apostrophe and a quote in the file names
+        """
+        pre = '16777220 161929661 -rw-r--r-- 1 kbrazil staff 0 5 "Aug 13 15:03:52 2021" "Aug 13 14:37:03 2021" "Aug 13 14:37:03 2021" "Aug 13 14:37:03 2021" 4096 8 0 '
+        data = [pre + "it's here.txt\n", pre + 'say "hi" \\ x.txt\n', pre + 'a  b.txt\n']
+        result = list(jc.parsers.stat_s.parse(data, raw=True, quiet=True))
+        self.assertEqual([r['file'] for r in result], ["it's here.txt", 'say "hi" \\ x.txt', 'a  b.txt'])
+        self.assertEqual(result[0]['access_time'], 'Aug 13 15:03:52 2021')
+        self.assertEqual(result[0]['unix_flags'], '0')
+
+    def test_stat_s_linux_whitespace_file_name(self):
+        """
+        Test 'stat' on Linux with a file name that is only whitespace
+        """
+        rest = ('  Size: 0         \tBlocks: 0          IO Block: 4096   regular empty file\n'
+                'Device: 801h/2049d\tInode: 12          Links: 1\n'
+                'Access: (0644/-rw-r--r--)  Uid: ( 1000/    user)   Gid: ( 1000/    user)\n'
+                'Access: 2021-08-13 15:03:52.000000000 -0700\n'
+                'Modify: 2021-08-13 15:03:52.000000000 -0700\n'
+                'Change: 2021-08-13 15:03:52.000000000 -0700\n'
+                ' Birth: -\n')
+        data = ("  File: '   '\n" + rest + '  File:    \n' + rest + '  File: ok\n' + rest).splitlines(True)
+        result = list(jc.parsers.stat_s.parse(data, raw=True, quiet=True))
+        self.assertEqual([r['file'] for r in result], ["'   '", '   ', 'ok'])
+        self.assertEqual([r['inode'] for r in result], ['12', '12', '12'])
+
+    def _linux(self, f='x', acc='Access: (0644/-rw-r--r--)  Uid: ( 1000/    user)   Gid: ( 1000/    user)', atime='Access: 2021-08-13 15:03:52.000000000 -0700'):
+        return ('  File: ' + f + '\n'
+                '  Size: 0         \tBlocks: 0          IO Block: 4096   regular empty file\n'
+                'Device: 801h/2049d\tInode: 12          Links: 1\n'
+                + acc + '\n' + atime + '\n'
+                'Modify: 2021-08-13 15:03:52.000000000 -0700\n'
+                'Change: 2021-08-13 15:03:52.000000000 -0700\n'
+                ' Birth: -\n')
+
+    def test_stat_s_curly_quotes_one_pair(self):
+        """
+        Test only one pair of curly quotes is removed from a name
+        """
+        names = ['\u2018a\u2019', 'deploy.sh\u2019', '\u2018deploy.sh', '\u2018\u2018b\u2019\u2019']
+        data = ''.join(self._linux(f=n) for n in names)
+        result = list(jc.parsers.stat_s.parse((data).splitlines(True), raw=True, quiet=True))
+        self.assertEqual([r['file'] for r in result], ['a', 'deploy.sh\u2019', '\u2018deploy.sh', '\u2018b\u2019'])
+
+    def test_stat_s_owner_names_with_blanks(self):
+        """
+        Test user and group names that contain blanks
+        """
+        acc = 'Access: (0644/-rw-r--r--)  Uid: ( 1000/ svc x 0 root)   Gid: ( 1001/sudo users)'
+        result = list(jc.parsers.stat_s.parse((self._linux(acc=acc)).splitlines(True), raw=True, quiet=True))
+        self.assertEqual((result[0]['uid'], result[0]['user'], result[0]['gid'], result[0]['group']), ('1000', 'svc x 0 root', '1001', 'sudo users'))
+        self.assertEqual(result[0]['flags'], '-rw-r--r--')
+
+    def test_stat_s_old_access_time(self):
+        """
+        Test an access time before the year 2000
+        """
+        result = list(jc.parsers.stat_s.parse((self._linux(atime='Access: 1996-02-03 04:05:06.000000000 -0700')).splitlines(True), raw=True, quiet=True))
+        self.assertEqual(result[0]['access_time'], '1996-02-03 04:05:06.000000000 -0700')
+
+    def test_stat_s_long_word_linear(self):
+        """
+        Test a long name on a macOS/FreeBSD line is parsed quickly
+        """
+        name = 'a' * 200000
+        line = '1027739696 1155 -rw-r--r-- 1 u g 0 0 "Aug 13 15:03:52 2021" "Aug 13 15:03:52 2021" "Aug 13 15:03:52 2021" "Aug 13 15:03:52 2021" 4096 0 0 ' + name + '\n'
+        result = list(jc.parsers.stat_s.parse((line).splitlines(True), raw=True, quiet=True))
+        self.assertEqual(result[0]['file'], name)
+
+    def test_stat_s_name_with_newline_keeps_format(self):
+        """
+        Test a macOS/FreeBSD name that contains a newline and '  File: ' does not switch the format
+        """
+        row = '1027739696 1155 -rw-r--r-- 1 u g 0 0 "Aug 13 15:03:52 2021" "Aug 13 15:03:52 2021" "Aug 13 15:03:52 2021" "Aug 13 15:03:52 2021" 4096 0 0 '
+        data = [row + 'a\n', '  File: helper\n', row + 'b\n']
+        result = list(jc.parsers.stat_s.parse(data, raw=True, quiet=True, ignore_exceptions=True))
+        self.assertEqual([r.get('file') for r in result], ['a\n  File: helper', 'b'])
+        self.assertEqual([r['_jc_meta']['success'] for r in result], [True, True])
+
+    def test_stat_s_bsd_group_name_with_blank(self):
+        """
+        Test 'stat' on macOS/FreeBSD with a group name that contains a blank and a backslash
+        """
+        result = list(jc.parsers.stat_s.parse(self.BSD_OWNER_LINE.splitlines(True), raw=True, quiet=True))
+        self.assertEqual((result[0]['user'], result[0]['group'], result[0]['file']), ('jdoe', 'CORP\\Domain Users', 'airport-I.json'))
+        self.assertEqual((result[0]['rdev'], result[0]['size'], result[0]['access_time'], result[0]['block_size'], result[0]['blocks']),
+                         ('0', '307', 'May 22 16:15:02 2020', '4096', '8'))
+
+    def test_stat_s_bsd_raw_format(self):
+        """
+        Test 'stat -r' on macOS/FreeBSD with a file name that contains blanks
+        """
+        result = list(jc.parsers.stat_s.parse(self.BSD_RAW_LINE.splitlines(True), quiet=True))
+        self.assertEqual((result[0]['file'], result[0]['flags'], result[0]['user'], result[0]['group']), ('my  file.txt', '0100644', '501', '20'))
+        self.assertEqual((result[0]['size'], result[0]['access_time'], result[0]['birth_time'], result[0]['block_size'], result[0]['unix_flags']),
+                         (307, '1590189302', '1583959659', 4096, '0'))
+
+    def test_stat_s_bsd_unparsable(self):
+        """
+        Test 'stat' on macOS/FreeBSD with a line that matches no format
+        """
+        data = ['1 2 not stat data\n', self.BSD_RAW_LINE]
+        result = list(jc.parsers.stat_s.parse(data, raw=True, quiet=True, ignore_exceptions=True))
+        self.assertEqual([r['_jc_meta']['success'] for r in result], [False, True])
+        self.assertEqual(result[0]['_jc_meta']['error'], 'ParseError: Not stat data')
+        self.assertEqual(result[1]['file'], 'my  file.txt')
+
+    def _stderr(self, data, quiet=False):
+        """Returns the parsed records and the warnings, with whitespace normalized."""
+        err = io.StringIO()
+        with mock.patch('sys.platform', 'linux'), contextlib.redirect_stderr(err):
+            result = list(jc.parsers.stat_s.parse(data.splitlines(True), raw=True, quiet=quiet))
+        return result, ' '.join(err.getvalue().split())
+
+    def test_stat_s_filename_newline(self):
+        """
+        Test 'stat' on Linux with file names that contain a newline (GNU stat 9.10)
+        """
+        with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/stat-filename-newline.out'), 'r', encoding='utf-8') as f:
+            data = f.read()
+        with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/stat-filename-newline-streaming.json'), 'r', encoding='utf-8') as f:
+            expected = json.loads(f.read())
+        self.assertEqual(list(jc.parsers.stat_s.parse(data.splitlines(True), quiet=True)), expected)
+
+        result, err = self._stderr(data)
+        self.assertEqual([(r['file'], r.get('link_to')) for r in result],
+                         [('lin\nk', 'tar\nget'), ('lnk', 'plain.txt'), ('pay\nroll.csv', None), ('plain.txt', None)])
+        self.assertEqual(result[2]['size'], '0')
+        self.assertEqual(result[2]['inode'], '142302')
+        self.assertEqual(err, 'jc: Warning - item[0]: the file name contains a newline or the output was changed: "lin\\nk" '
+                              'jc: Warning - item[2]: the file name contains a newline or the output was changed: "pay\\nroll.csv"')
+
+        result, err = self._stderr(data, quiet=True)
+        self.assertEqual(result[2]['file'], 'pay\nroll.csv')
+        self.assertEqual(err, '')
+
+    def test_stat_s_filename_newline_blank_line(self):
+        """
+        Test 'stat' on Linux with a file name that ends with a newline
+        """
+        result, err = self._stderr(self._linux(f='a\n') + self._linux(f='b'))
+        self.assertEqual([r['file'] for r in result], ['a\n', 'b'])
+        self.assertEqual(err, 'jc: Warning - item[0]: the file name contains a newline or the output was changed: "a\\n"')
+
+    def test_stat_s_repeated_line_warning(self):
+        """
+        Test 'stat' on Linux warns about a record with a repeated line and keeps the output
+        """
+        data = self._linux(f='a') + 'Modify: 2000-01-01 00:00:00.000000000 -0700\n' + self._linux(f='b')
+        result, err = self._stderr(data)
+        self.assertEqual([r['file'] for r in result], ['a', 'b'])
+        self.assertEqual(result[0]['modify_time'], '2000-01-01 00:00:00.000000000 -0700')
+        self.assertEqual(err, 'jc: Warning - item[0]: the file name contains a newline or the output was changed: "a"')
+
+    def test_stat_s_missing_line_warning(self):
+        """
+        Test 'stat' on Linux warns about a record without Size:, Device: and Access: lines
+        """
+        result, err = self._stderr('  File: a\n' + self._linux(f='b'))
+        self.assertEqual(result, [{'file': 'a'}, result[1]])
+        self.assertEqual(result[1]['file'], 'b')
+        self.assertEqual(err, 'jc: Warning - item[0]: the file name contains a newline or the output was changed: "a"')
+
+    def test_stat_s_bsd_filename_newline(self):
+        """
+        Test 'stat' on macOS/FreeBSD with a file name that contains newlines
+        """
+        result, err = self._stderr(self.BSD_RAW_LINE.replace('my  file.txt', 'pay') + 'roll\n.csv\n' + self.BSD_OWNER_LINE)
+        self.assertEqual([r['file'] for r in result], ['pay\nroll\n.csv', 'airport-I.json'])
+        self.assertEqual(result[0]['unix_flags'], '0')
+        self.assertEqual(result[1]['group'], 'CORP\\Domain Users')
+        self.assertEqual(err, 'jc: Warning - item[0]: the file name contains a newline or the output was changed: "pay\\nroll\\n.csv"')
+
+    def test_stat_s_bsd_error_line(self):
+        """
+        Test 'stat' on macOS/FreeBSD with an error message from stat (2>&1) between records: an error record, and the file names are kept
+        """
+        line = 'stat: missing.txt: stat: No such file or directory'
+        data = self.BSD_RAW_LINE + line + '\n' + self.BSD_OWNER_LINE
+        result = list(jc.parsers.stat_s.parse(data.splitlines(True), raw=True, quiet=True, ignore_exceptions=True))
+        self.assertEqual([r.get('file') for r in result], [None, 'my  file.txt', 'airport-I.json'])
+        self.assertEqual(result[0]['_jc_meta']['line'].rstrip('\n'), line)
+        self.assertFalse(result[0]['_jc_meta']['success'])
+
+    def test_stat_s_linux_unparsable_line(self):
+        """
+        Test a line after the Size: line that is not stat data is still an error
+        """
+        result = list(jc.parsers.stat_s.parse((self._linux(f='a') + 'not stat data\n').splitlines(True), raw=True, quiet=True, ignore_exceptions=True))
+        self.assertEqual([r['_jc_meta']['success'] for r in result], [False, True])
+        self.assertEqual(result[0]['_jc_meta']['line'], 'not stat data')
+        self.assertEqual(result[1]['file'], 'a')
 
 
 if __name__ == '__main__':

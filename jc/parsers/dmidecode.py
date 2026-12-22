@@ -1,5 +1,8 @@
 r"""jc - JSON Convert `dmidecode` command output parser
 
+> Note: `dmidecode -q` prints no Handle lines, so its entries have no
+> `handle`, `type` or `bytes` fields.
+
 Usage (cli):
 
     $ dmidecode | jc --dmidecode
@@ -22,13 +25,17 @@ Schema:
         "bytes":                       integer,
         "description":                 string,
         "values": {                                 # null if empty
-          "lowercase_no_spaces_keys":  string,
-          "multiline_key_values": [
+          "lowercase_no_spaces_keys":  string,      # [0]
+          "multiline_key_values": [                 # [0]
                                        string,
           ]
         }
       }
     ]
+
+    [0] a key repeated within an entry is numbered from its second
+        occurrence: protocol_id, protocol_id_2, protocol_id_3, etc.
+        Indented lines under a key go in <key>_data (protocol_id_2_data)
 
 Examples:
 
@@ -120,12 +127,14 @@ Examples:
       ...
     ]
 """
+import re
 import jc.utils
+from jc.exceptions import ParseError
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.5'
+    version = '1.7'
     description = '`dmidecode` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -135,6 +144,26 @@ class info():
 
 
 __version__ = info.version
+
+# Handle 0x0000, DMI type 0, 24 bytes
+# (the handle is a 16-bit value, the type and bytes are 8-bit values)
+_handle_pattern = re.compile(r'Handle (0x[0-9A-Fa-f]{4}), DMI type ([0-9]{1,3}), ([0-9]{1,3}) bytes')
+
+
+def _unique_key(key, values, key_count):
+    """
+    Number the second and later occurrences of a key that is repeated in an
+    entry (`key`, `key_2`, `key_3`, ...) so they do not replace the earlier
+    ones. `key_count` holds the last number used for each repeated key.
+    """
+    if key not in values:
+        return key
+
+    count = key_count.get(key, 1) + 1
+    while f'{key}_{count}' in values:
+        count += 1
+    key_count[key] = count
+    return f'{key}_{count}'
 
 
 def _process(proc_data):
@@ -190,19 +219,32 @@ def parse(data, raw=False, quiet=False):
     attribute = None
     values = None
     key_data = None
+    key_count = {}
 
     raw_output = []
 
     if jc.utils.has_data(data):
 
-        data = data.splitlines()
+        data = jc.utils.splitlines(data)
 
-        # remove header rows
-        for row in data.copy():
-            if row:
-                data.pop(0)
+        # `dmidecode -q` prints no header rows and no Handle lines, so the
+        # first line is the description of the first entry and the next
+        # line is one of its indented values
+        quiet_output = len(data) > 1 \
+            and not data[0].startswith('#') \
+            and data[1].startswith('\t') \
+            and not any(row.startswith('Handle ') for row in data)
+
+        if quiet_output:
+            data = [''] + data
+        else:
+            # remove header rows (everything before the first blank line)
+            for idx, row in enumerate(data):
+                if not row:
+                    data = data[idx:]
+                    break
             else:
-                break
+                data = []
 
         # main parsing loop
         for line in data:
@@ -226,17 +268,22 @@ def parse(data, raw=False, quiet=False):
                 attribute = None
                 values = []
                 key_data = []
+                key_count = {}
                 continue
 
             # header
             if line.startswith('Handle ') and line.endswith('bytes'):
 
                 # Handle 0x0000, DMI type 0, 24 bytes
-                header = line.replace(',', ' ').split()
+                handle_match = _handle_pattern.fullmatch(line)
+                if not handle_match:
+                    raise ParseError('Invalid Handle line. Expected format: Handle 0x0000, DMI type 0, 24 bytes')
+
+                header = handle_match.groups()
                 item = {
-                    'handle': header[1],
-                    'type': header[4],
-                    'bytes': header[5]
+                    'handle': header[0],
+                    'type': header[1],
+                    'bytes': header[2]
                 }
                 continue
 
@@ -263,27 +310,32 @@ def parse(data, raw=False, quiet=False):
                         item['values'][f'{key}_data'] = key_data
                     raw_output.append(item)
 
-                item = {
-                    'handle': header[1],
-                    'type': header[4],
-                    'bytes': header[5],
-                    'description': line,
-                    'values': {}
-                }
+                item = {}
+                if header:
+                    item['handle'] = header[0]
+                    item['type'] = header[1]
+                    item['bytes'] = header[2]
+                item['description'] = line
+                item['values'] = {}
 
                 key = None
                 val = None
                 attribute = None
                 values = []
                 key_data = []
+                key_count = {}
                 continue
+
+            # dmidecode prints `\tKey: value` for a single value and `\tKey:`
+            # for the heading of a list. A value can be blank or end with ':'
+            list_heading = line.endswith(':') and ': ' not in line
 
             # keys and values
             if item_values \
                and len(line.split(':', maxsplit=1)) == 2 \
                and line.startswith('\t') \
                and not line.startswith('\t\t') \
-               and not line.strip().endswith(':'):
+               and not list_heading:
                 item_header = False
                 item_values = True
                 value_list = False
@@ -297,6 +349,7 @@ def parse(data, raw=False, quiet=False):
 
                 key = line.split(':', maxsplit=1)[0].strip().lower().replace(' ', '_')
                 val = line.split(':', maxsplit=1)[1].strip()
+                key = _unique_key(key, item['values'], key_count)
                 item['values'].update({key: val})
                 continue
 
@@ -304,7 +357,7 @@ def parse(data, raw=False, quiet=False):
             if item_values \
                and line.startswith('\t') \
                and not line.startswith('\t\t') \
-               and line.strip().endswith(':'):
+               and list_heading:
                 item_header = False
                 item_values = True
                 value_list = True
@@ -317,6 +370,7 @@ def parse(data, raw=False, quiet=False):
                     key_data = []
 
                 attribute = line[:-1].strip().lower().replace(' ', '_')
+                attribute = _unique_key(attribute, item['values'], key_count)
                 values = []
                 continue
 
@@ -330,8 +384,9 @@ def parse(data, raw=False, quiet=False):
             if item_values \
                and not value_list \
                and line.startswith('\t\t'):
-                if f'{key}_data' not in item['values']:
-                    item['values'][f'{key}_data'] = []
+                if not key_data:
+                    # share the list so data at the end of input is kept
+                    item['values'][f'{key}_data'] = key_data
                 key_data.append(line.strip())
                 continue
 

@@ -130,6 +130,7 @@ Examples:
       }
     ]
 """
+import re
 from typing import List, Dict
 from jc.jc_types import JSONDictType
 import jc.utils
@@ -138,7 +139,7 @@ from jc.parsers.kv import parse as kv_parse
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.2'
+    version = '1.4'
     description = '`zpool status` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -148,6 +149,9 @@ class info():
 
 
 __version__ = info.version
+
+
+_COUNT_START = re.compile(r'[0-9]')
 
 
 def _process(proc_data: List[JSONDictType]) -> List[JSONDictType]:
@@ -169,18 +173,25 @@ def _process(proc_data: List[JSONDictType]) -> List[JSONDictType]:
             for conf in obj['config']:
                 for k, v in conf.items():
                     if k in int_list:
-                        conf[k] = jc.utils.convert_to_int(v)
+                        conf[k] = jc.utils.convert_count_to_int(v)
 
     return proc_data
 
 
 def _build_config_list(string: str) -> List[Dict]:
     config_list: List = []
-    for line in filter(None, string.splitlines()):
+    for line in filter(None, jc.utils.splitlines(string)):
         if line.strip().endswith('READ WRITE CKSUM'):
             continue
 
-        line_list = line.strip().split(maxsplit=5)
+        line_list: List = line.strip().split(maxsplit=5)
+
+        # spares have no counters. Any text after the state is a note:
+        #     sdh        INUSE     currently in use
+        if len(line_list) > 2 and not _COUNT_START.match(line_list[2]):
+            line_list = line.strip().split(maxsplit=2)
+            line_list[2:2] = [None, None, None]
+
         config_obj: Dict = {}
         config_obj['name'] = line_list[0] if len(line_list) > 0 else None
         config_obj['state'] = line_list[1] if len(line_list) > 1 else None
@@ -220,7 +231,7 @@ def parse(
 
     if jc.utils.has_data(data):
 
-        for line in filter(None, data.splitlines()):
+        for line in filter(None, jc.utils.splitlines(data)):
 
             if line.lstrip().startswith('pool: '):
                 if pool_str:

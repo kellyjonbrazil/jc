@@ -28,7 +28,7 @@ Usage (module):
 
     import jc
 
-    result = jc.parse('cef_s', cef_command_output.splitlines())
+    result = jc.parse('cef_s', cef_command_output.split('\n'))
     for item in result:
         # do something
 
@@ -53,7 +53,8 @@ See: https://www.microfocus.com/documentation/arcsight/arcsight-smartconnectors-
       <extended fields>"_epoch":        integer/null,  # [1]
       <extended fields>"_epoch_utc":    integer/null,  # [2]
       <custom fields>                   string,
-      "unparsable":                     string  # [3]
+      "extension_"<name>:               string/integer/float,  # [3]
+      "unparsable":                     string  # [4]
 
       # below object only exists if using -qq or ignore_exceptions=True
       "_jc_meta": {
@@ -70,8 +71,14 @@ See: https://www.microfocus.com/documentation/arcsight/arcsight-smartconnectors-
     [2] Timezone-aware calculated epoch timestamp. (UTC only) This value
         will be null if a UTC timezone cannot be extracted from the original
         timestamp string value.
-    [3] This field exists if the CEF line is not parsable. The value
-        is the original syslog line.
+    [3] An extended or custom field whose name (after relabeling and key
+        name normalization) is already used by another field, such as a
+        header field. The other field keeps its value. If the name
+        "extension_"<name> is also used, "extension_"<name>"_2", and so on.
+        "_epoch" and "_epoch_utc" fields follow the same name.
+    [4] This field exists if the CEF line is not parsable. The value
+        is the original syslog line. With -qq or ignore_exceptions=True
+        the line is reported in the _jc_meta object instead.
 
 Examples:
 
@@ -87,17 +94,18 @@ Examples:
 """
 from typing import Dict, Iterable, Union
 import re
+import math
 import jc.utils
 from jc.streaming import (
     add_jc_meta, streaming_input_type_check, streaming_line_input_type_check, raise_or_yield
 )
 from jc.exceptions import ParseError
-from jc.parsers.cef import _pycef_parse
+from jc.parsers.cef import _pycef_parse, _unescape, _free_name, _header_fields
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.0'
+    version = '1.2'
     description = 'CEF string streaming parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -186,7 +194,10 @@ def _process(proc_data: Dict) -> Dict:
 
         if key in extended_floats:
             try:
-                proc_data[key] = float(value)
+                float_value = float(value)
+                # keep the text of inf and nan, which JSON cannot represent
+                if math.isfinite(float_value):
+                    proc_data[key] = float_value
             except Exception:
                 pass
 
@@ -203,11 +214,27 @@ def _process(proc_data: Dict) -> Dict:
     # Process custom field labels (adapted from pycef library)
     cleanup_list = []
     custom_fields = list(proc_data.keys())
+    field_pos = {k: i for i, k in enumerate(custom_fields)}
+    counters = {}
     for key in custom_fields:
-        if key.endswith('Label'):
+        # header fields are not custom fields and are not relabeled
+        if key.endswith('Label') and key[:-5] not in _header_fields:
             customlabel = key[:-5]
-            for customfield in custom_fields:
-                new_name = proc_data[key]
+            # look up the related fields directly, keeping original key order
+            related = [f for f in (customlabel, customlabel + '_epoch', customlabel + '_epoch_utc')
+                       if f in field_pos]
+            related.sort(key=field_pos.get)
+
+            # a label that names its own field leaves it as it is
+            if proc_data[key] == customlabel:
+                continue
+
+            # a label that names a field already in the output is stored
+            # as extension_<label> so that field keeps its value
+            new_name = _free_name(proc_data[key], proc_data, counters,
+                                  [f[len(customlabel):] for f in related])
+
+            for customfield in related:
                 # check for normal custom fields
                 if customfield == customlabel:
                     proc_data[new_name] = proc_data[customfield]
@@ -228,19 +255,25 @@ def _process(proc_data: Dict) -> Dict:
         del proc_data[key]
 
     # more normalization
+    counters = {}
     for key, value in proc_data.copy().items():
         if isinstance(proc_data[key], str):
             # remove any spaces around values
             proc_data[key] = value.strip()
 
             # fixup escaped characters
-            for esc, esc_sub in escape_map.items():
-                proc_data[key] = proc_data[key].replace(esc, esc_sub)
+            proc_data[key] = _unescape(proc_data[key], escape_map)
 
         # normalize keynames
         new_key = key.strip()
         new_key = re.sub(r'[^a-zA-Z0-9]', '_', new_key)
         new_key = new_key.strip('_')
+
+        # a normalized name that another field already uses is stored
+        # as extension_<name> so that field keeps its value
+        if new_key != key:
+            new_key = _free_name(new_key, proc_data, counters)
+
         proc_data[new_key] = proc_data.pop(key)
 
         # integer conversions
@@ -279,7 +312,7 @@ def parse(
     Parameters:
 
         data:              (iterable)  line-based text data to parse
-                                       (e.g. sys.stdin or str.splitlines())
+                                       (e.g. sys.stdin or str.split('\\n'))
 
         raw:               (boolean)   unprocessed output if True
         quiet:             (boolean)   suppress warning messages if True
@@ -296,6 +329,10 @@ def parse(
     for line in data:
         try:
             streaming_line_input_type_check(line)
+            if line.endswith('\r\n'):
+                line = line[:-2] + '\n'
+            elif line.endswith('\r'):
+                line = line[:-1]
             output_line: Dict = {}
 
             #skip blank lines
@@ -306,6 +343,10 @@ def parse(
                 output_line = _pycef_parse(line)
 
             except Exception:
+                # report the line in _jc_meta with success = false
+                if ignore_exceptions:
+                    raise
+
                 output_line = {
                     'unparsable': line.rstrip()
                 }

@@ -1,0 +1,4 @@
+Kernel Interface table
+Iface   MTU Met   RX-OK RX-ERR RX-DRP RX-OVR    TX-OK TX-ERR TX-DRP TX-OVR Flg
+eth0       1500 0    154142      0      0 0         32466      0      0      0 BMRU
+lo        65536 0       208      0      0 0           208      0      0      0 LRU

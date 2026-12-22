@@ -32,17 +32,22 @@ Schema:
     [
       {
         "id":                   integer,
+        "blocked":              boolean,    # [0]
         "class":                string,
         "type":                 string,
         "access":               string,
         "pid":                  integer,
-        "maj":                  string,
-        "min":                  string,
-        "inode":                integer,
+        "maj":                  string,     # [1]
+        "min":                  string,     # [1]
+        "inode":                integer,    # [1]
         "start":                string,
         "end":                  string
       }
     ]
+
+    [0] true if the entry is a request that is waiting for the lock with
+        the same id (the kernel marks these lines with `->`)
+    [1] null if the kernel does not list a file for the entry (`<none>:0`)
 
 Examples:
 
@@ -50,6 +55,7 @@ Examples:
     [
       {
         "id": 1,
+        "blocked": false,
         "class": "POSIX",
         "type": "ADVISORY",
         "access": "WRITE",
@@ -62,6 +68,7 @@ Examples:
       },
       {
         "id": 2,
+        "blocked": false,
         "class": "FLOCK",
         "type": "ADVISORY",
         "access": "WRITE",
@@ -79,6 +86,7 @@ Examples:
     [
       {
         "id": "1",
+        "blocked": false,
         "class": "POSIX",
         "type": "ADVISORY",
         "access": "WRITE",
@@ -91,6 +99,7 @@ Examples:
       },
       {
         "id": "2",
+        "blocked": false,
         "class": "FLOCK",
         "type": "ADVISORY",
         "access": "WRITE",
@@ -129,4 +138,4 @@ Compatibility:  linux
 
 Source: [`jc/parsers/proc_locks.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/proc_locks.py)
 
-Version 1.0 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.2 by Kelly Brazil (kellyjonbrazil@gmail.com)

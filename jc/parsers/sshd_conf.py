@@ -1,8 +1,8 @@
 r"""jc - JSON Convert `sshd` configuration file and `sshd -T` command output parser
 
 This parser will work with `sshd` configuration files or the output of
-`sshd -T`. Any `Match` blocks in the `sshd` configuration file will be
-ignored.
+`sshd -T`. Any `Match` blocks other than `Match all` in the `sshd`
+configuration file will be ignored.
 
 Usage (cli):
 
@@ -70,6 +70,9 @@ Schema:
       ],
       "hostbasedauthentication":                  string,
       "hostbasedusesnamefrompacketonly":          string,
+      "hostcertificate": [
+                                                  string
+      ],
       "hostkeyagent":                             string,
       "hostkeyalgorithms": [
                                                   string
@@ -137,11 +140,20 @@ Schema:
       "rekeylimit_time":                          integer,
       "revokedkeys":                              string,
       "securitykeyprovider":                      string,
+      "setenv": [
+                                                  string
+      ],
       "streamlocalbindmask":                      string,
       "streamlocalbindunlink":                    string,
       "strictmodes":                              string,
-      "subsystem":                                string,
-      "subsystem_command":                        string
+      "subsystem":                                string,  # [0]
+      "subsystem_command":                        string,  # [0]
+      "subsystem_list": [
+        {
+          "name":                                 string,
+          "command":                              string
+        }
+      ],
       "syslogfacility":                           string,
       "tcpkeepalive":                             string,
       "trustedusercakeys":                        string,
@@ -153,6 +165,8 @@ Schema:
       "x11uselocalhost":                          string,
       "xauthlocation":                            string
     }
+
+    [0] the first subsystem in subsystem_list
 
 Examples:
 
@@ -355,6 +369,12 @@ Examples:
       "streamlocalbindunlink": "no",
       "strictmodes": "yes",
       "subsystem": "sftp",
+      "subsystem_list": [
+        {
+          "name": "sftp",
+          "command": "/usr/lib/openssh/sftp-server"
+        }
+      ],
       "syslogfacility": "AUTH",
       "tcpkeepalive": "yes",
       "trustedusercakeys": "none",
@@ -464,6 +484,12 @@ Examples:
       "streamlocalbindunlink": "no",
       "strictmodes": "yes",
       "subsystem": "sftp /usr/lib/openssh/sftp-server",
+      "subsystem_list": [
+        {
+          "name": "sftp",
+          "command": "/usr/lib/openssh/sftp-server"
+        }
+      ],
       "syslogfacility": "AUTH",
       "tcpkeepalive": "yes",
       "trustedusercakeys": "none",
@@ -476,14 +502,235 @@ Examples:
       "xauthlocation": "/usr/bin/xauth"
     }
 """
-from typing import Set, List, Dict
+import re
+from typing import Set, List, Dict, Optional, Tuple
 from jc.jc_types import JSONDictType
 import jc.utils
 
 
+_TIME_UNITS = {'': 1, 's': 1, 'm': 60, 'h': 3600, 'd': 86400, 'w': 604800}
+_TIME_TERM = re.compile(r'([0-9]+)([smhdwSMHDW]?)')
+_SIZE_VALUE = re.compile(r'[0-9]+(?:\.[0-9]+)?[kmgKMG]?')
+_INT_VALUE = re.compile(r'[0-9]+')
+
+# WHITESPACE in OpenSSH misc.c, readconf.c and servconf.c
+_WHITESPACE = ' \t\r\n'
+
+# an argument with its start and end position in the text after the keyword
+_Arg = Tuple[str, int, int]
+
+# values that are lists of arguments. parse() keeps them as written and
+# _process() splits them.
+_SPLIT_FIELDS_SPACE: Set[str] = {
+    'acceptenv', 'authorizedkeysfile', 'include', 'ipqos', 'permitlisten',
+    'permitopen', 'setenv'
+}
+
+
+def _strdelim(text: str) -> Tuple[Optional[str], Optional[str]]:
+    """
+    Take the next token off a configuration line as strdelim() in OpenSSH
+    misc.c does: the token ends at whitespace, at a single '=' or at a
+    double quote, and text in double quotes is part of the token. Returns
+    the token (None if a quote is not closed) and the rest of the line
+    (None if nothing follows the token).
+    """
+    end = len(text)
+    for pos, char in enumerate(text):
+        if char in _WHITESPACE or char in '"=':
+            end = pos
+            break
+
+    if end == len(text):
+        return text, None
+
+    if text[end] == '"':
+        close = text.find('"', end + 1)
+        if close == -1:
+            return None, None
+
+        return text[:end] + text[end + 1:close], text[close + 1:].lstrip(_WHITESPACE)
+
+    rest = text[end + 1:].lstrip(_WHITESPACE)
+    if text[end] != '=' and rest.startswith('='):
+        rest = rest[1:].lstrip(_WHITESPACE)
+
+    return text[:end], rest
+
+
+def _argv_split(text: str) -> Optional[List[_Arg]]:
+    """
+    Split the arguments of a configuration line as argv_split() in OpenSSH
+    misc.c does: arguments are separated by spaces and tabs, single and
+    double quotes enclose text, and a backslash escapes a quote, a
+    backslash and (outside quotes) a space. Any other backslash is kept.
+    A word that starts with '#' starts a comment. Returns the arguments
+    with their start and end positions, or None if a quote is not closed.
+    """
+    args: List[_Arg] = []
+    pos = 0
+    length = len(text)
+
+    while pos < length:
+        if text[pos] in ' \t':
+            pos += 1
+            continue
+
+        if text[pos] == '#':
+            break
+
+        start = pos
+        quote = ''
+        arg: List[str] = []
+        while pos < length:
+            char = text[pos]
+            if char == '\\' and pos + 1 < length and (
+                text[pos + 1] in '\'"\\' or (not quote and text[pos + 1] == ' ')
+            ):
+                arg.append(text[pos + 1])
+                pos += 2
+                continue
+
+            if not quote and char in ' \t':
+                break
+
+            if not quote and char in '\'"':
+                quote = char
+            elif quote and char == quote:
+                quote = ''
+            else:
+                arg.append(char)
+
+            pos += 1
+
+        if quote:
+            return None
+
+        args.append((''.join(arg), start, pos))
+
+    return args
+
+
+def _split_line(line: str) -> Optional[Tuple[str, str, Optional[List[_Arg]]]]:
+    """
+    Split a configuration line as OpenSSH does. Returns None for a blank or
+    comment line. Otherwise returns the keyword in lower case, the text
+    after the keyword and its separator without trailing whitespace, and
+    the arguments in that text (see _argv_split). The text is empty if the
+    keyword has no value.
+    """
+    line = line.rstrip(_WHITESPACE + '\f')
+
+    key, rest = _strdelim(line)
+    if key == '' and rest is not None:
+        key, rest = _strdelim(rest)
+
+    if not key or key.startswith('#'):
+        return None
+
+    rest = rest or ''
+    return jc.utils.ascii_lower(key), rest, _argv_split(rest)
+
+
+def _split_args(value: str) -> List[str]:
+    """
+    Split a value as written in a configuration file into its arguments
+    (see _argv_split). A value with a quote that is not closed is split at
+    spaces and tabs.
+    """
+    args = _argv_split(value)
+    if args is None:
+        return [word for word in re.split(r'[ \t]+', value) if word]
+
+    return [arg[0] for arg in args]
+
+
+def _line_value(
+    key: str,
+    rest: str,
+    args: List[_Arg],
+    verbatim_fields: Set[str],
+    list_fields: Set[str]
+) -> str:
+    """
+    Return the value of a configuration line. The keywords in
+    verbatim_fields take the rest of the line as it is written. The
+    keywords in list_fields and values with several arguments keep the
+    text as written without a trailing comment. A single argument is
+    returned without its quotes.
+    """
+    if key in verbatim_fields:
+        return rest
+
+    if not args:
+        return ''
+
+    if key in list_fields or len(args) > 1:
+        return rest[:args[-1][2]]
+
+    return args[0][0]
+
+
+def _convert_int(value: Optional[str]) -> Optional[int]:
+    """
+    Convert a value to an integer only when the whole value is a number.
+    Returns None otherwise.
+    """
+    if value and _INT_VALUE.fullmatch(value):
+        return jc.utils.convert_to_int(value)
+
+    return None
+
+
+def _convert_time(value: Optional[str]) -> Optional[int]:
+    """
+    Convert an sshd_config(5) TIME FORMATS value (a sequence of
+    number[qualifier] terms, e.g. 90, 2m, 1h30m) to integer seconds.
+    Only the first word of the value is used. Returns None if the value is
+    not in the documented format.
+    """
+    if not value:
+        return None
+
+    words = _split_args(value)
+    if not words:
+        return None
+
+    word = words[0]
+    pos = 0
+    total = 0
+    for term in _TIME_TERM.finditer(word):
+        if term.start() != pos or len(term.group(1)) > 10:
+            return None
+
+        pos = term.end()
+        total += int(term.group(1)) * _TIME_UNITS[term.group(2).lower()]
+
+    if pos != len(word) or total > 2147483647:
+        return None
+
+    return total
+
+
+def _convert_size(value: Optional[str]) -> Optional[int]:
+    """
+    Convert an sshd_config(5) RekeyLimit size (a number with an optional
+    K, M or G suffix, 1024-based) to integer bytes. Only the first word of
+    the value is used. Returns None if the value is not in that format.
+    """
+    if not value:
+        return None
+
+    words = _split_args(value)
+    if not words or not _SIZE_VALUE.fullmatch(words[0]):
+        return None
+
+    return jc.utils.convert_size_to_int(words[0], posix_mode=True)
+
+
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.1'
+    version = '1.3'
     description = '`sshd` config file and `sshd -T` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -507,28 +754,27 @@ def _process(proc_data: JSONDictType) -> JSONDictType:
 
         Dictionary. Structured to conform to the schema.
     """
-    split_fields_space: Set[str] = {
-        'authorizedkeysfile', 'include', 'ipqos', 'permitlisten', 'permitopen'
-    }
-
     split_fields_comma: Set[str] = {
         'casignaturealgorithms', 'ciphers', 'gssapikexalgorithms', 'hostbasedacceptedalgorithms',
         'hostbasedacceptedkeytypes', 'hostkeyalgorithms', 'kexalgorithms', 'macs',
         'pubkeyacceptedalgorithms', 'pubkeyacceptedkeytypes'
     }
 
-    int_list: Set[str] = {'clientalivecountmax', 'clientaliveinterval', 'logingracetime',
-        'maxauthtries', 'maxsessions', 'maxstartups', 'maxstartups_rate', 'maxstartups_full',
-        'rekeylimit', 'rekeylimit_time', 'x11displayoffset', 'x11maxdisplays'
+    int_list: Set[str] = {'clientalivecountmax', 'maxauthtries', 'maxsessions',
+        'maxstartups', 'maxstartups_rate', 'maxstartups_full', 'x11displayoffset',
+        'x11maxdisplays'
     }
+
+    # values in seconds that can use time qualifiers (2m, 1h30m)
+    time_list: Set[str] = {'clientaliveinterval', 'logingracetime', 'rekeylimit_time'}
 
     dict_copy = proc_data.copy()
     for key, val in dict_copy.items():
-        # this is a list value
-        if key == 'acceptenv':
+        # these are list values
+        if key == 'acceptenv' or key == 'setenv':
             new_list: List[str] = []
             for item in val:
-                new_list.extend(item.split())
+                new_list.extend(_split_args(item))
             proc_data[key] = new_list
             continue
 
@@ -536,7 +782,7 @@ def _process(proc_data: JSONDictType) -> JSONDictType:
         if key == 'include':
             new_list = []
             for item in val:
-                new_list.extend(item.split())
+                new_list.extend(_split_args(item))
             proc_data[key] = new_list
             continue
 
@@ -550,28 +796,28 @@ def _process(proc_data: JSONDictType) -> JSONDictType:
             continue
 
         if key == 'port':
-            port_list: List[int] = []
+            port_list: List[Optional[int]] = []
             for item in val:
-                port_list.append(int(item))
+                port_list.append(_convert_int(item))
             proc_data[key] = port_list
             continue
 
         if key == 'rekeylimit':
-            rekey_split = val.split(maxsplit=1)
+            rekey_split = _split_args(val) or [val]
             proc_data[key] = rekey_split[0]
             if len(rekey_split) > 1:
                 proc_data[key + '_time'] = rekey_split[1]
             continue
 
         if key == 'subsystem':
-            sub_split = val.split(maxsplit=1)
+            sub_split = re.split(r'[ \t]+', val, maxsplit=1)
             proc_data[key] = sub_split[0]
             if len(sub_split) > 1:
                 proc_data[key + '_command'] = sub_split[1]
             continue
 
-        if key in split_fields_space:
-            proc_data[key] = val.split()
+        if key in _SPLIT_FIELDS_SPACE:
+            proc_data[key] = _split_args(val)
             continue
 
         if key in split_fields_comma:
@@ -580,7 +826,14 @@ def _process(proc_data: JSONDictType) -> JSONDictType:
 
     for key, val in proc_data.items():
         if key in int_list:
-            proc_data[key] = jc.utils.convert_to_int(val)
+            proc_data[key] = _convert_int(val)
+
+        if key in time_list:
+            proc_data[key] = _convert_time(val)
+
+        # size in bytes that can use K, M, G suffixes
+        if key == 'rekeylimit':
+            proc_data[key] = _convert_size(val)
 
     return proc_data
 
@@ -608,7 +861,14 @@ def parse(
 
     raw_output: Dict = {}
 
-    multi_fields: Set[str] = {'acceptenv', 'hostkey', 'include', 'listenaddress', 'port'}
+    multi_fields: Set[str] = {
+        'acceptenv', 'hostcertificate', 'hostkey', 'include', 'listenaddress',
+        'port', 'setenv'
+    }
+
+    accumulate_fields: Set[str] = {
+        'allowgroups', 'allowusers', 'denygroups', 'denyusers'
+    }
 
     modified_fields: Set[str] = {
         'casignaturealgorithms', 'ciphers', 'hostbasedacceptedalgorithms',
@@ -617,49 +877,163 @@ def parse(
 
     modifiers: Set[str] = {'+', '-', '^'}
 
+    # sshd uses the rest of the line as it is written for these keywords
+    verbatim_fields: Set[str] = {
+        'authorizedkeyscommand', 'authorizedprincipalscommand', 'forcecommand',
+        'versionaddendum'
+    }
+
+    list_fields: Set[str] = _SPLIT_FIELDS_SPACE | accumulate_fields
+
+    # keywords allowed in a Match block: the SSHCFG_ALL entries of the
+    # keyword table in OpenSSH servconf.c / servconf.h (9.9 and 10.x),
+    # without Include, Match and the deprecated keywords. A value set
+    # below `Match all` replaces the value from the global section, as
+    # copy_set_server_options() in servconf.c does. Lists such as
+    # AllowUsers are replaced, not added to.
+    match_fields: Set[str] = {
+        'acceptenv', 'agentsocketpath', 'allowagentforwarding', 'allowgroups',
+        'allowstreamlocalforwarding', 'allowtcpforwarding', 'allowusers',
+        'authenticationmethods', 'authorizedkeyscommand',
+        'authorizedkeyscommanduser', 'authorizedkeysfile',
+        'authorizedprincipalscommand', 'authorizedprincipalscommanduser',
+        'authorizedprincipalsfile', 'banner', 'casignaturealgorithms',
+        'challengeresponseauthentication', 'channeltimeout',
+        'chrootdirectory', 'clientalivecountmax', 'clientaliveinterval',
+        'denygroups', 'denyusers', 'disableforwarding', 'exposeauthinfo',
+        'forcecommand', 'gatewayports', 'gssapiauthentication',
+        'hostbasedacceptedalgorithms', 'hostbasedacceptedkeytypes',
+        'hostbasedauthentication', 'hostbasedusesnamefrompacketonly',
+        'ignorerhosts', 'ipqos', 'kbdinteractiveauthentication',
+        'kerberosauthentication', 'loglevel', 'logverbose', 'maxauthtries',
+        'maxsessions', 'pamservicename', 'passwordauthentication',
+        'permitemptypasswords', 'permitlisten', 'permitopen',
+        'permitrootlogin', 'permittty', 'permittunnel', 'permituserrc',
+        'pubkeyacceptedalgorithms', 'pubkeyacceptedkeytypes',
+        'pubkeyauthentication', 'pubkeyauthoptions', 'rdomain',
+        'refuseconnection', 'rekeylimit', 'requiredrsasize', 'revokedkeys',
+        'setenv', 'skeyauthentication', 'streamlocalbindmask',
+        'streamlocalbindunlink', 'subsystem', 'trustedusercakeys',
+        'unusedconnectiontimeout', 'x11displayoffset', 'x11forwarding',
+        'x11uselocalhost'
+    }
+
+    # other keywords for an option, from the keyword table in OpenSSH
+    # servconf.c / servconf.h. sshd uses the first value of an option,
+    # whichever of its keywords sets it. ChallengeResponseAuthentication and
+    # SKeyAuthentication are left out: before OpenSSH 8.7 they were not the
+    # same option as KbdInteractiveAuthentication, and older `sshd -T`
+    # prints both. HostDSAKey adds to the HostKey list.
+    aliases: Dict[str, str] = {
+        'dsaauthentication': 'pubkeyauthentication',
+        'hostbasedacceptedkeytypes': 'hostbasedacceptedalgorithms',
+        'keepalive': 'tcpkeepalive',
+        'pubkeyacceptedkeytypes': 'pubkeyacceptedalgorithms'
+    }
+
+    def other_keywords(key: str) -> List[str]:
+        option = aliases.get(key, key)
+        return [
+            k for k in [option] + [a for a, o in aliases.items() if o == option]
+            if k != key
+        ]
+
+    # values set below Match all
+    match_output: Dict = {}
+
+    # subsystem names in raw_output and match_output
+    subsystem_names: Dict[bool, Set[str]] = {False: set(), True: set()}
+
+    def add_value(
+        output: Dict, key: str, val: str, rest: str, args: List[_Arg]
+    ) -> None:
+        if key in multi_fields:
+            output.setdefault(key, []).append(val)
+
+        # for each keyword the first obtained value is used. These
+        # keywords add to the list.
+        elif key in output:
+            if key in accumulate_fields:
+                output[key] += ' ' + val
+
+        # the option was already set with another of its keywords
+        elif any(k in output for k in other_keywords(key)):
+            pass
+
+        elif key in modified_fields and val[0] in modifiers:
+            output[key] = val[1:]
+            output[key + '_strategy'] = val[0]
+
+        else:
+            output[key] = val
+
+        # every subsystem is in subsystem_list. sshd uses the first
+        # command for a name.
+        if key == 'subsystem' and len(args) > 1:
+            name = args[0][0]
+            subsystems = output.setdefault('subsystem_list', [])
+            names = subsystem_names[output is match_output]
+            if name not in names:
+                names.add(name)
+                subsystems.append({
+                    'name': name,
+                    'command': rest[args[1][1]:args[-1][2]]
+                })
+
     match_block_found = False
+    match_all_found = False
 
     if jc.utils.has_data(data):
 
-        for line in filter(None, data.splitlines()):
-            # skip any lines with only whitespace
-            if not line.strip():
+        for line in filter(None, jc.utils.splitlines(data)):
+            # support configuration file by skipping blank and commented
+            # lines. Keywords are case-insensitive.
+            split_line = _split_line(line)
+            if split_line is None:
                 continue
 
-            # support configuration file by skipping commented lines
-            if line.strip().startswith('#'):
+            key, rest, args = split_line
+
+            # sshd rejects a line with a quote that is not closed
+            if args is None:
                 continue
 
             # support configuration file by ignoring all lines between
-            # Match xxx and Match any
-            if line.strip().startswith('Match all'):
-                match_block_found = False
-                continue
-
-            if line.strip().startswith('Match'):
-                match_block_found = True
+            # Match xxx and Match all
+            if key == 'match':
+                match_all_found = [
+                    jc.utils.ascii_lower(arg[0]) for arg in args
+                ] == ['all']
+                match_block_found = not match_all_found
                 continue
 
             if match_block_found:
                 continue
 
-            key, val = line.split(maxsplit=1)
+            val = _line_value(key, rest, args, verbatim_fields, list_fields)
 
-            # support configuration file by converting to lower case
-            key = key.lower()
-
-            if key in multi_fields:
-                if key not in raw_output:
-                    raw_output[key] = []
-                raw_output[key].append(val)
+            # skip keywords with no value. subsystem_list is made from the
+            # Subsystem lines.
+            if not val or key == 'subsystem_list':
                 continue
 
-            if key in modified_fields and val[0] in modifiers:
-                raw_output[key] = val[1:]
-                raw_output[key + '_strategy'] = val[0]
-                continue
+            if match_all_found and key in match_fields:
+                add_value(match_output, key, val, rest, args)
+                # keep the keywords in the order of the file
+                if key in match_output:
+                    raw_output.setdefault(key, None)
+            else:
+                add_value(raw_output, key, val, rest, args)
 
-            raw_output[key] = val
-            continue
+        for key, val in match_output.items():
+            if key in match_fields or key == 'subsystem_list':
+                for k in other_keywords(key):
+                    raw_output.pop(k, None)
+                    raw_output.pop(k + '_strategy', None)
+
+                raw_output[key] = val
+                raw_output.pop(key + '_strategy', None)
+                if key + '_strategy' in match_output:
+                    raw_output[key + '_strategy'] = match_output[key + '_strategy']
 
     return raw_output if raw else _process(raw_output)

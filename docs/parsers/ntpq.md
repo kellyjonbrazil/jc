@@ -27,8 +27,8 @@ Schema:
         "refid":            string,
         "st":               integer,
         "t":                string,
-        "when":             integer,       # - converted to null
-        "poll":             integer,
+        "when":             integer,       # seconds, - converted to null
+        "poll":             integer,       # seconds
         "reach":            integer,
         "delay":            float,
         "offset":           float,
@@ -231,4 +231,4 @@ Compatibility:  linux, freebsd
 
 Source: [`jc/parsers/ntpq.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/ntpq.py)
 
-Version 1.7 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.9 by Kelly Brazil (kellyjonbrazil@gmail.com)

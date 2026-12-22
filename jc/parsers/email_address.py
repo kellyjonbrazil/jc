@@ -15,7 +15,8 @@ Schema:
       "username":             string,
       "domain":               string,
       "local":                string,
-      "local_plus_suffix":    string or null
+      "local_plus_suffix":    string/null,
+      "display_name":         string/null
     }
 
 Examples:
@@ -25,7 +26,8 @@ Examples:
       "username": "joe.user",
       "domain": "gmail.com",
       "local": "joe.user",
-      "local_plus_suffix": null
+      "local_plus_suffix": null,
+      "display_name": null
     }
 
     $ echo 'joe.user+spam@gmail.com' | jc --email-address -p
@@ -33,16 +35,27 @@ Examples:
       "username": "joe.user",
       "domain": "gmail.com",
       "local": "joe.user+spam",
-      "local_plus_suffix": "spam"
+      "local_plus_suffix": "spam",
+      "display_name": null
+    }
+
+    $ echo 'Joe User <joe.user@gmail.com>' | jc --email-address -p
+    {
+      "username": "joe.user",
+      "domain": "gmail.com",
+      "local": "joe.user",
+      "local_plus_suffix": null,
+      "display_name": "Joe User"
     }
 """
+import re
 from typing import Dict
 import jc.utils
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.2'
+    version = '1.3'
     description = 'Email Address string parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -51,6 +64,47 @@ class info():
 
 
 __version__ = info.version
+
+
+def _unquote(name: str) -> str:
+    """Remove the quotes around a display name and its backslash escapes"""
+    if len(name) >= 2 and name[0] == name[-1] == '"':
+        return re.sub(r'\\(.)', r'\1', name[1:-1])
+    return name
+
+
+def _unquoted_problem(text: str, specials: str, whitespace: bool = False) -> str:
+    """
+    Return the reason text is not part of a single address: an unquoted
+    character from specials (or whitespace), an unquoted `@` after the first
+    one, or an unclosed quote. Return an empty string if there is none.
+    """
+    in_quotes = False
+    escaped = False
+    at_seen = False
+    for char in text:
+        if in_quotes:
+            if escaped:
+                escaped = False
+            elif char == '\\':
+                escaped = True
+            elif char == '"':
+                in_quotes = False
+        elif char == '"':
+            in_quotes = True
+        elif char == '@' and '@' not in specials:
+            if at_seen:
+                return 'more than one unquoted "@" found'
+            at_seen = True
+        elif char in specials:
+            return f'unquoted "{char}" found'
+        elif whitespace and char.isspace():
+            return 'unquoted whitespace found'
+    if in_quotes:
+        return 'unclosed quote found'
+    if '@' not in specials and not at_seen and '@' in text:
+        return 'no unquoted "@" found'
+    return ''
 
 
 def _process(proc_data: Dict) -> Dict:
@@ -93,7 +147,40 @@ def parse(
 
     if jc.utils.has_data(data):
         data = data.strip()
-        if '@' in data:
+
+        # an address with a display name: `Joe User <joe.user@example.com>`
+        display_name = None
+        display_name_text = ''
+        bracketed = re.search(r'<([^<>]*)>$', data)
+        if bracketed:
+            display_name_text = data[:bracketed.start()].strip()
+            display_name = _unquote(display_name_text) or None
+            data = bracketed.group(1).strip()
+        elif '<' in data and '>' not in data[data.rindex('<'):]:
+            # the closing `>` is missing: `Joe User <joe.user@example.com`
+            start = data.rindex('<')
+            display_name_text = data[:start].strip()
+            display_name = _unquote(display_name_text) or None
+            data = data[start + 1:].strip()
+
+        # only one address: `,` `;` `(` `)` `@` etc. are allowed inside quotes
+        reason = ''
+        if '@' not in data:
+            reason = 'Input is not an email address (no "@" found)'
+        else:
+            problem = _unquoted_problem(display_name_text, '@<>')
+            if problem:
+                problem += ' in display name'
+            else:
+                problem = _unquoted_problem(data, ',;()', whitespace=True)
+            if problem:
+                reason = f'Input is not a single email address ({problem})'
+
+        if reason:
+            if not quiet:
+                jc.utils.warning_message([reason])
+
+        else:
             domain = data.rsplit('@', maxsplit=1)[1]
             local = data.rsplit('@', maxsplit=1)[0]
 
@@ -109,7 +196,8 @@ def parse(
                 'username': local_plus_prefix or local,
                 'domain': domain,
                 'local': local,
-                'local_plus_suffix': local_plus_suffix
+                'local_plus_suffix': local_plus_suffix,
+                'display_name': display_name
             }
 
     return raw_output if raw else _process(raw_output)

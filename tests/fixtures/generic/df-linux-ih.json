@@ -1,0 +1,1 @@
+[{"filesystem": "projects", "inodes": "20K", "iused": 20480, "ifree": 499, "iuse%": "98%", "mounted_on": "/srv/projects"}, {"filesystem": "scratch", "inodes": "2.9M", "iused": 1536, "ifree": 3040870, "iuse%": "1%", "mounted_on": "/srv/scratch"}, {"filesystem": "archive", "inodes": "900", "iused": 121, "ifree": 779, "iuse%": "14%", "mounted_on": "/srv/archive"}]

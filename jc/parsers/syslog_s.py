@@ -21,7 +21,7 @@ Usage (module):
 
     import jc
 
-    result = jc.parse('syslog_s', syslog_command_output.splitlines())
+    result = jc.parse('syslog_s', syslog_command_output.split('\n'))
     for item in result:
         # do something
 
@@ -37,13 +37,18 @@ Blank values converted to `null`/`None`.
       "timestamp_epoch_utc":        integer,  # [1]
       "hostname":                   string,
       "appname":                    string,
-      "proc_id":                    integer,
+      "proc_id":                    integer,  # [4]
       "msg_id":                     string,
       "structured_data": [
         {
           "identity":               string,
           "parameters": {
             "<key>":                string
+          },
+          "repeated_parameters": {  # [3]
+            "<key>": [
+                                    string
+            ]
           }
         }
       ],
@@ -61,7 +66,12 @@ Blank values converted to `null`/`None`.
     [0] naive timestamp if "timestamp" field is parsable, else null
     [1] timezone aware timestamp available for UTC, else null
     [2] this field exists if the syslog line is not parsable. The value
-        is the original syslog line.
+        is the original syslog line. With -qq or ignore_exceptions=True
+        the line is reported in the _jc_meta object instead.
+    [3] only exists if a parameter name is used more than once in the
+        element. Has every value of those names in order. "parameters"
+        has the last value.
+    [4] null if the PROCID is not a number (raw output has the text)
 
 Examples:
 
@@ -86,7 +96,7 @@ from jc.exceptions import ParseError
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.0'
+    version = '1.2'
     description = 'Syslog RFC 5424 string streaming parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -100,11 +110,25 @@ __version__ = info.version
 
 # fix escape chars specified in syslog RFC 5424
 # https://www.rfc-editor.org/rfc/rfc5424.html#section-6
+# only structured data parameter values use them. The message has no
+# escaping, so a backslash there is part of the text.
 escape_map = {
     r'\\': '\\',
     r'\"': '"',
     r'\]': ']'
 }
+
+# a backslash and the character after it
+_escape_re = re.compile(r'\\.', re.DOTALL)
+
+
+def _unescape(string: str) -> str:
+    """
+    Decode escape sequences in one left-to-right pass so the backslash
+    from an escaped backslash does not start another escape sequence.
+    Unknown escape sequences are left as-is.
+    """
+    return _escape_re.sub(lambda m: escape_map.get(m.group(), m.group()), string)
 
 
 def _extract_structs(structs_string: str) -> List[str]:
@@ -120,7 +144,7 @@ def _extract_structs(structs_string: str) -> List[str]:
 
 
 def _extract_ident(struct_string) -> Optional[str]:
-    ident = re.compile(r'\[(?P<ident>[^\[\=\x22\]\x20]{1,32})\s')
+    ident = re.compile(r'^\[(?P<ident>[^\[\=\x22\]\x20]{1,32})(?:\s|\])')
     ident_match = ident.search(struct_string)
     if ident_match:
         return ident_match.group('ident')
@@ -128,7 +152,8 @@ def _extract_ident(struct_string) -> Optional[str]:
 
 
 def _extract_kv(struct_string) -> List[Dict]:
-    key_vals = re.compile(r'(?P<key>\w+)=(?P<val>\"[^\"]*\")')
+    # PARAM-VALUE can contain the escapes \", \\ and \]
+    key_vals = re.compile(r'(?:(?<=\[)|(?<=[ \t])|(?<="))(?P<key>[^ \t\]"=]+)=(?P<val>"(?:[^"\\]|\\.)*")', re.DOTALL)
     key_vals_match = key_vals.findall(struct_string)
     kv_list = []
 
@@ -137,8 +162,7 @@ def _extract_kv(struct_string) -> List[Dict]:
             key, val = kv
 
             # fixup escaped characters
-            for esc, esc_sub in escape_map.items():
-                val = val.replace(esc, esc_sub)
+            val = _unescape(val)
 
             kv_list.append({key: val[1:-1]})
 
@@ -171,11 +195,6 @@ def _process(proc_data: Dict) -> Dict:
         proc_data['timestamp_epoch'] = dt.naive
         proc_data['timestamp_epoch_utc'] = dt.utc
 
-    # fixup escaped characters
-    if 'message' in proc_data and proc_data['message']:
-        for esc, esc_sub in escape_map.items():
-            proc_data['message'] = proc_data['message'].replace(esc, esc_sub)
-
     # parse identity and key value pairs in the structured data section
     if 'structured_data' in proc_data and proc_data['structured_data']:
         structs_list = []
@@ -187,14 +206,27 @@ def _process(proc_data: Dict) -> Dict:
             }
 
             my_values = {}
+            all_values: Dict = {}
 
             for val_obj in _extract_kv(a_struct):
                 my_values.update(val_obj)
 
+                for param, val in val_obj.items():
+                    all_values.setdefault(param, []).append(val)
+
             struct_obj.update({'parameters': my_values})  # type: ignore
+
+            # a parameter name can be used more than once in an element
+            repeated = {k: v for k, v in all_values.items() if len(v) > 1}
+            if repeated:
+                struct_obj.update({'repeated_parameters': repeated})  # type: ignore
             structs_list.append(struct_obj)
 
         proc_data['structured_data'] = structs_list
+
+    # PROCID is free text: only a value made of digits is a process ID
+    if proc_data.get('proc_id') and not re.fullmatch(r'[0-9]+', proc_data['proc_id']):
+        proc_data['proc_id'] = None
 
     # integer conversions
     for key in proc_data:
@@ -217,7 +249,7 @@ def parse(
     Parameters:
 
         data:              (iterable)  line-based text data to parse
-                                       (e.g. sys.stdin or str.splitlines())
+                                       (e.g. sys.stdin or str.split('\\n'))
 
         raw:               (boolean)   unprocessed output if True
         quiet:             (boolean)   suppress warning messages if True
@@ -233,7 +265,8 @@ def parse(
 
     # inspired by https://regex101.com/library/Wgbxn2
     syslog = re.compile(r'''
-        (?P<priority><(\d|\d{2}|1[1-8]\d|19[01])>)?
+        (?!\s)
+        (?P<priority><(\d|\d{2}|1[0-8]\d|19[01])>)?
         (?P<version>\d{1,2})?\s*
         (?P<timestamp>-|
             (?P<fullyear>[12]\d{3})-
@@ -263,7 +296,9 @@ def parse(
                 continue
 
             syslog_match = syslog.match(line)
-            if syslog_match:
+            # text left after the match that the pattern could not take
+            # makes the line unparsable
+            if syslog_match and not line[syslog_match.end():].strip(' \t\r\n'):
                 syslog_dict = syslog_match.groupdict()
                 for item in syslog_dict:
                     if syslog_dict[item] == '-':
@@ -287,6 +322,9 @@ def parse(
                 }
 
             else:
+                if ignore_exceptions:
+                    raise ParseError('Not syslog data')
+
                 output_line = {
                     'unparsable': line.rstrip()
                 }

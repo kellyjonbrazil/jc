@@ -32,10 +32,11 @@ Schema:
       {
         "date":         string,
         "time":         string,
-        "epoch":        integer,    # naive timestamp
-        "dir":          boolean,
+        "epoch":        integer,      # naive timestamp
+        "dir":          boolean,      # true for <DIR>, <JUNCTION>, <SYMLINKD>
         "size":         integer,
-        "filename:      string,
+        "filename":     string,
+        "link_to":      string/null,  # <JUNCTION>, <SYMLINKD>, <SYMLINK> only
         "parent":       string
       }
     ]
@@ -145,4 +146,4 @@ Compatibility:  win32
 
 Source: [`jc/parsers/dir.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/dir.py)
 
-Version 1.7 by Rasheed Elsaleh (rasheed@rebelliondefense.com)
+Version 1.9 by Rasheed Elsaleh (rasheed@rebelliondefense.com)

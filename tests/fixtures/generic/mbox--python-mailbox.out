@@ -1,0 +1,27 @@
+From MAILER-DAEMON Mon Nov 30 00:49:11 2026
+From: Alex Example <alex@example.com>
+To: list@example.org
+Subject: Weekly notes
+Date: Wed, 06 Mar 2024 10:00:00 -0500
+Message-ID: <notes-1@example.com>
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+MIME-Version: 1.0
+
+Hi all,
+
+>From now on the meeting is at 10.
+>From the archive: nothing new.
+
+From MAILER-DAEMON Mon Nov 30 00:49:11 2026
+From: Sam Example <sam@example.net>
+To: list@example.org
+Subject: Re: Weekly notes
+Date: Wed, 06 Mar 2024 16:30:00 +0000
+In-Reply-To: <notes-1@example.com>
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+MIME-Version: 1.0
+
+Sounds good.
+

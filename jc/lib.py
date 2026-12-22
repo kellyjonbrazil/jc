@@ -3,20 +3,22 @@ import sys
 import os
 import re
 import importlib
-from typing import List, Iterable, Optional, Union, Iterator
+from typing import Dict, List, Iterable, Optional, Union, Iterator
 from types import ModuleType
 from .jc_types import ParserInfoType, JSONDictType
 from jc import appdirs
 from jc import utils
 
 
-__version__ = '1.26.1'
+__version__ = '1.26.4'
 
 parsers: List[str] = [
     'acpi',
     'airport',
     'airport-s',
     'amixer',
+    'ansible-list-tags',
+    'apachectl',
     'apt-cache-show',
     'apt-get-sqq',
     'arp',
@@ -25,6 +27,7 @@ parsers: List[str] = [
     'authorized-keys',
     'blkid',
     'bluetoothctl',
+    'brew-search',
     'cbt',
     'cef',
     'cef-s',
@@ -33,6 +36,7 @@ parsers: List[str] = [
     'cksum',
     'clf',
     'clf-s',
+    'conntrack',
     'crontab',
     'crontab-u',
     'csv',
@@ -74,6 +78,7 @@ parsers: List[str] = [
     'host',
     'hosts',
     'http-headers',
+    'ics',
     'id',
     'ifconfig',
     'iftop',
@@ -104,6 +109,8 @@ parsers: List[str] = [
     'lspci',
     'lsusb',
     'm3u',
+    'mbox',
+    'mbox-s',
     'mdadm',
     'mount',
     'mpstat',
@@ -113,6 +120,9 @@ parsers: List[str] = [
     'netstat',
     'net-localgroup',
     'net-user',
+    'nfsiostat',
+    'nfsiostat-s',
+    'nftables',
     'nmcli',
     'nsd-control',
     'ntpq',
@@ -125,6 +135,7 @@ parsers: List[str] = [
     'path-list',
     'pci-ids',
     'pgpass',
+    'php-fpm',
     'pidstat',
     'pidstat-s',
     'ping',
@@ -135,6 +146,7 @@ parsers: List[str] = [
     'pkg-index-deb',
     'plist',
     'postconf',
+    'prometheus',
     'proc',
     'proc-buddyinfo',
     'proc-cmdline',
@@ -177,7 +189,9 @@ parsers: List[str] = [
     'proc-net-protocols',
     'proc-net-route',
     'proc-net-tcp',
+    'proc-net-udp',
     'proc-net-unix',
+    'proc-net-wireless',
     'proc-pid-fdinfo',
     'proc-pid-io',
     'proc-pid-maps',
@@ -213,6 +227,7 @@ parsers: List[str] = [
     'systemctl-lj',
     'systemctl-ls',
     'systemctl-luf',
+    'systemextensionsctl',
     'systeminfo',
     'time',
     'timedatectl',
@@ -308,6 +323,29 @@ def _parser_argument(parser_mod_name: str) -> str:
     parser = _modname_to_cliname(parser_mod_name)
     return f'--{parser}'
 
+
+def _builtin_magic_commands() -> Dict[str, str]:
+    """
+    Return a dictionary of the magic commands of the built-in parsers that
+    are not hidden, mapped to the parser argument. Deprecated parsers keep
+    their magic commands until they are removed. This imports every
+    built-in parser, so it is slow: build-magic-commands.py uses it to
+    generate jc/magic_commands.py, which the CLI reads instead.
+    """
+    magic_dict: Dict[str, str] = {}
+    for p in parsers:
+        if p in local_parsers:
+            continue
+
+        parser = get_parser(p)
+        if _parser_is_hidden(parser):
+            continue
+
+        for mc in getattr(parser.info, 'magic_commands', []):
+            magic_dict[mc] = _parser_argument(p)
+
+    return magic_dict
+
 def get_parser(parser_mod_name: Union[str, ModuleType]) -> ModuleType:
     """
     Return the parser module object and check that the module is a valid
@@ -354,6 +392,11 @@ def _get_parser(parser_mod_name: str) -> ModuleType:
     parser_cli_name = _modname_to_cliname(parser_mod_name)
     modpath: str = 'jcparsers.' if parser_cli_name in local_parsers else 'jc.parsers.'
     mod = None
+
+    # only registered parsers can be loaded by name. Other names would
+    # import other modules under jc/parsers or end up as the disabled parser.
+    if parser_cli_name not in parsers:
+        raise ModuleNotFoundError(f'No parser named "{parser_mod_name}"')
 
     try:
         mod =  importlib.import_module(f'{modpath}{parser_mod_name}')

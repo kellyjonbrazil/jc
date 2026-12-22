@@ -119,7 +119,7 @@ import jc.parsers.universal
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.12'
+    version = '1.14'
     description = '`arp` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -129,6 +129,8 @@ class info():
 
 
 __version__ = info.version
+
+_LINUX_HEADER = ['Address', 'HWtype', 'HWaddress', 'Flags', 'Mask', 'Iface']
 
 
 def _process(proc_data: List[Dict]) -> List[Dict]:
@@ -179,7 +181,7 @@ def parse(
     jc.utils.input_type_check(data)
 
     raw_output = []
-    cleandata = list(filter(None, data.splitlines()))
+    cleandata = list(filter(None, jc.utils.splitlines(data)))
 
     if jc.utils.has_data(data):
 
@@ -187,8 +189,13 @@ def parse(
         if cleandata[-1].startswith('Entries:'):
             cleandata.pop(-1)
 
-        # detect if freebsd/osx style was used
-        if cleandata[0][-1] == ']':
+        # detect if freebsd/osx style was used: `on <iface>` directly after
+        # the hwaddress and the bracketed hwtype as a later, last word. (a
+        # linux `arp -a` line ends with the interface name, which can also
+        # end with a bracket and can contain non-ASCII whitespace)
+        first_row = [x for x in cleandata[0].replace('\t', ' ').split(' ') if x]
+
+        if len(first_row) > 6 and first_row[4] == 'on' and first_row[-1][-1] == ']':
             for line in cleandata:
                 splitline = line.split()
                 output_line: Dict[str, Any] = {
@@ -199,24 +206,43 @@ def parse(
                     'iface': splitline[5]
                 }
 
-                if 'permanent' in splitline:
+                # only look for flags after the interface, since the host
+                # name in the first column can be any word
+                flags = splitline[6:]
+
+                if 'permanent' in flags:
                     output_line['permanent'] = True
                 else:
                     output_line['permanent'] = False
 
-                if 'expires' in splitline:
+                if 'expires' in flags:
                     output_line['expires'] = splitline[-3]
 
                 raw_output.append(output_line)
 
-        # detect if linux style was used
-        elif cleandata[0].startswith('Address'):
+        # detect if linux style was used (full header row only, since an
+        # `arp -a` line can start with a host name such as Addressbook)
+        elif cleandata[0].split() == _LINUX_HEADER:
 
             # fix header row to change Flags Mask to flags_mask
             cleandata[0] = cleandata[0].replace('Flags Mask', 'flags_mask')
             cleandata[0] = cleandata[0].lower()
 
             raw_output = jc.parsers.universal.simple_table_parse(cleandata)
+
+            # incomplete entries have blank HWtype, HWaddress and Flags
+            # cells, so the row is short and its columns are shifted
+            for i, entry in enumerate(raw_output):
+                if entry.get('hwtype') == '(incomplete)':
+                    rest = [v for k, v in entry.items()
+                            if k not in ('address', 'hwtype')]
+                    raw_output[i] = {
+                        'address': entry['address'],
+                        'hwtype': None,
+                        'hwaddress': None,
+                        'flags_mask': None,
+                        'iface': rest[-1] if rest else None
+                    }
 
         # otherwise, try bsd style
         else:
@@ -229,8 +255,29 @@ def parse(
                 elif 'There' in splitline[0] and 'are' in splitline[1]:
                     continue
 
+                # linux ends each line with `on <iface>` and prints the entry
+                # flags (e.g. PERM, PUB) before it. <incomplete> and proxy
+                # (<from_interface>) entries have no `hwaddress [hwtype]`, so
+                # the fields are not at fixed positions.
+                elif len(splitline) > 5 and splitline[-2] == 'on':
+                    output_line = {
+                        'name': splitline[0],
+                        'address': splitline[1].lstrip('(').rstrip(')'),
+                        'hwtype': None,
+                        'hwaddress': None,
+                        'iface': splitline[-1]
+                    }
+
+                    if splitline[4].startswith('['):
+                        output_line['hwtype'] = splitline[4].lstrip('[').rstrip(']')
+                        output_line['hwaddress'] = splitline[3]
+
+                    if 'PERM' in splitline[4:-2]:
+                        output_line['permanent'] = True
+
                 # AIX uses (incomplete)
-                elif '<incomplete>' not in splitline and '(incomplete)' not in splitline:
+                # (checked by position: the host name can be any word)
+                elif splitline[3] not in ('<incomplete>', '(incomplete)'):
                     output_line = {
                         'name': splitline[0],
                         'address': splitline[1].lstrip('(').rstrip(')'),
@@ -238,9 +285,10 @@ def parse(
                         'hwaddress': splitline[3],
                     }
                     # Handle permanence and ignore interface in AIX
-                    if 'permanent' in splitline:
+                    # (the flag follows the hardware type)
+                    if splitline[5] == 'permanent':
                         output_line['permanent'] = True
-                    elif 'in' not in splitline[6]: # AIX doesn't show interface
+                    elif splitline[6] != 'in': # AIX doesn't show interface
                         output_line['iface'] = splitline[6]
 
                 else:

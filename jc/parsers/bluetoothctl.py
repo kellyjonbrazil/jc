@@ -113,7 +113,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.5'
+    version = '1.7'
     description = '`bluetoothctl` command parser'
     author = 'Jake Ob'
     author_email = 'iakopap at gmail.com'
@@ -179,7 +179,10 @@ except ImportError:
     Device = Dict[str, Any]  # type: ignore
 
 
-_controller_head_pattern = r"Controller (?P<address>([0-9A-F]{2}:){5}[0-9A-F]{2}) (?P<name>.+)"
+# the error printed for an unknown controller/device is the entire output
+_not_available_pattern = r"(Controller|Device) \S+ not available"
+
+_controller_head_pattern = r"Controller (?P<address>([0-9A-F]{2}:){5}[0-9A-F]{2}) (?P<name>.*)"
 
 _controller_line_pattern = (
     r"(\s*Manufacturer:\s*(?P<manufacturer>.+)"
@@ -209,9 +212,6 @@ def _parse_controller(next_lines: List[str]) -> Optional[Controller]:
 
     name = matches["name"]
 
-    if name.endswith("not available"):
-        return None
-
     controller: Controller = {
             "manufacturer": '',
             "version": '',
@@ -235,12 +235,12 @@ def _parse_controller(next_lines: List[str]) -> Optional[Controller]:
     if name.endswith("[default]"):
         controller["is_default"] = True
         name = name.replace("[default]", "")
-    elif name.endswith("(public)"):
+    elif name == "(public)":
         controller["is_public"] = True
-        name = name.replace("(public)", "")
-    elif name.endswith("(random)"):
+        name = ""
+    elif name == "(random)":
         controller["is_random"] = True
-        name = name.replace("(random)", "")
+        name = ""
 
     controller["name"] = name.strip()
 
@@ -249,6 +249,11 @@ def _parse_controller(next_lines: List[str]) -> Optional[Controller]:
         result = re.match(_controller_line_pattern, next_line)
 
         if not result:
+            # only the head of the next record ends this one. Skip unknown
+            # properties (e.g. Roles, Advertising Features)
+            if not _is_head(next_line):
+                continue
+
             next_lines.append(next_line)
             return controller
 
@@ -285,7 +290,7 @@ def _parse_controller(next_lines: List[str]) -> Optional[Controller]:
 
     return controller
 
-_device_head_pattern = r"Device (?P<address>([0-9A-F]{2}:){5}[0-9A-F]{2}) (?P<name>.+)"
+_device_head_pattern = r"Device (?P<address>([0-9A-F]{2}:){5}[0-9A-F]{2}) (?P<name>.*)"
 
 _device_line_pattern = (
     r"(\s*Name:\s*(?P<name>.+)"
@@ -320,9 +325,6 @@ def _parse_device(next_lines: List[str], quiet: bool) -> Optional[Device]:
 
     name = matches["name"]
 
-    if name.endswith("not available"):
-        return None
-
     device: Device = {
         "name": '',
         "is_public": False,
@@ -346,12 +348,12 @@ def _parse_device(next_lines: List[str], quiet: bool) -> Optional[Device]:
         "battery_percentage": 0
     }
 
-    if name.endswith("(public)"):
+    if name == "(public)":
         device["is_public"] = True
-        name = name.replace("(public)", "")
-    elif name.endswith("(random)"):
+        name = ""
+    elif name == "(random)":
         device["is_random"] = True
-        name = name.replace("(random)", "")
+        name = ""
 
     device["name"] = name.strip()
 
@@ -360,6 +362,11 @@ def _parse_device(next_lines: List[str], quiet: bool) -> Optional[Device]:
         result = re.match(_device_line_pattern, next_line)
 
         if not result:
+            # only the head of the next record ends this one. Skip unknown
+            # properties (e.g. ManufacturerData, ServiceData, WakeAllowed)
+            if not _is_head(next_line):
+                continue
+
             next_lines.append(next_line)
             return device
 
@@ -419,6 +426,29 @@ def _parse_device(next_lines: List[str], quiet: bool) -> Optional[Device]:
 
     return device
 
+def _is_not_available(text: str) -> bool:
+    """
+    Return True if the text is the "not available" error line. Only spaces
+    and line endings are stripped: a name that ends in other whitespace
+    (e.g. U+00A0) is not the error line.
+    """
+    return bool(re.fullmatch(_not_available_pattern, text.strip(' \r\n')))
+
+
+def _is_head(line: str) -> bool:
+    """
+    Return True if the line is the head of a controller or device record.
+    A line that only starts with "Controller " or "Device " (e.g. the rest
+    of a name that contains a line break) is not a head, and neither is
+    the "not available" error line.
+    """
+    if _is_not_available(line):
+        return False
+
+    return bool(re.match(_controller_head_pattern, line)
+                or re.match(_device_head_pattern, line))
+
+
 def parse(data: str, raw: bool = False, quiet: bool = False) -> List[JSONDictType]:
     """
     Main text parsing function
@@ -438,19 +468,27 @@ def parse(data: str, raw: bool = False, quiet: bool = False) -> List[JSONDictTyp
     result: List = []
 
     if jc.utils.has_data(data):
-        linedata = data.splitlines()
+        if _is_not_available(data):
+            return result
+
+        linedata = jc.utils.splitlines(data)
         linedata.reverse()
 
         while linedata:
-            element = None
-            if data.startswith("Controller"):
+            # skip "Device <address> not available" lines and every other
+            # line between records that is not the head of a record
+            next_line = linedata[-1]
+            if not _is_head(next_line):
+                linedata.pop()
+                continue
+
+            # input can mix controller and device records
+            if next_line.startswith("Controller"):
                 element = _parse_controller(linedata)
-            elif data.startswith("Device"):
+            else:
                 element = _parse_device(linedata, quiet)  # type: ignore
 
             if element:
                 result.append(element)
-            else:
-                break
 
     return result

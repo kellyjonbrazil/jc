@@ -21,7 +21,7 @@ Schema:
 
     [
       {
-        "filename":     string,
+        "filename":     string/null,
         "checksum":     integer,
         "blocks":       integer
       }
@@ -49,12 +49,14 @@ Examples:
       ...
     ]
 """
+import re
+
 import jc.utils
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.4'
+    version = '1.7'
     description = '`cksum` and `sum` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -109,11 +111,15 @@ def parse(data, raw=False, quiet=False):
 
     if jc.utils.has_data(data):
 
-        for line in filter(None, data.splitlines()):
+        for line in filter(None, jc.utils.splitlines(data)):
+            checksum, rest = re.split(r'[ \t]+', line.lstrip(' \t'), maxsplit=1)
+            # Consume only the delimiter after the blocks field so whitespace
+            # at the start of the filename is kept.
+            blocks, *filename = re.split(r'[ \t]', rest, maxsplit=1)
             item = {
-                'filename': line.split(maxsplit=2)[2],
-                'checksum': line.split(maxsplit=2)[0],
-                'blocks': line.split(maxsplit=2)[1]
+                'filename': (filename[0] or None) if filename else None,
+                'checksum': checksum,
+                'blocks': blocks
             }
             raw_output.append(item)
 

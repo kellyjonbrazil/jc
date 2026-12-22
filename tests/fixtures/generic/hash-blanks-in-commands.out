@@ -1,0 +1,6 @@
+hits	command
+   3	/tmp/bin/ls
+   1	/tmp/bin/ls 
+  12	 /tmp/bin/ls
+   2	/tmp/bin/ls 
+   4		/tmp/bin/ls	

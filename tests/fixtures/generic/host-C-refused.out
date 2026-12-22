@@ -1,0 +1,6 @@
+Nameserver 192.0.2.1:
+	example.net has SOA record ns1.example.net. hostmaster.example.net. 2024010101 7200 3600 1209600 300
+Nameserver 192.0.2.2:
+	example.net not found: 5(REFUSED)
+Nameserver 192.0.2.3:
+	example.net has SOA record ns1.example.net. hostmaster.example.net. 2024010101 7200 3600 1209600 300

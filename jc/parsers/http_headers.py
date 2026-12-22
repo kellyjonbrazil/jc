@@ -20,6 +20,10 @@ Usage (cli):
 
     $ cat headers.txt | jc --http-headers
 
+or
+
+    $ wget -q -S -O /dev/null https://example.com 2>&1 | jc --http-headers
+
 Usage (module):
 
     import jc
@@ -35,15 +39,21 @@ Schema:
         "_request_version":                     string,
         "_response_version":                    string,
         "_response_status":                     integer,
-        "_response_reason":                     string or null,
-        "<header>":                             string,
+        "_response_reason":                     string/null,
+        "<header>":                             string,  # [0]
 
         # well-known headers:
 
+        "a-im": [
+                                                string
+        ],
         "accept": [
                                                 string
         ],
         "accept-ch": [
+                                                string
+        ],
+        "accept-charset": [
                                                 string
         ],
         "accept-ch-lifetime":                   integer,
@@ -168,11 +178,15 @@ Schema:
         ],
         "retry-after":                          string,
         "retry-after_epoch_utc":                integer,
+        "retry-after_seconds":                  integer,
         "rtt":                                  integer,
         "sec-ch-ua": [
                                                 string
         ],
         "sec-ch-ua-full-version-list": [
+                                                string
+        ],
+        "sec-websocket-protocol": [
                                                 string
         ],
         "server": [
@@ -182,6 +196,9 @@ Schema:
                                                 string
         ],
         "set-cookie": [
+                                                string
+        ],
+        "te": [
                                                 string
         ],
         "timing-allow-origin": [
@@ -212,9 +229,15 @@ Schema:
         "x-cache-hits": [
                                                 integer
         ],
-        "x-content-duration":                   float
+        "x-content-duration":                   float,
+        "x-forwarded-for": [
+                                                string
+        ]
       }
     ]
+
+    [0] if repeated with different values, the last value is kept (the
+        first for location and content-disposition) with a warning
 
 Examples:
 
@@ -235,9 +258,7 @@ Examples:
         "_type": "response",
         "_response_version": "HTTP/1.1",
         "_response_status": 200,
-        "_response_reason": [
-          "OK"
-        ],
+        "_response_reason": "OK",
         "accept-ranges": [
           "bytes"
         ],
@@ -278,9 +299,7 @@ Examples:
         "_type": "response",
         "_response_version": "HTTP/1.1",
         "_response_status": 200,
-        "_response_reason": [
-          "OK"
-        ],
+        "_response_reason": "OK",
         "accept-ranges": [
           "bytes"
         ],
@@ -301,14 +320,15 @@ Examples:
       }
     ]
 """
-from typing import List, Dict
+import re
+from typing import List, Dict, Tuple, Optional
 from jc.jc_types import JSONDictType
 import jc.utils
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.1'
+    version = '1.3'
     description = 'HTTP headers parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -318,7 +338,11 @@ class info():
 
 __version__ = info.version
 
-METHODS = {'connect', 'delete', 'get', 'head', 'options', 'patch', 'post', 'put', 'trace'}
+# a request line is recognized by its form: a method (any token, e.g.
+# PROPFIND), a target that doesn't start with a colon, and the HTTP version
+REQUEST_LINE_RE = re.compile(
+    r"([!#$%&'*+.^_`|~0-9A-Za-z-]+)[ \t]+([^ \t:].*)[ \t]([Hh][Tt][Tt][Pp]/[0-9]+(?:\.[0-9]+)?)[ \t]*$"
+)
 
 INT_HEADERS = {
     'accept-ch-lifetime',
@@ -335,20 +359,33 @@ INT_HEADERS = {
     'upgrade-insecure-requests'
 }
 
+# integer headers whose value can have a fraction (e.g. `DPR: 1.5`)
+DECIMAL_INT_HEADERS = {
+    'content-dpr',
+    'device-memory',
+    'downlink',
+    'dpr'
+}
+
+# an integer header converts only when the whole value is a number
+INT_RE = re.compile(r'[0-9]+')
+DECIMAL_RE = re.compile(r'[0-9]+(?:\.[0-9]+)?')
+
 FLOAT_HEADERS = {
     'x-content-duration'
 }
 
 DT_HEADERS = {
     'date',
+    'expires',
     'if-modified-since',
     'if-unmodified-since',
     'last-modified',
     'memento-datetime'
 }
 
+# a date or a number of seconds
 DT_OR_INT_HEADERS = {
-    'expires',
     'retry-after'
 }
 
@@ -364,8 +401,10 @@ MULTI_HEADERS = {
 }
 
 SPLIT_AND_MULTI_HEADERS = {
+    'a-im',
     'accept',
     'accept-ch',
+    'accept-charset',
     'accept-encoding',
     'accept-language',
     'accept-patch',
@@ -397,8 +436,10 @@ SPLIT_AND_MULTI_HEADERS = {
     'reporting-endpoints',
     'sec-ch-ua',
     'sec-ch-ua-full-version-list',
+    'sec-websocket-protocol',
     'server',
     'server-timing',
+    'te',
     'timing-allow-origin',
     'trailer',
     'transfer-encoding',
@@ -407,8 +448,55 @@ SPLIT_AND_MULTI_HEADERS = {
     'via',
     'warning',
     'www-authenticate',
-    'x-cache-hits'
+    'x-cache-hits',
+    'x-forwarded-for'
 }
+
+# list headers of entity-tags, where a backslash does not escape the next
+# character
+ENTITY_TAG_HEADERS = {
+    'if-match',
+    'if-none-match'
+}
+
+# list headers with comments in parentheses and no quoted strings, split at
+# every comma
+COMMENT_HEADERS = {
+    'server',
+    'via'
+}
+
+# single-value headers where clients use the first of several lines
+FIRST_VALUE_HEADERS = {
+    'content-disposition',
+    'location'
+}
+
+# keys generated by the parser (start line fields and computed timestamps)
+GENERATED_KEYS = {
+    '_type',
+    '_request_method',
+    '_request_uri',
+    '_request_version',
+    '_response_version',
+    '_response_status',
+    '_response_reason'
+}
+
+for _name in DT_HEADERS | DT_OR_INT_HEADERS | DT_OR_STR_HEADERS:
+    GENERATED_KEYS.add(_name + '_epoch_utc')
+
+for _name in DT_OR_INT_HEADERS:
+    GENERATED_KEYS.add(_name + '_seconds')
+
+
+def _convert_to_int(value: str, decimal: bool = False) -> Optional[int]:
+    """Convert the whole value to an integer, or None if it isn't a number"""
+    pattern = DECIMAL_RE if decimal else INT_RE
+    if pattern.fullmatch(value):
+        return jc.utils.convert_to_int(value)
+    return None
+
 
 def _process(proc_data: List[JSONDictType]) -> List[JSONDictType]:
     """
@@ -426,7 +514,7 @@ def _process(proc_data: List[JSONDictType]) -> List[JSONDictType]:
 
         for key in item.copy():
             if key in INT_HEADERS:
-                item[key] = jc.utils.convert_to_int(item[key])
+                item[key] = _convert_to_int(item[key], decimal=key in DECIMAL_INT_HEADERS)
 
             if key in FLOAT_HEADERS:
                 item[key] = jc.utils.convert_to_float(item[key])
@@ -440,14 +528,91 @@ def _process(proc_data: List[JSONDictType]) -> List[JSONDictType]:
                 timestamp = jc.utils.timestamp(item[key], format_hint=(3500,)).utc
                 if timestamp:
                     item[key + '_epoch_utc'] = timestamp
-                if item[key].isnumeric():
-                    item[key] = jc.utils.convert_to_int(item[key])
+                # the header text stays a string. A number of seconds goes
+                # in its own field
+                if INT_RE.fullmatch(item[key]):
+                    item[key + '_seconds'] = int(item[key])
 
         # special handling
         if 'x-cache-hits' in item:
-            item['x-cache-hits'] = [jc.utils.convert_to_int(val) for val in item['x-cache-hits']]
+            item['x-cache-hits'] = [_convert_to_int(val) for val in item['x-cache-hits']]
 
     return proc_data
+
+
+def _split_list(value: str, header_name: str) -> List[str]:
+    """
+    Split a list header value at the commas that separate its members. A
+    comma inside a quoted string is part of the member, and so is a comma
+    inside the <URI> of a `link` header. `server` and `via` are split at
+    every comma. A value with a quoted string or URI that is not closed is
+    split at every comma.
+    """
+    if header_name in COMMENT_HEADERS:
+        return [x.strip() for x in value.split(',')]
+
+    quoted_pairs = header_name not in ENTITY_TAG_HEADERS
+    uri_references = header_name == 'link'
+    value_list = []
+    start = 0
+    pos = 0
+    closer = ''  # the closing character while inside "..." or <...>
+
+    while pos < len(value):
+        char = value[pos]
+        if closer:
+            if char == closer:
+                closer = ''
+            elif char == '\\' and closer == '"' and quoted_pairs:
+                pos += 1
+        elif char == '"':
+            closer = '"'
+        elif char == '<' and uri_references:
+            closer = '>'
+        elif char == ',':
+            value_list.append(value[start:pos].strip())
+            start = pos + 1
+        pos += 1
+
+    if closer:
+        return [x.strip() for x in value.split(',')]
+
+    value_list.append(value[start:].strip())
+    return value_list
+
+
+def _shared_indent(lines: List[str]) -> str:
+    """
+    Return the spaces and tabs that start every line with text (an empty
+    string if one of them has no indent)
+    """
+    indent: Optional[str] = None
+    for line in lines:
+        if not line.strip(' \t'):
+            continue
+
+        line_indent = line[:len(line) - len(line.lstrip(' \t'))]
+        if not line_indent:
+            return ''
+
+        if indent is None:
+            indent = line_indent
+            continue
+
+        i = 0
+        while i < len(indent) and i < len(line_indent) and indent[i] == line_indent[i]:
+            i += 1
+        indent = indent[:i]
+        if not indent:
+            return ''
+
+    return indent or ''
+
+
+def _split_header(line: str) -> Tuple[str, str]:
+    """Split a header line at the first ':' into a lower-case name and value"""
+    key, value = line.split(':', maxsplit=1)
+    return jc.utils.ascii_lower(key), value.strip()
 
 
 def parse(
@@ -476,45 +641,88 @@ def parse(
 
     if jc.utils.has_data(data):
 
-        # Clear any blank lines
-        cleandata = [line for line in data.splitlines() if line.strip()]
+        lines = jc.utils.splitlines(data)
 
-        for line in cleandata:
+        # `wget -S` indents every line it prints. Remove the indent that all
+        # lines with text share, so its lines are not read as continuation
+        # lines. A start line is never indented, so other output has no
+        # shared indent. Lines of spaces or tabs are kept as they are.
+        indent = _shared_indent(lines)
+        if indent:
+            lines = [line[len(indent):] if line.strip(' \t') else line for line in lines]
+
+        # unfold continuation lines: a line that begins with a space or tab
+        # continues the line before it (obs-fold). The parts are joined once
+        # with a single space
+        unfolded: List[List[str]] = []
+
+        for line in lines:
+            if line[:1] in (' ', '\t') and unfolded and unfolded[-1]:
+                part = line.strip(' \t')
+                if part:
+                    unfolded[-1].append(part)
+                continue
+
+            unfolded.append([line] if line else [])
+
+        # a message starts on the first line and after each empty line
+        message_start = True
+
+        for line_parts in unfolded:
+
+            line = ' '.join(line_parts)
+
+            # Skip blank lines. Only an empty line ends a message: a line of
+            # spaces or tabs can be part of a header block
+            if not line.strip():
+                if not line:
+                    message_start = True
+                continue
+
+            # a start line is the first line of a message. A later line is
+            # only a start line if it can't be a header (no colon): `curl -v`
+            # prints no empty line after an interim (1xx) response
+            can_be_start_line = message_start or ':' not in line
+            message_start = False
 
             first_word = line.split(maxsplit=1)[0]
-            first_word = first_word.rstrip(':')
-            first_word = first_word.lower()
 
-            if first_word in METHODS:
-                if output_object:
-                    raw_output.append(output_object)
+            # a start line never has a colon in its first word (the method or
+            # the HTTP version), so such a line is always a header
+            if can_be_start_line and ':' not in first_word:
+                first_word = jc.utils.ascii_lower(first_word)
 
-                method, uri, version = line.split(maxsplit=2)
-                output_object = {}
-                output_object['_type'] = 'request'
-                output_object['_request_method'] = method
-                output_object['_request_uri'] = uri
-                output_object['_request_version'] = version
-                continue
+                request_line = REQUEST_LINE_RE.match(line)
+                if request_line:
+                    if output_object:
+                        raw_output.append(output_object)
 
-            if first_word.startswith('http/'):
-                if output_object:
-                    raw_output.append(output_object)
+                    output_object = {}
+                    output_object['_type'] = 'request'
+                    output_object['_request_method'] = request_line.group(1)
+                    output_object['_request_uri'] = request_line.group(2).rstrip(' \t')
+                    output_object['_request_version'] = request_line.group(3)
+                    continue
 
-                reason = None
-                version, status, *reason = line.split(maxsplit=2)
-                output_object = {}
-                output_object['_type'] = 'response'
-                output_object['_response_version'] = version
-                output_object['_response_status'] = int(status)
-                output_object['_response_reason'] = reason or None
-                continue
+                if first_word.startswith('http/'):
+                    if output_object:
+                        raw_output.append(output_object)
 
-            if first_word in SPLIT_AND_MULTI_HEADERS:
-                key, value = line.split(': ', maxsplit=1)
-                key = key.lower()
-                value_list = value.split(',')
-                value_list = [x.strip() for x in value_list]
+                    # the reason phrase is optional (e.g. `HTTP/2 200`)
+                    version, status, *reason = line.split(maxsplit=2)
+                    output_object = {}
+                    output_object['_type'] = 'response'
+                    output_object['_response_version'] = version
+                    output_object['_response_status'] = int(status)
+                    output_object['_response_reason'] = reason[0] if reason else None
+                    continue
+
+            # headers: the name ends at the first ':'
+            key, value = _split_header(line)
+            header_name = key.strip()
+
+            if header_name in SPLIT_AND_MULTI_HEADERS:
+                value_list = _split_list(value, header_name)
                 if key in output_object:
                     output_object[key].extend(value_list)
                 else:
@@ -522,9 +730,7 @@ def parse(
                     output_object[key].extend(value_list)
                 continue
 
-            if first_word in MULTI_HEADERS:
-                key, value = line.split(': ', maxsplit=1)
-                key = key.lower()
+            if header_name in MULTI_HEADERS:
                 if key in output_object:
                     output_object[key].append(value)
                 else:
@@ -533,8 +739,21 @@ def parse(
                 continue
 
             # All other headers
-            key, value = line.split(': ', maxsplit=1)
-            key = key.lower()
+            if key in GENERATED_KEYS:
+                if not quiet:
+                    jc.utils.warning_message([f'Ignoring header with reserved name: {key}'])
+                continue
+
+            # a repeated header keeps one value: the first where clients use
+            # the first (e.g. the Location curl follows), otherwise the last
+            if key in output_object and output_object[key] != value:
+                keep_first = header_name in FIRST_VALUE_HEADERS
+                if not quiet:
+                    kept = 'first' if keep_first else 'last'
+                    jc.utils.warning_message([f'Repeated header, only the {kept} value is kept: {key}'])
+                if keep_first:
+                    continue
+
             output_object[key] = value
 
     if output_object:

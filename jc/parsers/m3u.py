@@ -59,14 +59,14 @@ Examples:
       }
     ]
 """
-import shlex
-from typing import List, Dict
+import re
+from typing import List, Dict, Tuple
 import jc.utils
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.0'
+    version = '1.2'
     description = 'M3U and M3U8 file parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -75,6 +75,13 @@ class info():
 
 
 __version__ = info.version
+
+# a word of the attributes: runs of plain characters, double-quoted strings
+# and escaped characters. As in shlex, a backslash inside quotes only escapes
+# a double quote or a backslash.
+_ATTR_WORD = re.compile(r'(?:[^ ,"#\\]+|"(?:[^"\\]|\\.)*"|\\.)+', re.DOTALL)
+_ATTR_PART = re.compile(r'[^"\\]+|"((?:[^"\\]|\\.)*)"|\\(.)', re.DOTALL)
+_DQ_ESCAPE = re.compile(r'\\([\\"])')
 
 
 def _process(proc_data: List[Dict]) -> List[Dict]:
@@ -97,6 +104,76 @@ def _process(proc_data: List[Dict]) -> List[Dict]:
                 entry[key] = jc.utils.convert_to_int(entry[key])
 
     return proc_data
+
+
+def _split_extinf(info_str: str) -> Tuple[str, str]:
+    """
+    Split the text after '#EXTINF:' at the first comma that is not inside
+    a double-quoted attribute value. Returns the duration/attributes part
+    and the title part. The title is empty if there is no such comma.
+    """
+    in_quote = False
+    index = 0
+
+    while index < len(info_str):
+        character = info_str[index]
+
+        if character == '\\':
+            # match shlex escapes: any character outside quotes, only
+            # a double quote or backslash inside quotes
+            if not in_quote or info_str[index + 1:index + 2] in ('"', '\\'):
+                index += 2
+                continue
+
+        elif character == '"':
+            in_quote = not in_quote
+
+        elif character == ',' and not in_quote:
+            return info_str[:index], info_str[index + 1:].strip()
+
+        index += 1
+
+    return info_str, ''
+
+
+def _split_attributes(attributes: str) -> List[str]:
+    """
+    Split the duration/attributes part into words at the spaces and commas
+    that are not quoted or escaped, and remove the quotes and escapes. An
+    unquoted '#' ends the text. Raises ValueError if a quote is not closed
+    or the text ends with a backslash.
+
+    Same result as shlex in POSIX mode with double quotes only and comma
+    as whitespace, which takes quadratic time on a long word.
+    """
+    words = []
+    pos = 0
+    end = len(attributes)
+
+    while pos < end and attributes[pos] != '#':
+        if attributes[pos] in ' ,':
+            pos += 1
+            continue
+
+        match = _ATTR_WORD.match(attributes, pos)
+        stop = match.end() if match else pos
+        if stop < end and attributes[stop] not in ' ,#':
+            raise ValueError('No closing quotation or escaped character')
+
+        word = []
+        for part in _ATTR_PART.finditer(attributes, pos, stop):
+            quoted, escaped = part.groups()
+            if quoted is not None:
+                word.append(_DQ_ESCAPE.sub(r'\1', quoted))
+            elif escaped is not None:
+                word.append(escaped)
+            else:
+                word.append(part.group(0))
+
+        words.append(''.join(word))
+        pos = stop
+
+    return words
 
 
 def parse(
@@ -124,7 +201,7 @@ def parse(
     output_line = {}
 
     if jc.utils.has_data(data):
-        for line in filter(None, data.splitlines()):
+        for line in filter(None, jc.utils.splitlines(data, split_cr=True)):
             # ignore any lines with only whitespace
             if not jc.utils.has_data(line):
                 continue
@@ -133,16 +210,17 @@ def parse(
             if line.lstrip().startswith('#EXTINF:'):
                 splitline = line.strip().split(':', maxsplit=1)
 
+                # each #EXTINF: line starts a new entry. Drop the fields of
+                # a previous #EXTINF: line that had no path line
+                output_line = {}
+
                 # best-effort to parse additional extended fields
                 # if a parsing error occurs, a warning message will be
                 # printed to STDERR and `unparsed_info` added
                 try:
-                    extline = shlex.shlex(splitline[1], posix=True)
-                    extline.whitespace_split = True
-                    extline.whitespace = ', '  # add comma to whitespace detection
-                    extline.quotes = '"'  # remove single quotes
-                    extline_list = list(extline)
-                    runtime = extline_list.pop(0)
+                    attributes, title = _split_extinf(splitline[1])
+                    extline_list = _split_attributes(attributes)
+                    runtime = extline_list.pop(0) if extline_list else ''
                     display_list = []
 
                     for item in extline_list:
@@ -152,6 +230,10 @@ def parse(
 
                         else:
                             display_list.append(item)
+
+                    # the title is everything after the first comma, as-is
+                    if title:
+                        display_list.append(title)
 
                     display = ' '.join(display_list)
                     output_line.update({

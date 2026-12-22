@@ -15,7 +15,7 @@ Usage (module):
 
     import jc
 
-    result = jc.parse('syslog_bsd_s', syslog_command_output.splitlines())
+    result = jc.parse('syslog_bsd_s', syslog_command_output.split('\n'))
     for item in result:
         # do something
 
@@ -38,7 +38,8 @@ Schema:
     }
 
     [0] this field exists if the syslog line is not parsable. The value
-        is the original syslog line.
+        is the original syslog line. With -qq or ignore_exceptions=True
+        the line is reported in the _jc_meta object instead.
 
 Examples:
 
@@ -63,7 +64,7 @@ from jc.exceptions import ParseError
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.0'
+    version = '1.2'
     description = 'Syslog RFC 3164 string streaming parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -109,7 +110,7 @@ def parse(
     Parameters:
 
         data:              (iterable)  line-based text data to parse
-                                       (e.g. sys.stdin or str.splitlines())
+                                       (e.g. sys.stdin or str.split('\\n'))
 
         raw:               (boolean)   unprocessed output if True
         quiet:             (boolean)   suppress warning messages if True
@@ -125,6 +126,7 @@ def parse(
 
     # inspired by https://gist.github.com/miticojo/b16bb13e78572c2d2fac82d9516d5c32
     syslog = re.compile(r'''
+        (?!\s)
         (?P<priority><\d{1,3}>)?
         (?P<header>
             (?P<date>[A-Z][a-z][a-z]\s{1,2}\d{1,2}\s\d{2}?:\d{2}:\d{2})?\s
@@ -156,11 +158,21 @@ def parse(
                 hostname = syslog_match.group('host')
                 tag = syslog_match.group('tag')
                 content = syslog_match.group('content')
+                separator = True
                 if hostname:
-                    if hostname.endswith(':'):
-                        content = tag + content
+                    trailing_colons = len(hostname) - len(hostname.rstrip(':'))
+                    # a lone ':' (or ':::') ends the hostname; '::' is part
+                    # of an IPv6 address
+                    if trailing_colons % 2 == 1:
+                        content = syslog_match.group('msg')
                         tag = None
                         hostname = hostname[:-1]
+                        separator = False
+
+                content = content.rstrip(' \t\r')
+                if separator and content.startswith(':'):
+                    content = content[1:]
+                content = content.lstrip(' ')
 
                 output_line = {
                     'priority': priority,
@@ -168,17 +180,20 @@ def parse(
                     'hostname': hostname,
                     # 'raw_msg': syslog_match.group('msg'),
                     'tag': tag,
-                    'content': content.lstrip(' :').rstrip()
+                    'content': content
                 }
 
             else:
+                if ignore_exceptions:
+                    raise ParseError('Not syslog data')
+
                 output_line = {
-                    'unparsable': line.rstrip()
+                    'unparsable': line.rstrip(' \t\r\n')
                 }
 
                 if not quiet:
                     jc.utils.warning_message(
-                        [f'Unparsable line found: {line.rstrip()}']
+                        [f"Unparsable line found: {output_line['unparsable']}"]
                     )
 
             if output_line:

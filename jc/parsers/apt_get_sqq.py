@@ -1,14 +1,15 @@
-r"""jc - JSON Convert `apt-get -sqq` command output parser
+r"""jc - JSON Convert `apt-get -sq` and `apt-get -sqq` command output parser
 
-Requires the `-sqq` options in `apt-get`.
+Use `-sq` to include packages deferred due to phasing. The phasing heading
+is only recognized in English, so run `apt-get` with `LC_ALL=C`.
 
 Usage (cli):
 
-    $ apt-get -sqq upgrade | jc --apt-get-sqq
+    $ LC_ALL=C apt-get -sq full-upgrade | jc --apt-get-sqq
 
 or
 
-    $ jc apt-get -sqq full-upgrade
+    $ LC_ALL=C jc apt-get -sq full-upgrade
 
 Usage (module):
 
@@ -19,14 +20,19 @@ Schema:
 
     [
       {
-        "operation":            string,       # configure, remove, or unpack
+        "operation":            string,       # configure, defer, remove, purge, or unpack
         "package":              string,
         "broken":               string/null,
-        "proposed_pkg_ver":     string,
+        "proposed_pkg_ver":     string/null,  # [0]
         "existing_pkg_ver":     string/null,
-        "architecture":         string
+        "origins": [
+                                string
+        ],
+        "architecture":         string/null   # [0]
       }
     ]
+
+    [0] null for defer, remove, and purge operations
 
 Examples:
 
@@ -38,6 +44,10 @@ Examples:
         "broken": "1.19.7",
         "proposed_pkg_ver": "1.19.8 Debian:10.13/oldstable",
         "existing_pkg_ver": "Debian-Security:10/oldstable",
+        "origins": [
+          "Debian:10.13/oldstable",
+          "Debian-Security:10/oldstable"
+        ],
         "architecture": "amd64"
       },
       {
@@ -46,6 +56,10 @@ Examples:
         "broken": null,
         "proposed_pkg_ver": "1.19.8 Debian:10.13/oldstable",
         "existing_pkg_ver": "Debian-Security:10/oldstable",
+        "origins": [
+          "Debian:10.13/oldstable",
+          "Debian-Security:10/oldstable"
+        ],
         "architecture": "amd64"
       },
       {
@@ -54,6 +68,10 @@ Examples:
         "broken": "1.19.7",
         "proposed_pkg_ver": "1.19.8 Debian:10.13/oldstable",
         "existing_pkg_ver": "Debian-Security:10/oldstable",
+        "origins": [
+          "Debian:10.13/oldstable",
+          "Debian-Security:10/oldstable"
+        ],
         "architecture": "amd64"
       },
       {
@@ -62,6 +80,10 @@ Examples:
         "broken": "1.19.7",
         "proposed_pkg_ver": "1.19.8 Debian:10.13/oldstable",
         "existing_pkg_ver": "Debian-Security:10/oldstable",
+        "origins": [
+          "Debian:10.13/oldstable",
+          "Debian-Security:10/oldstable"
+        ],
         "architecture": "amd64"
       },
       {
@@ -70,6 +92,9 @@ Examples:
         "broken": "10.3+deb10u4",
         "proposed_pkg_ver": "10.3+deb10u13 Debian:10.13/oldstable",
         "existing_pkg_ver": null,
+        "origins": [
+          "Debian:10.13/oldstable"
+        ],
         "architecture": "amd64"
       },
       {
@@ -78,6 +103,9 @@ Examples:
         "broken": null,
         "proposed_pkg_ver": "10.3+deb10u13 Debian:10.13/oldstable",
         "existing_pkg_ver": null,
+        "origins": [
+          "Debian:10.13/oldstable"
+        ],
         "architecture": "amd64"
       },
       {
@@ -86,6 +114,10 @@ Examples:
         "broken": "1.19.7",
         "proposed_pkg_ver": "1.19.8 Debian:10.13/oldstable",
         "existing_pkg_ver": "Debian-Security:10/oldstable",
+        "origins": [
+          "Debian:10.13/oldstable",
+          "Debian-Security:10/oldstable"
+        ],
         "architecture": "amd64"
       },
       {
@@ -94,6 +126,10 @@ Examples:
         "broken": null,
         "proposed_pkg_ver": "1.19.8 Debian:10.13/oldstable",
         "existing_pkg_ver": "Debian-Security:10/oldstable",
+        "origins": [
+          "Debian:10.13/oldstable",
+          "Debian-Security:10/oldstable"
+        ],
         "architecture": "amd64"
       }
     ]
@@ -106,6 +142,10 @@ Examples:
         "broken": "1.19.7",
         "proposed_pkg_ver": "1.19.8 Debian:10.13/oldstable",
         "existing_pkg_ver": "Debian-Security:10/oldstable",
+        "origins": [
+          "Debian:10.13/oldstable",
+          "Debian-Security:10/oldstable"
+        ],
         "architecture": "amd64"
       },
       {
@@ -114,6 +154,10 @@ Examples:
         "broken": null,
         "proposed_pkg_ver": "1.19.8 Debian:10.13/oldstable",
         "existing_pkg_ver": "Debian-Security:10/oldstable",
+        "origins": [
+          "Debian:10.13/oldstable",
+          "Debian-Security:10/oldstable"
+        ],
         "architecture": "amd64"
       },
       {
@@ -122,6 +166,10 @@ Examples:
         "broken": "1.19.7",
         "proposed_pkg_ver": "1.19.8 Debian:10.13/oldstable",
         "existing_pkg_ver": "Debian-Security:10/oldstable",
+        "origins": [
+          "Debian:10.13/oldstable",
+          "Debian-Security:10/oldstable"
+        ],
         "architecture": "amd64"
       },
       {
@@ -130,6 +178,10 @@ Examples:
         "broken": "1.19.7",
         "proposed_pkg_ver": "1.19.8 Debian:10.13/oldstable",
         "existing_pkg_ver": "Debian-Security:10/oldstable",
+        "origins": [
+          "Debian:10.13/oldstable",
+          "Debian-Security:10/oldstable"
+        ],
         "architecture": "amd64"
       },
       {
@@ -138,6 +190,9 @@ Examples:
         "broken": "10.3+deb10u4",
         "proposed_pkg_ver": "10.3+deb10u13 Debian:10.13/oldstable",
         "existing_pkg_ver": null,
+        "origins": [
+          "Debian:10.13/oldstable"
+        ],
         "architecture": "amd64"
       },
       {
@@ -146,6 +201,9 @@ Examples:
         "broken": null,
         "proposed_pkg_ver": "10.3+deb10u13 Debian:10.13/oldstable",
         "existing_pkg_ver": null,
+        "origins": [
+          "Debian:10.13/oldstable"
+        ],
         "architecture": "amd64"
       },
       {
@@ -154,6 +212,10 @@ Examples:
         "broken": "1.19.7",
         "proposed_pkg_ver": "1.19.8 Debian:10.13/oldstable",
         "existing_pkg_ver": "Debian-Security:10/oldstable",
+        "origins": [
+          "Debian:10.13/oldstable",
+          "Debian-Security:10/oldstable"
+        ],
         "architecture": "amd64"
       },
       {
@@ -162,6 +224,10 @@ Examples:
         "broken": null,
         "proposed_pkg_ver": "1.19.8 Debian:10.13/oldstable",
         "existing_pkg_ver": "Debian-Security:10/oldstable",
+        "origins": [
+          "Debian:10.13/oldstable",
+          "Debian-Security:10/oldstable"
+        ],
         "architecture": "amd64"
       }
     ]
@@ -174,13 +240,13 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.1'
-    description = '`apt-get -sqq` command parser'
+    version = '1.3'
+    description = '`apt-get -sq` and `apt-get -sqq` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
     compatible = ['linux']
     tags = ['command']
-    magic_commands = ['apt-get -sqq']
+    magic_commands = ['apt-get -sq', 'apt-get -sqq']
 
 
 __version__ = info.version
@@ -200,7 +266,9 @@ def _process(proc_data: List[JSONDictType]) -> List[JSONDictType]:
     """
     op_map = {
         'Conf': 'configure',
+        'Deferred': 'defer',
         'Remv': 'remove',
+        'Purg': 'purge',
         'Inst': 'unpack'
     }
 
@@ -246,12 +314,36 @@ def parse(
 
         line_re = re.compile(r'(?P<operation>Inst|Conf|Remv)\s(?P<package>\S+)(?P<broken>\s+\[\S*?\])?\s\((?P<packages_pe>.*?)\[(?P<architecture>\w*)\]\)')
 
-        for line in filter(None, data.splitlines()):
+        # Remv mta-old [4.96-15] [mailer:amd64 ]
+        #  |    |       |         \packages left broken (ignored)
+        #  |    |        \broken (optional)
+        #  |     \package
+        #   \operation (remove or purge)
+
+        remove_re = re.compile(r'(?P<operation>Remv|Purg) (?P<package>[^ ]+)(?P<broken> \[[^ \]]+\])?(?: \[[^\]]*\])?$')
+
+        in_phased_section = False
+        for line in jc.utils.splitlines(data):
+            if in_phased_section and line.startswith('  ') and line.strip(' \t'):
+                for package in filter(None, line.split(' ')):
+                    raw_output.append({
+                        'operation': 'Deferred',
+                        'package': package,
+                        'broken': None,
+                        'proposed_pkg_ver': None,
+                        'existing_pkg_ver': None,
+                        'origins': [],
+                        'architecture': None
+                    })
+                continue
+
+            in_phased_section = line == 'The following upgrades have been deferred due to phasing:'
             broken_val = None
             packages_pe = None
             proposed_pkg_ver = None
             existing_pkg_ver = None
-            parsed_line = line_re.match(line)
+            origins: List[str] = []
+            parsed_line = line_re.match(line) or remove_re.match(line)
 
             if parsed_line:
                 parsed_dict = parsed_line.groupdict()
@@ -259,11 +351,16 @@ def parse(
                 if parsed_dict['broken']:
                     broken_val = parsed_dict['broken'].strip()[1:-1]
 
-                if parsed_dict['packages_pe']:
-                    packages_pe = parsed_dict['packages_pe'].split(',')
-                    proposed_pkg_ver = packages_pe[0].strip()
-                    if len(packages_pe) == 2:
-                        existing_pkg_ver = packages_pe[1].strip()
+                if parsed_dict.get('packages_pe'):
+                    # apt separates the origins with a comma and a space
+                    packages_pe = parsed_dict['packages_pe'].strip().split(', ')
+                    proposed_pkg_ver = packages_pe[0]
+                    if len(packages_pe) > 1:
+                        existing_pkg_ver = packages_pe[1]
+
+                    # the candidate version comes before the first origin
+                    first_origin = packages_pe[0].split(' ', maxsplit=1)[1:]
+                    origins = [x for x in first_origin + packages_pe[1:] if x]
 
                 output_line = {
                     'operation': parsed_dict['operation'],
@@ -271,7 +368,8 @@ def parse(
                     'broken': broken_val,
                     'proposed_pkg_ver': proposed_pkg_ver,
                     'existing_pkg_ver': existing_pkg_ver,
-                    'architecture': parsed_dict['architecture']
+                    'origins': origins,
+                    'architecture': parsed_dict.get('architecture')
                 }
 
                 raw_output.append(output_line)

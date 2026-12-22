@@ -50,7 +50,12 @@ class info():
     compatible = ['linux', 'darwin', 'cygwin', 'win32', 'aix', 'freebsd']
 
     # tags options: generic, standard, file, string, binary, command, slurpable
+    # Use 'binary' only if parse() accepts bytes: the CLI passes input that is
+    # not valid UTF-8 as bytes to these parsers, and as text with backslash
+    # escapes (e.g. \xff) to all others.
     tags = ['command']
+
+    # after changing magic_commands, run ./build-magic-commands.py
     magic_commands = ['foo']
 
     # other attributes - only enable if needed
@@ -107,7 +112,7 @@ def parse(
 
     if jc.utils.has_data(data):
 
-        for line in filter(None, data.splitlines()):
+        for line in filter(None, jc.utils.splitlines(data)):
 
             # parse the content here
             # check out helper functions in jc.utils

@@ -5,6 +5,9 @@
 
 jc - JSON Convert `dmidecode` command output parser
 
+> Note: `dmidecode -q` prints no Handle lines, so its entries have no
+> `handle`, `type` or `bytes` fields.
+
 Usage (cli):
 
     $ dmidecode | jc --dmidecode
@@ -27,13 +30,17 @@ Schema:
         "bytes":                       integer,
         "description":                 string,
         "values": {                                 # null if empty
-          "lowercase_no_spaces_keys":  string,
-          "multiline_key_values": [
+          "lowercase_no_spaces_keys":  string,      # [0]
+          "multiline_key_values": [                 # [0]
                                        string,
           ]
         }
       }
     ]
+
+    [0] a key repeated within an entry is numbered from its second
+        occurrence: protocol_id, protocol_id_2, protocol_id_3, etc.
+        Indented lines under a key go in <key>_data (protocol_id_2_data)
 
 Examples:
 
@@ -150,4 +157,4 @@ Compatibility:  linux
 
 Source: [`jc/parsers/dmidecode.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/dmidecode.py)
 
-Version 1.5 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.7 by Kelly Brazil (kellyjonbrazil@gmail.com)

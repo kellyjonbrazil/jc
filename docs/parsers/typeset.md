@@ -13,7 +13,8 @@ This parser will serialize ANSI-C quoting in values (e.g. `$'foo'`). Use the
 output of `$'\t\n'` will be `"\t\n"` in JSON. With the `--raw`option it will
 output as `"\\t\\n"`.
 
-Note: function parsing is not supported (e.g. `-f` or `-F`)
+Note: function parsing is not supported (e.g. `-f` or `-F`). The functions
+that `bash` prints after the variables when no options are used are ignored.
 
 Usage (cli):
 
@@ -183,4 +184,4 @@ Compatibility:  linux, darwin, cygwin, win32, aix, freebsd
 
 Source: [`jc/parsers/typeset.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/typeset.py)
 
-Version 1.1 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.4 by Kelly Brazil (kellyjonbrazil@gmail.com)

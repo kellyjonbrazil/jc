@@ -1,4 +1,5 @@
 import json
+import os
 import re
 import unittest
 
@@ -15,7 +16,35 @@ from jc.parsers.bluetoothctl import (
 )
 
 
+THIS_DIR = os.path.dirname(os.path.abspath(__file__))
+
+
 class BluetoothctlTests(unittest.TestCase):
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/bluetoothctl_devices_names.out'), 'r', encoding='utf-8') as f:
+        generic_devices_names = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/bluetoothctl_devices_names.json'), 'r', encoding='utf-8') as f:
+        generic_devices_names_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/bluetoothctl_devices_name_line_break.out'), 'r', encoding='utf-8') as f:
+        generic_devices_name_line_break = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/bluetoothctl_devices_name_line_break.json'), 'r', encoding='utf-8') as f:
+        generic_devices_name_line_break_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/bluetoothctl_device_with_manufacturer_data.out'), 'r', encoding='utf-8') as f:
+        generic_device_with_manufacturer_data = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/bluetoothctl_device_with_manufacturer_data.json'), 'r', encoding='utf-8') as f:
+        generic_device_with_manufacturer_data_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/bluetoothctl_not_available_first.out'), 'r', encoding='utf-8') as f:
+        generic_not_available_first = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/bluetoothctl_not_available_first.json'), 'r', encoding='utf-8') as f:
+        generic_not_available_first_json = json.loads(f.read())
+
     def test_bluetoothctl_nodata(self):
         """
         Test 'bluetoothctl' with no data
@@ -429,6 +458,210 @@ class BluetoothctlTests(unittest.TestCase):
         expected = [{"name":"Nothing Ear","is_public":True,"is_random":False,"address":"3C:B0:ED:C4:8F:32","alias":"Nothing Ear","appearance":"","class":"0x00240404 (2360324)","icon":"audio-headset","paired":"yes","bonded":"yes","trusted":"yes","blocked":"no","connected":"yes","legacy_pairing":"no","cable_pairing":"no","rssi":0,"txpower":0,"uuids":["SDP                       (00000001-0000-1000-8000-00805f9b34fb)","Serial Port               (00001101-0000-1000-8000-00805f9b34fb)","Audio Sink                (0000110b-0000-1000-8000-00805f9b34fb)","A/V Remote Control Target (0000110c-0000-1000-8000-00805f9b34fb)","Advanced Audio Distribu.. (0000110d-0000-1000-8000-00805f9b34fb)","A/V Remote Control        (0000110e-0000-1000-8000-00805f9b34fb)","A/V Remote Control Cont.. (0000110f-0000-1000-8000-00805f9b34fb)","Handsfree                 (0000111e-0000-1000-8000-00805f9b34fb)","PnP Information           (00001200-0000-1000-8000-00805f9b34fb)","Generic Audio             (00001203-0000-1000-8000-00805f9b34fb)","Generic Access Profile    (00001800-0000-1000-8000-00805f9b34fb)","Generic Attribute Profile (00001801-0000-1000-8000-00805f9b34fb)","Guangzhou SuperSound In.. (0000fd90-0000-1000-8000-00805f9b34fb)","Google                    (0000fe2c-0000-1000-8000-00805f9b34fb)","Vendor specific           (66666666-6666-6666-6666-666666666666)","Vendor specific           (aeac4a03-dff5-498f-843a-34487cf133eb)","Vendor specific           (df21fe2c-2515-4fdb-8886-f12c4d67927c)"],"modalias":"bluetooth:v02B0p0000d001F","battery_percentage":95}]
 
         self.assertEqual(parse(data, quiet=True), expected)
+
+
+    def test_bluetoothctl_line_separator(self):
+        """
+        Test 'bluetoothctl' with a line-break character other than LF inside a field
+        """
+        data = 'Device EB:06:EF:62:B3:19 (public)\n\tName: Kbd\u2028Trusted: yes\u2028-\n\tTrusted: no\n'
+        result = parse(data, quiet=True)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]['name'], 'Kbd\u2028Trusted: yes\u2028-')
+        self.assertEqual(result[0]['trusted'], 'no')
+
+    def test_bluetoothctl_controllers_and_devices(self):
+        """
+        Test 'bluetoothctl' with controller and device records in one input
+        """
+        data = (
+            'Controller CC:BB:AF:27:6A:E4 arch [default]\n'
+            'Device EB:06:EF:62:B3:19 TaoTronics TT-BH026\n'
+            'Device 00:11:22:33:44:55 Speaker\n'
+            'Controller CC:BB:AF:27:6A:E5 (public)\n'
+            '\tName: arch2\n'
+            '\tPowered: yes\n'
+            'Device EB:06:EF:62:B3:20 (public)\n'
+            '\tName: Headset\n'
+            '\tPaired: no\n'
+        )
+        result = parse(data, quiet=True)
+        self.assertEqual([x['address'] for x in result],
+                         ['CC:BB:AF:27:6A:E4', 'EB:06:EF:62:B3:19', '00:11:22:33:44:55',
+                          'CC:BB:AF:27:6A:E5', 'EB:06:EF:62:B3:20'])
+        self.assertEqual(result[0]['is_default'], True)
+        self.assertEqual(result[1]['name'], 'TaoTronics TT-BH026')
+        self.assertEqual(result[2]['name'], 'Speaker')
+        self.assertEqual(result[3]['name'], 'arch2')
+        self.assertEqual(result[3]['powered'], 'yes')
+        self.assertEqual(result[4]['name'], 'Headset')
+        self.assertEqual(result[4]['paired'], 'no')
+        self.assertNotIn('powered', result[4])
+
+    def test_bluetoothctl_devices_names(self):
+        """
+        Test 'bluetoothctl devices' with names that end in 'not available' and '(random)'
+        """
+        self.assertEqual(parse(self.generic_devices_names, quiet=True), self.generic_devices_names_json)
+
+    def test_bluetoothctl_devices_name_line_break(self):
+        """
+        Test 'bluetoothctl devices' with a name that contains a line break followed by 'Device '
+        """
+        self.assertEqual(parse(self.generic_devices_name_line_break, quiet=True), self.generic_devices_name_line_break_json)
+
+    def test_bluetoothctl_devices_name_line_break_variants(self):
+        """
+        Test 'bluetoothctl devices' with other names that contain a line break: no later device is dropped
+        """
+        names = {
+            'JBL Go\nController x': 'JBL Go',
+            '\nx': '',
+            'x\nDevice 11:22:33:44:55:66 not available\ny': 'x'
+        }
+        for name, expected_name in names.items():
+            data = self.generic_devices_name_line_break.replace('JBL Go\nDevice x', name)
+            result = parse(data, quiet=True)
+            self.assertEqual([x['address'] for x in result],
+                             ['EB:06:EF:62:13:19', '11:22:33:44:55:66',
+                              'AC:1F:EA:F8:AA:A1', '5C:F3:70:8B:12:AB'])
+            self.assertEqual(result[1]['name'], expected_name)
+
+    def test_bluetoothctl_device_name_line_break(self):
+        """
+        Test 'bluetoothctl info' with a name that contains a line break followed by 'Device '
+        """
+        data = (
+            'Device EB:06:EF:62:B3:19 (public)\n'
+            '\tName: JBL Go\n'
+            'Device x\n'
+            '\tAlias: JBL Go\n'
+            '\tPaired: yes\n'
+            '\tTrusted: no\n'
+        )
+        result = parse(data, quiet=True)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]['name'], 'JBL Go')
+        self.assertEqual(result[0]['alias'], 'JBL Go')
+        self.assertEqual(result[0]['paired'], 'yes')
+        self.assertEqual(result[0]['trusted'], 'no')
+
+        # a name line that looks like the error line does not end the record
+        data = data.replace('Device x\n', 'Device 11:22:33:44:55:66 not available\n')
+        result = parse(data, quiet=True)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]['alias'], 'JBL Go')
+        self.assertEqual(result[0]['paired'], 'yes')
+        self.assertEqual(result[0]['trusted'], 'no')
+
+    def test_bluetoothctl_not_available(self):
+        """
+        Test 'bluetoothctl info' for an unknown device
+        """
+        self.assertEqual(parse('Device EB:06:EF:62:B3:33 not available\n', quiet=True), [])
+
+    def test_bluetoothctl_devices_name_not_available_nbsp(self):
+        """
+        Test 'bluetoothctl devices' with a device named 'not available' followed by a no-break space
+        """
+        data = (
+            'Device EB:06:EF:62:13:19 TaoTronics TT-BH026\n'
+            'Device 11:22:33:44:55:66 not available\xa0\n'
+            'Device AC:1F:EA:F8:AA:A1 wacom\n'
+        )
+        result = parse(data, quiet=True)
+        self.assertEqual([(x['address'], x['name']) for x in result],
+                         [('EB:06:EF:62:13:19', 'TaoTronics TT-BH026'),
+                          ('11:22:33:44:55:66', 'not available'),
+                          ('AC:1F:EA:F8:AA:A1', 'wacom')])
+
+        result = parse('Device 11:22:33:44:55:66 not available\xa0\n', quiet=True)
+        self.assertEqual([(x['address'], x['name']) for x in result],
+                         [('11:22:33:44:55:66', 'not available')])
+
+    def test_bluetoothctl_not_available_line_endings(self):
+        """
+        Test 'bluetoothctl info' for an unknown device with trailing spaces and CRLF line endings
+        """
+        self.assertEqual(parse('Device EB:06:EF:62:B3:33 not available \r\n', quiet=True), [])
+        self.assertEqual(parse('Controller EB:06:EF:62:B3:33 not available\r\n', quiet=True), [])
+
+        data = (
+            'Device EB:06:EF:62:13:19 TaoTronics TT-BH026\r\n'
+            'Device 11:22:33:44:55:66 not available\r\n'
+            'Device AC:1F:EA:F8:AA:A1 wacom\r\n'
+        )
+        result = parse(data, quiet=True)
+        self.assertEqual([(x['address'], x['name']) for x in result],
+                         [('EB:06:EF:62:13:19', 'TaoTronics TT-BH026'),
+                          ('AC:1F:EA:F8:AA:A1', 'wacom')])
+
+    def test_bluetoothctl_device_with_manufacturer_data(self):
+        """
+        Test 'bluetoothctl info' with unknown properties (ManufacturerData, ServiceData, WakeAllowed) and an unavailable device between two devices
+        """
+        self.assertEqual(parse(self.generic_device_with_manufacturer_data, quiet=True), self.generic_device_with_manufacturer_data_json)
+
+    def test_bluetoothctl_controllers_w_unknown_properties(self):
+        """
+        Test 'bluetoothctl show' with unknown properties and a blank line before a second controller
+        """
+        data = (
+            'Controller 48:A4:72:3C:96:63 (public)\n'
+            '\tName: ubuntu\n'
+            '\tRoles: central\n'
+            'Advertising Features:\n'
+            '\tSupportedIncludes: tx-power\n'
+            '\tDiscoverable: yes\n'
+            '\n'
+            'Controller CC:52:AF:17:6A:E4 (public)\n'
+            '\tName: starbase\n'
+            '\tPowered: yes\n'
+        )
+        result = parse(data, quiet=True)
+        self.assertEqual(len(result), 2)
+        self.assertEqual(result[0]['address'], '48:A4:72:3C:96:63')
+        self.assertEqual(result[0]['name'], 'ubuntu')
+        self.assertEqual(result[0]['discoverable'], 'yes')
+        self.assertEqual(result[1]['address'], 'CC:52:AF:17:6A:E4')
+        self.assertEqual(result[1]['name'], 'starbase')
+        self.assertEqual(result[1]['powered'], 'yes')
+
+
+    def test_bluetoothctl_not_available_first(self):
+        """
+        Test 'bluetoothctl info' for an unknown device followed by 'bluetoothctl show' and 'bluetoothctl devices'
+        """
+        self.assertEqual(parse(self.generic_not_available_first, quiet=True), self.generic_not_available_first_json)
+
+    def test_bluetoothctl_leading_not_available_and_blank_lines(self):
+        """
+        Test 'bluetoothctl' with an unavailable controller or device, or a blank line, before a record of the other kind
+        """
+        show = (
+            'Controller CC:52:AF:17:6A:E4 (public)\n'
+            '\tName: starbase\n'
+            '\tPowered: yes\n'
+        )
+        devices = (
+            'Device AC:1F:EA:F8:AA:A1 wacom\n'
+            'Device 5C:F3:70:8B:12:AB Logitech MX Keys\n'
+        )
+
+        result = parse('Device 11:22:33:44:55:66 not available\n' + show + devices, quiet=True)
+        self.assertEqual([x['address'] for x in result],
+                         ['CC:52:AF:17:6A:E4', 'AC:1F:EA:F8:AA:A1', '5C:F3:70:8B:12:AB'])
+        self.assertEqual(result[0]['powered'], 'yes')
+        self.assertEqual(result[2]['name'], 'Logitech MX Keys')
+
+        result = parse('Controller 11:22:33:44:55:66 not available\n' + devices + show, quiet=True)
+        self.assertEqual([x['address'] for x in result],
+                         ['AC:1F:EA:F8:AA:A1', '5C:F3:70:8B:12:AB', 'CC:52:AF:17:6A:E4'])
+        self.assertEqual(result[2]['powered'], 'yes')
+
+        result = parse('\n' + devices, quiet=True)
+        self.assertEqual([x['address'] for x in result],
+                         ['AC:1F:EA:F8:AA:A1', '5C:F3:70:8B:12:AB'])
 
 
 if __name__ == '__main__':

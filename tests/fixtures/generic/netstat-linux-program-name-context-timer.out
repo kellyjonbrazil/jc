@@ -1,0 +1,23 @@
+Active Internet connections (servers and established)
+Proto Recv-Q Send-Q Local Address           Foreign Address         State       PID/Program name     Security Context                                   Timer
+tcp        0      0 0.0.0.0:4444            0.0.0.0:*               LISTEN      912/x u:r:init_t:s0  user_u:user_r:user_t:s0                            off (0.00/0/0)
+tcp        0      0 10.0.0.2:22             10.0.0.9:50000          ESTABLISHED 2424/sshd: kbrazil@  system_u:system_r:sshd_t:s0-s0:c0.c1023            keepalive (7168.66/0/0)
+udp        0      0 0.0.0.0:5353            0.0.0.0:*                           442/avahi-daemon: r  system_u:system_r:avahi_t:s0                       off (0.00/0/0)
+udp        0      0 0.0.0.0:68              0.0.0.0:*                           -                    -                                                  off (0.00/0/0)
+Active Internet connections (servers and established)
+Proto Recv-Q Send-Q Local Address           Foreign Address         State       PID/Program name     Security Context                                  
+tcp        0      0 0.0.0.0:4444            0.0.0.0:*               LISTEN      912/x u:r:init_t:s0  user_u:user_r:user_t:s0                           
+udp        0      0 0.0.0.0:5353            0.0.0.0:*                           442/avahi-daemon: r  system_u:system_r:avahi_t:s0                      
+udp        0      0 0.0.0.0:68              0.0.0.0:*                           -                    -                                                 
+Active UNIX domain sockets (servers and established)
+Proto RefCnt Flags       Type       State         I-Node   PID/Program name     Security Context                                   Path
+unix  2      [ ACC ]     STREAM     LISTENING     34697    902/avahi-daemon: r  system_u:system_r:avahi_t:s0                       /run/avahi-daemon/socket
+unix  2      [ ]         DGRAM                    34693    912/x u:r:init_t:s0  user_u:user_r:user_t:s0                            /run/user/1000/x y
+unix  2      [ ACC ]     STREAM     LISTENING     34699    -                    -                                                  /run/dbus/system_bus_socket
+unix  2      [ ]         DGRAM                    34700    1/systemd            system_u:system_r:init_t:s0                        
+unix  2      [ ACC ]     STREAM     LISTENING     34701    912/日本           user_u:user_r:user_t:s0                            /run/user/1000/n.sock
+Active Internet connections (servers and established)
+Proto Recv-Q Send-Q Local Address           Foreign Address         State       PID/Program name     Timer
+tcp        0      0 10.0.0.2:22             10.0.0.9:50000          ESTABLISHED 2424/sshd: kbrazil@  keepalive (7168.66/0/0)
+tcp        0      0 10.0.0.2:22             10.0.0.9:50001          TIME_WAIT   -                    timewait (12.00/0/0)
+udp        0      0 0.0.0.0:5353            0.0.0.0:*                           442/avahi-daemon: r  off (0.00/0/0)
