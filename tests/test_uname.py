@@ -28,6 +28,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/osx-10.14.6/uname.out'), 'r', encoding='utf-8') as f:
         osx_10_14_6_uname = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/uname-snrv.out'), 'r', encoding='utf-8') as f:
+        generic_uname_snrv = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/uname-snrvm.out'), 'r', encoding='utf-8') as f:
+        generic_uname_snrvm = f.read()
+
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd12/uname-a.out'), 'r', encoding='utf-8') as f:
         freebsd12_uname_a = f.read()
 
@@ -89,6 +95,16 @@ class MyTests(unittest.TestCase):
         Test 'uname' without -a option on Centos. Should generate a ParseError exception
         """
         self.assertRaises(ParseError, jc.parsers.uname.parse, self.centos_7_7_uname, quiet=True)
+
+    def test_uname_snrv(self):
+        """
+        Test 'uname -snrv' and 'uname -snrvm' (no operating system field). Should generate a ParseError exception
+        """
+        for data in [self.generic_uname_snrv, self.generic_uname_snrvm,
+                     'Linux debian 5.7.0-2-amd64 #1 SMP Debian 5.7.10-1 (2020-07-26)\n',
+                     'Linux debian 5.7.0-2-amd64 #1 SMP Debian 5.7.10-1 (2020-07-26) x86_64\n']:
+            with self.subTest(data=data):
+                self.assertRaises(ParseError, jc.parsers.uname.parse, data, quiet=True)
 
     def test_uname_centos_7_7(self):
         """
