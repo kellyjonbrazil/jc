@@ -10,6 +10,15 @@ Only symbolic links (`type` is `symbolic link`) have a `link_to` field. The
 `File:` line is split at the first ` -> `, so a link whose name contains
 ` -> ` reports the rest of its name as part of `link_to`.
 
+Older versions of `stat` print names inside curly quotes (U+2018 and
+U+2019), and that pair is removed. With versions that print names without
+quotes, a name that starts with U+2018 and ends with U+2019 loses those two
+characters.
+
+> Note: `stat` prints newlines in file names as is. jc warns when it detects
+> such a name, but a name that contains whole, well-formed `stat` records
+> cannot be detected.
+
 Usage (cli):
 
     $ stat * | jc --stat
@@ -170,22 +179,43 @@ Examples:
     ]
 """
 import re
-import shlex
 import jc.utils
+from jc.exceptions import ParseError
 
 # The default FreeBSD/macOS `stat` format: device, inode, mode, links, user,
 # group, rdev, size, four quoted timestamps, block size, blocks, flags, then
-# the file name, which is printed as is and can contain any character.
+# the file name, which is printed as is and can contain any character. User
+# names cannot contain blanks, but group names can (`CORP\Domain Users`), so
+# the user is the first word and the group runs up to rdev and size.
 _BSD_STAT_RE = re.compile(
-    r'(\d+) (\d+) (\S+) (\S+) (\S+) (\S+) (\S+) (\S+)'
+    r'(\d+) (\d+) (\S+) (\S+) (\S+) (.+?) (\S+) (\S+)'
     r' "([^"]*)" "([^"]*)" "([^"]*)" "([^"]*)"'
     r' (\S+) (\S+) (\S+) (.*)\Z'
+)
+
+# The FreeBSD/macOS `stat -r` format: the same fields as numbers (numeric
+# mode, uid, gid and epoch times) and the file name. Its numeric mode never
+# matches the symbolic mode of the default format.
+_BSD_STAT_RAW_RE = re.compile(
+    r'(\d+) (\d+) (\d+) (\d+) (\d+) (\d+) (\d+) (\d+)'
+    r' (-?\d+) (-?\d+) (-?\d+) (-?\d+)'
+    r' (\d+) (\d+) (\d+) (.*)\Z'
+)
+
+# The owner line of the Linux `stat` format:
+#   Access: (0644/-rw-r--r--)  Uid: ( 1000/ kbrazil)   Gid: ( 1000/ kbrazil)
+# The user and group names are printed as is and can contain any character,
+# so they are delimited by the text around them and not by whitespace. The
+# group name is the rest of the line up to its closing parenthesis.
+_LINUX_ACCESS_RE = re.compile(
+    r'Access: \((\d+)/(\S+)\)[ \t]+Uid: \([ \t]*(\d+)/(.*?)'
+    r'\)[ \t]+Gid: \([ \t]*(\d+)/'
 )
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.14'
+    version = '1.15'
     description = '`stat` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -198,8 +228,14 @@ __version__ = info.version
 
 
 def _strip_quotes(name):
-    """Remove the curly quotes older versions of `stat` print around names."""
-    return name.strip('\u2018').rstrip('\u2019')
+    """
+    Remove the pair of curly quotes older versions of `stat` print around
+    names. A curly quote at only one end is part of the name.
+    """
+    if len(name) > 2 and name.startswith('\u2018') and name.endswith('\u2019'):
+        return name[1:-1]
+
+    return name
 
 
 def _add_link_to(output_line, file_field):
@@ -220,6 +256,68 @@ def _add_link_to(output_line, file_field):
             new_line[key] = value
 
     return new_line
+
+
+def _parse_access(line):
+    """
+    Parse the `Access: (mode/flags)  Uid: (uid/user)   Gid: (gid/group)` line
+    of the Linux format. A user name that contains ')   Gid: (<number>/' is
+    ambiguous, so the line is split at the first one. `stat` pads short
+    names on the left with spaces, which are removed.
+    """
+    line = line.rstrip()
+    match = _LINUX_ACCESS_RE.match(line)
+
+    if not match or not line.endswith(')'):
+        raise ParseError('Not stat data')
+
+    return {
+        'access': match.group(1),
+        'flags': match.group(2),
+        'uid': match.group(3),
+        'user': match.group(4).lstrip(' '),
+        'gid': match.group(5),
+        'group': line[match.end():-1].lstrip(' ')
+    }
+
+
+def _add_label(labels, label):
+    """
+    Record that a line of the Linux format was seen. Returns True if the
+    record already had that line.
+    """
+    repeated = label in labels
+    labels.add(label)
+    return repeated
+
+
+def _linux_record_changed(changed, labels):
+    """
+    Returns True if a Linux record had a name with a newline, a repeated
+    line, or is missing the Size:, Device: or Access: (permissions) line.
+    """
+    return changed or not {'size', 'device', 'access'} <= labels
+
+
+def _join_name(output_line, name_lines):
+    """
+    Set `file` from the lines of a Linux `File:` field. Returns the field.
+    """
+    file_field = '\n'.join(name_lines)
+    output_line['file'] = _strip_quotes(file_field)
+    return file_field
+
+
+def _warn_changed(idx, record, quiet):
+    """
+    Warn that the file name of a record contains a newline or that its
+    lines were changed. A newline in the name is shown as \\n.
+    """
+    if not quiet:
+        name = record.get('file', '').replace('\n', '\\n')
+        jc.utils.warning_message([
+            f'item[{idx}]: the file name contains a newline or the output was changed: "{name}"'
+        ])
 
 
 def _process(proc_data):
@@ -284,24 +382,51 @@ def parse(data, raw=False, quiet=False):
     if cleandata[0].startswith('  File: '):
         output_line = {}
         file_field = ''
+        name_lines = []
+        in_name = False
+        changed = False
+        labels = set()
 
-        # stats output contains 8 lines
-        for line in cleandata:
+        # stats output contains 8 lines. Blank lines are kept, as they can
+        # be part of a file name.
+        for line in jc.utils.splitlines(data):
             # line #1
             if line.find('File:') == 2:
                 if output_line:  # Reached a new file stat info.
+                    if in_name:
+                        _join_name(output_line, name_lines)
+
+                    if _linux_record_changed(changed, labels):
+                        _warn_changed(len(raw_output), output_line, quiet)
+
                     raw_output.append(output_line)
                     output_line = {}
 
                 # the name can be only whitespace, so slice after the prefix
                 file_field = line[len('  File: '):]
+                name_lines = [file_field]
 
                 # link_to is split off once the file type is known
                 output_line['file'] = _strip_quotes(file_field)
+                in_name = True
+                changed = False
+                labels = set()
                 continue
+
+            # stat prints nothing between the File: and Size: lines, so a
+            # line there is the rest of a file name that contains a newline
+            if in_name:
+                if not line.startswith('  Size:'):
+                    name_lines.append(line)
+                    changed = True
+                    continue
+
+                file_field = _join_name(output_line, name_lines)
+                in_name = False
 
             # line #2
             if line.startswith('  Size:'):
+                changed |= _add_label(labels, 'size')
                 line_list = line.split(maxsplit=7)
                 output_line['size'] = line_list[1]
                 output_line['blocks'] = line_list[3]
@@ -315,6 +440,7 @@ def parse(data, raw=False, quiet=False):
 
             # line #3
             if line.startswith('Device:'):
+                changed |= _add_label(labels, 'device')
                 line_list = line.split()
                 output_line['device'] = line_list[1]
                 output_line['inode'] = line_list[3]
@@ -323,52 +449,70 @@ def parse(data, raw=False, quiet=False):
 
             # line #4
             if line.startswith('Access: ('):
-                line = line.replace('(', ' ').replace(')', ' ').replace('/', ' ')
-                line_list = line.split()
-                output_line['access'] = line_list[1]
-                output_line['flags'] = line_list[2]
-                output_line['uid'] = line_list[4]
-                output_line['user'] = line_list[5]
-                output_line['gid'] = line_list[7]
-                output_line['group'] = line_list[8]
+                changed |= _add_label(labels, 'access')
+                output_line.update(_parse_access(line))
                 continue
 
             # line #5
-            if line.startswith('Access: 2'):
-                line_list = line.split(maxsplit=1)
-                output_line['access_time'] = line_list[1]
+            # the permissions line is matched above, so this is the access
+            # time. Match the label only: the year can be before 2000.
+            if line.startswith('Access: '):
+                changed |= _add_label(labels, 'access_time')
+                output_line['access_time'] = line[len('Access: '):]
                 continue
 
             # line #6
             if line.startswith('Modify:'):
+                changed |= _add_label(labels, 'modify_time')
                 line_list = line.split(maxsplit=1)
                 output_line['modify_time'] = line_list[1]
                 continue
 
             # line #7
             if line.startswith('Change:'):
+                changed |= _add_label(labels, 'change_time')
                 line_list = line.split(maxsplit=1)
                 output_line['change_time'] = line_list[1]
                 continue
 
             # line #8
             if line.startswith(' Birth:'):
+                changed |= _add_label(labels, 'birth_time')
                 line_list = line.split(maxsplit=1)
                 output_line['birth_time'] = line_list[1]
                 continue
 
         if output_line:
+            if in_name:
+                _join_name(output_line, name_lines)
+
+            if _linux_record_changed(changed, labels):
+                _warn_changed(len(raw_output), output_line, quiet)
+
             raw_output.append(output_line)
 
     # FreeBSD/OSX output
     else:
+        name_lines = {}
+
         for line in cleandata:
-            match = _BSD_STAT_RE.match(line)
-            if match:
-                value = list(match.groups())
-            else:
-                value = shlex.split(line)
-                value[15:] = [' '.join(value[15:])]
+            match = _BSD_STAT_RAW_RE.match(line) or _BSD_STAT_RE.match(line)
+            if not match:
+                # an error message from stat (e.g. with 2>&1), as in the
+                # Linux output: not part of a file name
+                if line.startswith('stat: '):
+                    continue
+
+                # a line after a record is the rest of a file name that
+                # contains a newline
+                if not raw_output:
+                    raise ParseError('Not stat data')
+
+                idx = len(raw_output) - 1
+                name_lines.setdefault(idx, [raw_output[idx]['file']]).append(line)
+                continue
+
+            value = match.groups()
 
             output_line = {
                 'file': value[15],
@@ -390,5 +534,9 @@ def parse(data, raw=False, quiet=False):
             }
 
             raw_output.append(output_line)
+
+        for idx in sorted(name_lines):
+            raw_output[idx]['file'] = '\n'.join(name_lines[idx])
+            _warn_changed(idx, raw_output[idx], quiet)
 
     return raw_output if raw else _process(raw_output)

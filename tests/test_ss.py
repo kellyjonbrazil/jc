@@ -82,6 +82,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ss-linux-unix-name-spaces.json'), 'r', encoding='utf-8') as f:
         generic_ss_linux_unix_name_spaces_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ss-linux-unix-name-trailing-space.out'), 'r', encoding='utf-8') as f:
+        generic_ss_linux_unix_name_trailing_space = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ss-linux-unix-name-trailing-space.json'), 'r', encoding='utf-8') as f:
+        generic_ss_linux_unix_name_trailing_space_json = json.loads(f.read())
+
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ss-linux-full-columns.out'), 'r', encoding='utf-8') as f:
         generic_ss_linux_full_columns = f.read()
 
@@ -93,6 +99,70 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ss-linux-detail-lines.json'), 'r', encoding='utf-8') as f:
         generic_ss_linux_detail_lines_json = json.loads(f.read())
+
+    def test_ss_no_netid_column(self):
+        """
+        Test 'ss -tln', which leaves out the Netid column
+        """
+        data = (
+            'State  Recv-Q Send-Q Local Address:Port  Peer Address:Port\n'
+            'LISTEN 0      4096         0.0.0.0:22         0.0.0.0:*   \n'
+        )
+        self.assertEqual(jc.parsers.ss.parse(data, quiet=True), [{
+            'state': 'LISTEN', 'recv_q': 0, 'send_q': 4096,
+            'local_address': '0.0.0.0', 'local_port': '22', 'peer_address': '0.0.0.0',
+            'peer_port': '*', 'local_port_num': 22
+        }])
+
+    def test_ss_no_netid_column_unix(self):
+        """
+        Test 'ss -A unix_stream -a', which also leaves out the Netid column
+        """
+        data = (
+            'State  Recv-Q Send-Q        Local Address:Port     Peer Address:Port    \n'
+            'LISTEN 0      4096   /run/systemd/private 20472               * 0       \n'
+        )
+        self.assertEqual(jc.parsers.ss.parse(data, quiet=True), [{
+            'state': 'LISTEN', 'recv_q': 0, 'send_q': 4096, 'local_port': '20472',
+            'peer_address': '*', 'peer_port': '0', 'path': '/run/systemd/private',
+            'local_port_num': 20472, 'peer_port_num': 0
+        }])
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ss-linux-netlink-connected.out'), 'r', encoding='utf-8') as f:
+        generic_ss_linux_netlink_connected = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ss-linux-netlink-connected.json'), 'r', encoding='utf-8') as f:
+        generic_ss_linux_netlink_connected_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ss-linux-address-port-netids.out'), 'r', encoding='utf-8') as f:
+        generic_ss_linux_address_port_netids = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ss-linux-address-port-netids.json'), 'r', encoding='utf-8') as f:
+        generic_ss_linux_address_port_netids_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ss-linux-nl-sctp-captured.out'), 'r', encoding='utf-8') as f:
+        generic_ss_linux_nl_sctp_captured = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ss-linux-nl-sctp-captured.json'), 'r', encoding='utf-8') as f:
+        generic_ss_linux_nl_sctp_captured_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ss-linux-unix-name-users.out'), 'r', encoding='utf-8') as f:
+        generic_ss_linux_unix_name_users = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ss-linux-unix-name-users.json'), 'r', encoding='utf-8') as f:
+        generic_ss_linux_unix_name_users_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ss-linux-sctp-assoc-captured.out'), 'r', encoding='utf-8') as f:
+        generic_ss_linux_sctp_assoc_captured = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ss-linux-sctp-assoc-captured.json'), 'r', encoding='utf-8') as f:
+        generic_ss_linux_sctp_assoc_captured_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/centos-7.7/ss-xlp-unix-names.out'), 'r', encoding='utf-8') as f:
+        centos_7_7_ss_xlp_unix_names = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/centos-7.7/ss-xlp-unix-names.json'), 'r', encoding='utf-8') as f:
+        centos_7_7_ss_xlp_unix_names_json = json.loads(f.read())
 
     def test_ss_nodata(self):
         """
@@ -291,6 +361,47 @@ class MyTests(unittest.TestCase):
         self.assertEqual((added['path'], added['local_port'], added['peer_address'], added['peer_port']),
                          ('/tmp/a b', '99999', '*', '0'))
 
+    def test_ss_unix_name_trailing_space(self):
+        """
+        Test 'ss -xlp' with unix socket names that end with a space or
+        contain two spaces: each name is kept as ss printed it
+        """
+        self.assertEqual(jc.parsers.ss.parse(self.generic_ss_linux_unix_name_trailing_space, quiet=True), self.generic_ss_linux_unix_name_trailing_space_json)
+
+        # a tab at the end of a name is kept as well
+        data = self.generic_ss_linux_unix_name_trailing_space.replace('X0  48213', 'X0\t 48213')
+        self.assertEqual(jc.parsers.ss.parse(data, quiet=True)[1]['path'], '@/tmp/.X11-unix/X0\t')
+
+    def test_ss_unix_name_trailing_space_no_process(self):
+        """
+        Test 'ss -xl' with unix socket names that end with a space: the rows
+        have no process column
+        """
+        data = ''.join(line.split(' users:')[0] + '\n' for line in self.generic_ss_linux_unix_name_trailing_space.splitlines())
+        result = jc.parsers.ss.parse(data, quiet=True)
+        self.assertEqual([(x['path'], x['local_port'], x['peer_address'], x['peer_port']) for x in result],
+                         [('@/tmp/.X11-unix/X0', '21507', '*', '0'),
+                          ('@/tmp/.X11-unix/X0 ', '48213', '*', '0'),
+                          ('/tmp/a  b ', '48214', '*', '0')])
+
+    def test_ss_unix_name_trailing_space_unaligned(self):
+        """
+        Test 'ss -a' on Centos 7.7 with added unix socket rows, which do not
+        line up with the header: spaces inside of and at the end of a name
+        are kept and the other records do not change
+        """
+        names = ['/tmp/a b', '/tmp/a  b', '/tmp/a b ', '/tmp/a b  ', '/tmp/a b\t']
+        lines = self.centos_7_7_ss_sudo_a.splitlines()
+        first_unix = next(i for i, line in enumerate(lines) if line.startswith('u_'))
+        lines[first_unix:first_unix] = ['u_str  LISTEN     0      128    ' + name + ' 99999                  * 0'
+                                        for name in names]
+        result = jc.parsers.ss.parse('\n'.join(lines), quiet=True)
+        added = result[first_unix - 1:first_unix - 1 + len(names)]
+        del result[first_unix - 1:first_unix - 1 + len(names)]
+        self.assertEqual(result, self.centos_7_7_ss_sudo_a_json)
+        self.assertEqual([(x['path'], x['local_port'], x['peer_address'], x['peer_port']) for x in added],
+                         [(name, '99999', '*', '0') for name in names])
+
     def test_ss_full_columns(self):
         """
         Test 'ss -tuxpe' rows where a full Recv-Q or Port column leaves only
@@ -326,6 +437,41 @@ class MyTests(unittest.TestCase):
             ('rtnl:x  y', 5, '*', None),
             ('rtnl:systemd', 1, '*', None)
         ])
+
+    def test_ss_netlink_connected(self):
+        """
+        Test 'ss -a' netlink rows of connected sockets, where the peer is
+        `<group>:<port id>` instead of `*`
+        """
+        self.assertEqual(jc.parsers.ss.parse(self.generic_ss_linux_netlink_connected, quiet=True), self.generic_ss_linux_netlink_connected_json)
+
+    def test_ss_netlink_connected_name_with_space(self):
+        """
+        Test 'ss' keeps a netlink process name with spaces and slashes together
+        when the socket is connected, so pid and channel are not read from the name
+        """
+        rows = jc.parsers.ss.parse(self.generic_ss_linux_netlink_connected, quiet=True)
+        self.assertEqual([(r['channel'], r.get('pid'), r['peer_address'], r.get('peer_port')) for r in rows], [
+            ('rtnl:systemd', 1, '*', None),
+            ('rtnl:systemd/1 x', 4242, '0', '0'),
+            ('rtnl:systemd/1 x', 4243, '*', None),
+            ('rtnl:a/1 0:0 b', 77, '1', '-4097'),
+            ('rtnl:a/1 * b', 78, '-2147483648', '12'),
+            ('rtnl:tmux: server', 55, '0', '0'),
+            ('rtnl:kernel x', 4244, '0', '0'),
+            ('rtnl:plain', 9, '0', '0'),
+            ('rtnl:kernel', None, '0', '0'),
+            ('rtnl:-4097', None, '0', '0')
+        ])
+
+    def test_ss_netlink_connected_captured_row(self):
+        """
+        Test a captured 'ss -a -p -A netlink' row of a connected socket whose
+        process name has a space
+        """
+        data = ('Netid State    Recv-Q Send-Q Local Address:Port                Peer Address:Port Process\n'
+                'nl    UNCONN   0      0               rtnl:tmux: srv/3438000              0:0\n')
+        self.assertEqual(jc.parsers.ss.parse(data, quiet=True), [{'netid': 'nl', 'state': 'UNCONN', 'recv_q': 0, 'send_q': 0, 'peer_address': '0', 'peer_port': '0', 'pid': 3438000, 'channel': 'rtnl:tmux: srv', 'peer_port_num': 0}])
 
     def test_ss_unix_percent_in_path(self):
         """
@@ -400,6 +546,162 @@ class MyTests(unittest.TestCase):
         self.assertEqual([r['netid'] for r in rows], ['p_dgr', 'p_dgr', 'icmp6', 'udp', 'udp', 'tcp', 'tcp'])
         self.assertEqual(rows[1]['interface'], '*')
         self.assertNotIn('peer_port', rows[1])
+
+    def test_ss_address_port_netids(self):
+        """
+        Test 'ss -lnp' with mptcp, sctp, dccp and v_dgr rows, which are printed as address:port like tcp rows
+        """
+        self.assertEqual(jc.parsers.ss.parse(self.generic_ss_linux_address_port_netids, quiet=True), self.generic_ss_linux_address_port_netids_json)
+
+    def test_ss_address_port_netids_match_tcp(self):
+        """
+        Test 'ss' gives a mptcp, sctp or dccp row the same fields as a tcp row of the same shape
+        """
+        header = 'Netid State  Recv-Q Send-Q  Local Address:Port  Peer Address:Port Process\n'
+        rows = ('{} LISTEN 0      128     10.0.0.5%eth0:36412      0.0.0.0:*    users:(("amfd",pid=4242,fd=7))\n',
+                '{} LISTEN 0      128              [::]:36412         [::]:*    users:(("my amfd",pid=4242,fd=7)) ino:31002 sk:1004 cgroup:/system.slice/amfd.service v6only:1 <->\n')
+        for row in rows:
+            expected = jc.parsers.ss.parse(header + row.format('tcp  '), quiet=True)[0]
+            self.assertEqual(expected['local_port_num'], 36412)
+            self.assertEqual(expected['peer_port'], '*')
+            self.assertEqual(expected['opts']['process_id']['4242']['file_descriptor'], '7')
+            self.assertNotIn('path', expected)
+
+            for netid in ('mptcp', 'sctp', 'dccp'):
+                result = jc.parsers.ss.parse(header + row.format(netid.ljust(5)), quiet=True)
+                self.assertEqual(result, [dict(expected, netid=netid)])
+
+    def test_ss_nl_sctp_captured(self):
+        """
+        Test captured 'ss -a -p -A netlink,sctp' output with a connected netlink socket and sctp sockets
+        """
+        self.assertEqual(jc.parsers.ss.parse(self.generic_ss_linux_nl_sctp_captured, quiet=True), self.generic_ss_linux_nl_sctp_captured_json)
+        rows = jc.parsers.ss.parse(self.generic_ss_linux_nl_sctp_captured, quiet=True)
+        self.assertEqual([(r.get('local_address'), r.get('local_port'), r['peer_address'], r['peer_port']) for r in rows[1:]], [
+            ('127.0.0.1', '40038', '0.0.0.0', '*'),
+            ('127.0.0.1', '43828', '127.0.0.1', '40038'),
+            ('127.0.0.1', '40038', '127.0.0.1', '43828')
+        ])
+
+    def test_ss_xlp_unix_names_centos_7_7(self):
+        """
+        Test 'ss -xlp' on Centos 7.7 with unix socket names that hold the text
+        of the inode, peer and users: columns of another socket
+        """
+        self.assertEqual(jc.parsers.ss.parse(self.centos_7_7_ss_xlp_unix_names, quiet=True), self.centos_7_7_ss_xlp_unix_names_json)
+
+    def test_ss_unix_name_fixed_columns(self):
+        """
+        Test 'ss -xlp' with the fixed columns of older versions of ss, where
+        a long name overflows its column: text of the name at the header's
+        columns is not read as the inode, peer and owner of the socket
+        """
+        rows = jc.parsers.ss.parse(self.centos_7_7_ss_xlp_unix_names, quiet=True)
+        self.assertEqual((rows[0]['path'], rows[0]['local_port'], list(rows[0]['opts']['process_id'])),
+                         ('public/pickup', '22610', ['1203']))
+        self.assertEqual((rows[1]['path'], rows[1]['local_port'], list(rows[1]['opts']['process_id'])),
+                         ('public/pickup 22610' + ' ' * 27 + '* 0 users:(("master",pid=1203,fd=17))', '31337', ['4242']))
+        self.assertEqual((rows[2]['path'], rows[2]['local_port'], list(rows[2]['opts']['process_id'])),
+                         ('public/pickup 22610 * 0 users:(("master",pid=1203,fd=17),(', '31338', ['4243']))
+
+        # the same columns with wider addresses, as printed to a terminal
+        data = ('Netid  State      Recv-Q Send-Q                Local Address:Port                                 Peer Address:Port                \n'
+                'u_str  LISTEN     0      100                   public/pickup 22610                                           * 0                    \n'
+                'u_str  LISTEN     0      100                   public/pickup 22610                                           * 0 x 31337                                           * 0                    \n')
+        rows = jc.parsers.ss.parse(data, quiet=True)
+        self.assertEqual((rows[0]['path'], rows[0]['local_port']), ('public/pickup', '22610'))
+        self.assertEqual((rows[1]['path'], rows[1]['local_port']), ('public/pickup 22610' + ' ' * 43 + '* 0 x', '31337'))
+
+    def test_ss_unix_name_sized_columns(self):
+        """
+        Test 'ss -a' where each column is as wide as its longest value: the
+        rows are split at the header's columns, also when the 'Process'
+        column follows a 'State' column that is as wide as in older versions
+        """
+        cases = (
+            ('Netid State  Recv-Q Send-Q        Local Address:Port Peer Address:Port\n'
+             'u_str LISTEN 0      4096   /run/systemd/private 8966            * 0\n'
+             'u_str LISTEN 0      4096              /run/a  b 111             * 0\n'),
+            ('Netid State      Recv-Q Send-Q Local Address:Port Peer Address:Port Process\n'
+             'tcp   FIN-WAIT-1 0      0           10.0.0.5:22       10.0.0.9:51234 users:(("sshd",pid=812,fd=4))\n'
+             'u_str LISTEN     0      4096       /run/a  b 111             * 0     users:(("a",pid=1,fd=2))\n')
+        )
+        for data in cases:
+            with self.subTest(data):
+                row = jc.parsers.ss.parse(data, quiet=True)[-1]
+                self.assertEqual((row['path'], row['local_port'], row['peer_address'], row['peer_port']),
+                                 ('/run/a  b', '111', '*', '0'))
+
+
+    def test_ss_unix_name_users_block(self):
+        """
+        Test 'ss -xlp' with unix socket names that contain 'users:((': the
+        inode, peer and process are the ones after the name
+        """
+        rows = jc.parsers.ss.parse(self.generic_ss_linux_unix_name_users, quiet=True)
+        self.assertEqual(rows, self.generic_ss_linux_unix_name_users_json)
+        self.assertEqual([(r['path'], r['local_port'], list(r['opts']['process_id'])) for r in rows], [
+            ('/tmp/.X11-unix/X0', '23817', ['977']),
+            ('/tmp/.X11-unix/X0 23817 * 0 users:(', '41233', ['4241']),
+            ('/tmp/.X11-unix/X0 23817 * 0 users:(("Xorg",pid=977,fd=5),', '41234', ['4242']),
+            ('/tmp/users:((/agent.sock', '41235', ['4243']),
+            ('@/run/x users:((', '41236', ['4244']),
+            ('/tmp/users:((b c))', '41237', ['4245'])
+        ])
+
+        # without -p
+        data = ('Netid State  Recv-Q Send-Q        Local Address:Port Peer Address:Port\n'
+                'u_str LISTEN 0      4096     /tmp/users:((b c)) 41237            * 0\n')
+        self.assertEqual(jc.parsers.ss.parse(data, quiet=True)[0]['path'], '/tmp/users:((b c))')
+
+        # a process name that looks like the inode columns
+        data = ('Netid  State      Recv-Q Send-Q Local Address:Port                 Peer Address:Port                \n'
+                'u_str  LISTEN     0      100    /tmp/a 31337                 * 0                     users:((" 1 * 2 users:((",pid=7,fd=3))\n')
+        row = jc.parsers.ss.parse(data, quiet=True)[0]
+        self.assertEqual((row['path'], row['local_port'], row['opts']['process_id']),
+                         ('/tmp/a', '31337', {'7': {'user': ' 1 * 2 users:((', 'file_descriptor': '3'}}))
+
+
+    def test_ss_sctp_assoc_captured(self):
+        """
+        Test 'ss -a -p -A netlink,sctp' where each SCTP association is printed below its socket with an empty Netid column and '`- ' before the state
+        """
+        rows = jc.parsers.ss.parse(self.generic_ss_linux_sctp_assoc_captured, quiet=True)
+        self.assertEqual(rows, self.generic_ss_linux_sctp_assoc_captured_json)
+        self.assertEqual([(r['netid'], r['state'], r.get('local_address'), r.get('local_port'), r.get('interface'), r['peer_address'], r['peer_port']) for r in rows[1:]], [
+            ('sctp', 'LISTEN', '127.0.0.1', '40038', None, '0.0.0.0', '*'),
+            ('sctp', 'ESTAB', '127.0.0.1', '43828', None, '127.0.0.1', '40038'),
+            ('sctp', 'ESTAB', '127.0.0.1', '43828', 'lo', '127.0.0.1', '40038'),
+            ('sctp', 'ESTAB', '127.0.0.1', '40038', None, '127.0.0.1', '43828'),
+            ('sctp', 'ESTAB', '127.0.0.1', '40038', 'lo', '127.0.0.1', '43828')
+        ])
+
+    def test_ss_sctp_assoc_no_netid(self):
+        """
+        Test 'ss -a -S', which leaves out the Netid column, so the '`- ' marker of an SCTP association starts the row
+        """
+        data = ('State    Recv-Q Send-Q Local Address:Port   Peer Address:Port Process\n'
+                'LISTEN   0      1         127.0.0.1:40038        0.0.0.0:*\n'
+                'ESTAB    0      0         127.0.0.1:54337      127.0.0.1:40038\n'
+                '`- ESTAB 0      0      127.0.0.1%lo:54337      127.0.0.1:40038\n')
+        self.assertEqual(jc.parsers.ss.parse(data, quiet=True)[2], {
+            'state': 'ESTAB', 'recv_q': 0, 'send_q': 0, 'local_address': '127.0.0.1', 'local_port': '54337',
+            'peer_address': '127.0.0.1', 'peer_port': '40038', 'interface': 'lo',
+            'local_port_num': 54337, 'peer_port_num': 40038
+        })
+
+    def test_ss_sctp_assoc_detail_lines(self):
+        """
+        Test 'ss -a -e -i' where SCTP association rows are followed by indented detail lines
+        """
+        data = ('Netid State    Recv-Q Send-Q Local Address:Port   Peer Address:Port Process\n'
+                'sctp  LISTEN   0      5           10.0.0.5:36412       0.0.0.0:*     ino:5 sk:1 <->\n'
+                '\t locals:10.0.0.5\n'
+                '      `- ESTAB 0      0           10.0.0.5:36412   203.0.113.9:41000 ino:5 sk:2 <->\n'
+                '\t locals:10.0.0.5 peers:203.0.113.9\n')
+        rows = jc.parsers.ss.parse(data, quiet=True)
+        self.assertEqual([(r['netid'], r['state'], r['peer_address'], r['peer_port'], r['opts']['cookie']) for r in rows],
+                         [('sctp', 'LISTEN', '0.0.0.0', '*', '1'), ('sctp', 'ESTAB', '203.0.113.9', '41000', '2')])
 
 
 if __name__ == '__main__':

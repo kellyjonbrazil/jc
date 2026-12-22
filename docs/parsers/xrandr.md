@@ -35,7 +35,8 @@ Schema:
             {
               "props": {
 
-                # either an EdidModel object or key value pairs
+                # either an EdidModel object or key value pairs. EdidModel
+                # is only present if the EDID block can be decoded
                 <key_name> : {
                   "name": string,
                   "product_id": string,
@@ -219,4 +220,4 @@ Compatibility:  linux, darwin, cygwin, aix, freebsd
 
 Source: [`jc/parsers/xrandr.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/xrandr.py)
 
-Version 2.2 by Kevin Lyter (code (at) lyterk.com)
+Version 2.3 by Kevin Lyter (code (at) lyterk.com)

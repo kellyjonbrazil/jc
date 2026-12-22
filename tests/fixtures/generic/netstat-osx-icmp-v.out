@@ -1,0 +1,5 @@
+Active Internet connections (including servers)
+Proto Recv-Q Send-Q  Local Address          Foreign Address        (state)     rhiwat shiwat    pid   epid
+tcp4       0      0  *.22                   *.*                    LISTEN      131072 131072      1      0
+udp4       0      0  *.5353                 *.*                                786896   9216   4242      0
+icm4       0      0  *.*                    *.*                                  8192   2048   4242      0

@@ -2,6 +2,7 @@ import contextlib
 import io
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import types
@@ -28,6 +29,18 @@ import jc.utils
 import jc.parsers.url as url_parser
 import jc.parsers.proc as proc_parser
 import jc.parsers.ls_s as ls_s_parser
+import jc.parsers.yaml as yaml_parser
+
+THIS_DIR = os.path.dirname(os.path.abspath(__file__))
+
+
+class StdinWithBuffer(io.StringIO):
+    """
+    A `sys.stdin` stand-in that also exposes the `buffer` attribute some parsers read
+    """
+    def __init__(self, data):
+        super().__init__(data)
+        self.buffer = io.BytesIO(data.encode())
 
 
 class MyTests(unittest.TestCase):
@@ -67,6 +80,27 @@ class MyTests(unittest.TestCase):
             cli.magic_parser()
             resulting_attributes = (cli.magic_found_parser, cli.magic_options, cli.magic_run_command)
             self.assertEqual(expected, resulting_attributes)
+
+    def test_cli_magic_parser_with_local_plugins(self):
+        """
+        Test that magic syntax still finds the right parser when local plugin
+        parsers exist, since the magic commands are then read from every parser
+        """
+        commands = {
+            'jc -p systemctl list-jobs': ('--systemctl-lj', ['p'], ['systemctl', 'list-jobs']),
+            'jc -p systemctl': ('--systemctl', ['p'], ['systemctl']),
+            'jc -p ls -l': ('--ls', ['p'], ['ls', '-l']),
+            'jc -p nonexistent command': (None, ['p'], ['nonexistent', 'command'])
+        }
+
+        with mock.patch('jc.cli.local_parsers', ['some-plugin']), \
+             mock.patch('jc.cli._magic_commands', {}):
+            for command, expected in commands.items():
+                cli = JcCli()
+                cli.args = command.split()
+                cli.magic_parser()
+                resulting_attributes = (cli.magic_found_parser, cli.magic_options, cli.magic_run_command)
+                self.assertEqual(expected, resulting_attributes)
 
     @unittest.skipIf(not PYGMENTS_INSTALLED, 'pygments library not installed')
     def test_cli_set_env_colors(self):
@@ -496,6 +530,63 @@ class MyTests(unittest.TestCase):
             # a YAML 1.1 reader loads the same data
             yaml11 = ruamel.yaml.YAML(typ='safe', pure=True)
             self.assertEqual(yaml11.load('%YAML 1.1\n' + output + '\n'), test_dict)
+
+    @unittest.skipIf(not RUAMELYAML_INSTALLED, 'ruamel.yaml library not installed')
+    def test_cli_yaml_out_unicode_line_breaks(self):
+        """
+        Test YAML output escapes NEL, LS and PS, in values and keys
+        """
+        test_input = [
+            [{'filename': 'release\x85notes.txt'}],
+            [{'a\x85b': 'c\x85d', 'e': 'f\u2028g\u2029'}],
+            ['\x85\x85', 'a\u2028', '\u2029 b'],
+            [{'filename': 'release notes.txt'}]
+        ]
+
+        expected_output = [
+            '---\n- filename: "release\\Nnotes.txt"',
+            '---\n- ? "a\\Nb"\n  : "c\\Nd"\n  e: "f\\Lg\\P"',
+            '---\n- "\\N\\N"\n- "a\\L"\n- "\\P b"',
+            '---\n- filename: release notes.txt'
+        ]
+
+        for test_data, expected_yaml in zip(test_input, expected_output):
+            cli = JcCli()
+            cli.set_custom_colors()
+            cli.mono = True
+            cli.data_out = test_data
+            output = cli.yaml_out()
+            self.assertEqual(output, expected_yaml)
+            # a YAML reader loads the same data
+            yaml = ruamel.yaml.YAML(typ='safe', pure=True)
+            self.assertEqual(yaml.load(output + '\n'), test_data)
+
+    @unittest.skipIf(not RUAMELYAML_INSTALLED, 'ruamel.yaml library not installed')
+    def test_cli_yaml_out_unicode_line_breaks_yaml_parser(self):
+        """
+        Test YAML output also escapes NEL, LS and PS in the str subclasses
+        the yaml parser returns (anchored strings and block scalars)
+        """
+        data = (
+            'anchored: &a "a\\Nb"\n'
+            'literal: |\n'
+            '  a\u2028\n'
+            '  b\n'
+            'folded: >\n'
+            '  a\u2029\n'
+            '  b\n'
+        )
+        expected = {'anchored': 'a\x85b', 'literal': 'a\u2028\nb\n', 'folded': 'a\u2029\nb\n'}
+        cli = JcCli()
+        cli.set_custom_colors()
+        cli.mono = True
+        cli.data_out = yaml_parser.parse(data, quiet=True)
+        self.assertEqual(cli.data_out, [expected])
+        output = cli.yaml_out()
+        for char in '\x85\u2028\u2029':
+            self.assertNotIn(char, output)
+        yaml = ruamel.yaml.YAML(typ='safe', pure=True)
+        self.assertEqual(yaml.load(output + '\n'), [expected])
 
     @unittest.skipIf(not RUAMELYAML_INSTALLED, 'ruamel.yaml library not installed')
     def test_cli_yaml_out_no_side_effects(self):
@@ -954,9 +1045,83 @@ power management:
         with self.assertRaises(TypeError):
             cli.create_slurp_output()
 
-    def test_slurp_non_utf8_exit_code(self):
+    def test_unknown_long_option_is_an_error(self):
         """
-        Test that --slurp exits with an error and no output for input that is not valid UTF-8
+        Test that an unrecognized long option is reported instead of being ignored
+        """
+        err = io.StringIO()
+        with mock.patch('sys.argv', ['jc', '--ls', '--nonsense']), \
+             mock.patch('sys.stdin', io.StringIO('a.txt')), \
+             contextlib.redirect_stdout(io.StringIO()), \
+             contextlib.redirect_stderr(err):
+            with self.assertRaises(SystemExit) as cm:
+                JcCli().run()
+
+        self.assertEqual(100, cm.exception.code)
+        self.assertIn('Unrecognized option(s): --nonsense.', err.getvalue())
+        self.assertIn('"jc -h"', err.getvalue())
+
+    def test_unknown_long_options_are_reported_on_one_line(self):
+        """
+        Test that several unrecognized long options are named on a single error line
+        """
+        err = io.StringIO()
+        with mock.patch('sys.argv', ['jc', '--ls', '--sllurp', '--yaml_out', '--nonsense']), \
+             mock.patch('sys.stdin', io.StringIO('a.txt')), \
+             contextlib.redirect_stdout(io.StringIO()), \
+             contextlib.redirect_stderr(err):
+            with self.assertRaises(SystemExit) as cm:
+                JcCli().run()
+
+        self.assertEqual(100, cm.exception.code)
+        error_lines = [ln for ln in err.getvalue().splitlines() if 'Unrecognized' in ln]
+        self.assertEqual(1, len(error_lines))
+        self.assertIn('--sllurp', error_lines[0])
+        self.assertIn('--yaml_out', error_lines[0])
+        self.assertIn('--nonsense', error_lines[0])
+
+    def test_parser_argument_with_underscores_is_accepted(self):
+        """
+        Test that the underscore form of a parser argument is still accepted
+        """
+        err = io.StringIO()
+        meminfo = (
+            'MemTotal:       16384000 kB\n'
+            'MemFree:         8192000 kB\n'
+            'MemAvailable:    9000000 kB\n'
+            'Buffers:          100000 kB\n'
+            'Cached:          2000000 kB\n'
+            'SwapTotal:             0 kB\n'
+            'SwapFree:              0 kB\n'
+        )
+        with mock.patch('sys.argv', ['jc', '--proc_meminfo']), \
+             mock.patch('sys.stdin', StdinWithBuffer(meminfo)), \
+             contextlib.redirect_stdout(io.StringIO()), \
+             contextlib.redirect_stderr(err):
+            with self.assertRaises(SystemExit) as cm:
+                JcCli().run()
+
+        self.assertEqual(0, cm.exception.code)
+        self.assertNotIn('Unrecognized', err.getvalue())
+
+    def test_valid_long_options_with_parser_argument(self):
+        """
+        Test that regular long options and a parser argument can be mixed
+        """
+        err = io.StringIO()
+        with mock.patch('sys.argv', ['jc', '-p', '--ls', '--meta-out', '0:1']), \
+             mock.patch('sys.stdin', StdinWithBuffer('a.txt\n')), \
+             contextlib.redirect_stdout(io.StringIO()), \
+             contextlib.redirect_stderr(err):
+            with self.assertRaises(SystemExit) as cm:
+                JcCli().run()
+
+        self.assertEqual(0, cm.exception.code)
+        self.assertNotIn('Unrecognized', err.getvalue())
+
+    def test_slurp_non_utf8(self):
+        """
+        Test that --slurp shows input bytes that are not valid UTF-8 as escapes
         """
         stdin = io.TextIOWrapper(io.BytesIO(b'a\n\xff\n'), encoding='utf-8')
         out = io.StringIO()
@@ -967,9 +1132,8 @@ power management:
              contextlib.redirect_stderr(err):
             with self.assertRaises(SystemExit) as cm:
                 JcCli().run()
-        self.assertEqual(100, cm.exception.code)
-        self.assertEqual('', out.getvalue())
-        self.assertIn('path parser could not parse the input data', err.getvalue())
+        self.assertEqual(0, cm.exception.code)
+        self.assertEqual(['a', '\\xff'], [x['path'] for x in json.loads(out.getvalue())])
 
     def test_streaming_error_message_qq(self):
         """
@@ -1158,6 +1322,29 @@ power management:
         finally:
             os.remove(path)
 
+    def test_magic_open_text_file_non_utf8(self):
+        """
+        Test that bytes in /proc files that are not valid UTF-8 are shown as
+        backslash escapes instead of failing the whole file
+        """
+        # /proc/net/unix with an abstract socket named b'demo\xff'
+        data = (b'Num       RefCount Protocol Flags    Type St Inode Path\n'
+                b'0000000000000000: 00000002 00000000 00010000 0001 01 17733 /run/caf\xc3\xa9\n'
+                b'0000000000000000: 00000002 00000000 00000000 0001 01 17734 @demo\xff\n')
+        fd, path = tempfile.mkstemp()
+        try:
+            with os.fdopen(fd, 'wb') as f:
+                f.write(data)
+            text = JcCli.open_text_file(path)
+        finally:
+            os.remove(path)
+
+        self.assertEqual(data.decode('utf-8', 'backslashreplace'), text)
+        self.assertTrue(text.endswith(' @demo\\xff\n'))
+        result = proc_parser.parse(text, quiet=True)
+        self.assertEqual(['/run/caf\u00e9', '@demo\\xff'],
+                         [entry['Path'] for entry in result])
+
     def test_magic_run_user_command_no_newline_translation(self):
         """
         Test that magic command output is read without newline translation
@@ -1232,6 +1419,176 @@ power management:
         records = self._streaming_ls_records(data)
         self.assertEqual(['aaa', 'mmm\\xff', 'zzz'], [x['filename'] for x in records])
         self.assertTrue(all(x['_jc_meta']['success'] for x in records))
+
+    def test_standard_non_utf8(self):
+        """
+        Test that standard parsers show input bytes that are not valid UTF-8 as escapes
+        """
+        data = (b'[29-Nov-2026 15:47:20] NOTICE: [www]\n'
+                b'[29-Nov-2026 15:47:20] NOTICE: \tchdir = /var/www/caf\xe9\n'
+                b'[29-Nov-2026 15:47:20] NOTICE: \tuser = www-data\n')
+        out = self._run_jc_with_file_stdin(['--php-fpm'], data)
+        self.assertEqual(
+            [{'type': 'www', 'chdir': '/var/www/caf\\xe9', 'user': 'www-data'}],
+            json.loads(out)
+        )
+
+    def test_standard_utf8_unchanged(self):
+        """
+        Test that valid UTF-8 input, including non-ASCII text, is not escaped
+        """
+        out = self._run_jc_with_file_stdin(['--kv'], 'key=café\n'.encode('utf-8'))
+        self.assertEqual({'key': 'café'}, json.loads(out))
+
+    def test_binary_parser_keeps_bytes(self):
+        """
+        Test that parsers tagged 'binary' still get input that is not valid UTF-8 as bytes
+        """
+        der_file = os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-ca-cert.der')
+        with open(der_file, 'rb') as f:
+            der = f.read()
+
+        with self.assertRaises(UnicodeDecodeError):
+            der.decode('utf-8')
+
+        out = self._run_jc_with_file_stdin(['--x509-cert'], der)
+        self.assertEqual(jc.parse('x509_cert', der, quiet=True), json.loads(out))
+
+    def test_magic_non_utf8(self):
+        """
+        Test that magic command output that is not valid UTF-8 is shown as escapes
+        """
+        cli = JcCli()
+        cli.magic_run_command = [
+            sys.executable, '-c',
+            "import sys; sys.stdout.buffer.write(b'a\\xff\\n'); sys.stderr.buffer.write(b'e\\xfe')"
+        ]
+        cli.run_user_command()
+        self.assertEqual('a\\xff\n', cli.magic_stdout)
+        self.assertEqual('e\\xfe', cli.magic_stderr)
+        self.assertEqual(0, cli.magic_returncode)
+
+    def _run_jc_with_file_stdin(self, args, data):
+        fd, path = tempfile.mkstemp()
+        try:
+            with os.fdopen(fd, 'wb') as f:
+                f.write(data)
+            # Python writes to a pipe in the locale encoding (e.g. cp1252 on
+            # Windows), so ask for UTF-8 to read non-ASCII output the same way
+            # on every platform
+            env = dict(os.environ, PYTHONIOENCODING='utf-8')
+            with open(path, 'rb') as stdin:
+                result = subprocess.run([sys.executable, '-m', 'jc', *args], stdin=stdin,
+                                        stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                        env=env, check=True)
+        finally:
+            os.remove(path)
+        return result.stdout.decode('utf-8')
+
+    def _run_jc_bytes(self, args, data, encoding):
+        """
+        Run jc with STDOUT written in the given encoding and return the raw
+        bytes. Line endings are returned as LF: STDOUT on Windows is in text
+        mode and writes CRLF.
+        """
+        env = dict(os.environ, PYTHONIOENCODING=encoding)
+        env.pop('PYTHONUTF8', None)
+        result = subprocess.run([sys.executable, '-m', 'jc', *args], input=data,
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                env=env, check=True)
+        return result.stdout.replace(b'\r\n', b'\n')
+
+    def test_non_utf8_stdout_json_ascii(self):
+        """
+        Test that JSON output uses ASCII escapes when STDOUT is not UTF-8 (e.g. cp1252 on Windows)
+        """
+        data = 'key=caf\u00e9 \u20ac\n'.encode('utf-8')
+        for encoding in ('cp1252', 'latin-1'):
+            with self.subTest(encoding=encoding):
+                out = self._run_jc_bytes(['--kv'], data, encoding)
+                self.assertEqual(b'{"key":"caf\\u00e9 \\u20ac"}\n', out)
+
+    def test_utf8_stdout_json_unescaped(self):
+        """
+        Test that JSON output keeps non-ASCII characters when STDOUT is UTF-8
+        """
+        out = self._run_jc_bytes(['--kv'], 'key=caf\u00e9\n'.encode('utf-8'), 'utf-8')
+        self.assertEqual('{"key":"caf\u00e9"}\n'.encode('utf-8'), out)
+
+    @unittest.skipIf(not RUAMELYAML_INSTALLED, 'ruamel.yaml library not installed')
+    def test_non_utf8_stdout_yaml_ascii(self):
+        """
+        Test that YAML output uses ASCII escapes when STDOUT is not UTF-8
+        """
+        out = self._run_jc_bytes(['--kv', '-y'], 'key=caf\u00e9\n'.encode('utf-8'), 'cp1252')
+        yaml = ruamel.yaml.YAML(typ='safe')
+        self.assertEqual([{'key': 'caf\u00e9'}], list(yaml.load_all(out.decode('ascii'))))
+
+    def test_stdout_is_utf8(self):
+        """
+        Test detecting whether STDOUT writes UTF-8
+        """
+        cases = (('utf-8', True), ('UTF8', True), ('cp1252', False), ('latin-1', False), ('ascii', False))
+        for encoding, expected in cases:
+            with self.subTest(encoding=encoding):
+                stdout = io.TextIOWrapper(io.BytesIO(), encoding=encoding)
+                with mock.patch('sys.stdout', stdout):
+                    self.assertEqual(expected, JcCli.stdout_is_utf8())
+
+        # a StringIO has no encoding: it can hold any text
+        with mock.patch('sys.stdout', io.StringIO()):
+            self.assertTrue(JcCli.stdout_is_utf8())
+
+    def test_stdin_redirected_from_file(self):
+        """
+        Test that STDIN redirected from a file is read
+        """
+        out = self._run_jc_with_file_stdin(['--kv'], b'key1=abc\nkey2=def\n')
+        self.assertEqual({'key1': 'abc', 'key2': 'def'}, json.loads(out))
+
+    def test_streaming_stdin_redirected_from_file(self):
+        """
+        Test that a streaming parser reads STDIN redirected from a file
+        """
+        out = self._run_jc_with_file_stdin(['--ls-s'], b'-rw-r--r-- 1 root root 0 Jan  1 00:00 aaa\n')
+        self.assertEqual(['aaa'], [json.loads(x)['filename'] for x in out.splitlines()])
+
+    def _enable_windows_colors(self, platform, isatty):
+        stdout = mock.Mock()
+        stdout.isatty.return_value = isatty
+        with mock.patch('sys.platform', platform), mock.patch('sys.stdout', stdout), \
+             mock.patch('subprocess.run') as run:
+            JcCli.enable_windows_colors()
+        return run
+
+    def test_enable_windows_colors_on_console(self):
+        """
+        Test that cmd.exe enables colors on a Windows console without getting jc's
+        STDIN: when STDIN is a redirected file, cmd.exe moved its position to the end
+        """
+        run = self._enable_windows_colors('win32', isatty=True)
+        run.assert_called_once_with('', shell=True, stdin=subprocess.DEVNULL)
+
+    def test_enable_windows_colors_skipped(self):
+        """
+        Test that cmd.exe is not started when STDOUT is not a console or not on Windows
+        """
+        self._enable_windows_colors('win32', isatty=False).assert_not_called()
+        self._enable_windows_colors('linux', isatty=True).assert_not_called()
+
+    def test_help_text_fits_80_columns(self):
+        """
+        Test that every line of the help text (-h, -hh, and -hhh) fits in 80
+        columns, so a long parser name or description cannot push the help
+        text past the width of a standard terminal
+        """
+        for option in ('-h', '-hh', '-hhh'):
+            result = subprocess.run([sys.executable, '-m', 'jc', option],
+                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
+            lines = result.stdout.decode('utf-8').splitlines()
+            with self.subTest(option=option):
+                self.assertGreater(len(lines), 20)
+                self.assertEqual([x for x in lines if len(x) > 80], [])
 
 if __name__ == '__main__':
     unittest.main()

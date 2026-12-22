@@ -39,7 +39,7 @@ SOCKET_OPTIONAL = ['program_name']
 ROUTE_HEADERS = ['destination', 'gateway', 'genmask', 'route_flags']
 ROUTE_OPTIONAL = ['metric', 'route_refs', 'use', 'mss', 'window', 'irtt', 'iface']
 INTERFACE_HEADERS = ['iface', 'mtu', 'rx_ok', 'rx_err', 'rx_drp', 'rx_ovr', 'tx_ok', 'tx_err', 'tx_drp', 'tx_ovr']
-INTERFACE_OPTIONAL = ['met', 'flg']
+INTERFACE_OPTIONAL = ['flg']
 
 
 def is_header(headers, required, optional, last=None):
@@ -73,14 +73,63 @@ def is_route_header(headers):
 
 
 def is_interface_header(headers):
+    # net-tools 1.60 prints a Met column between MTU and RX-OK
+    if headers[2:3] == ['met']:
+        headers = headers[:2] + headers[3:]
+
     return is_header(headers, INTERFACE_HEADERS, INTERFACE_OPTIONAL)
 
 
-def parse_network(headers, entry, has_user):
+# the start of each section title and of the header line that follows it
+SECTION_TITLES = {
+    'Active Internet connections (': 'Proto',
+    'Active UNIX domain sockets (': 'Proto',
+    'Active Bluetooth connections (': 'Proto',
+    'Kernel IP routing table': 'Destination ',
+    'Kernel Interface table': 'Iface '
+}
+
+
+def is_title(line, next_line):
+    """
+    Check that the line is a section title: it starts with the full title
+    text and the header line of its section follows it. A row can start
+    with title text too (for example after a newline in a program name),
+    but no header line follows it.
+    """
+    return any(line.startswith(title) and next_line.startswith(header_start)
+               for title, header_start in SECTION_TITLES.items())
+
+
+def network_columns(headers):
+    """
+    Find the columns after PID/Program name once, not for every row. Returns
+    the number of columns up to and including the program name, and the word
+    positions of the columns after it, where the program name is word 0.
+    Those columns have a fixed number of words: a timer (-o) is two, e.g.
+    "off (0.00/0/0)", and a security context (-Z) is one.
+    """
+    num_columns = len(headers)
+    if 'program_name' in headers:
+        num_columns = headers.index('program_name') + 1
+
+    tail_words = []
+    start = 1
+    for header in headers[num_columns:]:
+        stop = start + (2 if header == 'timer' else 1)
+        tail_words.append((start, stop))
+        start = stop
+
+    return num_columns, tail_words
+
+
+def parse_network(headers, entry, has_user, columns):
+    num_columns, tail_words = columns
+
     LIST_OF_STATES = [
         "ESTABLISHED", "SYN_SENT", "SYN_RECV", "FIN_WAIT1", "FIN_WAIT2",
         "TIME_WAIT", "CLOSED", "CLOSE_WAIT", "LAST_ACK", "LISTEN", "CLOSING",
-        "UNKNOWN", "7"
+        "UNKNOWN"
     ]
 
     # split entry based on presence of value in "State" column. The first five
@@ -89,18 +138,34 @@ def parse_network(headers, entry, has_user):
     words = entry.split(maxsplit=8)
     contains_state = len(words) > 5 and words[5] in LIST_OF_STATES
 
+    # raw sockets always have a state: netstat prints the number of the socket
+    # state (7, or 1 after connect()), so it is not looked up in the list
+    if len(words) > 5 and words[0] in ('raw', 'raw6'):
+        contains_state = True
+
     # with the "User" and "Inode" columns (-e) the sixth word of a row without a
     # state is the user, so also require the numeric inode in the eighth word
     if contains_state and has_user:
         contains_state = len(words) > 7 and words[7].isdigit()
 
+    # The PID/Program name column is free text and can contain blanks, so it
+    # is the last column that is split from the left
     split_modifier = 1 if contains_state else 2
-    entry = entry.split(maxsplit=len(headers) - split_modifier)
+    entry = entry.split(maxsplit=num_columns - split_modifier)
 
     # Count words in header
     # if len of line is one less than len of header, then insert None in field 5
-    if len(entry) == len(headers) - 1:
+    if len(entry) == num_columns - 1:
         entry.insert(5, None)
+
+    # The columns after the program name (security context, timer) are split
+    # from the right. If the row does not end with all of them, nothing is
+    # taken from the program name.
+    if tail_words and len(entry) == num_columns:
+        num_words = tail_words[-1][1]
+        tail = entry[-1].rsplit(maxsplit=num_words - 1)
+        if len(tail) == num_words:
+            entry[-1:] = [tail[0]] + [' '.join(tail[start:stop]) for start, stop in tail_words]
 
     output_line = dict(zip(headers, entry))
     output_line['kind'] = 'network'
@@ -108,22 +173,34 @@ def parse_network(headers, entry, has_user):
     return output_line
 
 
+PROGRAM_NAME_COLUMN_RE = re.compile(r'program_name\s+')
+
+
 def socket_columns(header_text):
     """Find the column positions in the header once, not for every row."""
     # get the column # of first letter of "state"
     state_col = header_text.find('state')
-    # get the program name column area
-    pn_start = header_text.find('program_name')
-    pn_end = header_text.find('path') - 1
+    # get the program name column area. It ends where the next column starts:
+    # the path, or the security context with -Z
+    pn_start = -1
+    pn_end = -1
+    pn_column = PROGRAM_NAME_COLUMN_RE.search(header_text)
+    if pn_column:
+        pn_start = pn_column.start()
+        pn_end = pn_column.end() - 1
 
     return state_col, pn_start, pn_end
 
 
 FLAGS_RE = re.compile(r'^([^ \t]+[ \t]+[^ \t]+[ \t]+)(\[[^\]]*\])')
+# what follows the flags: the type, the state, which is blank or a word without
+# digits, and the numeric inode with the blanks behind it
+INODE_RE = re.compile(r'[ \t]+[^ \t]+[ \t]+(?:([^ \t0-9]+)[ \t]+)?[0-9]+(?:[ \t]+|$)')
 
 
 def parse_socket(headers, entry, columns):
     state_col, pn_start, pn_end = columns
+    row = None
 
     # Only the Flags column (the third) is bracketed and has blanks in it.
     # Replace the brackets there, keeping the length so the column positions
@@ -136,19 +213,36 @@ def parse_socket(headers, entry, columns):
         else:
             flags = ' ' + flags[1:-1] + ' '
         entry = m.group(1) + flags + entry[m.end():]
+        row = INODE_RE.match(entry, m.end())
 
     # find program_name column area and substitute whitespace with \u2063 there
     old_pn = ''
     new_pn = ''
     if pn_start >= 0:
+        # A refcnt or inode that is wider than its column moves the rest of
+        # the row to the right of the header, so take the start of the column
+        # from the row: it is never blank and follows the inode.
+        if row:
+            pn_end += row.end() - pn_start
+            pn_start = row.end()
+
+        # The column is padded to its width in bytes, so it has fewer
+        # characters than the header if the name has multibyte characters.
+        pn_bytes = entry[pn_start:pn_end].encode('utf-8', 'replace')[:pn_end - pn_start]
+        pn_end = pn_start + len(pn_bytes.decode('utf-8', 'ignore'))
+
         # the padding after the name stays a separator
         old_pn = entry[pn_start:pn_end].rstrip(' ')
         new_pn = re.sub(r'\s', '\u2063', old_pn)
         entry = entry[:pn_start] + new_pn + entry[pn_start + len(old_pn):]
 
-    # check column # to see if state column is populated. Choose the split count
+    # check to see if state column is populated. Choose the split count
     # before splitting so the spare split does not land inside the path.
-    has_state = entry[state_col] not in string.whitespace
+    # The header position is only used for a row that was not recognized.
+    if row:
+        has_state = row.group(1) is not None
+    else:
+        has_state = entry[state_col] not in string.whitespace
     entry_list = entry.split(maxsplit=len(headers) - (1 if has_state else 2))
     if not has_state:
         entry_list.insert(4, None)
@@ -287,12 +381,19 @@ def parse(cleandata):
     headers = None
     has_user = False
     columns = None
+    net_columns = None
 
-    for line in cleandata:
+    for line_num, line in enumerate(cleandata):
 
         # each section needs its own full header line
         if line.startswith(('Active Internet', 'Active UNIX', 'Active Bluetooth',
                             'Kernel IP routing table', 'Kernel Interface table')):
+            # title text that is not a section title is skipped and the
+            # section in use is kept
+            next_line = cleandata[line_num + 1] if line_num + 1 < len(cleandata) else ''
+            if not is_title(line, next_line):
+                continue
+
             headers = None
 
         if line.startswith('Active Internet'):
@@ -335,43 +436,46 @@ def parse(cleandata):
             interface_table = True
             continue
 
-        # get headers
-        if line.startswith('Proto'):
+        # get headers. Each section only takes its own header line: the first
+        # column of the routing and interface tables is a name, so a line that
+        # starts with a header word of another section is a row there.
+        if (network or socket) and line.startswith('Proto'):
             header_text = normalize_headers(line)
             new_headers = header_text.split()
 
             # only a full header line starts a new section header
-            if not (is_network_header(new_headers) or is_socket_header(new_headers)):
+            if not (is_network_header(new_headers) if network else is_socket_header(new_headers)):
                 continue
 
             headers = new_headers
             has_user = 'user' in headers
             columns = socket_columns(header_text)
+            net_columns = network_columns(headers)
             continue
 
-        if line.startswith('Destination '):
+        if routing_table and line.startswith('Destination '):
             header_text = normalize_route_headers(line)
             new_headers = header_text.split()
 
-            if not is_route_header(new_headers):
+            # any other line is a row: a route to a host named Destination
+            if is_route_header(new_headers):
+                headers = new_headers
+                has_user = 'user' in headers
+                columns = socket_columns(header_text)
+                net_columns = network_columns(headers)
                 continue
 
-            headers = new_headers
-            has_user = 'user' in headers
-            columns = socket_columns(header_text)
-            continue
-
-        if line.startswith('Iface '):
+        if interface_table and line.startswith('Iface '):
             header_text = normalize_interface_headers(line)
             new_headers = header_text.split()
 
-            if not is_interface_header(new_headers):
+            # any other line is a row: an interface named Iface
+            if is_interface_header(new_headers):
+                headers = new_headers
+                has_user = 'user' in headers
+                columns = socket_columns(header_text)
+                net_columns = network_columns(headers)
                 continue
-
-            headers = new_headers
-            has_user = 'user' in headers
-            columns = socket_columns(header_text)
-            continue
 
         # rows before any full header line are skipped
         if headers is None:
@@ -379,7 +483,7 @@ def parse(cleandata):
 
         # parse items
         if network:
-            raw_output.append(parse_network(headers, line, has_user))
+            raw_output.append(parse_network(headers, line, has_user, net_columns))
             continue
 
         if socket:

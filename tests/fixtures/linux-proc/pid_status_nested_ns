@@ -1,0 +1,61 @@
+Name:	cat
+Umask:	0022
+State:	R (running)
+Tgid:	4087467
+Ngid:	0
+Pid:	4087467
+PPid:	4087466
+TracerPid:	0
+Uid:	65534	65534	65534	65534
+Gid:	65534	65534	65534	65534
+FDSize:	64
+Groups:	65534 65534 
+NStgid:	4087467	1
+NSpid:	4087467	1
+NSpgid:	4087466	0
+NSsid:	4087448	0
+Kthread:	0
+VmPeak:	    5840 kB
+VmSize:	    5840 kB
+VmLck:	       0 kB
+VmPin:	       0 kB
+VmHWM:	    2064 kB
+VmRSS:	    2064 kB
+RssAnon:	     124 kB
+RssFile:	    1940 kB
+RssShmem:	       0 kB
+VmData:	     468 kB
+VmStk:	     132 kB
+VmExe:	      24 kB
+VmLib:	    1660 kB
+VmPTE:	      52 kB
+VmSwap:	       0 kB
+HugetlbPages:	       0 kB
+CoreDumping:	0
+THP_enabled:	1
+untag_mask:	0xffffffffffffffff
+Threads:	1
+SigQ:	0/31059
+SigPnd:	0000000000000000
+ShdPnd:	0000000000000000
+SigBlk:	0000000000000000
+SigIgn:	0000000000000000
+SigCgt:	0000000000000000
+CapInh:	0000000000000000
+CapPrm:	0000000000000000
+CapEff:	0000000000000000
+CapBnd:	000001ffffffffff
+CapAmb:	0000000000000000
+NoNewPrivs:	0
+Seccomp:	0
+Seccomp_filters:	0
+Speculation_Store_Bypass:	thread vulnerable
+SpeculationIndirectBranch:	conditional enabled
+Cpus_allowed:	ff
+Cpus_allowed_list:	0-7
+Mems_allowed:	00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000000,00000001
+Mems_allowed_list:	0
+voluntary_ctxt_switches:	0
+nonvoluntary_ctxt_switches:	0
+x86_Thread_features:	
+x86_Thread_features_locked:	

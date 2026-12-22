@@ -97,6 +97,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/mount-aix-spaces-in-mountpoint.json'), 'r', encoding='utf-8') as f:
         generic_mount_aix_spaces_in_mountpoint_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/mount-linux-options-in-label.out'), 'r', encoding='utf-8') as f:
+        generic_mount_linux_options_in_label = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/mount-linux-options-in-label.json'), 'r', encoding='utf-8') as f:
+        generic_mount_linux_options_in_label_json = json.loads(f.read())
+
     def test_mount_nodata(self):
         """
         Test 'mount' with no data
@@ -191,6 +197,12 @@ class MyTests(unittest.TestCase):
         Test 'mount -l' with mount points that contain type and options text
         """
         self.assertEqual(jc.parsers.mount.parse(self.generic_mount_linux_type_in_mountpoint, quiet=True), self.generic_mount_linux_type_in_mountpoint_json)
+
+    def test_mount_options_in_label(self):
+        """
+        Test 'mount -l' with labels that contain ') [' and options text
+        """
+        self.assertEqual(jc.parsers.mount.parse(self.generic_mount_linux_options_in_label, quiet=True), self.generic_mount_linux_options_in_label_json)
 
     def test_mount_options_in_mountpoint_bsd(self):
         """

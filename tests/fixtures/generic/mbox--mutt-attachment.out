@@ -1,0 +1,46 @@
+From pat@example.com Mon Nov 30 00:49:11 2026
+Date: Mon, 30 Nov 2026 00:49:11 +0000
+From: Pat Example <pat@example.com>
+To: team@example.org
+Subject: Data export
+Message-ID: <awzIB7siG6a2VPIK@845373bcc249>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="20ynWC2Lpq+RpwUf"
+Content-Disposition: inline
+Status: RO
+Content-Length: 281
+Lines: 17
+
+
+--20ynWC2Lpq+RpwUf
+Content-Type: text/plain; charset=us-ascii
+Content-Disposition: inline
+
+Report attached.
+
+From the data team.
+
+--20ynWC2Lpq+RpwUf
+Content-Type: text/csv; charset=us-ascii
+Content-Disposition: attachment; filename="data.csv"
+
+col1,col2
+1,2
+
+--20ynWC2Lpq+RpwUf--
+
+From pat@example.com Mon Nov 30 00:49:11 2026
+Date: Mon, 30 Nov 2026 00:49:11 +0000
+From: Pat Example <pat@example.com>
+To: team@example.org
+Subject: Follow-up
+Message-ID: <awzIB_WEn_kQK2UH@845373bcc249>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=us-ascii
+Content-Disposition: inline
+Status: RO
+Content-Length: 31
+Lines: 1
+
+Second message, no attachment.
+

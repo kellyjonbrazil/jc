@@ -23,12 +23,12 @@ Schema:
             "algorithm":                  string,
             "parameters":                 string/null,
           },
-          "issuer": {
+          "issuer": {  # [5]
             "country_name":               string,
             "state_or_province_name"      string,
             "locality_name":              string,
-            "organization_name":          array/string,
-            "organizational_unit_name":   array/string,
+            "organization_name":          string,
+            "organizational_unit_name":   string,
             "common_name":                string,
             "email_address":              string,
             "serial_number":              string,   # [0]
@@ -40,12 +40,12 @@ Schema:
             "not_before_iso":             string,
             "not_after_iso":              string
           },
-          "subject": {
+          "subject": {  # [5]
             "country_name":               string,
             "state_or_province_name":     string,
             "locality_name":              string,
-            "organization_name":          array/string,
-            "organizational_unit_name":   array/string,
+            "organization_name":          string,
+            "organizational_unit_name":   string,
             "common_name":                string,
             "email_address":              string,
             "serial_number":              string,   # [0]
@@ -292,6 +292,8 @@ Schema:
     [4] GeneralName type: dns_name, rfc822_name, uniform_resource_identifier,
         ip_address, directory_name, registered_id, other_name, x400_address
         or edi_party_name
+    [5] a name attribute that appears more than once is an array of its
+        values (e.g. two organizational_unit_name values)
 
 Examples:
 
@@ -404,12 +406,12 @@ Examples:
 from typing import List, Dict, Union
 import jc.utils
 from jc.parsers.asn1crypto import pem, csr, jc_global
-from jc.parsers.x509_cert import _fix_objects, _process
+from jc.parsers.x509_cert import _is_der, _fix_objects, _process
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.1'
+    version = '1.2'
     description = 'X.509 PEM and DER certificate request file parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -453,7 +455,7 @@ def parse(
             der_bytes = data  # type: ignore
 
         certs = []
-        if pem.detect(der_bytes):
+        if not _is_der(der_bytes) and pem.detect(der_bytes):
             for type_name, headers, der_bytes in pem.unarmor(der_bytes, multiple=True):
                 if type_name == 'CERTIFICATE REQUEST' or type_name == 'NEW CERTIFICATE REQUEST':
                     certs.append(csr.CertificationRequest.load(der_bytes))

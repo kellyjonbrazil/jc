@@ -81,7 +81,7 @@ from jc.exceptions import ParseError
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.12'
+    version = '1.13'
     description = '`mount` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -218,7 +218,15 @@ def _linux_parse(data):
             output_line['filesystem'] = groups["filesystem"]
             output_line['mount_point'] = groups["mount_point"]
             output_line['type'] = tail["type"]
-            output_line['options'] = _split_options(tail["options"])
+            options = tail["options"]
+
+            # a `mount -l` label can contain `) [` too, so _trim_entry() can
+            # cut inside the label. The options of an entry with a label end
+            # at the first `) [` after their start.
+            if entry.rstrip().endswith(']'):
+                options = options.split(') [', 1)[0]
+
+            output_line['options'] = _split_options(options)
             output.append(output_line)
 
     return output

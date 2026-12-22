@@ -1,4 +1,4 @@
-.TH jc 1 2026-11-13 1.26.3 "JSON Convert"
+.TH jc 1 2026-12-22 1.26.4 "JSON Convert"
 .SH NAME
 \fBjc\fP \- JSON Convert JSONifies the output of many CLI tools, file-types,
 and strings
@@ -43,17 +43,22 @@ Parsers:
 .TP
 .B
 \fB--airport\fP
-`airport -I` command parser
+Deprecated - `airport -I` command parser
 
 .TP
 .B
 \fB--airport-s\fP
-`airport -s` command parser
+Deprecated - `airport -s` command parser
 
 .TP
 .B
 \fB--amixer\fP
 `amixer` command parser
+
+.TP
+.B
+\fB--ansible-list-tags\fP
+`ansible-playbook --list-tags` command parser
 
 .TP
 .B
@@ -68,7 +73,7 @@ Parsers:
 .TP
 .B
 \fB--apt-get-sqq\fP
-`apt-get -sqq` command parser
+`apt-get -sq` and `apt-get -sqq` command parser
 
 .TP
 .B
@@ -99,6 +104,11 @@ multi-line ASCII and Unicode table parser
 .B
 \fB--bluetoothctl\fP
 `bluetoothctl` command parser
+
+.TP
+.B
+\fB--brew-search\fP
+`brew search` command parser
 
 .TP
 .B
@@ -507,6 +517,16 @@ M3U and M3U8 file parser
 
 .TP
 .B
+\fB--mbox\fP
+`mbox` file parser
+
+.TP
+.B
+\fB--mbox-s\fP
+`mbox` file streaming parser
+
+.TP
+.B
 \fB--mdadm\fP
 `mdadm` command parser
 
@@ -627,13 +647,18 @@ PostgreSQL password file parser
 
 .TP
 .B
+\fB--php-fpm\fP
+`php-fpm -tt` command parser
+
+.TP
+.B
 \fB--pidstat\fP
-`pidstat -H` command parser
+`pidstat -h -H` command parser
 
 .TP
 .B
 \fB--pidstat-s\fP
-`pidstat -H` command streaming parser
+`pidstat -h -H` command streaming parser
 
 .TP
 .B
@@ -674,6 +699,11 @@ PLIST file parser
 .B
 \fB--postconf\fP
 `postconf -M` command parser
+
+.TP
+.B
+\fB--prometheus\fP
+Prometheus and OpenMetrics text format parser
 
 .TP
 .B
@@ -897,6 +927,11 @@ PLIST file parser
 
 .TP
 .B
+\fB--proc-net-wireless\fP
+`/proc/net/wireless` file parser
+
+.TP
+.B
 \fB--proc-pid-fdinfo\fP
 `/proc/<pid>/fdinfo/<fd>` file parser
 
@@ -1069,6 +1104,11 @@ Syslog RFC 3164 string streaming parser
 .B
 \fB--systemctl-luf\fP
 `systemctl list-unit-files` command parser
+
+.TP
+.B
+\fB--systemextensionsctl\fP
+`systemextensionsctl list` command parser
 
 .TP
 .B
@@ -1248,7 +1288,7 @@ X.509 PEM and DER certificate file parser
 .TP
 .B
 \fB--x509-crl\fP
-X.509 PEM and DER certificate revocation list file parser
+X.509 PEM/DER certificate revocation list file parser
 
 .TP
 .B
@@ -1651,8 +1691,11 @@ $ export LANG=C
 $ export LC_NUMERIC=C
 .RE
 
-On some older systems UTF-8 output will be downgraded to ASCII with \fB\\u\fP
-escape sequences if the \fBC\fP locale does not support UTF-8 encoding.
+When \fBSTDOUT\fP does not use UTF-8 encoding (e.g. a \fBC\fP locale without
+UTF-8 support on some older systems, a Latin-1 locale, or a pipe on Windows
+with Python 3.14 and earlier), non-ASCII characters in JSON and YAML output are
+written as escape sequences (e.g. \fB\\u00e9\fP), so the output is still valid
+UTF-8. Set \fBPYTHONIOENCODING=utf-8\fP to write UTF-8 characters instead.
 
 \fBTimezones\fP
 
@@ -1675,8 +1718,12 @@ separator, stay part of that line. Parsers for file formats that can use CR-only
 lone CR as a line ending.
 
 Streaming parsers split \fBSTDIN\fP lines the same way (LF and CRLF only).
-Bytes in \fBSTDIN\fP that are not valid UTF-8 are shown as backslash escapes
-(e.g. \fB\\xff\fP) instead of stopping the parser.
+Their output can differ slightly from the matching standard parser (e.g. in
+line endings), and any differences are noted in the parser's documentation.
+Bytes in \fBSTDIN\fP or in "magic" command output that are not valid UTF-8 are
+shown as backslash escapes (e.g. \fB\\xff\fP) instead of stopping the parser.
+Parsers that read binary data (e.g. \fBx509-cert\fP and \fBplist\fP) get the
+bytes unchanged.
 
 .SH EXAMPLES
 Standard Syntax:

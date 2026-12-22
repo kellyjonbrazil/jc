@@ -1,0 +1,18 @@
+default via 10.66.0.1 dev d0 proto static metric 100 
+10.8.0.0/24 via inet6 fe80::1 dev d0 
+10.9.0.0/16 proto static metric 20 
+	nexthop via 10.66.0.1 dev d0 weight 1 
+	nexthop via 10.77.0.1 dev d1 weight 2 
+10.10.0.0/24 via 172.16.0.1 dev d0 onlink 
+10.11.0.0/24 dev d0 scope link realm 5 mtu lock 1400 
+10.12.0.0/24 via 10.88.0.1 dev d2 src 10.88.0.2 linkdown 
+10.13.0.0/24 
+	nexthop via 10.77.0.1 dev d1 weight 1 
+	nexthop via 10.88.0.1 dev d2 weight 1 linkdown 
+throw 10.30.0.0/16 
+10.66.0.0/24 dev d0 proto kernel scope link src 10.66.0.2 
+10.77.0.0/24 dev d1 proto kernel scope link src 10.77.0.2 
+10.88.0.0/24 dev d2 proto kernel scope link src 10.88.0.2 linkdown 
+blackhole 192.0.2.0/24 
+unreachable 198.51.100.0/24 metric 5 
+prohibit 203.0.113.0/24 proto static 

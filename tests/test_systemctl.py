@@ -38,6 +38,36 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result[0]['description'], 'Drive a\rb\x0bc\x0cd\x1ce\x1df\x1eg CDROM')
         self.assertEqual(result[1]['unit'], 'sshd.service')
 
+    def test_systemctl_legend_footer(self):
+        """
+        Test 'systemctl --failed' with the 'Legend:' footer of newer systemd
+        """
+        data = (
+            '  UNIT                      LOAD   ACTIVE SUB    DESCRIPTION\n'
+            '\u25cf logrotate.service         loaded failed failed Rotate log files\n'
+            '\n'
+            'Legend: LOAD   \u2192 Reflects whether the unit definition was properly loaded.\n'
+            '        ACTIVE \u2192 The high-level unit activation state, i.e. generalization of SUB.\n'
+            '        SUB    \u2192 The low-level unit activation state, values depend on unit type.\n'
+            '\n'
+            '1 loaded units listed.\n'
+        )
+        self.assertEqual(jc.parsers.systemctl.parse(data, quiet=True), [{
+            'unit': 'logrotate.service', 'load': 'loaded', 'active': 'failed',
+            'sub': 'failed', 'description': 'Rotate log files'
+        }])
+
+    def test_systemctl_no_units_listed(self):
+        """
+        Test 'systemctl --failed' with no failed units
+        """
+        data = (
+            '  UNIT LOAD ACTIVE SUB DESCRIPTION\n'
+            '\n'
+            '0 loaded units listed.\n'
+        )
+        self.assertEqual(jc.parsers.systemctl.parse(data, quiet=True), [])
+
     def test_systemctl_nodata(self):
         """
         Test 'systemctl' with no data
@@ -62,6 +92,25 @@ class MyTests(unittest.TestCase):
         """
         self.assertEqual(jc.parsers.systemctl.parse(self.generic_systemctl_description_load, quiet=True), self.generic_systemctl_description_load_json)
 
+    def test_systemctl_markers_and_non_ascii(self):
+        """
+        Test 'systemctl' with the '*' marker of non-UTF-8 locales, the bullet
+        marker and non-ASCII text in descriptions
+        """
+        data = (
+            '  UNIT              LOAD      ACTIVE   SUB     DESCRIPTION\n'
+            '  cron.service      loaded    active   running Caf\u00e9 \u30d0\u30c3\u30af\u30a2\u30c3\u30d7\n'
+            '* auditd.service    loaded    failed   failed  Audit\u00a0Daemon Service\n'
+            '\u25cf fwd.service      not-found inactive dead    fwd.service\n'
+            '\n'
+            '3 loaded units listed.\n'
+        )
+        expected = [
+            {'unit': 'cron.service', 'load': 'loaded', 'active': 'active', 'sub': 'running', 'description': 'Caf\u00e9 \u30d0\u30c3\u30af\u30a2\u30c3\u30d7'},
+            {'unit': 'auditd.service', 'load': 'loaded', 'active': 'failed', 'sub': 'failed', 'description': 'Audit\u00a0Daemon Service'},
+            {'unit': 'fwd.service', 'load': 'not-found', 'active': 'inactive', 'sub': 'dead', 'description': 'fwd.service'}
+        ]
+        self.assertEqual(jc.parsers.systemctl.parse(data, quiet=True), expected)
 
 
 if __name__ == '__main__':

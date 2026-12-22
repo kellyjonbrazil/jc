@@ -42,13 +42,18 @@ Blank values converted to `null`/`None`.
       "timestamp_epoch_utc":        integer,  # [1]
       "hostname":                   string,
       "appname":                    string,
-      "proc_id":                    integer,
+      "proc_id":                    integer,  # [4]
       "msg_id":                     string,
       "structured_data": [
         {
           "identity":               string,
           "parameters": {
             "<key>":                string
+          },
+          "repeated_parameters": {  # [3]
+            "<key>": [
+                                    string
+            ]
           }
         }
       ],
@@ -68,6 +73,10 @@ Blank values converted to `null`/`None`.
     [2] this field exists if the syslog line is not parsable. The value
         is the original syslog line. With -qq or ignore_exceptions=True
         the line is reported in the _jc_meta object instead.
+    [3] only exists if a parameter name is used more than once in the
+        element. Has every value of those names in order. "parameters"
+        has the last value.
+    [4] null if the PROCID is not a number (raw output has the text)
 
 Examples:
 
@@ -113,4 +122,4 @@ Compatibility:  linux, darwin, cygwin, win32, aix, freebsd
 
 Source: [`jc/parsers/syslog_s.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/syslog_s.py)
 
-Version 1.1 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.2 by Kelly Brazil (kellyjonbrazil@gmail.com)

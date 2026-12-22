@@ -170,7 +170,7 @@ from jc.exceptions import ParseError
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.4'
+    version = '1.5'
     description = '`nmcli` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -190,18 +190,31 @@ def _finite_float(value: str) -> float:
     return float_value
 
 
-def _process(proc_data: List[Dict]) -> List[Dict]:
+def _process(proc_data: List[Dict], wifi_list: bool = False) -> List[Dict]:
     """
     Final processing to conform to the schema.
 
     Parameters:
 
         proc_data:   (List of Dictionaries) raw structured data to process
+        wifi_list:   (boolean) `nmcli -t device wifi list` data if True
 
     Returns:
 
         List of Dictionaries. Structured to conform to the schema.
     """
+
+    # the wifi list schema is fixed: only chan and signal are integers. Other
+    # fields, like the SSID, are text even when they look like a number.
+    if wifi_list:
+        for entry in proc_data:
+            for key in ('chan', 'signal'):
+                try:
+                    entry[key] = int(entry[key])
+                except Exception:
+                    entry[key] = None
+
+        return proc_data
 
     for entry in proc_data:
         for key in entry:
@@ -368,10 +381,18 @@ def _wifi_list_parse(data: str) -> List[Dict]:
                 'Unexpected number of fields in nmcli terse WiFi list output.'
             )
 
-        raw_output.append({
+        item = {
             key: _normalize_value(value)
             for key, value in zip(_WIFI_HEADERS, values)
-        })
+        }
+
+        # the SSID is the whole field: blanks and quote characters are part
+        # of the network name
+        ssid = values[_WIFI_HEADERS.index('ssid')]
+        if ssid != '--':
+            item['ssid'] = ssid
+
+        raw_output.append(item)
 
     return raw_output
 
@@ -435,8 +456,12 @@ def _connection_show_x_parse(data: str) -> List[Dict]:
             item[key_team] = {}
             continue
 
+        # each profile starts with connection.id. nmcli prints more than one
+        # profile when several IDs are requested or when profiles share a name
+        NEW_PROFILE = line.startswith('connection.id:')
+
         STARTSWITH_TEAM = line.startswith('team.') or line.startswith('team-port.')
-        if not STARTSWITH_TEAM and in_team_config:
+        if not STARTSWITH_TEAM and not NEW_PROFILE and in_team_config:
             team_config_value.append(line.strip())
             continue
 
@@ -446,6 +471,10 @@ def _connection_show_x_parse(data: str) -> List[Dict]:
             # team.config and team-port.config values should always be JSON
             item[key_team] = json.loads(''.join(team_config_value))
             team_config_value = []
+
+        if NEW_PROFILE and item:
+            raw_output.append(item)
+            item = {}
 
         key, value = line.split(':', maxsplit=1)
 
@@ -463,6 +492,10 @@ def _connection_show_x_parse(data: str) -> List[Dict]:
 
         if '_route_' in key_n and key_n[-1].isdigit():
             item[key_n] = _split_routes(item[key_n])
+
+    # a team.config or team-port.config value on the last lines
+    if team_config_value:
+        item[key_team] = json.loads(''.join(team_config_value))
 
     if item:
         raw_output.append(item)
@@ -518,6 +551,7 @@ def parse(
     jc.utils.input_type_check(data)
 
     raw_output: List = []
+    wifi_list: bool = False
 
     if jc.utils.has_data(data):
 
@@ -526,6 +560,7 @@ def parse(
 
         # nmcli -t device wifi list
         if _is_wifi_list_line(first_line):
+            wifi_list = True
             raw_output = _wifi_list_parse(data)
 
         # nmcli (second line startswith \t)
@@ -551,4 +586,4 @@ def parse(
         else:
             raw_output = _table_parse(data)
 
-    return raw_output if raw else _process(raw_output)
+    return raw_output if raw else _process(raw_output, wifi_list)

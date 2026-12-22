@@ -1,0 +1,4 @@
+Filesystem     Inodes IUsed IFree IUse% Mounted on
+projects          20K   20K   499   98% /srv/projects
+scratch          2.9M  1.5K  2.9M    1% /srv/scratch
+archive           900   121   779   14% /srv/archive

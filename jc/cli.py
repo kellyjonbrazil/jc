@@ -17,8 +17,9 @@ from types import ModuleType
 from .lib import (
     __version__, parser_info, all_parser_info, parsers, get_parser, _parser_is_streaming,
     parser_mod_list, standard_parser_mod_list, plugin_parser_mod_list, streaming_parser_mod_list,
-    slurpable_parser_mod_list, _parser_is_slurpable
+    slurpable_parser_mod_list, _parser_is_slurpable, local_parsers
 )
+from .magic_commands import magic_commands as _magic_commands
 from .jc_types import JSONDictType, CustomColorType, ParserInfoType
 from . import utils
 from .cli_data import (
@@ -26,7 +27,6 @@ from .cli_data import (
     slicetext_string, helptext_end_string
 )
 from .shell_completions import bash_completion, zsh_completion, xonsh_completion
-from . import tracebackplus
 from .exceptions import LibraryNotInstalled, ParseError
 
 PYGMENTS_INSTALLED: bool = False
@@ -35,8 +35,8 @@ try:
     from pygments import highlight
     from pygments.style import Style
     from pygments.token import (Name, Number, String, Keyword)
-    from pygments.lexers.data import JsonLexer, YamlLexer
-    from pygments.formatters import Terminal256Formatter
+    # pygments.lexers and pygments.formatters are imported only when output
+    # is colored, since they add to the startup time
     PYGMENTS_INSTALLED = True
 except Exception:
     pass
@@ -56,6 +56,8 @@ YAML11_NON_STR_RE = re.compile(r'''^(?:y|Y|yes|Yes|YES|n|N|no|No|NO|on|On|ON|off
     |[-+]?[1-9][0-9_]*(?::[0-5]?[0-9])+                 # sexagesimal int
     |[-+]?[0-9][0-9_]*(?::[0-5]?[0-9])+\.[0-9_]*)$''',  # sexagesimal float
     re.VERBOSE)
+# characters ruamel.yaml writes as line breaks unless they are escaped
+YAML_LINE_BREAK_RE = re.compile('[\x85\u2028\u2029]')
 
 
 
@@ -365,7 +367,7 @@ class JcCli():
         otherwise the general help text is printed.
         """
         self.indent = 2
-        self.pad = 21
+        self.pad = 22
 
         if self.show_categories:
             utils._safe_print(self.parser_categories_text())
@@ -442,6 +444,14 @@ class JcCli():
                 def ignore_aliases(self, data):
                     return True
 
+                # NEL, LS and PS are only escaped in double quotes. The other
+                # styles write them raw as line breaks, which readers fold
+                # to a space or load as a newline.
+                def represent_scalar(self, tag, value, style=None, **kwargs):
+                    if YAML_LINE_BREAK_RE.search(value):
+                        style = '"'
+                    return super().represent_scalar(tag, value, style=style, **kwargs)
+
             # quote strings that YAML 1.1 readers would load as booleans or
             # numbers (e.g. yes, off, 1:30) so they stay strings for them too
             def represent_str(rep, data):
@@ -462,6 +472,9 @@ class JcCli():
             y_string = y_string_buf.getvalue().decode('utf-8')[:-1]
 
             if not self.mono:
+                from pygments.lexers.data import YamlLexer
+                from pygments.formatters import Terminal256Formatter
+
                 class JcStyle(Style):
                     styles: CustomColorType = self.custom_colors
 
@@ -509,6 +522,9 @@ class JcCli():
         j_string = JSON_ESCAPE_RE.sub(lambda m: '\\u{:04x}'.format(ord(m.group())), j_string)
 
         if not self.mono and PYGMENTS_INSTALLED:
+            from pygments.lexers.data import JsonLexer
+            from pygments.formatters import Terminal256Formatter
+
             class JcStyle(Style):
                 styles: CustomColorType = self.custom_colors
 
@@ -516,8 +532,30 @@ class JcCli():
 
         return j_string
 
+    @staticmethod
+    def stdout_is_utf8() -> bool:
+        """
+        True if STDOUT writes UTF-8, or has no encoding (e.g. a StringIO).
+        Other encodings, such as cp1252 for a pipe on Windows or a Latin-1
+        locale, can write some non-ASCII characters, but not as UTF-8.
+        """
+        encoding = getattr(sys.stdout, 'encoding', None)
+        if not encoding:
+            return True
+
+        import codecs
+        try:
+            return codecs.lookup(encoding).name == 'utf-8'
+        except LookupError:
+            return False
+
     def safe_print_out(self) -> None:
         """Safely prints JSON or YAML output in both UTF-8 and ASCII systems"""
+        # JSON and YAML readers expect UTF-8, so use ASCII escapes instead of
+        # writing non-ASCII characters in another encoding
+        if not self.stdout_is_utf8():
+            self.ascii_only = True
+
         if self.yaml_output:
             try:
                 print(self.yaml_out(), flush=self.unbuffer)
@@ -582,9 +620,15 @@ class JcCli():
             return
 
         # create a dictionary of magic_commands to their respective parsers.
-        magic_dict = {}
-        for entry in all_parser_info():
-            magic_dict.update({mc: entry['argument'] for mc in entry.get('magic_commands', [])})
+        # Local plugin parsers can add or override magic commands, so only
+        # use the prebuilt table of built-in magic commands when there are
+        # none, since reading every parser's info imports every parser.
+        if local_parsers:
+            magic_dict = {}
+            for entry in all_parser_info():
+                magic_dict.update({mc: entry['argument'] for mc in entry.get('magic_commands', [])})
+        else:
+            magic_dict = _magic_commands
 
         # set the command list and string
         self.magic_run_command = args_given
@@ -610,7 +654,11 @@ class JcCli():
 
     @staticmethod
     def open_text_file(path_string: str) -> str:
-        with open(path_string, 'r', newline='') as f:
+        # /proc files can contain names that are not valid UTF-8 (process,
+        # socket, file, and mount names). Show those bytes as backslash
+        # escapes, like stdin_lines() does, instead of failing the whole file
+        with open(path_string, 'r', encoding='utf-8',
+                  errors='backslashreplace', newline='') as f:
             return f.read()
 
     def run_user_command(self) -> None:
@@ -628,8 +676,8 @@ class JcCli():
             )
 
             stdout_bytes, stderr_bytes = proc.communicate()
-            self.magic_stdout = stdout_bytes.decode('utf-8')
-            self.magic_stderr = stderr_bytes.decode('utf-8')
+            self.magic_stdout = stdout_bytes.decode('utf-8', errors='backslashreplace')
+            self.magic_stderr = stderr_bytes.decode('utf-8', errors='backslashreplace')
             self.magic_stdout = self.magic_stdout or '\n'
             self.magic_returncode = proc.returncode
 
@@ -952,6 +1000,11 @@ class JcCli():
 
                 self.safe_print_out()
 
+    def parser_accepts_binary(self) -> bool:
+        """True if the selected parser is tagged to accept binary data"""
+        parser_info = getattr(self.parser_module, 'info', None)
+        return 'binary' in getattr(parser_info, 'tags', [])
+
     def standard_parse_and_print(self) -> None:
         """supports binary and UTF-8 string data"""
         # magic output can be an empty string (e.g. an empty /proc file), so
@@ -961,12 +1014,15 @@ class JcCli():
         else:
             self.data_in = self.magic_stdout
 
-        # convert to UTF-8, if possible. Otherwise, leave as bytes
-        try:
-            if isinstance(self.data_in, bytes):
+        # convert to UTF-8, if possible. Otherwise, leave as bytes for parsers
+        # that accept binary data, or show the bytes that cannot be decoded as
+        # backslash escapes, like the streaming parsers do.
+        if isinstance(self.data_in, bytes):
+            try:
                 self.data_in = self.data_in.decode('utf-8')
-        except UnicodeDecodeError:
-            pass
+            except UnicodeDecodeError:
+                if not self.parser_accepts_binary():
+                    self.data_in = self.data_in.decode('utf-8', errors='backslashreplace')
 
         self.slicer()
 
@@ -988,10 +1044,19 @@ class JcCli():
         exit_code = min(exit_code, MAX_EXIT)
         sys.exit(exit_code)
 
+    @staticmethod
+    def enable_windows_colors() -> None:
+        """
+        Enable colors in a Windows cmd.exe terminal. Only needed when STDOUT
+        is a console. cmd.exe does not get our STDIN: when STDIN is a
+        redirected file, cmd.exe moves its position to the end and jc then
+        reads no input.
+        """
+        if sys.platform.startswith('win32') and sys.stdout.isatty():
+            subprocess.run('', shell=True, stdin=subprocess.DEVNULL)
+
     def _run(self) -> None:
-        # enable colors for Windows cmd.exe terminal
-        if sys.platform.startswith('win32'):
-            os.system('')
+        self.enable_windows_colors()
 
         # parse magic syntax first: e.g. jc -p ls -al
         self.args = sys.argv
@@ -1002,6 +1067,7 @@ class JcCli():
 
         # find options if magic_parser did not find a command
         if not self.magic_found_parser:
+            unknown_options: List[str] = []
             for opt in self.args:
                 if SLICER_RE.match(opt):
                     self.slice_str = opt
@@ -1011,6 +1077,24 @@ class JcCli():
 
                 if opt.startswith('-') and not opt.startswith('--'):
                     self.options.extend(opt[1:])
+
+                if (
+                    opt.startswith('--')
+                    and opt != '--'
+                    and opt not in long_options_map
+                    and self.parser_shortname(opt) not in parsers
+                ):
+                    unknown_options.append(opt)
+
+            if unknown_options:
+                utils.error_message(
+                    [
+                        'Unrecognized option(s): '
+                        + ', '.join(unknown_options)
+                        + '. Use "jc -h" for help.'
+                    ]
+                )
+                self.exit_error()
 
         self.about = 'a' in self.options
         self.debug = 'd' in self.options
@@ -1039,6 +1123,8 @@ class JcCli():
             utils.CLI_QUIET = True
 
         if self.verbose_debug:
+            # imported only when needed, since it adds to the startup time
+            from . import tracebackplus
             tracebackplus.enable(context=11)  # type: ignore
 
         if self.about:

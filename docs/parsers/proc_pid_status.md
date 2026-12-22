@@ -47,10 +47,22 @@ Schema:
       ],
       "FDSize":                             integer,
       "Groups":                             string,
-      "NStgid":                             integer,
-      "NSpid":                              integer,
-      "NSpgid":                             integer,
-      "NSsid":                              integer,
+      "NStgid":                             integer,  # [0]
+      "NStgid_list": [
+                                            integer
+      ],
+      "NSpid":                              integer,  # [0]
+      "NSpid_list": [
+                                            integer
+      ],
+      "NSpgid":                             integer,  # [0]
+      "NSpgid_list": [
+                                            integer
+      ],
+      "NSsid":                              integer,  # [0]
+      "NSsid_list": [
+                                            integer
+      ],
       "VmPeak":                             integer,
       "VmSize":                             integer,
       "VmLck":                              integer,
@@ -97,6 +109,10 @@ Schema:
       "voluntary_ctxt_switches":            integer,
       "nonvoluntary_ctxt_switches":         integer
     }
+
+    [0] These lines have one ID for each nested PID namespace the process
+        is in, outermost first. The integer field is the first
+        (outermost) ID. The `_list` field has all of the IDs.
 
 Examples:
 
@@ -205,6 +221,18 @@ Examples:
       "Mems_allowed_list": "0",
       "voluntary_ctxt_switches": 1856,
       "nonvoluntary_ctxt_switches": 6620,
+      "NStgid_list": [
+        1
+      ],
+      "NSpid_list": [
+        1
+      ],
+      "NSpgid_list": [
+        1
+      ],
+      "NSsid_list": [
+        1
+      ],
       "State_pretty": "sleeping",
       "SigQ_current": 0,
       "SigQ_limit": 15245
@@ -294,4 +322,4 @@ Compatibility:  linux
 
 Source: [`jc/parsers/proc_pid_status.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/proc_pid_status.py)
 
-Version 1.1 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.2 by Kelly Brazil (kellyjonbrazil@gmail.com)

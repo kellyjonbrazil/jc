@@ -1,0 +1,39 @@
+Profile: Apache
+Title: Web Server
+Description: Apache v2 is the next generation of the omnipresent Apache web
+server.
+
+Port:
+  80/tcp
+
+--
+
+Profile: Apache Full
+Title: Web Server (HTTP,HTTPS)
+Description: Apache v2 is the next generation of the omnipresent Apache web
+server.
+
+Ports:
+  80,443/tcp
+
+--
+
+Profile: Apache Secure
+Title: Web Server (HTTPS)
+Description: Apache v2 is the next generation of the omnipresent Apache web
+server.
+
+Port:
+  443/tcp
+
+--
+
+Profile: Backup Relay
+Title: Backup relay agent for the offsite storage service: control and data
+channels
+Description: Relay agent that the backup service uses to reach its control
+server. Note: it needs no inbound connections except the ones listed here.
+
+Ports:
+  4444/tcp
+  5555/udp

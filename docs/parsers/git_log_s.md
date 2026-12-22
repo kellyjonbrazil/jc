@@ -30,6 +30,9 @@ only available if the timezone field is UTC.
 > Note: File names that git quotes (e.g. non-ASCII characters) are
 > decoded to the actual name.
 
+> Note: File name bytes that are not valid UTF-8 are shown as `\xNN`
+> escapes, so the name can look the same as one containing that text.
+
 Usage (cli):
 
     $ git log | jc --git-log-s
@@ -55,6 +58,12 @@ Schema:
       "commit_by_email":      string/null,
       "commit_by_date":       string,
       "message":              string,
+      "notes": [                             # [5]
+        {
+          "ref":              string/null,   # [6]
+          "text":             string
+        }
+      ],
       "patch":                string,        # [4]
       "stats" : {
         "files_changed":      integer,
@@ -65,7 +74,7 @@ Schema:
         ],
         "file_stats": [
           {
-            "name":           string,
+            "name":           string,        # [7]
             "lines_changed":  integer,       # [2]
             "insertions":     integer,       # [3]
             "deletions":      integer        # [3]
@@ -88,6 +97,12 @@ Schema:
     [4] only available with `--patch`. Raw unified diff for the commit,
         absent if the commit has no patch. Binary diffs are kept as-is
         (e.g. "Binary files ... differ")
+    [5] git notes shown by `git log`. Only available if the commit has
+        notes. Not included in "message"
+    [6] null for the default notes ref (`Notes:`), else the ref name
+        shown in `Notes (<ref>):`
+    [7] with `--stat`, a name that starts with three or more spaces or
+        ends with spaces is not shown exactly
 
 Examples:
 
@@ -128,4 +143,4 @@ Compatibility:  linux, darwin, cygwin, win32, aix, freebsd
 
 Source: [`jc/parsers/git_log_s.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/git_log_s.py)
 
-Version 1.8 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.9 by Kelly Brazil (kellyjonbrazil@gmail.com)

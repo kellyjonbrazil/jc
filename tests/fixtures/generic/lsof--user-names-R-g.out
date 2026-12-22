@@ -1,0 +1,6 @@
+COMMAND  PID PPID PGID                 USER   FD   TYPE  DEVICE SIZE/OFF NODE NAME
+python3 3073    1 3073             jane doe    3u  IPv4 2797981      0t0  TCP *:5301 (LISTEN)
+python3 3074    1 3074      алексей2    3u  IPv4 2794994      0t0  TCP *:5302 (LISTEN)
+python3 3075    1 3075 константин    3u  IPv4 2799637      0t0  TCP *:5303 (LISTEN)
+python3 3076    1 3076         山田太郎    3u  IPv4 2797325      0t0  TCP *:5304 (LISTEN)
+python3 3077    1 3077                  kim    3u  IPv4 2796387      0t0  TCP *:5305 (LISTEN)

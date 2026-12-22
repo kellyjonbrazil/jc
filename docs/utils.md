@@ -6,7 +6,9 @@
 ## Table of Contents
 
 * [jc.utils](#jc.utils)
+  * [ascii_lower](#jc.utils.ascii_lower)
   * [compatibility](#jc.utils.compatibility)
+  * [convert_count_to_int](#jc.utils.convert_count_to_int)
   * [convert_size_to_int](#jc.utils.convert_size_to_int)
   * [convert_to_bool](#jc.utils.convert_to_bool)
   * [convert_to_float](#jc.utils.convert_to_float)
@@ -20,6 +22,8 @@
   * [line_slice](#jc.utils.line_slice)
   * [normalize_key](#jc.utils.normalize_key)
   * [remove_quotes](#jc.utils.remove_quotes)
+  * [shell_split](#jc.utils.shell_split)
+  * [shell_unquote](#jc.utils.shell_unquote)
   * [splitlines](#jc.utils.splitlines)
   * [unescape_backslashes](#jc.utils.unescape_backslashes)
   * [unquote_git_path](#jc.utils.unquote_git_path)
@@ -27,6 +31,28 @@
   * [xml_defaults_check](#jc.utils.xml_defaults_check)
 
 jc - JSON Convert utils
+
+<a id="jc.utils.ascii_lower"></a>
+
+### ascii_lower
+
+```python
+def ascii_lower(text: str) -> str
+```
+
+Lower-case only the ASCII letters A-Z. Use this for names that are
+case-insensitive for ASCII letters only, like HTTP header names and
+OpenSSH keywords: `str.lower()` also maps other characters, e.g. U+212A
+(Kelvin sign) to `k`, which would make a different name equal to a real
+one.
+
+Parameters:
+
+    text:          (string) Input text
+
+Returns:
+
+    string         The text with A-Z lower-cased
 
 <a id="jc.utils.compatibility"></a>
 
@@ -55,6 +81,27 @@ Parameters:
 Returns:
 
     None - just prints output to STDERR
+
+<a id="jc.utils.convert_count_to_int"></a>
+
+### convert_count_to_int
+
+```python
+def convert_count_to_int(value: object) -> int | None
+```
+
+Convert a counter that may be shortened with a 1024-based unit suffix
+(230, 1.21K, 12.5K, 3M), as `zpool` prints them without `-p`, to an
+integer. The unit is applied, so 12.5K is 12800 and not 12. Any other
+value is converted with `convert_to_int()`.
+
+Parameters:
+
+    value:         (string/float) Input value
+
+Returns:
+
+    integer/None   Integer if successful conversion, otherwise None
 
 <a id="jc.utils.convert_size_to_int"></a>
 
@@ -354,6 +401,60 @@ Returns:
 
     string
 
+<a id="jc.utils.shell_split"></a>
+
+### shell_split
+
+```python
+def shell_split(data: str,
+                bash_escapes: bool = False,
+                keep_quotes: bool = False) -> List[str]
+```
+
+Split a string into shell words with the same result as `shlex.split()`
+(POSIX mode, no comments), in linear time. (`shlex` takes quadratic time
+on a long word.)
+
+Words are separated by spaces, tabs, CRs and LFs outside of quotes.
+Raises `ValueError` for an unclosed quote or a trailing backslash, like
+`shlex.split()`.
+
+Parameters:
+
+    data:          (string)  text to split
+    bash_escapes:  (boolean) inside double quotes, also treat a
+                             backslash before `$`, a backtick or a
+                             newline as an escape, as bash does
+    keep_quotes:   (boolean) return the words as written, with their
+                             quotes and escapes (see `shell_unquote()`)
+
+Returns:
+
+    List of strings
+
+<a id="jc.utils.shell_unquote"></a>
+
+### shell_unquote
+
+```python
+def shell_unquote(word: str, bash_escapes: bool = False) -> str
+```
+
+Remove the quotes and backslash escapes from one shell word, as
+`shlex.split()` does in POSIX mode.
+
+Parameters:
+
+    word:          (string)  a word as returned by
+                             `shell_split(data, keep_quotes=True)`
+    bash_escapes:  (boolean) inside double quotes, also treat a
+                             backslash before `$`, a backtick or a
+                             newline as an escape, as bash does
+
+Returns:
+
+    string
+
 <a id="jc.utils.splitlines"></a>
 
 ### splitlines
@@ -480,8 +581,10 @@ Ensure attribute default values declared in an XML document's DTD
 XML parser adds the defaults to every matching element, so they are
 counted with a separate pass that keeps no per-element data. Raises
 `ParseError` if they would add more than `expansion_limit(len(data))`
-characters. Malformed documents and documents with entity declarations
-are left for the XML library to report.
+characters. The same limit applies to the element names this pass is
+given with the declarations, since the whole name is passed again for
+each attribute declared for it. Malformed documents and documents with
+entity declarations are left for the XML library to report.
 
 Parameters:
 

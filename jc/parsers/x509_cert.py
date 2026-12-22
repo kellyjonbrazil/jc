@@ -1,6 +1,7 @@
 r"""jc - JSON Convert X.509 Certificate format file parser
 
-This parser will convert DER and PEM encoded X.509 certificate files.
+This parser will convert DER and PEM encoded X.509 certificate files,
+including DER-encoded certificate chains (`SEQUENCE OF Certificate`).
 
 You can convert other certificate formats (e.g. PKCS #7, PKCS #12, etc.) by
 processing them through a program like `openssl` and sending the output to
@@ -32,12 +33,12 @@ Schema:
             "algorithm":                  string,
             "parameters":                 string/null,
           },
-          "issuer": {
+          "issuer": {  # [5]
             "country_name":               string,
             "state_or_province_name"      string,
             "locality_name":              string,
-            "organization_name":          array/string,
-            "organizational_unit_name":   array/string,
+            "organization_name":          string,
+            "organizational_unit_name":   string,
             "common_name":                string,
             "email_address":              string,
             "serial_number":              string,   # [0]
@@ -49,12 +50,12 @@ Schema:
             "not_before_iso":             string,
             "not_after_iso":              string
           },
-          "subject": {
+          "subject": {  # [5]
             "country_name":               string,
             "state_or_province_name":     string,
             "locality_name":              string,
-            "organization_name":          array/string,
-            "organizational_unit_name":   array/string,
+            "organization_name":          string,
+            "organizational_unit_name":   string,
             "common_name":                string,
             "email_address":              string,
             "serial_number":              string,   # [0]
@@ -301,6 +302,8 @@ Schema:
     [4] GeneralName type: dns_name, rfc822_name, uniform_resource_identifier,
         ip_address, directory_name, registered_id, other_name, x400_address
         or edi_party_name
+    [5] a name attribute that appears more than once is an array of its
+        values (e.g. two organizational_unit_name values)
 
 Examples:
 
@@ -544,16 +547,18 @@ Examples:
     ]
 """
 import binascii
+import re
 from collections import OrderedDict
 from datetime import datetime, timezone
-from typing import List, Dict, Union
+from typing import List, Dict, Tuple, Union
 import jc.utils
-from jc.parsers.asn1crypto import pem, x509, jc_global
+from jc.parsers.asn1crypto import core, pem, x509, jc_global
+from jc.parsers.asn1crypto.util import extended_datetime
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.5'
+    version = '1.6'
     description = 'X.509 PEM and DER certificate file parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -582,7 +587,8 @@ def _process(proc_data: List[Dict]) -> List[Dict]:
 
 def _i2b(integer: int) -> bytes:
     """Convert long integers into a bytes object (big endian)"""
-    return integer.to_bytes((integer.bit_length() + 7) // 8, byteorder='big')
+    # zero has a bit length of 0 but is still encoded as one byte (00)
+    return integer.to_bytes(max(1, (integer.bit_length() + 7) // 8), byteorder='big')
 
 
 def _b2a(byte_string: bytes) -> str:
@@ -595,6 +601,45 @@ def _b2a(byte_string: bytes) -> str:
       hex_string = binascii.hexlify(byte_string).decode('utf-8')
       colon_separated = ':'.join(hex_string[i:i+2] for i in range(0, len(hex_string), 2))
       return colon_separated
+
+
+def _is_der(data: bytes) -> bool:
+    """
+    Returns True if the data starts with the header of a DER or BER encoded
+    SEQUENCE. Such data is one encoded object and not a PEM file. Its values
+    can hold any bytes, including the text of a PEM block, so it must not be
+    searched for PEM blocks.
+    """
+    # SEQUENCE tag, also in the multi-byte form that some DER readers accept,
+    # and the first length byte
+    der_match = re.match(rb'(?:\x30|\x3f\x80*\x10)(.)', data, re.DOTALL)
+    if not der_match:
+        return False
+
+    length_byte = ord(der_match.group(1))
+
+    # A long or indefinite form length is never the start of a text file
+    if length_byte >= 0x80:
+        return True
+
+    # A short form length is also what text that starts with "0" looks like,
+    # so the object has to be the whole input
+    return der_match.end() + length_byte == len(data)
+
+
+def _serial_number(value) -> Tuple[str, str]:
+    """Return the hex and text forms of a serial number"""
+    # according to the spec this field can be string or integer
+    if isinstance(value, int):
+        v_str = str(value)
+        if value < 0:
+            v_hex = "(Negative)" + _b2a(_i2b(abs(value)))
+        else:
+            v_hex = _b2a(_i2b(value))
+    else:
+        v_str = str(value)
+        v_hex = _b2a(v_str.encode())
+    return v_hex, v_str
 
 
 def _general_names(names: List) -> List[Dict]:
@@ -619,6 +664,10 @@ def _fix_objects(obj):
     if isinstance(obj, x509.TypedGeneralNameStr):
         obj = str(obj)
 
+    # e.g. a list item of a name attribute that appears more than once
+    if isinstance(obj, bytes):
+        obj = _b2a(obj)
+
     if isinstance(obj, tuple):
         obj = list(obj)
 
@@ -640,16 +689,13 @@ def _fix_objects(obj):
                 added[k] = {f'{k}_type': v.general_name_type}
 
             if k == 'serial_number':
-                # according to the spec this field can be string or integer
-                if isinstance(v, int):
-                    v_str = str(v)
-                    if v < 0:
-                        v_hex = "(Negative)" + _b2a(_i2b(abs(v)))
-                    else:
-                        v_hex = _b2a(_i2b(v))
+                # a name that holds the attribute more than once gives a list
+                if isinstance(v, list):
+                    serials = [_serial_number(i) for i in v]
+                    v_hex = [i[0] for i in serials]
+                    v_str = [i[1] for i in serials]
                 else:
-                    v_str = str(v)
-                    v_hex = _b2a(v_str.encode())
+                    v_hex, v_str = _serial_number(v)
                 obj.update(
                     {
                         k: v_hex,
@@ -662,7 +708,9 @@ def _fix_objects(obj):
                 obj.update({k: _b2a(_i2b(v))})
                 continue
 
-            if isinstance(v, datetime):
+            # a GeneralizedTime in year 0 is returned as an extended_datetime,
+            # which is not a datetime subclass
+            if isinstance(v, (datetime, extended_datetime)):
                 # a GeneralizedTime without a time zone is returned as a
                 # naive datetime. Use UTC so the result does not depend on
                 # the local time zone.
@@ -722,6 +770,31 @@ def _fix_objects(obj):
     return obj
 
 
+class _CertificateChain(core.SequenceOf):
+    _child_spec = x509.Certificate
+
+
+def _parse_der(der_bytes: bytes) -> List[Dict]:
+    """
+    Parse a single DER-encoded X.509 certificate or a DER-encoded
+    SEQUENCE OF Certificate (certificate chain).
+    """
+    try:
+        cert = x509.Certificate.load(der_bytes)
+        return [_fix_objects(cert.native)]
+    except ValueError as err:
+        try:
+            chain = _CertificateChain.load(der_bytes)
+            certs = [_fix_objects(cert.native) for cert in chain]
+        except ValueError:
+            raise err
+
+        if not certs:
+            raise err
+
+        return certs
+
+
 def parse(
     data: Union[str, bytes],
     raw: bool = False,
@@ -753,15 +826,15 @@ def parse(
         except TypeError:
             der_bytes = data  # type: ignore
 
-        certs = []
-        if pem.detect(der_bytes):
+        if not _is_der(der_bytes) and pem.detect(der_bytes):
+            certs = []
             for type_name, headers, der_bytes in pem.unarmor(der_bytes, multiple=True):
                 if type_name in ('CERTIFICATE', 'X509 CERTIFICATE', 'TRUSTED CERTIFICATE'):
                     certs.append(x509.Certificate.load(der_bytes))
 
-        else:
-            certs.append(x509.Certificate.load(der_bytes))
+            raw_output = [_fix_objects(cert.native) for cert in certs]
 
-        raw_output = [_fix_objects(cert.native) for cert in certs]
+        else:
+            raw_output = _parse_der(der_bytes)
 
     return raw_output if raw else _process(raw_output)

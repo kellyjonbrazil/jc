@@ -300,11 +300,18 @@ _SPACE_HOLD = '\x00'
 #: Applied with _match_first, as is _USERS_RE below.
 _USERS_BLOCK_RE = re.compile(r'users:\(\(.*?\)\)(?=\s|$)')
 
+#: The `<inode> * <peer inode>` columns of a unix socket row and the text before
+#: them, when a `users:` block follows. The last ones in the row are the ones ss
+#: printed: a socket name can contain the same text, but comes before them, and
+#: a process name (at most 15 bytes) is too short for it.
+_UNIX_USERS_RE = re.compile(r'.* [0-9]{2,} +\* +[0-9]+ +(?=users:\(\(")')
+
 #: The local field of a netlink row, `<proto>:<process name>/<pid>`. The name
 #: is read from /proc/<pid>/stat, so it can contain spaces and slashes. The
 #: field ends at the last `/<pid>` that is followed by the peer address,
-#: which is always `*` for netlink sockets.
-_NL_LOCAL_RE = re.compile(r'(nl\s+\S+\s+\d+\s+\d+\s+)([^\s:]+:.*/\d+)(?=\s+\*(?:\s|$))')
+#: which is `*`, or `<group>:<port id>` for a connected netlink socket. ss
+#: prints both numbers as signed integers.
+_NL_LOCAL_RE = re.compile(r'(nl\s+\S+\s+\d+\s+\d+\s+)([^\s:]+:.*/\d+)(?=\s+(?:\*|-?\d+:-?\d+)(?:\s|$))')
 
 #: Netids whose local address can carry a `%<interface>` suffix. Unix socket
 #: paths and netlink channels can contain a `%` that is not an interface.
@@ -312,6 +319,11 @@ _INTERFACE_NETIDS = {'tcp', 'udp', 'raw', 'icmp6', 'sctp', 'dccp', 'mptcp', 'udp
 
 #: Netids of packet sockets: the local field is `<link layer>:<interface>`
 _PACKET_NETIDS = {'p_raw', 'p_dgr'}
+
+#: The start of an SCTP association row, up to its state. The association is
+#: printed below its `sctp` socket with an empty Netid column and "`- " before
+#: the state.
+_SCTP_ASSOC_RE = re.compile(r'( *)`- (\S+)')
 
 #: One `("name",pid=N,fd=M)` record inside a `users:` block. The name is
 #: non-greedy up to the quote that precedes `,pid=`, so spaces, colons and
@@ -345,13 +357,20 @@ _BEFORE_SHUTDOWN_KEYS = {'uid', 'ino', 'sk', 'fwmark', 'cgroup', 'v6only', 'user
 
 #: Keys printed by -e that are renamed to their schema names.
 _OPTS_KEY_NAMES = {'uid': 'uid_number', 'ino': 'inode_number', 'sk': 'cookie'}
+
+#: The start of the header of older versions of ss, which print fixed columns:
+#: `State` is padded to ten characters and `Recv-Q` to six, whatever the rows
+#: hold. Newer versions size each column to its longest value, and only they
+#: print a `Process` column. Without it their header starts the same way when
+#: a state name is ten characters long.
+_FIXED_HEADER_RE = re.compile(r'netid {1,2}state {6}recv-q send-q ')
 import string
 import jc.utils
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.10'
+    version = '1.12'
     description = '`ss` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -427,7 +446,10 @@ def _unix_columns(entry, tokens, local_sep, peer_sep):
     Split a unix socket row into its eight main columns, followed by the
     options region when the row has one. The socket name can contain spaces,
     so the row is split at the header's `:` columns when the row lines up
-    with them, else around the `<inode> * <peer inode>` tokens.
+    with them, else around the `<inode> * <peer inode>` tokens. ss prints
+    one space between the name and the inode: the spaces before that one are
+    part of the name. Spaces at the start of a name can't be told from the
+    padding of the column and are not kept.
 
     Parameters:
 
@@ -447,7 +469,7 @@ def _unix_columns(entry, tokens, local_sep, peer_sep):
             and entry[local_sep] == ' ' and entry[peer_sep] == ' '
             and entry[local_sep - 1] != ' ' and entry[peer_sep - 1] != ' '
             and entry[local_sep + 1] != ' ' and entry[peer_sep + 1] != ' '):
-        front = re.split(r'[ ]+', entry[:local_sep].strip(), maxsplit=4)
+        front = re.split(r'[ ]+', entry[:local_sep].lstrip(), maxsplit=4)
         local_port, _, peer_address = entry[local_sep + 1:peer_sep].partition(' ')
         peer_address = peer_address.strip()
         peer_port, _, opts = entry[peer_sep + 1:].partition(' ')
@@ -456,11 +478,16 @@ def _unix_columns(entry, tokens, local_sep, peer_sep):
             columns = front + [local_port, peer_address, peer_port]
 
     if columns is None:
-        # the name ends before the last `<inode> * <peer inode>` tokens
+        # the name ends one space before the last `<inode> * <peer inode>`
+        # tokens. It is copied from the row text: joining its tokens would
+        # drop the spaces at its end and shorten runs of spaces inside it.
         for i in range(len(tokens) - 3, 4, -1):
             if (tokens[i + 1] == '*' and _is_port_number(tokens[i])
                     and _is_port_number(tokens[i + 2])):
-                columns = tokens[:4] + [' '.join(tokens[4:i]), tokens[i], '*', tokens[i + 2]]
+                row = entry.strip()
+                starts = [token.start() for token in re.finditer(r'[^ ]+', row)]
+                name = row[starts[4]:starts[i] - 1]
+                columns = tokens[:4] + [name, tokens[i], '*', tokens[i + 2]]
                 opts = ' '.join(tokens[i + 3:])
                 break
 
@@ -583,7 +610,7 @@ def parse(data, raw=False, quiet=False):
     jc.utils.compatibility(__name__, info.compatible, quiet)
     jc.utils.input_type_check(data)
 
-    contains_colon = ['nl', 'p_raw', 'p_dgr', 'raw', 'udp', 'tcp', 'v_str', 'icmp6']
+    contains_colon = {'nl', 'v_str', 'v_dgr'} | _PACKET_NETIDS | _INTERFACE_NETIDS
     raw_output = []
     ONE_OR_MORE_SPACE_PATTERN = r'[ ]{1,}'
     TWO_OR_MORE_SPACES_PATTERN = r'[ ]{2,}'
@@ -594,16 +621,27 @@ def parse(data, raw=False, quiet=False):
     if jc.utils.has_data(data):
         header_text = cleandata[0].lower()
 
+        # `ss -t` and `ss -u` leave out the Netid column. Parse the rows as if
+        # it were there, with a same-width stand-in, and drop it again below.
+        has_netid = header_text.startswith('netid')
+        if not has_netid:
+            header_text = 'netid  ' + header_text
+
         # get the position of Recv-Q since sometimes it doesn't leave enough space
         # to parse. need at least two spaces between main fields to differentiate
         # from opt fields, which are only separated by one space
         recv_q_position = header_text.find('recv-q')
 
         # the `:` between address and port in the header lines up with the
-        # space between a unix socket name and its inode in the rows
+        # space between a unix socket name and its inode in the rows. Not so
+        # in the fixed columns of older versions of ss: a long name overflows
+        # its column there, so these positions can be inside of the name.
         local_sep = header_text.find('local address:port')
         peer_sep = header_text.find('peer address:port')
-        if local_sep != -1 and peer_sep != -1 and 0 <= recv_q_position < local_sep:
+        fixed_columns = (_FIXED_HEADER_RE.match(header_text)
+                         and not re.search(r'port *process', header_text))
+        if (local_sep != -1 and peer_sep != -1 and 0 <= recv_q_position < local_sep
+                and not fixed_columns):
             # two spaces are added twice to each row before these columns
             local_sep += len('local address') + 4
             peer_sep += len('peer address') + 4
@@ -621,7 +659,30 @@ def parse(data, raw=False, quiet=False):
         for entry in cleandata[1:]:
             output_line = {}
             row_header = list(header_list)
+
+            # An SCTP association is a socket row too, although it starts with
+            # spaces or a marker. Fill in its netid and drop the marker, at the
+            # same width, so it is parsed like any other row and is not
+            # skipped as a detail line.
+            sctp_assoc = _SCTP_ASSOC_RE.match(entry)
+            if sctp_assoc:
+                indent = len(sctp_assoc.group(1))
+                state = sctp_assoc.group(2) + '   '
+                if has_netid and indent > len('sctp'):
+                    entry = 'sctp'.ljust(indent) + state + entry[sctp_assoc.end():]
+                elif not has_netid and indent == 0:
+                    entry = state + entry[sctp_assoc.end():]
+
             if entry[0] not in string.whitespace:
+                if not has_netid:
+                    # a unix socket's local address is a path, an abstract
+                    # name starting with '@', or '*'
+                    local = entry.split()[3] if len(entry.split()) > 3 else ''
+                    if local.startswith(('/', '@')) or local == '*':
+                        entry = 'u_str  ' + entry
+                    else:
+                        entry = 'tcp    ' + entry
+
                 # fix issue where recv-q can be too close to state
                 entry = entry[:recv_q_position] + '  ' + entry[recv_q_position:]
 
@@ -634,7 +695,15 @@ def parse(data, raw=False, quiet=False):
                 # dict(zip(...)) silently drops the overflow: the opts column
                 # ends up holding the truncated `users:(("my` and the pid and
                 # fd are lost with no error anywhere.
-                users_here = _match_first(_USERS_BLOCK_RE, 'users:((', entry)
+                # A unix socket name can contain `users:((` too, and a block
+                # that starts there would hide the inode columns after the
+                # name, so in a unix row it starts after those columns.
+                users_pos = 0
+                if entry.startswith('u_'):
+                    unix_users = _UNIX_USERS_RE.match(entry)
+                    users_pos = unix_users.end() if unix_users else len(entry)
+
+                users_here = _match_first(_USERS_BLOCK_RE, 'users:((', entry, users_pos)
                 if users_here:
                     entry = (entry[:users_here.start()]
                              + users_here.group(0).replace(' ', _SPACE_HOLD)
@@ -652,11 +721,14 @@ def parse(data, raw=False, quiet=False):
                 entry_list = re.split(ONE_OR_MORE_SPACE_PATTERN, entry.strip())
                 main_columns = None
 
-                if header_list[0] == 'netid' and len(entry_list) > 8:
+                if header_list[0] == 'netid' and len(entry_list) >= 8:
                     if entry_list[0].startswith('u_'):
+                        # also for a row of eight tokens: splitting it on
+                        # spaces drops the spaces at the end of the name
                         main_columns = _unix_columns(entry, entry_list, local_sep, peer_sep)
 
-                    elif (entry_list[0] in contains_colon and entry_list[0] != 'nl'
+                    elif (len(entry_list) > 8
+                            and entry_list[0] in contains_colon and entry_list[0] != 'nl'
                             and ':' in entry_list[4] and ':' in entry_list[5]):
                         # the address columns have no spaces, so the options
                         # region starts at the seventh token, even when a full
@@ -678,7 +750,7 @@ def parse(data, raw=False, quiet=False):
                     entry_list[4] = l_address
                     entry_list.insert(5, l_port)
 
-                if entry_list[0] in contains_colon and ':' in entry_list[6]:
+                if entry_list[0] in contains_colon and len(entry_list) > 6 and ':' in entry_list[6]:
                     p_field = entry_list[6].rsplit(':', maxsplit=1)
                     p_address = p_field[0]
                     p_port = p_field[1]
@@ -739,6 +811,9 @@ def parse(data, raw=False, quiet=False):
 
             if output_line['netid'] not in contains_colon:
                 output_line['path'] = output_line.pop('local_address')
+
+            if not has_netid:
+                del output_line['netid']
 
             raw_output.append(output_line)
 

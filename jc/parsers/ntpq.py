@@ -22,8 +22,8 @@ Schema:
         "refid":            string,
         "st":               integer,
         "t":                string,
-        "when":             integer,       # - converted to null
-        "poll":             integer,
+        "when":             integer,       # seconds, - converted to null
+        "poll":             integer,       # seconds
         "reach":            integer,
         "delay":            float,
         "offset":           float,
@@ -207,7 +207,7 @@ import jc.parsers.universal
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.8'
+    version = '1.9'
     description = '`ntpq -p` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -217,6 +217,26 @@ class info():
 
 
 __version__ = info.version
+
+
+# ntpq shows the when and poll columns in seconds up to 2048 and rounded to
+# minutes, hours, days or years (365.25 days) above that: 35m, 12h, 5d, 3y
+_INTERVAL_UNITS = {'m': 60, 'h': 3600, 'd': 86400, 'y': 31557600}
+
+
+def _convert_interval(value):
+    """
+    Convert a `when` or `poll` value to integer seconds. Returns None if
+    the value has no number (-, INF).
+    """
+    unit = value[-1:]
+    if unit in _INTERVAL_UNITS:
+        number = jc.utils.convert_to_int(value[:-1])
+        if number is None:
+            return None
+        return number * _INTERVAL_UNITS[unit]
+
+    return jc.utils.convert_to_int(value)
 
 
 def _process(proc_data):
@@ -231,7 +251,8 @@ def _process(proc_data):
 
         List of Dictionaries. Structured data to conform to the schema.
     """
-    int_list = {'st', 'when', 'poll', 'reach'}
+    int_list = {'st', 'reach'}
+    interval_list = {'when', 'poll'}
     float_list = {'delay', 'offset', 'jitter'}
 
     for entry in proc_data:
@@ -244,6 +265,8 @@ def _process(proc_data):
         for key in entry:
             if key in int_list:
                 entry[key] = jc.utils.convert_to_int(entry[key])
+            if key in interval_list:
+                entry[key] = _convert_interval(entry[key])
             if key in float_list:
                 entry[key] = jc.utils.convert_to_float(entry[key])
 

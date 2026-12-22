@@ -28,7 +28,7 @@ Schema:
             "algorithm":                  string,
             "parameters":                 string/null
           },
-          "issuer": {
+          "issuer": {  # [5]
             "organization_name":          string,
             "organizational_unit_name":   string,
             "common_name":                string
@@ -252,6 +252,8 @@ Schema:
     [4] GeneralName type: dns_name, rfc822_name, uniform_resource_identifier,
         ip_address, directory_name, registered_id, other_name, x400_address
         or edi_party_name
+    [5] a name attribute that appears more than once is an array of its
+        values (e.g. two organizational_unit_name values)
 
 Examples:
 
@@ -417,4 +419,4 @@ Compatibility:  linux, darwin, cygwin, win32, aix, freebsd
 
 Source: [`jc/parsers/x509_crl.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/x509_crl.py)
 
-Version 1.1 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.2 by Kelly Brazil (kellyjonbrazil@gmail.com)

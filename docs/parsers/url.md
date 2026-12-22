@@ -8,9 +8,9 @@ jc - JSON Convert URL string parser
 Normalized, Encoded, and Decoded versions of the original URL and URL parts
 are included in the output. Encoding and Decoding is best effort.
 
-> Note: Do not use the Encoded fields for a URL that has already been
-> Encoded. Similarly, do not use the Decoded fields for a URL that has
-> already been Decoded.
+> Note: The Encoded fields keep characters that are already percent-encoded
+> (`%XX`), so they work for raw, partly encoded and encoded URLs. Do not use
+> the Decoded fields for a URL that has already been Decoded.
 
 This parser will work with naked and wrapped URL strings:
 
@@ -78,8 +78,8 @@ Schema:
         "scheme":                  string or null,
         "netloc":                  string or null,
         "path":                    string or null,
-        "parent":                  string or null,
-        "filename":                string or null,
+        "parent":                  string or null,  # [2]
+        "filename":                string or null,  # [2]
         "stem":                    string or null,
         "extension":               string or null,
         "path_list": [             array or null
@@ -95,10 +95,15 @@ Schema:
     }
 
     [0] Duplicate query-keys will have their values consolidated into the
-        array of query-values
+        array of query-values. A query-key with no value (`key` or `key=`)
+        has an empty string as its query-value
 
     [1] Invalid port values will be converted to null/None and a warning
         message will be printed to `STDERR` if quiet=False
+
+    [2] The parent and filename of the path as written, decoded. An encoded
+        `/` (%2F) belongs to its path segment, so decoded values can contain
+        `/` that is not a separator. Only path_list keeps the segments apart
 
 Examples:
 
@@ -261,4 +266,4 @@ Source: [`jc/parsers/url.py`](https://github.com/kellyjonbrazil/jc/blob/master/j
 
 This parser can be used with the `--slurp` command-line option.
 
-Version 1.2 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.4 by Kelly Brazil (kellyjonbrazil@gmail.com)

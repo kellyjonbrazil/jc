@@ -23,7 +23,7 @@ Schema:
             "algorithm":                  string,
             "parameters":                 string/null
           },
-          "issuer": {
+          "issuer": {  # [5]
             "organization_name":          string,
             "organizational_unit_name":   string,
             "common_name":                string
@@ -247,6 +247,8 @@ Schema:
     [4] GeneralName type: dns_name, rfc822_name, uniform_resource_identifier,
         ip_address, directory_name, registered_id, other_name, x400_address
         or edi_party_name
+    [5] a name attribute that appears more than once is an array of its
+        values (e.g. two organizational_unit_name values)
 
 Examples:
 
@@ -389,13 +391,13 @@ from typing import List, Dict, Union
 import jc.utils
 from jc.exceptions import ParseError
 from jc.parsers.asn1crypto import pem, crl, jc_global
-from jc.parsers.x509_cert import _fix_objects
+from jc.parsers.x509_cert import _is_der, _fix_objects
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.1'
-    description = 'X.509 PEM and DER certificate revocation list file parser'
+    version = '1.2'
+    description = 'X.509 PEM/DER certificate revocation list file parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
     details = 'Using the asn1crypto library at https://github.com/wbond/asn1crypto/releases/tag/1.5.1'
@@ -438,7 +440,7 @@ def parse(
             der_bytes = data  # type: ignore
 
         crls = []
-        if pem.detect(der_bytes):
+        if not _is_der(der_bytes) and pem.detect(der_bytes):
             for type_name, headers, der_bytes in pem.unarmor(der_bytes, multiple=True):
                 if type_name == 'X509 CRL':
                     crls.append(crl.CertificateList.load(der_bytes))

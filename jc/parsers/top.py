@@ -27,7 +27,11 @@ All `-` values are converted to `null`
     [
       {
         "time":                                         string,
-        "uptime":                                       integer,
+        "uptime":                                       string,
+        "uptime_days":                                  integer,
+        "uptime_hours":                                 integer,
+        "uptime_minutes":                               integer,
+        "uptime_total_seconds":                         integer,
         "users":                                        integer,
         "load_1m":                                      float,
         "load_5m":                                      float,
@@ -63,13 +67,13 @@ All `-` values are converted to `null`
             "nice":                                     integer,
             "virtual_mem":                              float,
             "virtual_mem_bytes":                        integer,
-            "virtual_mem_unit":                         string,
+            "virtual_mem_unit":                         string,  # [0]
             "resident_mem":                             float,
             "resident_mem_bytes":                       integer,
-            "resident_mem_unit":                        string,
+            "resident_mem_unit":                        string,  # [0]
             "shared_mem":                               float,
             "shared_mem_bytes":                         integer,
-            "shared_mem_unit":                          string,
+            "shared_mem_unit":                          string,  # [0]
             "status":                                   string,
             "percent_cpu":                              float,
             "percent_mem":                              float,
@@ -92,16 +96,16 @@ All `-` values are converted to `null`
             "time":                                     string,
             "swap":                                     float,
             "swap_bytes":                               integer,
-            "swap_unit":                                string,
+            "swap_unit":                                string,  # [0]
             "code":                                     float,
             "code_bytes":                               integer,
-            "code_unit":                                string,
+            "code_unit":                                string,  # [0]
             "data":                                     float,
             "data_bytes":                               integer,
-            "data_unit":                                string,
-            "major_page_fault_count":                   integer,
-            "minor_page_fault_count":                   integer,
-            "dirty_pages_count":                        integer,
+            "data_unit":                                string,  # [0]
+            "major_page_fault_count":                   integer,  # [1]
+            "minor_page_fault_count":                   integer,  # [1]
+            "dirty_pages_count":                        integer,  # [1]
             "sleeping_in_function":                     string,
             "flags":                                    string,
             "cgroups":                                  string,
@@ -115,11 +119,11 @@ All `-` values are converted to `null`
             "environment_variables": [
                                                         string
             ]
-            "major_page_fault_count_delta":             integer,
-            "minor_page_fault_count_delta":             integer,
+            "major_page_fault_count_delta":             integer,  # [1]
+            "minor_page_fault_count_delta":             integer,  # [1]
             "used":                                     float,
             "used_bytes":                               integer,
-            "used_unit":                                string,
+            "used_unit":                                string,  # [0]
             "ipc_namespace_inode":                      integer,
             "mount_namespace_inode":                    integer,
             "net_namespace_inode":                      integer,
@@ -131,14 +135,21 @@ All `-` values are converted to `null`
             "numa_node":                                integer,
             "out_of_mem_adjustment":                    integer,
             "out_of_mem_score":                         integer,
-            "resident_anon_mem":                        integer,
-            "resident_file_backed_mem":                 integer,
-            "resident_locked_mem":                      integer,
-            "resident_shared_mem":                      integer
+            "resident_anon_mem":                        integer,  # [1]
+            "resident_file_backed_mem":                 integer,  # [1]
+            "resident_locked_mem":                      integer,  # [1]
+            "resident_shared_mem":                      integer,  # [1]
+            "<column>":                                 string    # [2]
           }
         ]
       }
     ]
+
+    [0] 'k' (KiB) when top shows the value with no unit suffix
+    [1] approximate when top shows a scaled value (e.g. 489k or 1.2g). The
+        resident_*_mem integer fields are in KiB
+    [2] a column not listed above (e.g. RSS or ioR in procps 4) keeps the
+        column header as its key
 
 Examples:
 
@@ -146,7 +157,11 @@ Examples:
     [
       {
         "time": "11:20:43",
-        "uptime": 118,
+        "uptime": "1:18",
+        "uptime_days": 0,
+        "uptime_hours": 1,
+        "uptime_minutes": 18,
+        "uptime_total_seconds": 4680,
         "users": 2,
         "load_1m": 0.0,
         "load_5m": 0.01,
@@ -322,7 +337,7 @@ Examples:
     ]
 """
 import re
-from typing import List, Dict, Set
+from typing import List, Dict, Set, Optional
 import jc.utils
 from jc.parsers.uptime import parse as parse_uptime
 from jc.parsers.universal import sparse_table_parse as parse_table
@@ -330,7 +345,7 @@ from jc.parsers.universal import sparse_table_parse as parse_table
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.5'
+    version = '1.6'
     description = '`top -b` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -347,17 +362,84 @@ __version__ = info.version
 _GLUED_RE = re.compile(r'(?:(?<=[A-Za-z]),|:|(?<=used)\.)(?=\S)')
 
 
+# The whole first summary line as top prints it. e.g.
+#   top - 11:24:50 up 2 min,  2 users,  load average: 0.23, 0.22, 0.09
+_SAMPLE_START_RE = re.compile(
+    r'top - \d\d:\d\d:\d\d up +(?:\d+ days?, +)?(?:\d+:\d\d|\d+ min), +'
+    r'(?:\d+|\?) users?, +load average: \d+[.,]\d\d, \d+[.,]\d\d, \d+[.,]\d\d\s*$'
+)
+
+
+_UPTIME_FIELDS = ('uptime_days', 'uptime_hours', 'uptime_minutes', 'uptime_total_seconds')
+
+
+def _parse_uptime_line(line: str, raw: bool) -> Dict:
+    """
+    Parse the first summary line (the text after `top - `) with the uptime
+    parser. The processed output also has the uptime as days, hours,
+    minutes and total seconds, right after the uptime text.
+    """
+    raw_fields = parse_uptime(line, raw=True, quiet=True)
+    if raw:
+        return raw_fields
+
+    processed = parse_uptime(line, quiet=True)
+    fields: Dict = {}
+    for key, val in raw_fields.items():
+        fields[key] = val
+        if key == 'uptime':
+            for up_key in _UPTIME_FIELDS:
+                if up_key in processed:
+                    fields[up_key] = processed[up_key]
+
+    return fields
+
+
 def _split_summary(line: str) -> List[str]:
     """Split a summary line into fields, even if a number touches its label."""
     return _GLUED_RE.sub(lambda m: m.group(0) + ' ', line).split()
 
 
+# top scales a number that does not fit its column and adds a suffix:
+# k, m, g, t, p or e, each 1024 times the one before.
+_SCALE_SUFFIXES = 'kmgtpe'
+
+# integer process columns that top scales. True: the column is in KiB.
+_SCALED_INT_COLS: Dict = {
+    'resident_anon_mem': True, 'resident_file_backed_mem': True,
+    'resident_locked_mem': True, 'resident_shared_mem': True,
+    'major_page_fault_count': False, 'minor_page_fault_count': False,
+    'dirty_pages_count': False, 'major_page_fault_count_delta': False,
+    'minor_page_fault_count_delta': False
+}
+
+
+def _scaled_to_int(value: str, kib: bool) -> Optional[int]:
+    """Convert a scaled number (e.g. `489k` or `1.2g`) back to its unit."""
+    power = _SCALE_SUFFIXES.find(value[-1].lower()) + 1
+    if not power:
+        return jc.utils.convert_to_int(value)
+
+    if kib:
+        power -= 1
+
+    num = jc.utils.convert_to_float(value[:-1])
+    if num is None:
+        return None
+
+    return jc.utils.convert_to_int(num * 1024 ** power)
+
+
 def _safe_split(string: str, path: str, delim: str = ' ', quiet=False) -> List[str]:
     split_string = string.split(delim)
-    split_string = [x for x in split_string if not x.endswith('+')]
 
-    if string.endswith('+') and not quiet:
-        jc.utils.warning_message([f'{path} list was truncated by top'])
+    # top marks a truncated field with a '+' at its very end, so only the
+    # last item can be incomplete. Other items that end with '+' are kept.
+    if string.endswith('+'):
+        split_string.pop()
+
+        if not quiet:
+            jc.utils.warning_message([f'{path} list was truncated by top'])
 
     return split_string
 
@@ -446,7 +528,7 @@ def _process(proc_data: List[Dict], quiet=False) -> List[Dict]:
     }
 
     int_list: Set = {
-        'uptime', 'users', 'tasks_total', 'tasks_running', 'tasks_sleeping', 'tasks_stopped',
+        'users', 'tasks_total', 'tasks_running', 'tasks_sleeping', 'tasks_stopped',
         'tasks_zombie', 'pid', 'priority', 'nice', 'parent_pid', 'uid', 'real_uid', 'saved_uid',
         'gid', 'pgrp', 'tty_process_gid', 'session_id', 'thread_count', 'last_used_processor',
         'major_page_fault_count', 'minor_page_fault_count', 'dirty_pages_count', 'thread_gid',
@@ -469,6 +551,9 @@ def _process(proc_data: List[Dict], quiet=False) -> List[Dict]:
         'swap_total', 'swap_free', 'swap_used', 'virtual_mem', 'resident_mem',
         'shared_mem', 'swap', 'code', 'data', 'used'
     }
+
+    # process columns that are not in key_map, warned about once
+    unknown_fields: Set = set()
 
     for idx, item in enumerate(proc_data):
         for key in item.copy():
@@ -493,42 +578,58 @@ def _process(proc_data: List[Dict], quiet=False) -> List[Dict]:
         # summary items carrying no processes key.
         for p_idx, proc in enumerate(item.get('processes') or []):
             # rename processes keys to conform to schema
+            # a column jc doesn't know (e.g. RSS or ioR in procps 4) keeps
+            # top's header as its key and its value as a string
             proc_copy = proc.copy()
             for old_key in proc_copy.keys():
-                if old_key in proc:
+                if old_key in key_map:
                     proc[key_map[old_key]] = proc.pop(old_key)
                 else:
-                    jc.utils.warning_message([f'Unknown field detected at item[{idx}]["processes"]: {old_key}'])
+                    proc[old_key] = proc.pop(old_key)
+                    if old_key not in unknown_fields:
+                        unknown_fields.add(old_key)
+                        if not quiet:
+                            jc.utils.warning_message([f'Unknown field detected at item[{idx}]["processes"]: {old_key}'])
 
             # cleanup values
-            proc_copy = proc.copy()
-            for key in proc_copy.keys():
+            keys = list(proc.keys())
+            for key, next_key in zip(keys, keys[1:] + ['']):
+
+                # because of ambiguous column spacing (right-justified numbers
+                # with left-justified dashes for null values) there are some hanging
+                # dashes that need to be cleaned up in some values. The dash is the
+                # null value of the next column, so it is only removed when that is
+                # an empty namespace column. Any other trailing dash is part of the
+                # value (e.g. a command of 'tar -xzf -').
+                if (proc[key] and proc[key].endswith(' -')
+                        and next_key.endswith('_namespace_inode')
+                        and proc[next_key] in ('-', None)):
+                    proc[key] = proc[key][:-2].rstrip(' ')
 
                 # set dashes to nulls
                 if proc[key] == '-':
                     proc[key] = None
 
-                # because of ambiguous column spacing (right-justified numbers
-                # with left-justified dashes for null values) there are some hanging
-                # dashes that need to be cleaned up in some values. Seems the correct
-                # values are kept in the assigned columns, so this should not affect
-                # data integrity.
-                if proc[key] and proc[key].endswith(' -'):
-                    new_val = proc[key][::-1]
-                    new_val = new_val.replace('- ', '')
-                    new_val = new_val[::-1]
-                    proc[key] = new_val
+                # a number cut short by top ends with '+': it is not a valid value
+                if proc[key] and (key in int_list or key in float_list) and proc[key].endswith('+'):
+                    if not quiet:
+                        jc.utils.warning_message([f'item[{idx}]["processes"][{p_idx}]["{key}"] was truncated by top'])
+                    proc[key] = None
 
                 # do int/float conversions for the process objects
                 if proc[key]:
                     if key in bytes_list:
+                        # top shows these in KiB unless the value has a unit suffix
                         if proc[key][-1] not in ('0', '1', '2', '3', '4', '5', '6', '7', '8', '9'):
                             proc[key + '_unit'] = proc[key][-1]
+                            proc[key + '_bytes'] = jc.utils.convert_size_to_int(proc[key], posix_mode=True)
                         else:
-                            proc[key + '_unit'] = 'b'
-                        proc[key + '_bytes'] = jc.utils.convert_size_to_int(proc[key], posix_mode=True)
+                            proc[key + '_unit'] = 'k'
+                            proc[key + '_bytes'] = jc.utils.convert_size_to_int(proc[key] + 'k', posix_mode=True)
 
-                    if key in int_list:
+                    if key in _SCALED_INT_COLS:
+                        proc[key] = _scaled_to_int(proc[key], _SCALED_INT_COLS[key])
+                    elif key in int_list:
                         proc[key] = jc.utils.convert_to_int(proc[key])
 
                     if key in float_list:
@@ -597,10 +698,24 @@ def parse(
     item_obj: Dict = {}
     process_table = False
     process_list: List = []
+    in_rows = False
 
     if jc.utils.has_data(data):
 
         for line in jc.utils.splitlines(data):
+            # Inside the process table every line is a row until a blank line,
+            # even one that starts like a summary line (COMMAND can be the first
+            # column). A whole first summary line also starts a new sample, as
+            # joined `top -b -n 1` outputs have no blank line between samples.
+            if in_rows:
+                if line == '':
+                    in_rows = False
+                    continue
+                if not _SAMPLE_START_RE.match(line):
+                    process_list.append(line)
+                    continue
+                in_rows = False
+
             if line.startswith('top - '):
                 if item_obj:
                     if process_list:
@@ -610,8 +725,7 @@ def parse(
                     process_list = []
                     item_obj = {}
 
-                uptime_str = line[6:]
-                item_obj.update(parse_uptime(uptime_str, raw=True, quiet=True))
+                item_obj.update(_parse_uptime_line(line[6:], raw))
                 continue
 
             if line.startswith('Tasks:'):
@@ -679,6 +793,7 @@ def parse(
 
             if process_table and not line == '':
                 process_list.append(line)
+                in_rows = True
                 continue
 
         if item_obj:

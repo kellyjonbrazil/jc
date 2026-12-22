@@ -8,7 +8,8 @@ This parser will serialize ANSI-C quoting in values (e.g. `$'foo'`). Use the
 output of `$'\t\n'` will be `"\t\n"` in JSON. With the `--raw`option it will
 output as `"\\t\\n"`.
 
-Note: function parsing is not supported (e.g. `-f` or `-F`)
+Note: function parsing is not supported (e.g. `-f` or `-F`). The functions
+that `bash` prints after the variables when no options are used are ignored.
 
 Usage (cli):
 
@@ -153,14 +154,14 @@ Examples:
 """
 import shlex
 import re
-from typing import List, Dict, Optional
+from typing import Iterator, List, Dict, Optional
 from jc.jc_types import JSONDictType
 import jc.utils
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.2'
+    version = '1.4'
     description = '`typeset` and `declare` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -175,14 +176,18 @@ __version__ = info.version
 NAME_PATTERN = r'^[^=]*(?<![a-zA-Z0-9_])(?P<name>[a-zA-Z_][a-zA-Z0-9_]*)='
 # array definitions end the line with `)`; check that before matching the body
 ARRAY_NAME_PATTERN = NAME_PATTERN + r'(?=\(.*\)$)'
-VAR_DEF_PATTERN = re.compile(NAME_PATTERN + r'(?P<val>[^(].*)$')
-SIMPLE_ARRAY_DEF_PATTERN = re.compile(ARRAY_NAME_PATTERN + r'(?P<body>\(\[\d+\]=.+\))$')
+# A quoted value can span lines (see _definitions()), so `.` also matches a
+# line break in the patterns that read a value.
+# the value can be empty: bash without `-p` prints a set but empty variable as `name=`
+VAR_DEF_PATTERN = re.compile(NAME_PATTERN + r'(?P<val>(?!\().*)$', re.DOTALL)
+SIMPLE_ARRAY_DEF_PATTERN = re.compile(ARRAY_NAME_PATTERN + r'(?P<body>\(\[\d+\]=.+\))$', re.DOTALL)
 # ksh/zsh print indexed arrays as bare values with no [index]= prefix
-BARE_ARRAY_DEF_PATTERN = re.compile(ARRAY_NAME_PATTERN + r'(?P<body>\(\s*[^[].*\))$')
+BARE_ARRAY_DEF_PATTERN = re.compile(ARRAY_NAME_PATTERN + r'(?P<body>\(\s*[^[].*\))$', re.DOTALL)
 # allow a leading space after the paren (zsh) and quoted keys
-ASSOCIATIVE_ARRAY_DEF_PATTERN = re.compile(ARRAY_NAME_PATTERN + r'(?P<body>\(\s*\[.+\]=.+\))$')
+ASSOCIATIVE_ARRAY_DEF_PATTERN = re.compile(ARRAY_NAME_PATTERN + r'(?P<body>\(\s*\[.+\]=.+\))$', re.DOTALL)
 EMPTY_ARRAY_DEF_PATTERN = re.compile(ARRAY_NAME_PATTERN + r'\(\s*\)$')
-EMPTY_VAR_DEF_PATTERN = re.compile(r'^\s*(?:declare|typeset)\s.+\s(?P<name>[a-zA-Z_][a-zA-Z0-9_]*)$')
+# the name is on the line of the keyword, not on a later line of a value
+EMPTY_VAR_DEF_PATTERN = re.compile(r'^\s*(?:declare|typeset)\s.+[ \t](?P<name>[a-zA-Z_][a-zA-Z0-9_]*)$')
 
 _raw = False
 
@@ -232,6 +237,60 @@ _ANSI_C_PATTERN = re.compile(r"\$'((?:[^'\\]|\\.)*)'")
 _ARRAY_ANSI_C_PATTERN = re.compile(r"""\\.|"(?:[^"\\]|\\.)*"|'[^']*'|\$'((?:[^'\\]|\\.)*)'""")
 
 
+# Escape sequences in ANSI-C quoting. `\u[hex]` and `\x[hex]` are from ksh.
+# `\C-x`, `\M-x`, and `\M-\C-x` are from zsh.
+_ANSI_C_ESCAPE = re.compile(r"""
+    \\(?:
+        (?P<octal>[0-7]{1,3})
+      | x(?:\[(?P<kshhex>[0-9a-fA-F]{1,2})\]|(?P<hex>[0-9a-fA-F]{1,2}))
+      | u(?:\[(?P<kshuni>[0-9a-fA-F]{1,8})\]|(?P<uni4>[0-9a-fA-F]{1,4}))
+      | U(?P<uni8>[0-9a-fA-F]{1,8})
+      | (?P<meta>M-)(?:\\C-(?P<metacontrol>[?-_a-z])|(?P<metachar>[ -~]))
+      | (?:c|C-)(?P<control>[?-_a-z])
+      | (?P<char>[abeEfnrtv\\'"?])
+    )""", re.VERBOSE)
+
+_ANSI_C_CHARS = {
+    'a': '\a', 'b': '\b', 'e': '\x1b', 'E': '\x1b', 'f': '\f', 'n': '\n',
+    'r': '\r', 't': '\t', 'v': '\v', '\\': '\\', "'": "'", '"': '"', '?': '?'
+}
+
+
+def _decode_ansi_c(data: str) -> str:
+    """
+    Decode the content of a $'...' string. Octal and hex escapes are bytes of
+    the UTF-8 text, so the text is built as bytes first.
+    """
+    out = bytearray()
+    pos = 0
+
+    for match in _ANSI_C_ESCAPE.finditer(data):
+        out += data[pos:match.start()].encode('utf-8', 'backslashreplace')
+        pos = match.end()
+        esc = match.groupdict()
+        hex_byte = esc['kshhex'] or esc['hex']
+        control = esc['control'] or esc['metacontrol']
+        codepoint = int(esc['kshuni'] or esc['uni4'] or esc['uni8'] or '0', 16)
+
+        if esc['octal']:
+            out.append(int(esc['octal'], 8) & 0xff)
+        elif hex_byte:
+            out.append(int(hex_byte, 16))
+        elif control or esc['metachar']:
+            # `\C-?` is DEL
+            byte = ord(control.upper()) ^ 0x40 if control else ord(esc['metachar'])
+            out.append(byte | 0x80 if esc['meta'] else byte)
+        elif esc['char']:
+            out += _ANSI_C_CHARS[esc['char']].encode('utf-8')
+        elif codepoint <= 0x10ffff:
+            out += chr(codepoint).encode('utf-8', 'backslashreplace')
+        else:
+            out += match.group(0).encode('utf-8')
+
+    out += data[pos:].encode('utf-8', 'backslashreplace')
+    return out.decode('utf-8', 'backslashreplace')
+
+
 def _remove_ansi_c(line, shell_quote=False):
     def decode_ansi_c(match):
         inner_content = match.group(1)
@@ -242,7 +301,7 @@ def _remove_ansi_c(line, shell_quote=False):
         if _raw:   # global variable because of laziness
             decoded = inner_content
         else:
-            decoded = inner_content.encode('utf-8').decode('unicode_escape')
+            decoded = _decode_ansi_c(inner_content)
 
         if shell_quote:
             # array bodies are split with _shell_split() afterwards, so quote
@@ -257,57 +316,39 @@ def _remove_ansi_c(line, shell_quote=False):
     return _ANSI_C_PATTERN.sub(decode_ansi_c, line)
 
 
-# a word: runs of plain characters, quoted strings and escaped characters
-_SHELL_WORD = re.compile(r'''(?:[^ \t\r\n'"\\]+|'[^']*'|"(?:[^"\\]|\\.)*"|\\.)+''', re.DOTALL)
-_SHELL_PART = re.compile(r'''[^'"\\]+|'([^']*)'|"((?:[^"\\]|\\.)*)"|\\(.)''', re.DOTALL)
-_DQ_ESCAPE = re.compile(r'\\([\\"])')
-_DQ_TAIL = re.compile(r'(?:[^"\\]|\\.)*\\', re.DOTALL)
+# the parts of a shell word: plain text, a quoted string or an escaped
+# character. Used to find the `]=` of an array key outside of quotes.
+_WORD_PART = re.compile(r'''[^'"\\]+|'[^']*'|"(?:[^"\\]|\\.)*"|\\.''', re.DOTALL)
 
 
-def _shell_words(data):
-    """Split like shlex.split() (POSIX mode, no comments), keeping the quotes"""
-    words = []
-    pos = 0
-    end = len(data)
-    while True:
-        while pos < end and data[pos] in ' \t\r\n':
-            pos += 1
-        if pos >= end:
-            return words
-        match = _SHELL_WORD.match(data, pos)
-        stop = match.end() if match else pos
-        if stop < end and data[stop] not in ' \t\r\n':
-            # the same errors as shlex: the input ends after a backslash
-            # (outside of single quotes) or inside quotes
-            if data[stop] == '\\' or (data[stop] == '"' and _DQ_TAIL.fullmatch(data, stop + 1)):
-                raise ValueError('No escaped character')
-            raise ValueError('No closing quotation')
-        words.append(data[pos:stop])
-        pos = stop
+def _shell_split(data: str) -> List[str]:
+    """Split into words and remove the quotes, with bash's double-quote escapes"""
+    return jc.utils.shell_split(data, bash_escapes=True)
 
 
-def _shell_unquote(word):
-    """Remove the quotes and escapes from a word of _shell_words()"""
-    result = []
-    for part in _SHELL_PART.finditer(word):
-        single, double, escaped = part.groups()
-        if single is not None:
-            result.append(single)
-        elif double is not None:
-            result.append(_DQ_ESCAPE.sub(r'\1', double))
-        elif escaped is not None:
-            result.append(escaped)
-        else:
-            result.append(part.group(0))
-    return ''.join(result)
+def _shell_unquote(word: str) -> str:
+    return jc.utils.shell_unquote(word, bash_escapes=True)
 
 
-def _shell_split(data):
+def _is_one_word(data: str) -> bool:
+    """True if `data` is exactly one shell word, without blanks around it"""
+    try:
+        return jc.utils.shell_split(data, keep_quotes=True) == [data]
+    except ValueError:
+        return False
+
+
+def _get_scalar_val(val: str) -> str:
     """
-    Same result as shlex.split(data), which takes quadratic time on a long
-    word
+    Remove the quoting from a scalar value: `$'...'` (decoded), `"..."` (with
+    its backslash escapes), `'...'`, or several of them next to each other
     """
-    return [_shell_unquote(word) for word in _shell_words(data)]
+    quoted = _remove_ansi_c(val, shell_quote=True)
+    if _is_one_word(quoted):
+        return _shell_unquote(quoted)
+
+    # not one shell word (e.g. an unclosed quote): only strip the quotes
+    return _remove_quotes(_remove_ansi_c(val))
 
 
 def _get_simple_array_vals(body: str) -> List[str]:
@@ -316,8 +357,10 @@ def _get_simple_array_vals(body: str) -> List[str]:
     body_split = _shell_split(body)
     values = []
     for item in body_split:
+        # _shell_split() already removed the quotes, so a value that itself
+        # starts and ends with a quote keeps it
         _, val = item.split('=', maxsplit=1)
-        values.append(_remove_quotes(val))
+        values.append(val)
     return values
 
 
@@ -329,7 +372,7 @@ def _split_key_value(word: str):
     if not word.startswith('['):
         return None
 
-    for part in _SHELL_PART.finditer(word, 1):
+    for part in _WORD_PART.finditer(word, 1):
         if part.group(0)[0] not in '\'"\\':
             idx = part.group(0).find(']=')
             if idx != -1:
@@ -343,7 +386,7 @@ def _get_associative_array_vals(body: str) -> Dict[str, str]:
     body = _remove_ansi_c(body, shell_quote=True)
     body = _remove_bookends(body)
     values: Dict = {}
-    for word in _shell_words(body):
+    for word in jc.utils.shell_split(body, keep_quotes=True):
         key_value = _split_key_value(word)
         if key_value:
             key, val = key_value
@@ -445,6 +488,74 @@ def _remove_quotes(data: str, remove_char: Optional[str] = None) -> str:
     return data
 
 
+_DEF_START_PATTERN = re.compile(NAME_PATTERN)
+# bash prints a function as a `name () ` line, a `{ ` line and then the body.
+# `declare -f` adds `function ` when the name is a reserved word.
+_FUNCTION_DEF_PATTERN = re.compile(r'^(?:function )?[^ \t]+ \(\) ?$')
+
+# What ends or continues each kind of quoting in a value. The key is the quote
+# that is open, or '' outside of quotes.
+_QUOTE_TOKENS = {
+    '': re.compile(r"""\\.|\$'|['"]"""),
+    "'": re.compile(r"'"),
+    '"': re.compile(r'\\.|"'),
+    "$'": re.compile(r"\\.|'")
+}
+
+
+def _open_quote(line: str, pos: int, quote: str) -> str:
+    """
+    Return the quote that is open at the end of the line ('' for none) when
+    `quote` is open at `pos`.
+    """
+    token = _QUOTE_TOKENS[quote].search(line, pos)
+    while token:
+        if token.group()[0] != '\\':
+            quote = '' if quote else token.group()
+        token = _QUOTE_TOKENS[quote].search(line, token.end())
+    return quote
+
+
+def _definitions(data: str) -> Iterator[str]:
+    """
+    Yield the definitions in the data. A definition is one line, or several
+    lines when a quoted string in its value contains line breaks (e.g. Bash
+    in POSIX mode prints `name='line 1` and `line 2'` on two lines). The
+    lines inside of the quotes belong to that value, also when they look
+    like definitions themselves.
+
+    Stops at the first function: with no options bash prints the functions
+    after the variables, and nothing else follows them.
+    """
+    pending: List[str] = []
+    quote = ''
+    lines = jc.utils.splitlines(data)
+
+    for idx, line in enumerate(lines):
+        if pending:
+            quote = _open_quote(line, 0, quote)
+        else:
+            # only the value can open a quote: the text after `name=`
+            def_start = _DEF_START_PATTERN.match(line)
+            if def_start:
+                quote = _open_quote(line, def_start.end(), '')
+
+            # a line that opens a quoted value (e.g. `name='x () `) is not a
+            # function start
+            if not quote and _FUNCTION_DEF_PATTERN.match(line) \
+                    and lines[idx + 1:idx + 2] in (['{ '], ['{']):
+                return
+
+        pending.append(line)
+        if not quote:
+            yield '\n'.join(pending)
+            pending = []
+
+    # a quote that is never closed: the rest of the data is its value
+    if pending:
+        yield '\n'.join(pending)
+
+
 def parse(
     data: str,
     raw: bool = False,
@@ -473,7 +584,7 @@ def parse(
 
     if jc.utils.has_data(data):
 
-        for line in filter(None, jc.utils.splitlines(data)):
+        for line in filter(None, _definitions(data)):
 
             item = {
                 "name": '',
@@ -538,8 +649,7 @@ def parse(
             var_def_match = re.search(VAR_DEF_PATTERN, line)
             if var_def_match:
                 item['name'] = var_def_match['name']
-                item['value'] = _remove_ansi_c(var_def_match['val'])
-                item['value'] = _remove_quotes(item['value'])
+                item['value'] = _get_scalar_val(var_def_match['val'])
                 item.update(_get_declare_options(line, 'variable'))
                 raw_output.append(item)
                 continue

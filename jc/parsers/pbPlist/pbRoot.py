@@ -28,15 +28,8 @@
 # OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED
 # OF THE POSSIBILITY OF SUCH DAMAGE.
 
-import sys
+import collections.abc
 from functools import cmp_to_key
-
-# for python 3.10+ compatibility
-if sys.version_info >= (3, 10):
-    import collections
-    setattr(collections, "MutableMapping", collections.abc.MutableMapping)
-
-import collections
 from .         import pbItem
 
 def StringCmp(obj1, obj2):

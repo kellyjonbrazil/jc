@@ -50,6 +50,11 @@ Schema:
         ],
         "super_options_fields": {
           "<key>":                  string/integer    # [2]
+        },
+        "super_options_repeated": {            # [3]
+          "<key>": [
+                                    string/integer    # [2]
+          ]
         }
       }
     ]
@@ -60,6 +65,9 @@ Schema:
         optionally followed by a size suffix (k, M, G, etc.). Other values
         are left as strings. Use --raw or raw=True for original string
         values.
+    [3] only present when a key appears more than once (e.g. overlay
+        `lowerdir+`). Lists every value of that key in order.
+        `super_options_fields` has the last value.
 
 Examples:
 
@@ -171,4 +179,4 @@ Compatibility:  linux
 
 Source: [`jc/parsers/proc_pid_mountinfo.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/proc_pid_mountinfo.py)
 
-Version 1.1 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.2 by Kelly Brazil (kellyjonbrazil@gmail.com)

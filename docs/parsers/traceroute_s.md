@@ -164,4 +164,4 @@ Compatibility:  linux, darwin, freebsd
 
 Source: [`jc/parsers/traceroute_s.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/traceroute_s.py)
 
-Version 1.0 by Shintaro Kojima (goodies@codeout.net)
+Version 1.1 by Shintaro Kojima (goodies@codeout.net)

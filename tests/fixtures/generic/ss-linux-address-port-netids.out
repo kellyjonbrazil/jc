@@ -1,0 +1,10 @@
+Netid State  Recv-Q Send-Q  Local Address:Port   Peer Address:Port Process
+udp   UNCONN 0      0       127.0.0.53%lo:53          0.0.0.0:*     users:(("systemd-resolve",pid=611,fd=13))
+tcp   LISTEN 0      128           0.0.0.0:22          0.0.0.0:*     users:(("sshd",pid=812,fd=3))
+tcp   LISTEN 0      5             0.0.0.0:8080        0.0.0.0:*     users:(("webapp",pid=4300,fd=4))
+mptcp LISTEN 0      5             0.0.0.0:8080        0.0.0.0:*     users:(("webapp",pid=4300,fd=4))
+sctp  LISTEN 0      5             0.0.0.0:36412       0.0.0.0:*     users:(("amfd",pid=4242,fd=7))
+sctp  LISTEN 0      5       10.0.0.5%eth0:38412       0.0.0.0:*     users:(("amfd",pid=4242,fd=8))
+dccp  LISTEN 0      5                [::]:5001           [::]:*     users:(("dccpd",pid=4310,fd=3))
+v_dgr UNCONN 0      0                   *:1234              *:*
+u_str LISTEN 0      4096   /run/amfd.sock 31010             * 0     users:(("amfd",pid=4242,fd=10))

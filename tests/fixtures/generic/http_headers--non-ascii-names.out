@@ -1,0 +1,10 @@
+HTTP/1.1 200 OK
+Set-Cookie: theme=dark
+Set-CooKie: session=second
+Link: <https://example.com/2>; rel="next"
+LinK: <https://other.example/>; rel="next"
+X-Auth-Token: real
+X-Auth-ToKen: second
+X-Ä: 1
+Content-Length: 0
+

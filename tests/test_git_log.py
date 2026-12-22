@@ -203,6 +203,48 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/git-log-stat-no-bar.json'), 'r', encoding='utf-8') as f:
         git_log_stat_no_bar_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/git-log-notes.out'), 'r', encoding='utf-8') as f:
+        git_log_notes = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/git-log-notes.json'), 'r', encoding='utf-8') as f:
+        git_log_notes_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/git-log-notes-review.out'), 'r', encoding='utf-8') as f:
+        git_log_notes_review = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/git-log-notes-review.json'), 'r', encoding='utf-8') as f:
+        git_log_notes_review_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/git-log-notes-stat.out'), 'r', encoding='utf-8') as f:
+        git_log_notes_stat = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/git-log-notes-stat.json'), 'r', encoding='utf-8') as f:
+        git_log_notes_stat_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/git-log-notes-fuller.out'), 'r', encoding='utf-8') as f:
+        git_log_notes_fuller = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/git-log-notes-fuller.json'), 'r', encoding='utf-8') as f:
+        git_log_notes_fuller_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/git-log-notes-oneline-stat.out'), 'r', encoding='utf-8') as f:
+        git_log_notes_oneline_stat = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/git-log-notes-oneline-stat.json'), 'r', encoding='utf-8') as f:
+        git_log_notes_oneline_stat_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/git-log-notes-short-stat-patch.out'), 'r', encoding='utf-8') as f:
+        git_log_notes_short_stat_patch = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/git-log-notes-short-stat-patch.json'), 'r', encoding='utf-8') as f:
+        git_log_notes_short_stat_patch_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/git-log-stat-leading-space.out'), 'r', encoding='utf-8') as f:
+        git_log_stat_leading_space = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/git-log-stat-leading-space.json'), 'r', encoding='utf-8') as f:
+        git_log_stat_leading_space_json = json.loads(f.read())
+
     def test_git_log_nodata(self):
         """
         Test 'git_log' with no data
@@ -410,6 +452,93 @@ class MyTests(unittest.TestCase):
         Test 'git_log --stat --summary' with lines that have no '|' separator
         """
         self.assertEqual(jc.parsers.git_log.parse(self.git_log_stat_no_bar, quiet=True), self.git_log_stat_no_bar_json)
+
+    def test_git_log_oneline_empty_subject(self):
+        """
+        Test oneline output with an empty subject and a 64 digit (sha256) hash
+        """
+        h1 = '0123456789abcdef' * 4
+        h2 = 'a' * 40
+        data = h1 + ' first\n' + h2 + ' \n' + 'b' * 40 + ' last\n'
+        result = jc.parsers.git_log.parse(data, quiet=True)
+        self.assertEqual([(r['commit'], r['message']) for r in result], [(h1, 'first'), (h2, ''), ('b' * 40, 'last')])
+
+    def test_git_log_author_email_forms(self):
+        """
+        Test names and emails that are not in the plain 'name <email>' form
+        """
+        data = (
+            'commit ' + 'a' * 40 + '\n'
+            'Author: Jane <user at example.com>\n'
+            'Date:   Sat Aug 13 15:03:52 2021 -0700\n\n'
+            '    one\n'
+            'commit ' + 'b' * 40 + '\n'
+            'Author: Jane Q. Doe <jane@example.com>\n'
+            'Commit: <only@example.com>\n'
+            'Date:   Sat Aug 13 15:03:52 2021 -0700\n\n'
+            '    two\n'
+        )
+        result = jc.parsers.git_log.parse(data, quiet=True)
+        self.assertEqual([(r['author'], r['author_email']) for r in result], [('Jane', 'user at example.com'), ('Jane Q. Doe', 'jane@example.com')])
+        self.assertEqual((result[1]['commit_by'], result[1]['commit_by_email']), (None, 'only@example.com'))
+
+    def test_git_log_message_indentation(self):
+        """
+        Test only the 4 space indent is removed from message lines
+        """
+        data = (
+            'commit ' + 'a' * 40 + '\n'
+            'Author: Jane <jane@example.com>\n'
+            'Date:   Sat Aug 13 15:03:52 2021 -0700\n\n'
+            '    subject\n'
+            '      indented  \n'
+            '    \n'
+            '    tail\n'
+        )
+        result = jc.parsers.git_log.parse(data, quiet=True)
+        self.assertEqual(result[0]['message'], 'subject\n  indented  \n\ntail')
+
+    def test_git_log_notes(self):
+        """
+        Test 'git log' with git notes on the default notes ref
+        """
+        self.assertEqual(jc.parsers.git_log.parse(self.git_log_notes, quiet=True), self.git_log_notes_json)
+
+    def test_git_log_notes_review(self):
+        """
+        Test 'git log --notes=review' with notes on another notes ref
+        """
+        self.assertEqual(jc.parsers.git_log.parse(self.git_log_notes_review, quiet=True), self.git_log_notes_review_json)
+
+    def test_git_log_notes_stat(self):
+        """
+        Test 'git log --stat' with notes on two notes refs
+        """
+        self.assertEqual(jc.parsers.git_log.parse(self.git_log_notes_stat, quiet=True), self.git_log_notes_stat_json)
+
+    def test_git_log_notes_fuller(self):
+        """
+        Test 'git log --format=fuller' with notes on two notes refs
+        """
+        self.assertEqual(jc.parsers.git_log.parse(self.git_log_notes_fuller, quiet=True), self.git_log_notes_fuller_json)
+
+    def test_git_log_notes_oneline_stat(self):
+        """
+        Test 'git log --format=oneline --stat' with notes on two notes refs
+        """
+        self.assertEqual(jc.parsers.git_log.parse(self.git_log_notes_oneline_stat, quiet=True), self.git_log_notes_oneline_stat_json)
+
+    def test_git_log_notes_short_stat_patch(self):
+        """
+        Test 'git log --format=short --stat --patch' with notes on two notes refs
+        """
+        self.assertEqual(jc.parsers.git_log.parse(self.git_log_notes_short_stat_patch, quiet=True), self.git_log_notes_short_stat_patch_json)
+
+    def test_git_log_stat_leading_space(self):
+        """
+        Test 'git log --stat' with file names that start with spaces
+        """
+        self.assertEqual(jc.parsers.git_log.parse(self.git_log_stat_leading_space, quiet=True), self.git_log_stat_leading_space_json)
 
 
 if __name__ == '__main__':

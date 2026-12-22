@@ -1,0 +1,28 @@
+From sender@example.com  Mon Nov 30 00:49:11 2026
+Return-Path: <billing@example.com>
+From: Billing <billing@example.com>
+To: user@example.org
+Subject: Your invoice
+Date: Thu, 7 Mar 2024 08:00:00 +0000
+Message-ID: <inv-42@example.com>
+X-IMAPbase: 1795999751 0000000002
+X-UID: 1
+Status: 
+X-Keywords:                                                                        
+Content-Length: 47
+
+Invoice 42 is attached.
+From the billing team.
+
+From sender@example.com  Mon Nov 30 00:49:11 2026
+From: news@example.net
+To: user@example.org
+Subject: Newsletter
+Date: Fri, 8 Mar 2024 12:00:00 +0100
+X-UID: 2
+Status: 
+X-Keywords:                                                                         
+Content-Length: 9
+
+No news.
+

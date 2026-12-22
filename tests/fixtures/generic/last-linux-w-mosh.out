@@ -1,0 +1,10 @@
+longusername pts/7        192.168.1.20 via mosh [12345] Wed Nov 15 05:13 - 05:18  (00:05)
+kbrazil  pts/6        198.51.100.7 a-long-name.example.com Wed Nov 15 04:13 - 04:18  (00:05)
+kbrazil  pts/5        mosh [12345]     Wed Nov 15 03:13 - 03:18  (00:05)
+kbrazil  pts/4        192.168.1.20 via mosh [1234] Wed Nov 15 02:13 - 02:18  (00:05)
+kbrazil  pts/3        192.168.1.2 via mosh [12345] Wed Nov 15 01:13 - 01:18  (00:05)
+kbrazil  pts/2        192.168.1.20 via mosh [123456] Wed Nov 15 00:13 - 00:18  (00:05)
+kbrazil  pts/1        2001:db8::10 via mosh [12345] Tue Nov 14 23:13 - 23:18  (00:05)
+kbrazil  pts/0        192.168.1.20 via mosh [12345] Tue Nov 14 22:13 - 22:18  (00:05)
+
+wtmp begins Tue Nov 14 22:13:20 2023

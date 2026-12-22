@@ -2,7 +2,8 @@ r"""jc - JSON Convert `ssh` configuration file and `ssh -G` command output parse
 
 This parser will work with `ssh` configuration files or the output of
 `ssh -G`. Any `Match` blocks in the `ssh` configuration file will be
-ignored.
+ignored, except `Match all` blocks, whose options are in an object
+without `host`.
 
 Usage (cli):
 
@@ -528,13 +529,26 @@ Examples:
 """
 from typing import Set, List, Dict
 from jc.jc_types import JSONDictType
-from jc.parsers.sshd_conf import _convert_time, _convert_size
+from jc.parsers.sshd_conf import (
+    _convert_int, _convert_time, _convert_size, _split_line, _split_args,
+    _line_value
+)
 import jc.utils
+
+# values that are lists of arguments. parse() keeps them as written and
+# _process() splits them. canonicalizepermittedcnames and logverbose take
+# space-separated arguments. The commas inside an argument separate the
+# patterns of that argument's pattern-lists, so they are kept in the value.
+_SPLIT_FIELDS_SPACE: Set[str] = {
+    'canonicaldomains', 'canonicalizepermittedcnames',
+    'globalknownhostsfile', 'include', 'ipqos', 'logverbose',
+    'permitremoteopen', 'sendenv', 'setenv', 'userknownhostsfile'
+}
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.1'
+    version = '1.2'
     description = '`ssh` config file and `ssh -G` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -558,15 +572,9 @@ def _process(proc_data: List[JSONDictType]) -> List[JSONDictType]:
 
         List of Dictionaries. Structured to conform to the schema.
     """
-    split_fields_space: Set[str] = {
-        'canonicaldomains', 'globalknownhostsfile', 'include', 'ipqos',
-        'permitremoteopen', 'sendenv', 'setenv', 'userknownhostsfile'
-    }
-
     split_fields_comma: Set[str] = {
-        'canonicalizepermittedcnames', 'casignaturealgorithms', 'ciphers',
-        'hostbasedacceptedalgorithms', 'hostkeyalgorithms',
-        'kbdinteractivedevices', 'kexalgorithms', 'logverbose', 'macs',
+        'casignaturealgorithms', 'ciphers', 'hostbasedacceptedalgorithms',
+        'hostkeyalgorithms', 'kbdinteractivedevices', 'kexalgorithms', 'macs',
         'preferredauthentications', 'proxyjump', 'pubkeyacceptedalgorithms'
     }
 
@@ -587,14 +595,14 @@ def _process(proc_data: List[JSONDictType]) -> List[JSONDictType]:
             if key == 'sendenv' or key == 'setenv' or key == 'include':
                 new_list: List[str] = []
                 for item in val:
-                    new_list.extend(item.split())
+                    new_list.extend(_split_args(item))
                 host[key] = new_list
                 continue
 
             if key == 'rekeylimit':
                 # size in bytes and optional time in seconds. The keywords
                 # 'default' and 'none' and unparsable values are null
-                rekey_split = val.split(maxsplit=1)
+                rekey_split = _split_args(val) or [val]
                 host[key + '_bytes'] = _convert_size(rekey_split[0])
                 host[key + '_seconds'] = None
                 if len(rekey_split) > 1:
@@ -606,8 +614,8 @@ def _process(proc_data: List[JSONDictType]) -> List[JSONDictType]:
                 host[key + '_seconds'] = _convert_time(val)
                 continue
 
-            if key in split_fields_space:
-                host[key] = val.split()
+            if key in _SPLIT_FIELDS_SPACE:
+                host[key] = _split_args(val)
                 continue
 
             if key in split_fields_comma:
@@ -616,7 +624,7 @@ def _process(proc_data: List[JSONDictType]) -> List[JSONDictType]:
 
         for key, val in host.items():
             if key in int_list:
-                host[key] = jc.utils.convert_to_int(val)
+                host[key] = _convert_int(val)
 
             if key in time_list:
                 host[key] = _convert_time(val)
@@ -661,53 +669,83 @@ def parse(
 
     modifiers: Set[str] = {'+', '-', '^'}
 
+    # ssh uses the rest of the line as it is written for these keywords
+    command_fields: Set[str] = {
+        'knownhostscommand', 'localcommand', 'proxycommand', 'proxyjump',
+        'remotecommand'
+    }
+
+    verbatim_fields: Set[str] = command_fields | {'versionaddendum'}
+
+    # other keywords for an option, from the keyword table in OpenSSH
+    # readconf.c. ssh uses the first value of an option, whichever of its
+    # keywords sets it. ChallengeResponseAuthentication, SKeyAuthentication
+    # and TISAuthentication are left out: before OpenSSH 8.7 they were not
+    # the same option as KbdInteractiveAuthentication. IdentityFile2 adds to
+    # the IdentityFile list.
+    aliases: Dict[str, str] = {
+        'dsaauthentication': 'pubkeyauthentication',
+        'hostbasedkeytypes': 'hostbasedacceptedalgorithms',
+        'keepalive': 'tcpkeepalive',
+        'pubkeyacceptedkeytypes': 'pubkeyacceptedalgorithms',
+        'smartcarddevice': 'pkcs11provider'
+    }
+
     match_block_found = False
 
     if jc.utils.has_data(data):
 
         for line in filter(None, jc.utils.splitlines(data)):
-            # skip any lines with only whitespace
-            if not line.strip():
+            # support configuration file by skipping blank and commented
+            # lines. Keywords are case-insensitive.
+            split_line = _split_line(line)
+            if split_line is None:
                 continue
 
-            # support configuration file by skipping commented lines
-            if line.strip().startswith('#'):
-                continue
+            key, rest, args = split_line
 
-            tokens = line.split()
+            # ssh rejects a line with a quote that is not closed
+            if args is None:
+                continue
 
             # a Host line starts a new block and ends any Match block
-            if tokens[0].lower() == 'host' and len(tokens) > 1:
+            if key == 'host' and args:
                 if host:
                     raw_output.append(host)
 
-                hostnames = line.split(maxsplit=1)[1]
                 host = {
-                    'host': hostnames,
-                    'host_list': hostnames.split()
+                    'host': _line_value(key, rest, args, set(), set()),
+                    'host_list': [arg[0] for arg in args]
                 }
                 match_block_found = False
                 continue
 
             # support configuration file by ignoring all lines between
-            # Match xxx and Match all. Keywords are case-insensitive.
-            if tokens[0].lower() == 'match':
-                match_block_found = not (
-                    len(tokens) == 2 and tokens[1].lower() == 'all'
-                )
+            # Match xxx and Match all
+            if key == 'match':
+                # a Match line ends the Host block above it. Options under
+                # Match all apply to every host, not to that Host block.
+                if 'host' in host:
+                    raw_output.append(host)
+                    host = {}
+
+                match_block_found = [
+                    jc.utils.ascii_lower(arg[0]) for arg in args
+                ] != ['all']
                 continue
 
             if match_block_found:
                 continue
 
+            val = _line_value(key, rest, args, verbatim_fields, _SPLIT_FIELDS_SPACE)
+
+            # these commands also skip any '=' before the command
+            if key in command_fields:
+                val = val.lstrip(' \t\r\n=')
+
             # skip keywords with no value
-            if len(tokens) < 2:
+            if not val:
                 continue
-
-            key, val = line.split(maxsplit=1)
-
-            # support configuration file by converting to lower case
-            key = key.lower()
 
             if key in multi_fields:
                 if key not in host:
@@ -717,6 +755,14 @@ def parse(
 
             # for each keyword the first obtained value is used
             if key in host:
+                continue
+
+            # the option was already set with another of its keywords
+            option = aliases.get(key, key)
+            if any(
+                k in host for k in [option] + list(aliases)
+                if k != key and aliases.get(k, k) == option
+            ):
                 continue
 
             if key in modified_fields and val[0] in modifiers:

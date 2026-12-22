@@ -28,7 +28,10 @@ class MyTests(unittest.TestCase):
                 'fixtures/generic/zpool-status-v4.json'),
             'zpool_status_spares': (
                 'fixtures/generic/zpool-status-spares.out',
-                'fixtures/generic/zpool-status-spares.json')
+                'fixtures/generic/zpool-status-spares.json'),
+            'zpool_status_counters': (
+                'fixtures/generic/zpool-status-counters.out',
+                'fixtures/generic/zpool-status-counters.json')
         }
 
         for file, filepaths in fixtures.items():
@@ -89,6 +92,38 @@ class MyTests(unittest.TestCase):
             parse(self.f_in['zpool_status_spares'], quiet=True),
             self.f_json['zpool_status_spares']
         )
+
+    def test_zpool_status_counters(self):
+        """
+        Test 'zpool status' with shortened counters (12.5K, 3M) and spares
+        that have a note instead of counters
+        """
+        self.assertEqual(
+            parse(self.f_in['zpool_status_counters'], quiet=True),
+            self.f_json['zpool_status_counters']
+        )
+
+    def test_zpool_status_counter_values(self):
+        """
+        Test 'zpool status' counter conversion: a unit suffix is applied
+        and exact counters (-p) are unchanged
+        """
+        data = (
+            '  pool: tank\n'
+            ' state: ONLINE\n'
+            'config:\n'
+            '\n'
+            '\tNAME        STATE     READ WRITE CKSUM\n'
+            '\ttank        ONLINE       0  1023  1.00K\n'
+            '\t  sda       ONLINE   1023K 2.50M   16G\n'
+            '\t  sdb       ONLINE   12800 1047552 18446744073709551615\n'
+        )
+        expected = [
+            {'name': 'tank', 'state': 'ONLINE', 'read': 0, 'write': 1023, 'checksum': 1024},
+            {'name': 'sda', 'state': 'ONLINE', 'read': 1047552, 'write': 2621440, 'checksum': 17179869184},
+            {'name': 'sdb', 'state': 'ONLINE', 'read': 12800, 'write': 1047552, 'checksum': 18446744073709551615}
+        ]
+        self.assertEqual(parse(data, quiet=True)[0]['config'], expected)
 
 
     def test_zpool_status_line_separator(self):
