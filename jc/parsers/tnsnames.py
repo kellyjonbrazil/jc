@@ -1,21 +1,4 @@
-r"""jc - JSON Convert Oracle `tnsnames.ora` file parser
-
-Parses `tnsnames.ora` files into one item per net service name. `name` is the
-first name in a comma-separated alias list and `aliases` holds every name, with
-the connect descriptor containers kept from the file and parameter names
-lower-cased. `IFILE` includes become items with the path in `ifile`; they keep
-their position in the file and the included files are not read, so you can
-resolve the includes yourself.
-
-`#` starts a comment, and a `#` inside quotation marks is part of the value.
-The quotation marks around a value are removed. `address`, an `address_list`,
-and a `description` under a `DESCRIPTION_LIST` are always lists, since each can
-repeat. When a container has a `source_route` parameter its addresses are also
-collected in a `hops` list in file order, including addresses inside a nested
-`ADDRESS_LIST`, because that order is the route. A top-level scalar that is not
-an `IFILE` include has no connect descriptor, so it is not a net service: the
-parser skips it and warns instead of turning its left-hand side into a key. A
-container that is never closed also ends the parse with a warning.
+r"""jc - JSON Convert `tnsnames.ora` file parser
 
 Usage (cli):
 
@@ -30,63 +13,85 @@ Schema:
 
     [
       {
-        "name":                       string/null,
+        "name":                       string/null,   # [0]
         "aliases": [
-                                      string        # [0]
+                                      string
         ],
-        "description": {                            # [1]
+        "description": {                             # [1]
           "source_route":             string,
-          "hops": [                                 # [1]
-                                      { ... }
-          ],
-          "load_balance":             string,       # [2]
-          "failover":                 string,       # [2]
-          "address_list": [                         # [1]
+          "hops": [                                  # [2]
             {
-              "load_balance":         string,       # [2]
-              "failover":             string,       # [2]
+              ...
+            }
+          ],
+          "load_balance":             string,
+          "failover":                 string,
+          "connect_timeout":          string,
+          "connect_timeout_ms":       integer/null,  # [3]
+          "address_list": [
+            {
+              "load_balance":         string,
+              "failover":             string,
               "address": [
                 {
-                  "protocol":         string,       # [3]
-                  "host":             string,       # [3]
-                  "port":             integer,      # [3]
-                  "key":              string        # [3]
+                  "protocol":         string,
+                  "host":             string,
+                  "port":             string,
+                  "port_int":         integer/null,  # [3]
+                  "key":              string
                 }
               ]
             }
           ],
-          "connect_data": { ... },                  # [1]
-          "security": { ... },                      # [1]
+          "connect_data": {
+            ...
+          },
           ...
         },
-        "description_list": {                       # [1]
+        "description_list": {
           "description": [
-                                      { ... }       # [1]
+            {
+              ...
+            }
           ]
         },
-        "ifile":                      string        # [4]
+        "ifile":                      string         # [4]
       }
     ]
 
-    [0] `name` is the first name in a comma-separated alias list and `aliases`
-        holds every name.
-    [1] Connect descriptor containers keep the names and nesting from the file.
-        `address`, `address_list`, and a `description` under a
-        `DESCRIPTION_LIST` are always lists, since each can repeat. `hops` is
-        only present when `source_route` is, and holds the addresses in file
-        order.
-    [2] `load_balance` and `failover` can appear directly under `description`
-        as well as under an `address_list`.
-    [3] TCP addresses have `protocol`, `host`, and `port`; an IPC address has
-        `key` instead. `port` is an integer in processed output and a string in
-        raw output.
-    [4] `IFILE` items have no net service name, so `name` is null and `aliases`
-        is empty. Only the parameters that hold a number are converted to
-        integers: `port`, `sdu`, `recv_buf_size`, `send_buf_size`,
-        `queuesize`, `retry_count`, `transport_connect_timeout`,
-        `connect_timeout`, `retries`, `delay`, and `server_wait_timeout`.
+    [0] The first of the comma-separated net service names. `aliases` holds
+        all of them.
+    [1] Containers keep the parameter names (lower-cased) and the nesting of
+        the file. `address`, `address_list`, and a `description` under
+        `description_list` are always lists.
+    [2] Only with `source_route`: the addresses in file order, including
+        those in a nested `address_list`.
+    [3] Numeric parameters keep the text from the file and get a converted
+        field, null when it is not a number: `port_int`, `sdu_bytes`,
+        `recv_buf_size_bytes`, `send_buf_size_bytes`, `queuesize_int`,
+        `retries_int`, `retry_count_int`, `delay_seconds`,
+        `server_wait_timeout_seconds`, `connect_timeout_ms`, and
+        `transport_connect_timeout_ms`.
+    [4] `IFILE` includes are items with the path in `ifile`, `name` null, and
+        `aliases` empty. The included file is not read.
 
 Examples:
+
+    $ cat tnsnames.ora
+    SALES =
+      (DESCRIPTION =
+        (ADDRESS_LIST =
+          (LOAD_BALANCE = on)
+          (FAILOVER = on)
+          (ADDRESS = (PROTOCOL = tcp)(HOST = sales1-svr)(PORT = 1521))
+          (ADDRESS = (PROTOCOL = tcp)(HOST = sales2-svr)(PORT = 1521))
+        )
+        (CONNECT_DATA =
+          (SERVICE_NAME = sales.us.example.com)
+          (SERVER = DEDICATED)
+          (FAILOVER_MODE = (TYPE = SELECT)(METHOD = BASIC)(RETRIES = 180)(DELAY = 5))
+        )
+      )
 
     $ cat tnsnames.ora | jc --tnsnames -p
     [
@@ -104,12 +109,14 @@ Examples:
                 {
                   "protocol": "tcp",
                   "host": "sales1-svr",
-                  "port": 1521
+                  "port": "1521",
+                  "port_int": 1521
                 },
                 {
                   "protocol": "tcp",
                   "host": "sales2-svr",
-                  "port": 1521
+                  "port": "1521",
+                  "port_int": 1521
                 }
               ]
             }
@@ -120,19 +127,58 @@ Examples:
             "failover_mode": {
               "type": "SELECT",
               "method": "BASIC",
-              "retries": 180,
-              "delay": 5
+              "retries": "180",
+              "retries_int": 180,
+              "delay": "5",
+              "delay_seconds": 5
             }
           }
         }
       }
     ]
 
-    Raw output (`-r`) is the same, but numeric parameters such as `port` stay
-    strings.
+    $ cat tnsnames.ora | jc --tnsnames -p -r
+    [
+      {
+        "name": "SALES",
+        "aliases": [
+          "SALES"
+        ],
+        "description": {
+          "address_list": [
+            {
+              "load_balance": "on",
+              "failover": "on",
+              "address": [
+                {
+                  "protocol": "tcp",
+                  "host": "sales1-svr",
+                  "port": "1521"
+                },
+                {
+                  "protocol": "tcp",
+                  "host": "sales2-svr",
+                  "port": "1521"
+                }
+              ]
+            }
+          ],
+          "connect_data": {
+            "service_name": "sales.us.example.com",
+            "server": "DEDICATED",
+            "failover_mode": {
+              "type": "SELECT",
+              "method": "BASIC",
+              "retries": "180",
+              "delay": "5"
+            }
+          }
+        }
+      }
+    ]
 """
 import re
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 from jc.jc_types import JSONDictType
 import jc.utils
 
@@ -149,15 +195,33 @@ class info():
 
 __version__ = info.version
 
-# Oracle Net parameters that hold a number. Everything else stays a string so
-# a numeric-looking `sid` or `service_name` is not converted.
-_int_keys = {
-    'port', 'sdu', 'recv_buf_size', 'send_buf_size', 'queuesize',
-    'retry_count', 'transport_connect_timeout', 'connect_timeout',
-    'retries', 'delay', 'server_wait_timeout'
+# Oracle Net parameters that hold a number, with the name of the converted
+# field added next to them in processed output. Everything else stays a string
+# so a numeric-looking `sid` or `service_name` is not converted.
+_int_fields = {
+    'port': 'port_int',
+    'sdu': 'sdu_bytes',
+    'recv_buf_size': 'recv_buf_size_bytes',
+    'send_buf_size': 'send_buf_size_bytes',
+    'queuesize': 'queuesize_int',
+    'retries': 'retries_int',
+    'retry_count': 'retry_count_int',
+    'delay': 'delay_seconds',
+    'server_wait_timeout': 'server_wait_timeout_seconds'
 }
 
-_int_re = re.compile(r'[+-]?\d+')
+# seconds by default, or milliseconds with an `ms` unit (Oracle 19c and later)
+_ms_fields = {
+    'connect_timeout': 'connect_timeout_ms',
+    'transport_connect_timeout': 'transport_connect_timeout_ms'
+}
+
+_int_re = re.compile(r'[0-9]+')
+_timeout_re = re.compile(r'([0-9]+)[ \t]*(ms)?', re.IGNORECASE)
+
+# real connect descriptors are a few levels deep; this keeps very deep
+# nesting from exhausting the Python stack
+_max_depth = 100
 
 
 def _add(node: Dict[str, Any], key: str, value: Any) -> None:
@@ -186,7 +250,7 @@ def _strip_comments(data: str) -> str:
     """Remove `#` comments, leaving `#` inside quotation marks alone."""
     lines = []
 
-    for line in data.splitlines():
+    for line in jc.utils.splitlines(data):
         quote = ''
 
         for index, char in enumerate(line):
@@ -234,6 +298,7 @@ class _Parser():
     def __init__(self, text: str):
         self.text = text
         self.pos = 0
+        self.depth = 0
         self.warnings: List[str] = []
 
     def _warn(self, message: str) -> None:
@@ -335,8 +400,41 @@ class _Parser():
 
         return node, addresses
 
+    def _skip_group(self) -> None:
+        """Step over a `( ... )` container without parsing it. The position is
+        on the opening `(`."""
+        level = 0
+
+        while self.pos < len(self.text):
+            char = self.text[self.pos]
+            self.pos += 1
+
+            if char == '(':
+                level += 1
+            elif char == ')':
+                level -= 1
+
+                if level == 0:
+                    return
+
+        self._warn('A container was not closed before the end of the input. '
+                   'The last entry may be incomplete.')
+
     def group(self) -> Tuple[Dict[str, Any], List[JSONDictType]]:
         """Parse a `( ... )` container. The position is on the opening `(`."""
+        if self.depth >= _max_depth:
+            self._skip_group()
+            self._warn(f'Skipped containers nested more than {_max_depth} levels deep.')
+            return {}, []
+
+        self.depth += 1
+
+        try:
+            return self._group()
+        finally:
+            self.depth -= 1
+
+    def _group(self) -> Tuple[Dict[str, Any], List[JSONDictType]]:
         self.pos += 1
         node: Dict[str, Any] = {}
         addresses: List[JSONDictType] = []
@@ -452,20 +550,44 @@ class _Parser():
         return found
 
 
-def _convert(value: Any, key: str = '') -> Any:
-    """Recursively convert the numeric parameters of a parsed container."""
-    if isinstance(value, dict):
-        for child_key, child_value in value.items():
-            value[child_key] = _convert(child_value, child_key)
-        return value
-
-    if isinstance(value, list):
-        return [_convert(item, key) for item in value]
-
-    if key in _int_keys and isinstance(value, str) and _int_re.fullmatch(value):
+def _to_int(value: Any) -> Optional[int]:
+    if isinstance(value, str) and _int_re.fullmatch(value):
         return int(value)
 
-    return value
+    return None
+
+
+def _to_ms(value: Any) -> Optional[int]:
+    if isinstance(value, str):
+        match = _timeout_re.fullmatch(value)
+
+        if match:
+            number = int(match.group(1))
+            return number if match.group(2) else number * 1000
+
+    return None
+
+
+def _convert(value: Any) -> Any:
+    """Add the converted fields next to the numeric parameters of a parsed
+    container, keeping the order of the keys."""
+    if isinstance(value, list):
+        return [_convert(item) for item in value]
+
+    if not isinstance(value, dict):
+        return value
+
+    converted: Dict[str, Any] = {}
+
+    for key, child_value in value.items():
+        converted[key] = _convert(child_value)
+
+        if key in _int_fields:
+            converted[_int_fields[key]] = _to_int(child_value)
+        elif key in _ms_fields:
+            converted[_ms_fields[key]] = _to_ms(child_value)
+
+    return converted
 
 
 def _process(proc_data: List[JSONDictType]) -> List[JSONDictType]:
@@ -480,10 +602,7 @@ def _process(proc_data: List[JSONDictType]) -> List[JSONDictType]:
 
         List of Dictionaries. Structured to conform to the schema.
     """
-    for entry in proc_data:
-        _convert(entry)
-
-    return proc_data
+    return [_convert(entry) for entry in proc_data]
 
 
 def parse(
