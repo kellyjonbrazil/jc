@@ -19,8 +19,15 @@ Schema:
       {
         "name":             string,
         "type":             string/null,
-        "value":            array,
-        "properties":       object,
+        "value": [
+                            string/integer/boolean
+        ],
+        "properties": {
+          "<key>":          string/integer/boolean,
+          "details": [
+                            string
+          ]
+        },
         "message":          string
       }
     ]
@@ -41,7 +48,18 @@ Examples:
       {
         "name": "WM_CLIENT_LEADER",
         "type": "WINDOW",
-        "value": ["0x20000a"],
+        "value": [
+          "0x20000a"
+        ],
+        "properties": {},
+        "message": ""
+      },
+      {
+        "name": "WM_LOCALE_NAME",
+        "type": "STRING",
+        "value": [
+          "en_US.UTF-8"
+        ],
         "properties": {},
         "message": ""
       },
@@ -98,15 +116,19 @@ class info():
 __version__ = info.version
 
 _PROP_EQ_RE = re.compile(
-    r'^([A-Za-z0-9_.-]+)(?:\(([A-Za-z0-9_.-]+)\))? = ?(.*)$',
+    r'^([^\s=:()](?:[^=:()]*[^\s=:()])?)(?:\(([^()]+)\))? = ?(.*)$',
     re.ASCII
 )
 _PROP_COLON_RE = re.compile(
-    r'^([A-Za-z0-9_.-]+)(?:\(([A-Za-z0-9_.-]+)\))?:(.*)$',
+    r'^([^\s=:()](?:[^=:()]*[^\s=:()])?)(?:\(([^()]+)\))?:(.*)$',
     re.ASCII
 )
 _PROP_MISSING_RE = re.compile(
-    r'^([A-Za-z0-9_.-]+):  (not found\.|not defined\.|no such atom on any window\.)$',
+    r'^([^\s=:()](?:[^=:()]*[^\s=:()])?):  (not found\.|not defined\.|no such atom on any window\.)$',
+    re.ASCII
+)
+_ID_PREFIX_RE = re.compile(
+    r'^(?:bitmap|colormap|cursor|drawable|font|pixmap|visual|window) id #(?: |$)',
     re.ASCII
 )
 _MISSING_VALUES = {
@@ -135,7 +157,7 @@ def _unescape_xprop_string(value: str) -> str:
     while i < length:
         ch = value[i]
         if octets and not (ch == '\\' and i + 1 < length and value[i + 1] in '01234567'):
-            out.append(octets.decode('utf-8', errors='surrogateescape'))
+            out.append(octets.decode('utf-8', errors='backslashreplace'))
             octets.clear()
         if ch == '\\' and i + 1 < length:
             nxt = value[i + 1]
@@ -153,7 +175,7 @@ def _unescape_xprop_string(value: str) -> str:
         out.append(ch)
         i += 1
     if octets:
-        out.append(octets.decode('utf-8', errors='surrogateescape'))
+        out.append(octets.decode('utf-8', errors='backslashreplace'))
     return ''.join(out)
 
 
@@ -237,14 +259,15 @@ def _process_value(name: str, prop_type: Optional[str], value: str) -> List[Any]
     stripped = value.strip(' \t')
     if not stripped:
         return []
-    if name in ('WM_NAME', 'WM_ICON_NAME', 'WM_CLIENT_MACHINE'):
+    if name in ('WM_NAME', 'WM_ICON_NAME'):
         if stripped.startswith('"') and stripped.endswith('"'):
             stripped = stripped[1:-1]
         return [stripped]
     if stripped.startswith('protocols  '):
         stripped = stripped[len('protocols  '):]
-    if stripped.startswith('window id # '):
-        stripped = stripped[len('window id # '):]
+    stripped = _ID_PREFIX_RE.sub('', stripped)
+    if not stripped:
+        return []
     if '\n' in value:
         return [value]
     if stripped.startswith('{') and stripped.endswith('}'):

@@ -1,4 +1,3 @@
 WM_NAME(STRING) = "a", "b"
 WM_ICON_NAME(STRING) = "a\\b"
-WM_CLIENT_MACHINE(STRING) = "host", "name"
 WM_NAME(STRING) = "a\123"

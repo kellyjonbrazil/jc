@@ -18,15 +18,6 @@
     "message": ""
   },
   {
-    "name": "WM_CLIENT_MACHINE",
-    "type": "STRING",
-    "value": [
-      "host\", \"name"
-    ],
-    "properties": {},
-    "message": ""
-  },
-  {
     "name": "WM_NAME",
     "type": "STRING",
     "value": [

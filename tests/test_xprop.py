@@ -87,5 +87,42 @@ class MyTests(unittest.TestCase):
             self.assertIsInstance(entry['message'], str)
 
 
+    def test_xprop_id_prefixes_and_non_utf8(self):
+        """
+        Test id # prefixes (empty, single, multiple, all resource types),
+        non-UTF-8 octal escapes with backslashreplace, WM_CLIENT_MACHINE
+        normal string parsing, and property names with spaces or #
+        """
+        data = (
+            '_NET_CLIENT_LIST(WINDOW): window id # \n'
+            '_XROOTPMAP_ID(PIXMAP): pixmap id # 0x400001\n'
+            'BARE_ID(CURSOR): cursor id #\n'
+            'BM(BITMAP): bitmap id # 0x1, 0x2\n'
+            'CM(COLORMAP): colormap id # 0x20\n'
+            'DR(DRAWABLE): drawable id # 0x30\n'
+            'FN(FONT): font id # 0x40\n'
+            'VS(VISUAL): visual id # 0x21\n'
+            'L1(STRING) = "caf\\351, x"\n'
+            'WM_CLIENT_MACHINE(STRING) = "host\\n1"\n'
+            'MY PROP #1(STRING) = "ok"\n'
+            'PROP #2(ATOM):  not found.\n'
+        )
+        expected = [
+            {'name': '_NET_CLIENT_LIST', 'type': 'WINDOW', 'value': [], 'properties': {}, 'message': ''},
+            {'name': '_XROOTPMAP_ID', 'type': 'PIXMAP', 'value': ['0x400001'], 'properties': {}, 'message': ''},
+            {'name': 'BARE_ID', 'type': 'CURSOR', 'value': [], 'properties': {}, 'message': ''},
+            {'name': 'BM', 'type': 'BITMAP', 'value': ['0x1', '0x2'], 'properties': {}, 'message': ''},
+            {'name': 'CM', 'type': 'COLORMAP', 'value': ['0x20'], 'properties': {}, 'message': ''},
+            {'name': 'DR', 'type': 'DRAWABLE', 'value': ['0x30'], 'properties': {}, 'message': ''},
+            {'name': 'FN', 'type': 'FONT', 'value': ['0x40'], 'properties': {}, 'message': ''},
+            {'name': 'VS', 'type': 'VISUAL', 'value': ['0x21'], 'properties': {}, 'message': ''},
+            {'name': 'L1', 'type': 'STRING', 'value': ['caf\\xe9, x'], 'properties': {}, 'message': ''},
+            {'name': 'WM_CLIENT_MACHINE', 'type': 'STRING', 'value': ['host\n1'], 'properties': {}, 'message': ''},
+            {'name': 'MY PROP #1', 'type': 'STRING', 'value': ['ok'], 'properties': {}, 'message': ''},
+            {'name': 'PROP #2', 'type': 'ATOM', 'value': [], 'properties': {}, 'message': 'not found.'},
+        ]
+        self.assertEqual(jc.parse('xprop', data, quiet=True), expected)
+
+
 if __name__ == '__main__':
     unittest.main()
