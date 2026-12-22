@@ -80,6 +80,7 @@ Use a parser by piping text into it (`COMMAND | jc --FLAG`) or, for the commands
 - [--jar-manifest](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/jar_manifest.md): Java MANIFEST.MF file parser
 - [--jobs](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/jobs.md): `jobs` command parser (magic: `jobs`; platforms: linux, darwin, cygwin, aix, freebsd)
 - [--jwt](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/jwt.md): JWT string parser (supports `--slurp`)
+- [--known-hosts](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/known_hosts.md): `known_hosts` file parser (magic: `ssh-keygen -F`, `ssh-keyscan`)
 - [--kv](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/kv.md): Key/Value file and string parser
 - [--kv-dup](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/kv_dup.md): Key/Value with duplicate key file and string parser
 - [--last](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/last.md): `last` and `lastb` command parser (magic: `last`, `lastb`; platforms: linux, darwin, aix, freebsd)
@@ -154,6 +155,7 @@ Use a parser by piping text into it (`COMMAND | jc --FLAG`) or, for the commands
 - [--time](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/time.md): `/usr/bin/time` command parser (platforms: linux, darwin, cygwin, aix, freebsd)
 - [--timedatectl](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/timedatectl.md): `timedatectl status` command parser (magic: `timedatectl`, `timedatectl status`; platforms: linux)
 - [--timestamp](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/timestamp.md): Unix Epoch Timestamp string parser (supports `--slurp`)
+- [--tnsnames](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/tnsnames.md): Oracle `tnsnames.ora` file parser
 - [--toml](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/toml.md): TOML file parser
 - [--top](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/top.md): `top -b` command parser (magic: `top -b`; platforms: linux)
 - [--tracepath](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/tracepath.md): `tracepath` and `tracepath6` command parser (magic: `tracepath`, `tracepath6`; platforms: linux)
