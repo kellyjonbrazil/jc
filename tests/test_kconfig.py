@@ -250,6 +250,57 @@ keep=yes
         self.assertEqual(jc.parsers.kconfig.parse(data, raw=True, quiet=True), expected_raw)
         self.assertEqual(jc.parsers.kconfig.parse(data, raw=False, quiet=True), expected_proc)
 
+    def test_kconfig_group_and_key_escapes(self):
+        """
+        Test KConfig escapes in group and key names are decoded in processed
+        output after splitting, and kept as-is in raw output
+        """
+        data = (
+            '[file:///home/user/a\\x5b1\\x5d.txt]\n'
+            'k=v4\n'
+            '\n'
+            '[General]\n'
+            'key\\x3dwith\\x5bbr\\x5d=v1\n'
+            '\\slead\\s=val\n'
+            '\n'
+            '[Outer\\x5d\\x5bInner][Sub\\s1]\n'
+            'caf\\xc3\\xa9=\\xc3\\xa9\n'
+            '\n'
+            '[Same]\n'
+            'a=1\n'
+            '[Sam\\x65]\n'
+            'b=2\n'
+        )
+        expected_raw = {
+            r'file:///home/user/a\x5b1\x5d.txt': {'k': 'v4'},
+            'General': {
+                r'key\x3dwith\x5bbr\x5d': 'v1',
+                r'\slead\s': 'val'
+            },
+            r'Outer\x5d\x5bInner': {
+                r'Sub\s1': {
+                    r'caf\xc3\xa9': r'\xc3\xa9'
+                }
+            },
+            'Same': {'a': '1'},
+            r'Sam\x65': {'b': '2'}
+        }
+        expected_proc = {
+            'file:///home/user/a[1].txt': {'k': 'v4'},
+            'General': {
+                'key=with[br]': 'v1',
+                ' lead ': 'val'
+            },
+            'Outer][Inner': {
+                'Sub 1': {
+                    'caf\u00e9': '\u00e9'
+                }
+            },
+            'Same': {'a': '1', 'b': '2'}
+        }
+        self.assertEqual(jc.parsers.kconfig.parse(data, raw=True, quiet=True), expected_raw)
+        self.assertEqual(jc.parsers.kconfig.parse(data, raw=False, quiet=True), expected_proc)
+
     def test_kconfig_immutable_group_flag(self):
         """
         Test trailing [$i] group flags are stripped and lone [$i] headers are ignored

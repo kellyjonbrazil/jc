@@ -25,6 +25,10 @@ Usage (cli):
 
     $ cat headers.txt | jc --http-headers
 
+or
+
+    $ wget -q -S -O /dev/null https://example.com 2>&1 | jc --http-headers
+
 Usage (module):
 
     import jc

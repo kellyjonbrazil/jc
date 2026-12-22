@@ -31,6 +31,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/dmidecode-colon-values.json'), 'r', encoding='utf-8') as f:
         generic_dmidecode_colon_values_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/dmidecode-repeated-keys.out'), 'r', encoding='utf-8') as f:
+        generic_dmidecode_repeated_keys = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/dmidecode-repeated-keys.json'), 'r', encoding='utf-8') as f:
+        generic_dmidecode_repeated_keys_json = json.loads(f.read())
+
     # input
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/centos-7.7/dmidecode.out'), 'r', encoding='utf-8') as f:
         centos_7_7_dmidecode = f.read()
@@ -214,6 +220,56 @@ class MyTests(unittest.TestCase):
         ]
         self.assertEqual(jc.parsers.dmidecode.parse(data, quiet=True), expected)
         self.assertEqual(jc.parsers.dmidecode.parse(data, raw=True, quiet=True)[0]['values'], expected[0]['values'])
+
+    def test_dmidecode_repeated_keys(self):
+        """
+        Test 'dmidecode' with a host interface that has two protocol records
+        (one `Protocol ID` line for each) and an HPE microcode patch table
+        (one `CPU ID` line for each patch)
+        """
+        result = jc.parsers.dmidecode.parse(self.generic_dmidecode_repeated_keys, quiet=True)
+        self.assertEqual(result, self.generic_dmidecode_repeated_keys_json)
+        self.assertEqual(result[0]['values']['protocol_id'], '04 (Redfish over IP)')
+        self.assertEqual(result[0]['values']['protocol_id_data'][7], 'IPv4 Redfish Service Address: 169.254.3.1')
+        self.assertEqual(len(result[0]['values']['protocol_id_data']), 12)
+        self.assertEqual(result[0]['values']['protocol_id_2'], '02 (IPMI)')
+        self.assertNotIn('protocol_id_2_data', result[0]['values'])
+        self.assertEqual(result[1]['values'], {
+            'cpu_id': 'Type 0, Family 6, Model 85, Stepping 4',
+            'cpu_id_data': ['Date: 2023-03-06', 'Patch: 0x2007006'],
+            'cpu_id_2': 'Type 0, Family 6, Model 85, Stepping 6',
+            'cpu_id_2_data': ['Date: 2023-03-17', 'Patch: 0x4003604'],
+            'cpu_id_3': 'Type 0, Family 6, Model 85, Stepping 7',
+            'cpu_id_3_data': ['Date: 2023-03-17', 'Patch: 0x5003604']
+        })
+
+    def test_dmidecode_repeated_key_numbering(self):
+        """
+        Test 'dmidecode' repeated keys with and without data lines, a key
+        that already has the next number, and a new entry starting over
+        """
+        data = 'hdr\n\nHandle 0x0001, DMI type 42, 8 bytes\nHost Interface\n\tProtocol ID: 04\n\t\ta\n\tProtocol ID: 02\n\tProtocol ID 3: x\n\tProtocol ID: 03\n\t\tb\n\nHandle 0x0002, DMI type 42, 8 bytes\nHost Interface\n\tProtocol ID: 02\n\tProtocol ID: 04\nSecond Description\n\tProtocol ID: 05\n\n'
+        expected = [
+            {'handle': '0x0001', 'type': 42, 'bytes': 8, 'description': 'Host Interface',
+             'values': {'protocol_id': '04', 'protocol_id_data': ['a'], 'protocol_id_2': '02',
+                        'protocol_id_3': 'x', 'protocol_id_4': '03', 'protocol_id_4_data': ['b']}},
+            {'handle': '0x0002', 'type': 42, 'bytes': 8, 'description': 'Host Interface',
+             'values': {'protocol_id': '02', 'protocol_id_2': '04'}},
+            {'handle': '0x0002', 'type': 42, 'bytes': 8, 'description': 'Second Description',
+             'values': {'protocol_id': '05'}}
+        ]
+        self.assertEqual(jc.parsers.dmidecode.parse(data, quiet=True), expected)
+
+    def test_dmidecode_repeated_multiline_key(self):
+        """
+        Test 'dmidecode' entry that repeats a multi-line key
+        """
+        data = 'hdr\n\nHandle 0x0001, DMI type 1, 8 bytes\nSystem\n\tItems:\n\t\ta\n\tItems:\n\t\tb\n\tItems: 1\n\n'
+        expected = [
+            {'handle': '0x0001', 'type': 1, 'bytes': 8, 'description': 'System',
+             'values': {'items': ['a'], 'items_2': ['b'], 'items_3': '1'}}
+        ]
+        self.assertEqual(jc.parsers.dmidecode.parse(data, quiet=True), expected)
 
 
 if __name__ == '__main__':

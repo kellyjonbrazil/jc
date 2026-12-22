@@ -6,6 +6,24 @@ import jc.utils
 
 _NON_ASCII = re.compile('[^\x00-\x7f]')
 
+# the ASCII characters str.split() and str.strip() treat as whitespace
+_ASCII_SPACE = ' \t\n\r\x0b\x0c\x1c\x1d\x1e\x1f'
+_ASCII_WORD = re.compile('[^' + _ASCII_SPACE + ']+')
+
+
+def _to_bytes(text: str) -> str:
+    """Return text as a string with one character for each UTF-8 byte."""
+    return text.encode('utf-8', 'surrogatepass').decode('latin-1')
+
+
+def _from_bytes(text: str) -> str:
+    """Reverse _to_bytes()."""
+    return text.encode('latin-1').decode('utf-8', 'surrogatepass')
+
+
+def _is_ascii_space(char: str) -> bool:
+    return char in _ASCII_SPACE
+
 
 def _cell_starts(text: str) -> List[int]:
     """Return the display cell at the start of each character of text."""
@@ -75,7 +93,11 @@ def simple_table_parse(data: Iterable[str]) -> List[Dict]:
     return raw_output
 
 
-def sparse_table_parse(data: Iterable[str], delim: str = '\u2063') -> List[Dict]:
+def sparse_table_parse(
+    data: Iterable[str],
+    delim: str = '\u2063',
+    byte_columns: bool = False
+) -> List[Dict]:
     """
     Parse tables with missing column data or with spaces in column data.
     Blank cells are converted to None in the resulting dictionary. Data
@@ -115,6 +137,12 @@ def sparse_table_parse(data: Iterable[str], delim: str = '\u2063') -> List[Dict]
                          positions, so any character can appear in the
                          data. Kept for compatibility with existing callers.
 
+        byte_columns:  (boolean) Measure column positions in UTF-8 bytes
+                         instead of display cells, for tools that pad their
+                         columns to a number of bytes (e.g. with printf
+                         field widths). Only ASCII whitespace separates
+                         columns in this mode.
+
     Returns:
 
         List of Dictionaries
@@ -122,17 +150,26 @@ def sparse_table_parse(data: Iterable[str], delim: str = '\u2063') -> List[Dict]
     # cast iterable to a list. Also keeps from mutating the caller's list
     data = list(data)
 
+    # in byte mode each row is turned into a string with one character for
+    # each UTF-8 byte, so positions count bytes. Cuts only fall on ASCII
+    # whitespace, which is never part of a multibyte character, so every
+    # cell turns back into whole characters.
+    is_space = str.isspace
+    if byte_columns:
+        data = [_to_bytes(line) for line in data]
+        is_space = _is_ascii_space
+
     # find header
     output: List = []
     header_text: str = data.pop(0)
-    header_list: List = header_text.split()
+    header_list: List = _ASCII_WORD.findall(header_text) if byte_columns else header_text.split()
 
     # find each column end position. Each header name is searched for
     # starting just after the previous one, so repeated names and any kind
     # of whitespace between names are handled. The end of a column is the
     # character just before the start of the next header name.
     header_cells = None
-    if _NON_ASCII.search(header_text):
+    if not byte_columns and _NON_ASCII.search(header_text):
         header_cells = _cell_starts(header_text)
 
     header_spec_list = []
@@ -146,6 +183,8 @@ def sparse_table_parse(data: Iterable[str], delim: str = '\u2063') -> List[Dict]
 
         header_spec_list.append(header_spec)
 
+    header_names = [_from_bytes(name) for name in header_list] if byte_columns else header_list
+
     # parse lines. The cut positions of each row are found from the right
     # and the row is sliced at those positions. The character at each cut
     # position (a whitespace character) is dropped.
@@ -153,7 +192,7 @@ def sparse_table_parse(data: Iterable[str], delim: str = '\u2063') -> List[Dict]
         # rows with non-ASCII characters map the column positions from
         # display cells to character indexes
         row_cells = None
-        if _NON_ASCII.search(entry):
+        if not byte_columns and _NON_ASCII.search(entry):
             row_cells = _cell_chars(entry)
             entry_len = len(row_cells)
         else:
@@ -187,12 +226,12 @@ def sparse_table_parse(data: Iterable[str], delim: str = '\u2063') -> List[Dict]
 
             # check if the location contains whitespace. if not
             # then move to the left until a space is found
-            while h_end > 0 and not entry[h_end].isspace():
+            while h_end > 0 and not is_space(entry[h_end]):
                 h_end -= 1
 
             # a value that runs back to the start of the line is kept whole
             # in the next column: the cut goes before the line
-            if h_end == 0 and not entry[0].isspace():
+            if h_end == 0 and not is_space(entry[0]):
                 h_end = -1
 
             if not cuts or h_end != cuts[-1]:
@@ -210,13 +249,17 @@ def sparse_table_parse(data: Iterable[str], delim: str = '\u2063') -> List[Dict]
         # clean up leading and trailing spaces in entry
         clean_entry_list = []
         for col in entry_list:
-            clean_entry = col.strip()
+            if byte_columns:
+                clean_entry = _from_bytes(col.strip(_ASCII_SPACE))
+            else:
+                clean_entry = col.strip()
+
             if clean_entry == '':
                 clean_entry = None
 
             clean_entry_list.append(clean_entry)
 
-        output_line = dict(zip(header_list, clean_entry_list))
+        output_line = dict(zip(header_names, clean_entry_list))
         output.append(output_line)
 
     return output

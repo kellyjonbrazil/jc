@@ -96,6 +96,7 @@ parsers: List[str] = [
     'jobs',
     'jwt',
     'kconfig',
+    'known-hosts',
     'kv',
     'kv-dup',
     'last',
@@ -233,6 +234,7 @@ parsers: List[str] = [
     'time',
     'timedatectl',
     'timestamp',
+    'tnsnames',
     'toml',
     'top',
     'top-s',
@@ -327,9 +329,10 @@ def _parser_argument(parser_mod_name: str) -> str:
 def _builtin_magic_commands() -> Dict[str, str]:
     """
     Return a dictionary of the magic commands of the built-in parsers that
-    are not hidden or deprecated, mapped to the parser argument. This
-    imports every built-in parser, so it is slow: build-magic-commands.py
-    uses it to generate jc/magic_commands.py, which the CLI reads instead.
+    are not hidden, mapped to the parser argument. Deprecated parsers keep
+    their magic commands until they are removed. This imports every
+    built-in parser, so it is slow: build-magic-commands.py uses it to
+    generate jc/magic_commands.py, which the CLI reads instead.
     """
     magic_dict: Dict[str, str] = {}
     for p in parsers:
@@ -337,7 +340,7 @@ def _builtin_magic_commands() -> Dict[str, str]:
             continue
 
         parser = get_parser(p)
-        if _parser_is_hidden(parser) or _parser_is_deprecated(parser):
+        if _parser_is_hidden(parser):
             continue
 
         for mc in getattr(parser.info, 'magic_commands', []):

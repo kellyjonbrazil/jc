@@ -1,0 +1,1 @@
+{"variables": [{"name": "PATH", "value": "/usr/bin:/bin"}, {"name": "SHELL", "value": "/bin/sh"}, {"name": "PATH", "value": "/opt/backup/bin:/usr/bin:/bin"}], "schedule": [{"minute": ["0"], "hour": ["3"], "day_of_month": ["*"], "month": ["*"], "day_of_week": ["*"], "command": "backup"}, {"occurrence": "daily", "command": "cleanup"}]}

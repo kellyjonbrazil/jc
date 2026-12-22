@@ -22,17 +22,31 @@ Schema:
 
     [
       {
-        "ip":        string,
-        "via":       string,
-        "dev":       string,
-        "metric":    integer,
-        "proto":     string,
-        "scope":     string,
-        "src":       string,
-        "via":       string,
-        "status":    string
+        "type":          string,      # [0]
+        "ip":            string,
+        "via":           string,
+        "dev":           string,
+        "metric":        integer,
+        "proto":         string,
+        "scope":         string,
+        "src":           string,
+        "table":         string,
+        "pref":          string,
+        "status":        string,
+        "nexthops": [                 # [1]
+          {
+            "via":       string,
+            "dev":       string,
+            "weight":    integer,
+            "status":    string
+          }
+        ]
       }
     ]
+
+    [0] route type (e.g. blackhole, unreachable, local) when ip shows
+        one. Absent for unicast routes.
+    [1] next hops of a multipath route
 
 Examples:
 
@@ -73,4 +87,4 @@ Compatibility:  linux
 
 Source: [`jc/parsers/ip_route.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/ip_route.py)
 
-Version 1.2 by Julian Jackson (jackson.julian55@yahoo.com)
+Version 1.3 by Julian Jackson (jackson.julian55@yahoo.com)

@@ -1,0 +1,40 @@
+# dmidecode 3.6
+Getting SMBIOS data from sysfs.
+SMBIOS 3.3.0 present.
+
+Handle 0x0051, DMI type 42, 116 bytes
+Management Controller Host Interface
+	Host Interface Type: Network
+	Device Type: USB
+	idVendor: 0x046b
+	idProduct: 0xffb0
+	Protocol ID: 04 (Redfish over IP)
+		Service UUID: 3B2C6A10-8F4E-4D2A-9C1B-5E7D0A6F2C34
+		Host IP Assignment Type: Static
+		Host IP Address Format: IPv4
+		IPv4 Address: 169.254.3.2
+		IPv4 Mask: 255.255.0.0
+		Redfish Service IP Discovery Type: Static
+		Redfish Service IP Address Format: IPv4
+		IPv4 Redfish Service Address: 169.254.3.1
+		IPv4 Redfish Service Mask: 255.255.0.0
+		Redfish Service Port: 443
+		Redfish Service Vlan: 0
+		Redfish Service Hostname: bmc
+	Protocol ID: 02 (IPMI)
+
+Handle 0x00C7, DMI type 199, 40 bytes
+HPE ProLiant CPU Microcode Patch Support Info
+	CPU ID: Type 0, Family 6, Model 85, Stepping 4
+		Date: 2023-03-06
+		Patch: 0x2007006
+	CPU ID: Type 0, Family 6, Model 85, Stepping 6
+		Date: 2023-03-17
+		Patch: 0x4003604
+	CPU ID: Type 0, Family 6, Model 85, Stepping 7
+		Date: 2023-03-17
+		Patch: 0x5003604
+
+Handle 0x0052, DMI type 127, 4 bytes
+End Of Table
+

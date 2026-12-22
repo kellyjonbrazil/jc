@@ -24,8 +24,12 @@ Usage (module):
 Schema:
 
     {
-      "<key>":            string/integer/float/boolean/object/array/null
+      "<key>":            string/integer/float/boolean/object/array/null  # [0]
     }
+
+    [0] number and boolean keys (binary PLIST files) are strings: their
+        names in JSON. Two keys with the same name in one dictionary
+        (e.g. 501 and "501") are an error.
 
 Examples:
 
@@ -114,6 +118,59 @@ def _b2a(byte_string: bytes) -> str:
       hex_string = binascii.hexlify(byte_string).decode('utf-8')
       colon_separated = ':'.join(hex_string[i:i+2] for i in range(0, len(hex_string), 2))
       return colon_separated
+
+
+def _json_name(key):
+    """
+    Return the name json.dumps() writes for a dictionary key. Raises
+    `ParseError` for a key it can't write.
+    """
+    if isinstance(key, str):
+        return key
+    if key is True:
+        return 'true'
+    if key is False:
+        return 'false'
+    if isinstance(key, int):
+        return int.__repr__(key)
+    if isinstance(key, float):
+        if key != key:
+            return 'NaN'
+        if math.isinf(key):
+            return 'Infinity' if key > 0 else '-Infinity'
+        return float.__repr__(key)
+    raise ParseError(f'Plist contains a dictionary key of type {type(key).__name__}, which has no name in JSON.')
+
+
+class _JsonNameDict(dict):
+    """
+    The dictionary type for plistlib.loads(). Binary plists can have number
+    and boolean keys: each key is stored under its name in JSON as it is
+    added, so loading stays linear (integer keys that hash alike would make
+    it quadratic) and keys that Python treats as equal (1, 1.0, True) stay
+    apart. Raises `ParseError` if keys of different types get the same name.
+    A key repeated as it is replaces the earlier value, as in a plain dict.
+    """
+    # the original key of each name that came from a key that isn't a str
+    _originals = None
+
+    def __setitem__(self, key, value):
+        name = _json_name(key)
+
+        if self._originals is None:
+            if type(key) is str:
+                dict.__setitem__(self, name, value)
+                return
+            self._originals = {}
+
+        earlier = self._originals.get(name, name) if name in self else None
+        if name in self and (type(earlier) is not type(key) or earlier != key):
+            raise ParseError(f'Keys {earlier!r} and {key!r} of a dictionary have the same name in JSON.')
+
+        if type(key) is not str:
+            self._originals[name] = key
+
+        dict.__setitem__(self, name, value)
 
 
 def _fix_value(value, _memo):
@@ -310,7 +367,10 @@ def parse(
         _binary_size_check(data)
 
         try:
-            raw_output = plistlib.loads(data)
+            raw_output = plistlib.loads(data, dict_type=_JsonNameDict)
+
+        except ParseError:
+            raise
 
         except Exception:
             # Try parsing as an old-style NeXTSTEP Plist format

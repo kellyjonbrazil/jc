@@ -1,0 +1,8 @@
+sending incremental file list
+>f+++++++++ a.txt
+>f+++++++++ big.bin
+>f.st...... f
+>f+++++++++ zz.txt
+
+sent 5.32K bytes  received 92 bytes  10.82K bytes/sec
+total size is 5.01K  speedup is 0.93

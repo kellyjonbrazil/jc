@@ -1,4 +1,4 @@
-.TH jc 1 2026-12-19 1.26.4 "JSON Convert"
+.TH jc 1 2026-12-22 1.26.4 "JSON Convert"
 .SH NAME
 \fBjc\fP \- JSON Convert JSONifies the output of many CLI tools, file-types,
 and strings
@@ -43,12 +43,12 @@ Parsers:
 .TP
 .B
 \fB--airport\fP
-`airport -I` command parser
+Deprecated - `airport -I` command parser
 
 .TP
 .B
 \fB--airport-s\fP
-`airport -s` command parser
+Deprecated - `airport -s` command parser
 
 .TP
 .B
@@ -73,7 +73,7 @@ Parsers:
 .TP
 .B
 \fB--apt-get-sqq\fP
-`apt-get -sqq` command parser
+`apt-get -sq` and `apt-get -sqq` command parser
 
 .TP
 .B
@@ -444,6 +444,11 @@ Java MANIFEST.MF file parser
 .B
 \fB--jwt\fP
 JWT string parser
+
+.TP
+.B
+\fB--known-hosts\fP
+`known_hosts` file parser
 
 .TP
 .B
@@ -1129,6 +1134,11 @@ Syslog RFC 3164 string streaming parser
 .B
 \fB--timestamp\fP
 Unix Epoch Timestamp string parser
+
+.TP
+.B
+\fB--tnsnames\fP
+Oracle `tnsnames.ora` file parser
 
 .TP
 .B

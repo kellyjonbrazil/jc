@@ -21,10 +21,10 @@ dictionaries. Use `--ini` for plain INI files.
 - If a group name has the same name as a key at the same level, the
   group data takes precedence over the key.
 
-> Note: KConfig escape sequences in values (`\s`, `\t`, `\n`, `\r`,
-> `\\`, `\xNN`) are decoded by default. If you would like to keep escape
-> sequences as written, use the `-r` command-line argument or the
-> `raw=True` argument in `parse()`.
+> Note: KConfig escape sequences (`\s`, `\t`, `\n`, `\r`, `\\`, `\xNN`)
+> in group names, key names, and values are decoded by default. If you
+> would like to keep escape sequences as written, use the `-r`
+> command-line argument or the `raw=True` argument in `parse()`.
 
 Usage (cli):
 
@@ -180,7 +180,7 @@ def _get_or_create_section(root: Dict[str, Any], parts: List[str]) -> Dict[str, 
 
 
 def _decode_escapes(value: str) -> str:
-    """Decode KConfig escape sequences in a value string."""
+    """Decode KConfig escape sequences in a group name, key name, or value."""
     if '\\' not in value:
         return value
 
@@ -239,18 +239,24 @@ def _process(proc_data: JSONDictType) -> JSONDictType:
 
         Dictionary representing the KConfig file.
     """
-    stack: List[Dict[str, Any]] = [proc_data]
+    result: Dict[str, Any] = {}
+    stack: List[Tuple[Dict[str, Any], Dict[str, Any]]] = [(result, proc_data)]
     while stack:
-        current = stack.pop()
-        for k, v in current.items():
+        dst, src = stack.pop()
+        for k, v in src.items():
+            decoded_key = _decode_escapes(k)
             if isinstance(v, dict):
-                stack.append(v)
-            elif v is None:
-                current[k] = ''
+                existing = dst.get(decoded_key)
+                if not isinstance(existing, dict):
+                    existing = {}
+                    dst[decoded_key] = existing
+                stack.append((existing, v))
             else:
-                current[k] = _decode_escapes(v)
+                decoded_val = '' if v is None else _decode_escapes(v)
+                if not isinstance(dst.get(decoded_key), dict):
+                    dst[decoded_key] = decoded_val
 
-    return proc_data
+    return result
 
 
 def parse(

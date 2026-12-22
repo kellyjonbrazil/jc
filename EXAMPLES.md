@@ -342,16 +342,16 @@ cat /etc/crontab | jc --crontab -p          # or:  jc -p crontab -l
 {
   "variables": [
     {
-      "name": "MAILTO",
-      "value": "root"
+      "name": "SHELL",
+      "value": "/bin/bash"
     },
     {
       "name": "PATH",
       "value": "/sbin:/bin:/usr/sbin:/usr/bin"
     },
     {
-      "name": "SHELL",
-      "value": "/bin/bash"
+      "name": "MAILTO",
+      "value": "root"
     }
   ],
   "schedule": [
@@ -393,16 +393,16 @@ cat /etc/crontab | jc --crontab -p          # or:  jc -p crontab -l
       "command": "/var/www/devdaily.com/bin/create-all-backups.sh"
     },
     {
-      "occurrence": "yearly",
-      "command": "/home/maverick/bin/annual-maintenance"
+      "occurrence": "monthly",
+      "command": "/home/maverick/bin/tape-backup"
     },
     {
       "occurrence": "reboot",
       "command": "/home/cleanup"
     },
     {
-      "occurrence": "monthly",
-      "command": "/home/maverick/bin/tape-backup"
+      "occurrence": "yearly",
+      "command": "/home/maverick/bin/annual-maintenance"
     }
   ]
 }
@@ -415,16 +415,16 @@ cat /etc/crontab | jc --crontab-u -p
 {
   "variables": [
     {
-      "name": "MAILTO",
-      "value": "root"
+      "name": "SHELL",
+      "value": "/bin/bash"
     },
     {
       "name": "PATH",
       "value": "/sbin:/bin:/usr/sbin:/usr/bin"
     },
     {
-      "name": "SHELL",
-      "value": "/bin/bash"
+      "name": "MAILTO",
+      "value": "root"
     }
   ],
   "schedule": [
@@ -468,9 +468,9 @@ cat /etc/crontab | jc --crontab-u -p
       "command": "/var/www/devdaily.com/bin/create-all-backups.sh"
     },
     {
-      "occurrence": "yearly",
+      "occurrence": "monthly",
       "user": "root",
-      "command": "/home/maverick/bin/annual-maintenance"
+      "command": "/home/maverick/bin/tape-backup"
     },
     {
       "occurrence": "reboot",
@@ -478,9 +478,9 @@ cat /etc/crontab | jc --crontab-u -p
       "command": "/home/cleanup"
     },
     {
-      "occurrence": "monthly",
+      "occurrence": "yearly",
       "user": "root",
-      "command": "/home/maverick/bin/tape-backup"
+      "command": "/home/maverick/bin/annual-maintenance"
     }
   ]
 }

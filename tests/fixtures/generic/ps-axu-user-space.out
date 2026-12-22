@@ -1,0 +1,8 @@
+USER         PID %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND
+root           1  0.1  0.0   2592  1720 ?        Ss   23:36   0:00 sh /w/ps-cap-fixtures.sh
+jane doe     186  0.0  0.0   2500  1436 ?        S    23:36   0:00 sleep 30
+ab cd        187  0.0  0.0   2500  1408 ?        S    23:36   0:00 sleep 30
+maryann+     188  0.0  0.0   2500  1488 ?        S    23:36   0:00 sleep 30
+alice        189  0.0  0.0   2500  1480 ?        S    23:36   0:00 sleep 30
+jo ??        190  0.0  0.0   2500  1428 ?        S    23:36   0:00 sleep 30
+root         192  0.0  0.0   8104  4288 ?        R    23:36   0:00 ps aux

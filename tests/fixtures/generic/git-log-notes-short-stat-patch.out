@@ -1,0 +1,76 @@
+commit 6b0c69a299822cd5f5d2f2b2b551ac60758846cf
+Author: Jane Doe <jane@example.com>
+
+    Add other file
+---
+ other.txt | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/other.txt b/other.txt
+new file mode 100644
+index 0000000..587be6b
+--- /dev/null
++++ b/other.txt
+@@ -0,0 +1 @@
++x
+
+commit fdeaf6668965086ba8cba0089c45ea172b1196df
+Author: Jane Doe <jane@example.com>
+
+    Update the README
+
+Notes:
+    First paragraph of the note.
+    
+    Second paragraph,
+      indented line.
+
+Notes (review):
+    LGTM
+---
+ README.md | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/README.md b/README.md
+index ce01362..2c36511 100644
+--- a/README.md
++++ b/README.md
+@@ -1 +1,2 @@
+ hello
++docs
+
+commit 4bb9533005fb2b81ee4934623b4f207c13e77d1c
+Author: Jane Doe <jane@example.com>
+
+Notes:
+    Note on a commit with an empty message
+---
+ run.sh | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/run.sh b/run.sh
+new file mode 100644
+index 0000000..8b2fe54
+--- /dev/null
++++ b/run.sh
+@@ -0,0 +1 @@
++echo hi
+
+commit 43ff4afd15e9cbe1df57cddc0259eaf79dc25510
+Author: Jane Doe <jane@example.com>
+
+    Add README
+
+Notes:
+    Tested on Linux.
+---
+ README.md | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/README.md b/README.md
+new file mode 100644
+index 0000000..ce01362
+--- /dev/null
++++ b/README.md
+@@ -0,0 +1 @@
++hello

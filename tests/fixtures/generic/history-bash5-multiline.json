@@ -1,0 +1,1 @@
+[{"line": 1, "command": "echo one"}, {"line": 2, "command": "for i in 1 2; do\n  echo $i\ndone"}, {"line": 3, "command": "echo \"a\nb c\""}, {"line": 4, "command": "ls"}, {"line": 5, "command": "history"}]

@@ -1,10 +1,12 @@
 import os
+import time
 import sys
 import pathlib
 import importlib
 import collections
 import unittest
 import json
+import struct
 import plistlib
 from datetime import datetime
 import tempfile
@@ -371,6 +373,155 @@ class MyTests(unittest.TestCase):
         )
         expected = {'a': None, 'b': [None, 1.5], 'c': None, 'd': 2.5}
         self.assertEqual(jc.parsers.plist.parse(data, quiet=True), expected)
+
+    @staticmethod
+    def _bin_plist(objects):
+        """
+        Binary plist of the given encoded objects, with 1-byte offsets and
+        object references. Object 0 is the root.
+        """
+        data = b'bplist00'
+        offsets = []
+        for obj in objects:
+            offsets.append(len(data))
+            data += obj
+        trailer = bytes(6) + bytes([1, 1]) + len(objects).to_bytes(8, 'big') + bytes(8) \
+            + len(data).to_bytes(8, 'big')
+        return data + bytes(offsets) + trailer
+
+    def test_plist_bin_number_keys(self):
+        """
+        Test binary 'plist' with integer, real and boolean dictionary keys:
+        they become their names in JSON
+        """
+        # {501: 'a', 1.5: 'b', True: 'c', False: 'd', nan: 'e', '502': 'f'}
+        data = self._bin_plist([
+            b'\xd6\x01\x02\x03\x04\x05\x06\x07\x08\x09\x0a\x0b\x0c',
+            b'\x11\x01\xf5',
+            b'\x23' + struct.pack('>d', 1.5),
+            b'\x09',
+            b'\x08',
+            b'\x23' + struct.pack('>d', float('nan')),
+            b'\x53502',
+            b'\x51a', b'\x51b', b'\x51c', b'\x51d', b'\x51e', b'\x51f'
+        ])
+        expected = {'501': 'a', '1.5': 'b', 'true': 'c', 'false': 'd', 'NaN': 'e', '502': 'f'}
+        result = jc.parsers.plist.parse(data, quiet=True)
+        self.assertEqual(result, expected)
+        self.assertEqual(list(result), list(expected))
+
+    def test_plist_bin_number_key_date_value(self):
+        """
+        Test binary 'plist' with an integer key that has a date value
+        """
+        # {501: <date 2001-01-01T00:00:00>}
+        data = self._bin_plist([b'\xd1\x01\x02', b'\x11\x01\xf5', b'\x33' + bytes(8)])
+        result = jc.parsers.plist.parse(data, quiet=True)
+        self.assertEqual(list(result), ['501', '501_iso'])
+        self.assertIsInstance(result['501'], int)
+        self.assertEqual(result['501_iso'], '2001-01-01T00:00:00')
+
+    def test_plist_bin_same_name_keys(self):
+        """
+        Test binary 'plist' with two keys of one dictionary that have the
+        same name in JSON, in the root dictionary and inside an array
+        """
+        keys = {
+            'integer': (b'\x11\x01\xf5', b'\x53501', "Keys 501 and '501'"),
+            'real': (b'\x23' + struct.pack('>d', 1.5), b'\x531.5', "Keys 1.5 and '1.5'"),
+            'boolean': (b'\x54true', b'\x09', "Keys 'true' and True"),
+            'nan': (b'\x23' + struct.pack('>d', float('nan')), b'\x23' + struct.pack('>d', float('nan')), 'Keys nan and nan')
+        }
+        for name, (key1, key2, message) in keys.items():
+            with self.subTest(name):
+                # {<key1>: 'a', <key2>: 'b'}
+                data = self._bin_plist([b'\xd2\x01\x02\x03\x04', key1, key2, b'\x51a', b'\x51b'])
+                self.assertRaisesRegex(ParseError, '^' + message + ' of a dictionary have the same name in JSON',
+                                       jc.parsers.plist.parse, data, quiet=True)
+
+                # [{<key1>: 'a', <key2>: 'b'}]
+                data = self._bin_plist([b'\xa1\x01', b'\xd2\x02\x03\x04\x05', key1, key2, b'\x51a', b'\x51b'])
+                self.assertRaisesRegex(ParseError, '^' + message, jc.parsers.plist.parse, data, quiet=True)
+
+    def test_plist_bin_equal_number_keys(self):
+        """
+        Test binary 'plist' with keys that Python treats as equal (1, 1.0,
+        True): each keeps its value under its own name
+        """
+        # {1: 'a', 1.0: 'b', True: 'c'}
+        data = self._bin_plist([
+            b'\xd3\x01\x02\x03\x04\x05\x06',
+            b'\x10\x01',
+            b'\x23' + struct.pack('>d', 1.0),
+            b'\x09',
+            b'\x51a', b'\x51b', b'\x51c'
+        ])
+        self.assertEqual(jc.parsers.plist.parse(data, quiet=True), {'1': 'a', '1.0': 'b', 'true': 'c'})
+
+    def test_plist_repeated_keys(self):
+        """
+        Test 'plist' with a key repeated as it is: the last value is kept, as
+        before
+        """
+        # binary {501: 'a', 501: 'b'}
+        data = self._bin_plist([b'\xd2\x01\x01\x02\x03', b'\x11\x01\xf5', b'\x51a', b'\x51b'])
+        self.assertEqual(jc.parsers.plist.parse(data, quiet=True), {'501': 'b'})
+
+        data = ('<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict>'
+                '<key>k</key><string>a</string><key>k</key><string>b</string></dict></plist>\n')
+        self.assertEqual(jc.parsers.plist.parse(data, quiet=True), {'k': 'b'})
+
+    def test_plist_bin_same_hash_keys_speed(self):
+        """
+        Test binary 'plist' with many 16-byte integer keys that have the same
+        hash value: loading stays linear
+        """
+        count = 20000
+        keys = [5 + n * ((1 << 61) - 1) for n in range(count)]
+        objects = [b'\xdf\x12' + struct.pack('>I', count)
+                   + b''.join(struct.pack('>I', 1 + n) for n in range(count))
+                   + struct.pack('>I', count + 1) * count]
+        objects += [b'\x14' + key.to_bytes(16, 'big', signed=True) for key in keys]
+        objects.append(b'\x10\x00')
+
+        data = b'bplist00'
+        offsets = []
+        for obj in objects:
+            offsets.append(len(data))
+            data += obj
+        table = len(data)
+        data += b''.join(struct.pack('>I', offset) for offset in offsets)
+        data += struct.pack('>6xBBQQQ', 4, 4, len(objects), 0, table)
+
+        start = time.time()
+        result = jc.parsers.plist.parse(data, quiet=True)
+        self.assertLess(time.time() - start, 2)
+        self.assertEqual(len(result), count)
+        self.assertEqual(result[str(keys[-1])], 0)
+
+    def test_plist_bin_unnamed_keys(self):
+        """
+        Test binary 'plist' with data, date and UID dictionary keys, which
+        have no name in JSON
+        """
+        keys = {
+            'data': (b'\x41\x00', 'bytes'),
+            'date': (b'\x33' + bytes(8), 'datetime')
+        }
+        if hasattr(plistlib, 'UID'):
+            keys['uid'] = (b'\x80\x05', 'UID')
+
+        for name, (key, type_name) in keys.items():
+            with self.subTest(name):
+                message = f'^Plist contains a dictionary key of type {type_name}, which has no name in JSON'
+
+                # {'a': 'b', <key>: 'c'}
+                data = self._bin_plist([b'\xd2\x01\x02\x03\x04', b'\x51a', key, b'\x51b', b'\x51c'])
+                self.assertRaisesRegex(ParseError, message, jc.parsers.plist.parse, data, quiet=True)
+
+                # [{<key>: 'c'}]
+                data = self._bin_plist([b'\xa1\x01', b'\xd1\x02\x03', key, b'\x51c'])
+                self.assertRaisesRegex(ParseError, message, jc.parsers.plist.parse, data, quiet=True)
 
     def test_plist_import_keeps_sys_path(self):
         """

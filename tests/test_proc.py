@@ -76,6 +76,9 @@ class MyTests(unittest.TestCase):
             'proc_locks': (
                 'fixtures/linux-proc/locks',
                 'fixtures/linux-proc/locks.json'),
+            'proc_locks_blocked': (
+                'fixtures/linux-proc/locks_blocked',
+                'fixtures/linux-proc/locks_blocked.json'),
             'proc_locks_lease': (
                 'fixtures/linux-proc/locks_lease',
                 'fixtures/linux-proc/locks_lease.json'),

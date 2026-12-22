@@ -226,6 +226,30 @@ class MyTests(unittest.TestCase):
         ]
         self.assertEqual(sparse_table_parse(data), expected)
 
+    def test_sparse_table_parse_byte_columns(self):
+        """
+        Test 'sparse_table_parse' with byte_columns=True on a table padded
+        to a number of UTF-8 bytes. Characters whose UTF-8 bytes include
+        0x85 or 0xa0 and a value with a no-break space are not split.
+        """
+        data = [
+            'name             size note',
+            'алексей2    10 a',
+            'ЅРЅ            200 b c',
+            '山田太郎        3 日',
+            'x\xa0y               40 d'
+        ]
+        expected = [
+            {'name': 'алексей2', 'size': '10', 'note': 'a'},
+            {'name': 'ЅРЅ', 'size': '200', 'note': 'b c'},
+            {'name': '山田太郎', 'size': '3', 'note': '日'},
+            {'name': 'x\xa0y', 'size': '40', 'note': 'd'}
+        ]
+        self.assertEqual(sparse_table_parse(data, byte_columns=True), expected)
+
+        # the same table measured in display cells shifts the first row
+        self.assertNotEqual(sparse_table_parse(data)[0], expected[0])
+
 
 if __name__ == '__main__':
     unittest.main()

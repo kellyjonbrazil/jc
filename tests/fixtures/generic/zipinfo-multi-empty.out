@@ -1,0 +1,11 @@
+Archive:  empty.zip
+Zip file size: 22 bytes, number of entries: 0
+Empty zipfile.
+
+Archive:  docs.zip
+Zip file size: 138 bytes, number of entries: 1
+-rw-r--r--  3.0 unx       24 t- defN 26-Dec-21 10:00 hello.txt
+1 file, 24 bytes uncompressed, 22 bytes compressed:  8.3%
+
+1 archive was successfully processed.
+1 archive had warnings but no fatal errors.

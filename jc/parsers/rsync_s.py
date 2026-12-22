@@ -84,7 +84,7 @@ Examples:
     ...
 """
 import re
-from typing import Dict, Iterable, Iterator, Union
+from typing import Dict, Iterable, Iterator, Optional, Union
 import jc.utils
 from jc.streaming import (
     add_jc_meta, streaming_input_type_check, streaming_line_input_type_check, raise_or_yield
@@ -309,11 +309,11 @@ def parse(
     # 11 column pattern with the first part of the name taken as flags.
     file_line_re = re.compile(r'(?P<meta>[<>ch.*][fdLDS](?:[c.+?][s.+?][tT.+?][p.+?][o.+?][g.+?][uUnb.+?][a.+?][x.+?]|[ ]{9})) (?P<name>.+)')
     file_line_mac_re = re.compile(r'(?P<meta>[<>ch.*][fdLDS](?:[c.+?][s.+?][tT.+?][p.+?][o.+?][g.+?][x.+?]|[ ]{7})) (?P<name>.+)')
-    stat1_line_re = re.compile(r'(sent)\s+(?P<sent>[0-9,]+)\s+(bytes)\s+(received)\s+(?P<received>[0-9,]+)\s+(bytes)\s+(?P<bytes_sec>[0-9,.]+)\s+(bytes/sec)')
-    stat2_line_re = re.compile(r'(total size is)\s+(?P<total_size>[0-9,]+)\s+(speedup is)\s+(?P<speedup>[0-9,.]+)')
+    stat1_line_re = re.compile(r'(sent)\s+(?P<sent>[0-9,]+)\s+(bytes)\s+(received)\s+(?P<received>[0-9,]+)\s+(bytes)\s+(?P<bytes_sec>[0-9,.]+)\s+(bytes/sec)$')
+    stat2_line_re = re.compile(r'(total size is)\s+(?P<total_size>[0-9,]+)\s+(speedup is)\s+(?P<speedup>[0-9,.]+)(?:\s\((?:DRY RUN|BATCH ONLY)\))?$')
 
-    stat1_line_simple_re = re.compile(r'(sent)\s+(?P<sent>[0-9,.TGMK]+)\s+(bytes)\s+(received)\s+(?P<received>[0-9,.TGMK]+)\s+(bytes)\s+(?P<bytes_sec>[0-9,.TGMK]+)\s+(bytes/sec)')
-    stat2_line_simple_re = re.compile(r'(total\s+size\s+is)\s+(?P<total_size>[0-9,.TGMK]+)\s+(speedup\s+is)\s+(?P<speedup>[0-9,.TGMK]+)')
+    stat1_line_simple_re = re.compile(r'(sent)\s+(?P<sent>[0-9,.TGMK]+)\s+(bytes)\s+(received)\s+(?P<received>[0-9,.TGMK]+)\s+(bytes)\s+(?P<bytes_sec>[0-9,.TGMK]+)\s+(bytes/sec)$')
+    stat2_line_simple_re = re.compile(r'(total\s+size\s+is)\s+(?P<total_size>[0-9,.TGMK]+)\s+(speedup\s+is)\s+(?P<speedup>[0-9,.TGMK]+)(?:\s\((?:DRY RUN|BATCH ONLY)\))?$')
 
     file_line_log_re = re.compile(r'(?P<date>\d\d\d\d/\d\d/\d\d)\s+(?P<time>\d\d:\d\d:\d\d)\s+\[(?P<process>\d+)\]\s+(?P<meta>[<>ch.*][fdLDS](?:[c.+?][s.+?][tT.+?][p.+?][o.+?][g.+?][uUnb.+?][a.+?][x.+?]|[ ]{9})) (?P<name>.+)')
     file_line_log_mac_re = re.compile(r'(?P<date>\d\d\d\d/\d\d/\d\d)\s+(?P<time>\d\d:\d\d:\d\d)\s+\[(?P<process>\d+)\]\s+(?P<meta>[<>ch.*][fdLDS](?:[c.+?][s.+?][tT.+?][p.+?][o.+?][g.+?][x.+?]|[ ]{7})) (?P<name>.+)')
@@ -322,11 +322,23 @@ def parse(
     # ("*deleting  ") and is not padded when the area is 9 characters (macOS),
     # so the padding is optional and is never taken from the start of the name.
     message_line_re = re.compile(r'(?:(?P<date>\d\d\d\d/\d\d/\d\d)\s+(?P<time>\d\d:\d\d:\d\d)\s+\[(?P<process>\d+)\]\s+)?(?P<meta>\*deleting(?:  )?) (?P<name>.+)')
-    stat_line_log_re = re.compile(r'(?P<date>\d\d\d\d/\d\d/\d\d)\s+(?P<time>\d\d:\d\d:\d\d)\s+\[(?P<process>\d+)\]\s+sent\s+(?P<sent>[\d,]+)\s+bytes\s+received\s+(?P<received>[\d,]+)\s+bytes\s+total\s+size\s+(?P<total_size>[\d,]+)')
+    stat_line_log_re = re.compile(r'(?P<date>\d\d\d\d/\d\d/\d\d)\s+(?P<time>\d\d:\d\d:\d\d)\s+\[(?P<process>\d+)\]\s+sent\s+(?P<sent>[\d,.TGMK]+)\s+bytes\s+received\s+(?P<received>[\d,.TGMK]+)\s+bytes\s+total\s+size\s+(?P<total_size>[\d,.TGMK]+)$')
 
-    stat1_line_log_v_re = re.compile(r'(?P<date>\d\d\d\d/\d\d/\d\d)\s+(?P<time>\d\d:\d\d:\d\d)\s+\[(?P<process>\d+)]\s+total:\s+matches=(?P<matches>[\d,]+)\s+hash_hits=(?P<hash_hits>[\d,]+)\s+false_alarms=(?P<false_alarms>[\d,]+)\s+data=(?P<data>[\d,]+)')
-    stat2_line_log_v_re = re.compile(r'(?P<date>\d\d\d\d/\d\d/\d\d)\s+(?P<time>\d\d:\d\d:\d\d)\s+\[(?P<process>\d+)\]\s+sent\s+(?P<sent>[\d,]+)\s+bytes\s+received\s+(?P<received>[\d,]+)\s+bytes\s+(?P<bytes_sec>[\d,.]+)\s+bytes/sec')
-    stat3_line_log_v_re = re.compile(r'(?P<date>\d\d\d\d/\d\d/\d\d)\s+(?P<time>\d\d:\d\d:\d\d)\s+\[(?P<process>\d+)]\s+total\s+size\s+is\s+(?P<total_size>[\d,]+)\s+speedup\s+is\s+(?P<speedup>[\d,.]+)')
+    stat1_line_log_v_re = re.compile(r'(?P<date>\d\d\d\d/\d\d/\d\d)\s+(?P<time>\d\d:\d\d:\d\d)\s+\[(?P<process>\d+)]\s+total:\s+matches=(?P<matches>[\d,.TGMK]+)\s+hash_hits=(?P<hash_hits>[\d,.TGMK]+)\s+false_alarms=(?P<false_alarms>[\d,.TGMK]+)\s+data=(?P<data>[\d,.TGMK]+)$')
+    stat2_line_log_v_re = re.compile(r'(?P<date>\d\d\d\d/\d\d/\d\d)\s+(?P<time>\d\d:\d\d:\d\d)\s+\[(?P<process>\d+)\]\s+sent\s+(?P<sent>[\d,.TGMK]+)\s+bytes\s+received\s+(?P<received>[\d,.TGMK]+)\s+bytes\s+(?P<bytes_sec>[\d,.TGMK]+)\s+bytes/sec$')
+    stat3_line_log_v_re = re.compile(r'(?P<date>\d\d\d\d/\d\d/\d\d)\s+(?P<time>\d\d:\d\d:\d\d)\s+\[(?P<process>\d+)]\s+total\s+size\s+is\s+(?P<total_size>[\d,.TGMK]+)\s+speedup\s+is\s+(?P<speedup>[\d,.TGMK]+)(?:\s\((?:DRY RUN|BATCH ONLY)\))?$')
+
+    # the first recognized line decides if the input is STDOUT output or a
+    # --log-file log (where every line starts with a date, time and process
+    # id) and only the line forms of that kind are tried after it. Otherwise
+    # a file name in an rsync message (e.g. "<name> is newer") that looks like
+    # a line of the other kind is taken as one. Log mode is tentative: the
+    # first STDOUT line (never found in a log) switches to STDOUT for good.
+    stdout_line_res = (file_line_re, file_line_mac_re, stat1_line_re,
+                       stat2_line_re, stat1_line_simple_re, stat2_line_simple_re)
+    log_line_res = (file_line_log_re, file_line_log_mac_re, stat_line_log_re,
+                    stat1_line_log_v_re, stat2_line_log_v_re, stat3_line_log_v_re)
+    log_mode: Optional[bool] = None
 
     # a non-zero count is followed by the counts by file type. Only the types
     # that occur are listed: (reg: 5, dir: 3, link: 2, dev: 1, special: 1)
@@ -358,7 +370,14 @@ def parse(
             if not line.strip():
                 continue
 
-            file_line = file_line_re.match(line)
+            if log_mode is not False:
+                message_line = message_line_re.match(line)
+                if any(r.match(line) for r in log_line_res) or (message_line and message_line.group('process')):
+                    log_mode = True
+                elif any(r.match(line) for r in stdout_line_res) or message_line:
+                    log_mode = False
+
+            file_line = None if log_mode else file_line_re.match(line)
             if file_line:
                 filename = file_line.group('name')
                 meta = file_line.group('meta')
@@ -382,7 +401,7 @@ def parse(
                 yield output_line if raw else _process(output_line)
                 continue
 
-            file_line_mac = file_line_mac_re.match(line)
+            file_line_mac = None if log_mode else file_line_mac_re.match(line)
             if file_line_mac:
                 filename = file_line_mac.group('name')
                 meta = file_line_mac.group('meta')
@@ -404,7 +423,7 @@ def parse(
                 yield output_line if raw else _process(output_line)
                 continue
 
-            file_line_log = file_line_log_re.match(line)
+            file_line_log = file_line_log_re.match(line) if log_mode else None
             if file_line_log:
                 filename = file_line_log.group('name')
                 date = file_line_log.group('date')
@@ -442,7 +461,7 @@ def parse(
                 yield output_line if raw else _process(output_line)
                 continue
 
-            file_line_log_mac = file_line_log_mac_re.match(line)
+            file_line_log_mac = file_line_log_mac_re.match(line) if log_mode else None
             if file_line_log_mac:
                 filename = file_line_log_mac.group('name')
                 date = file_line_log_mac.group('date')
@@ -479,7 +498,7 @@ def parse(
                 continue
 
             message_line = message_line_re.match(line)
-            if message_line:
+            if message_line and bool(message_line.group('process')) == log_mode:
                 output_line = {
                     'type': 'file',
                     'filename': message_line.group('name')
@@ -520,7 +539,7 @@ def parse(
                 yield output_line if raw else _process(output_line)
                 continue
 
-            stat1_line = stat1_line_re.match(line)
+            stat1_line = None if log_mode else stat1_line_re.match(line)
             if stat1_line:
                 summary.update({
                     'type': 'summary',
@@ -530,7 +549,7 @@ def parse(
                 })
                 continue
 
-            stat2_line = stat2_line_re.match(line)
+            stat2_line = None if log_mode else stat2_line_re.match(line)
             if stat2_line:
                 summary['total_size'] = stat2_line.group('total_size')
                 summary['speedup'] = stat2_line.group('speedup')
@@ -542,7 +561,7 @@ def parse(
                 yield output_line if raw else _process(output_line)
                 continue
 
-            stat1_line_simple = stat1_line_simple_re.match(line)
+            stat1_line_simple = None if log_mode else stat1_line_simple_re.match(line)
             if stat1_line_simple:
                 summary.update({
                     'type': 'summary',
@@ -552,7 +571,7 @@ def parse(
                 })
                 continue
 
-            stat2_line_simple = stat2_line_simple_re.match(line)
+            stat2_line_simple = None if log_mode else stat2_line_simple_re.match(line)
             if stat2_line_simple:
                 summary['total_size'] = stat2_line_simple.group('total_size')
                 summary['speedup'] = stat2_line_simple.group('speedup')
@@ -564,7 +583,7 @@ def parse(
                 yield output_line if raw else _process(output_line)
                 continue
 
-            stat_line_log = stat_line_log_re.match(line)
+            stat_line_log = stat_line_log_re.match(line) if log_mode else None
             if stat_line_log:
                 # a new process id without file lines is a new run
                 if stat_line_log.group('process') != last_process:
@@ -584,7 +603,7 @@ def parse(
                 })
                 continue
 
-            stat1_line_log_v = stat1_line_log_v_re.match(line)
+            stat1_line_log_v = stat1_line_log_v_re.match(line) if log_mode else None
             if stat1_line_log_v:
                 if stat1_line_log_v.group('process') != last_process:
                     last_process = stat1_line_log_v.group('process')
@@ -604,7 +623,7 @@ def parse(
                 })
                 continue
 
-            stat2_line_log_v = stat2_line_log_v_re.match(line)
+            stat2_line_log_v = stat2_line_log_v_re.match(line) if log_mode else None
             if stat2_line_log_v:
                 if stat2_line_log_v.group('process') != last_process:
                     last_process = stat2_line_log_v.group('process')
@@ -618,7 +637,7 @@ def parse(
                 summary['bytes_sec'] = stat2_line_log_v.group('bytes_sec')
                 continue
 
-            stat3_line_log_v = stat3_line_log_v_re.match(line)
+            stat3_line_log_v = stat3_line_log_v_re.match(line) if log_mode else None
             if stat3_line_log_v:
                 if stat3_line_log_v.group('process') != last_process:
                     last_process = stat3_line_log_v.group('process')

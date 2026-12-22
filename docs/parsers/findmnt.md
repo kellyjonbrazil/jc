@@ -37,8 +37,18 @@ Schema:
         ],
         "kv_options": {
           "<key_name>":             string
+        },
+        "kv_options_repeated": {               # [0]
+          "<key_name>": [
+                                    string
+          ]
         }
+      }
     ]
+
+    [0] only present when a key appears more than once (e.g. overlay
+        `lowerdir+`). Lists every value of that key in order. `kv_options`
+        has the last value.
 
 Examples:
 

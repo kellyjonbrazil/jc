@@ -27,9 +27,16 @@ Schema:
       {
         "foo":     string/integer/float,      # best guess based on value
         "bar":     string/integer/float,
-        "baz":     string/integer/float
+        "baz":     string/integer/float,
+        "wpa_group_cipher":                 string,     # [0]
+        "wpa_pairwise_ciphers":             string,     # [0]
+        "wpa_authentication_suites":        string,     # [0]
+        "wpa_capabilities":                 string      # [0]
       }
     ]
+
+    [0] sub-lines of the WPA element have a wpa_ prefix; the same sub-lines
+        of the RSN element have none (e.g. group_cipher)
 
 Examples:
 

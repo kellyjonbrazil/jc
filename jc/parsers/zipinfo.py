@@ -23,10 +23,10 @@ Schema:
         "size":                 integer,
         "size_unit":            string,
         "number_entries":       integer,
-        "number_files":         integer,
-        "bytes_uncompressed":   integer,
-        "bytes_compressed":     integer,
-        "percent_compressed":   float,
+        "number_files":         integer/null,
+        "bytes_uncompressed":   integer/null,
+        "bytes_compressed":     integer/null,
+        "percent_compressed":   float/null,
         "files": [
           {
             "flags":            string,
@@ -94,6 +94,13 @@ _ENTRY_FIELDS = ('flags', 'zipversion', 'zipunder', 'filesize', 'type',
 # eight columns separated by spaces, one space, then the filename
 _ENTRY_RE = re.compile(r' *' + r'([^ ]+) +' * 7 + r'([^ ]+) (.*)$')
 
+# summary lines unzip prints after the last archive when it lists several
+_FOOTER_RE = re.compile(
+    r'\d+ (?:archive(?: was|s were) successfully processed'
+    r'|archives? had (?:fatal errors|warnings but no fatal errors)'
+    r'|files? had no zipfile directory)\.$'
+)
+
 
 def _process(proc_data):
     """
@@ -151,10 +158,10 @@ def parse(data, raw=False, quiet=False):
     if jc.utils.has_data(data):
         datalines = jc.utils.splitlines(data)
 
-        # remove last line of multi-archive output since it is not needed.
-        # match the whole unzip summary line so other text that ends with
-        # the same words is kept
-        if re.match(r'\d+ archives? (?:was|were) successfully processed\.$', datalines[-1]):
+        # remove the summary lines of multi-archive output since they are
+        # not needed. match the whole unzip summary line so other text that
+        # ends with the same words is kept
+        while datalines and _FOOTER_RE.match(datalines[-1]):
             datalines.pop(-1)
 
         # extract each archive into its own list of lines.
@@ -187,11 +194,18 @@ def parse(data, raw=False, quiet=False):
             _, _, _, size, size_unit, *_, number_entries = line.split()
             size_unit = size_unit.rstrip(',')
 
-            # last line
-            # 1218 files, 3974141 bytes uncompressed, 1515455 bytes compressed:  61.9%
-            line = archive_item.pop(-1)
-            number_files, _, bytes_uncompressed, _, _, bytes_compressed, *_, percent_compressed = line.split()
-            percent_compressed = percent_compressed.rstrip("%")
+            # an archive without entries has this line instead of the file
+            # list and the summary line
+            if archive_item == ['Empty zipfile.']:
+                archive_item = []
+                number_files = bytes_uncompressed = bytes_compressed = percent_compressed = None
+
+            else:
+                # last line
+                # 1218 files, 3974141 bytes uncompressed, 1515455 bytes compressed:  61.9%
+                line = archive_item.pop(-1)
+                number_files, _, bytes_uncompressed, _, _, bytes_compressed, *_, percent_compressed = line.split()
+                percent_compressed = percent_compressed.rstrip("%")
 
             # zipinfo prints exactly one space between the time and the
             # filename, so the filename keeps any leading or trailing

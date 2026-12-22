@@ -25,6 +25,9 @@ only available if the timezone field is UTC.
 > Note: File names that git quotes (e.g. non-ASCII characters) are
 > decoded to the actual name.
 
+> Note: File name bytes that are not valid UTF-8 are shown as `\xNN`
+> escapes, so the name can look the same as one containing that text.
+
 Usage (cli):
 
     $ git log | jc --git-log-s
@@ -50,6 +53,12 @@ Schema:
       "commit_by_email":      string/null,
       "commit_by_date":       string,
       "message":              string,
+      "notes": [                             # [5]
+        {
+          "ref":              string/null,   # [6]
+          "text":             string
+        }
+      ],
       "patch":                string,        # [4]
       "stats" : {
         "files_changed":      integer,
@@ -60,7 +69,7 @@ Schema:
         ],
         "file_stats": [
           {
-            "name":           string,
+            "name":           string,        # [7]
             "lines_changed":  integer,       # [2]
             "insertions":     integer,       # [3]
             "deletions":      integer        # [3]
@@ -83,6 +92,12 @@ Schema:
     [4] only available with `--patch`. Raw unified diff for the commit,
         absent if the commit has no patch. Binary diffs are kept as-is
         (e.g. "Binary files ... differ")
+    [5] git notes shown by `git log`. Only available if the commit has
+        notes. Not included in "message"
+    [6] null for the default notes ref (`Notes:`), else the ref name
+        shown in `Notes (<ref>):`
+    [7] with `--stat`, a name that starts with three or more spaces or
+        ends with spaces is not shown exactly
 
 Examples:
 
@@ -94,7 +109,7 @@ Examples:
 import re
 from typing import List, Dict, Any, Iterable, Union
 import jc.utils
-from jc.parsers.git_log import _parse_name_email
+from jc.parsers.git_log import _parse_name_email, _notes_header, _notes_output
 from jc.streaming import (
     add_jc_meta, streaming_input_type_check, streaming_line_input_type_check, raise_or_yield
 )
@@ -167,7 +182,7 @@ def _is_commit_hash(hash_string: str) -> bool:
     return False
 
 
-def _finish_record(output_line, message_lines, file_list, file_stats_list, patch_lines, use_message, raw):
+def _finish_record(output_line, message_lines, file_list, file_stats_list, patch_lines, notes, use_message, raw):
     """Assemble a completed commit record and process it unless raw"""
     if use_message and message_lines:
         output_line['message'] = '\n'.join(message_lines)
@@ -180,6 +195,9 @@ def _finish_record(output_line, message_lines, file_list, file_stats_list, patch
 
     if patch_lines:
         output_line['patch'] = '\n'.join(patch_lines)
+
+    if notes:
+        output_line['notes'] = _notes_output(notes)
 
     return output_line if raw else _process(output_line)
 
@@ -217,6 +235,7 @@ def parse(
     file_stats_list: List[Dict[str, Any]] = []
     numstat_found: bool = False
     patch_lines: List[str] = []
+    notes: List[Dict] = []
 
     for line in data:
         try:
@@ -237,13 +256,14 @@ def parse(
                 # record does not carry into the next one. This is also done
                 # when no record is open: lines collected after a commit
                 # line that failed do not belong to this commit.
-                finished = (output_line, message_lines, file_list, file_stats_list, patch_lines)
+                finished = (output_line, message_lines, file_list, file_stats_list, patch_lines, notes)
                 output_line = {}
                 message_lines = []
                 file_list = []
                 file_stats_list = []
                 numstat_found = False
                 patch_lines = []
+                notes = []
                 if finished[0]:
                     try:
                         yield _finish_record(*finished, use_message=False, raw=raw)
@@ -262,13 +282,14 @@ def parse(
                 # record does not carry into the next one. This is also done
                 # when no record is open: lines collected after a commit
                 # line that failed do not belong to this commit.
-                finished = (output_line, message_lines, file_list, file_stats_list, patch_lines)
+                finished = (output_line, message_lines, file_list, file_stats_list, patch_lines, notes)
                 output_line = {}
                 message_lines = []
                 file_list = []
                 file_stats_list = []
                 numstat_found = False
                 patch_lines = []
+                notes = []
                 if finished[0]:
                     try:
                         yield _finish_record(*finished, use_message=True, raw=raw)
@@ -308,11 +329,19 @@ def parse(
                 patch_lines.append(line.rstrip('\r\n'))
                 continue
 
+            note = _notes_header(line.rstrip('\n')) if output_line else None
+            if note:
+                notes.append(note)
+                continue
+
             if line.startswith('    '):
                 # only remove the 4-space indent added by git. Any other
                 # whitespace belongs to the message (e.g. a leading space
                 # continues the previous trailer)
-                message_lines.append(line[4:].rstrip('\n'))
+                if notes:
+                    notes[-1]['lines'].append(line[4:].rstrip('\n'))
+                else:
+                    message_lines.append(line[4:].rstrip('\n'))
                 continue
 
             numstat = numstat_pattern.match(line)
@@ -344,7 +373,10 @@ def parse(
                     file_line_split = line.rsplit(' | ', maxsplit=1)
                 else:
                     file_line_split = line.split('|')
-                file_name = jc.utils.unquote_git_path(file_line_split[0].strip())
+                # git puts one space before the name and pads it on the
+                # right with spaces. Other leading spaces are part of the
+                # name.
+                file_name = jc.utils.unquote_git_path(file_line_split[0][1:].rstrip(' \n'))
                 file_list.append(file_name)
 
                 lines_changed_count_str = None
@@ -381,7 +413,7 @@ def parse(
     try:
         if output_line:
             yield _finish_record(
-                output_line, message_lines, file_list, file_stats_list, patch_lines,
+                output_line, message_lines, file_list, file_stats_list, patch_lines, notes,
                 use_message=True, raw=raw
             )
 

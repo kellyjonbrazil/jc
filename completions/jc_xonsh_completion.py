@@ -14,7 +14,6 @@ from xonsh.parsers.completion_context import CommandContext, CompletionContext
 
 jc_commands = {
     'acpi': 'run "acpi" command with magic syntax.',
-    'airport': 'run "airport" command with magic syntax.',
     'amixer': 'run "amixer" command with magic syntax.',
     'ansible-playbook': 'run "ansible-playbook" command with magic syntax.',
     'apache2': 'run "apache2" command with magic syntax.',
@@ -108,6 +107,8 @@ jc_commands = {
     'shasum': 'run "shasum" command with magic syntax.',
     'ss': 'run "ss" command with magic syntax.',
     'ssh': 'run "ssh" command with magic syntax.',
+    'ssh-keygen': 'run "ssh-keygen" command with magic syntax.',
+    'ssh-keyscan': 'run "ssh-keyscan" command with magic syntax.',
     'sshd': 'run "sshd" command with magic syntax.',
     'stat': 'run "stat" command with magic syntax.',
     'sum': 'run "sum" command with magic syntax.',
@@ -144,13 +145,11 @@ jc_commands = {
 }
 jc_parsers = {
     '--acpi': '`acpi` command parser',
-    '--airport': '`airport -I` command parser',
-    '--airport-s': '`airport -s` command parser',
     '--amixer': '`amixer` command parser',
     '--ansible-list-tags': '`ansible-playbook --list-tags` command parser',
     '--apachectl': '`apachectl -S` command parser',
     '--apt-cache-show': '`apt-cache show` command parser',
-    '--apt-get-sqq': '`apt-get -sqq` command parser',
+    '--apt-get-sqq': '`apt-get -sq` and `apt-get -sqq` command parser',
     '--arp': '`arp` command parser',
     '--asciitable': 'ASCII and Unicode table parser',
     '--asciitable-m': 'multi-line ASCII and Unicode table parser',
@@ -225,6 +224,7 @@ jc_parsers = {
     '--jar-manifest': 'Java MANIFEST.MF file parser',
     '--jobs': '`jobs` command parser',
     '--jwt': 'JWT string parser',
+    '--known-hosts': '`known_hosts` file parser',
     '--kv': 'Key/Value file and string parser',
     '--kv-dup': 'Key/Value with duplicate key file and string parser',
     '--last': '`last` and `lastb` command parser',
@@ -362,6 +362,7 @@ jc_parsers = {
     '--time': '`/usr/bin/time` command parser',
     '--timedatectl': '`timedatectl status` command parser',
     '--timestamp': 'Unix Epoch Timestamp string parser',
+    '--tnsnames': 'Oracle `tnsnames.ora` file parser',
     '--toml': 'TOML file parser',
     '--top': '`top -b` command parser',
     '--top-s': '`top -b` command streaming parser',
