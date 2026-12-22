@@ -379,5 +379,34 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result[0]['accept-ranges'], ['"a\\'])
 
 
+    def test_http_headers_wget_q_s(self):
+        """
+        Test 'wget -q -S' output (GNU Wget 1.21.3): every line is indented by
+        two spaces and a redirect gives two responses (the whole output is
+        compared with the fixture by run_all_fixtures)
+        """
+        with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/http_headers--wget-q-S.out'), 'r', encoding='utf-8') as f:
+            result = jc.parsers.http_headers.parse(f.read(), quiet=True)
+        self.assertEqual([r['_response_status'] for r in result], [301, 200])
+        self.assertEqual(result[0]['location'], '/new')
+
+    def test_http_headers_shared_indent(self):
+        """
+        Test that only the indent shared by every line with text is removed:
+        folded lines still continue the header before them and a line of
+        spaces still does not end a message
+        """
+        data = '  HTTP/1.1 200 OK\n  A: 1\n    continued\n \n  B: 2\n\n  HTTP/1.1 404 Not Found\n  C: 3\n'
+        result = jc.parsers.http_headers.parse(data, quiet=True)
+        self.assertEqual([r['_response_status'] for r in result], [200, 404])
+        self.assertEqual((result[0]['a'], result[0]['b']), ('1 continued', '2'))
+        self.assertEqual(result[1]['c'], '3')
+
+        data = 'HTTP/1.1 200 OK\nA: 1\n  \nB: 2\n X-Folded: y\n'
+        result = jc.parsers.http_headers.parse(data, quiet=True)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]['b'], '2 X-Folded: y')
+
+
 if __name__ == '__main__':
     unittest.main()
