@@ -113,6 +113,8 @@ magic_commands: Dict[str, str] = {
     'shasum':                               '--hashsum',
     'ss':                                   '--ss',
     'ssh -G':                               '--ssh-conf',
+    'ssh-keygen -F':                        '--known-hosts',
+    'ssh-keyscan':                          '--known-hosts',
     'sshd -T':                              '--sshd-conf',
     'stat':                                 '--stat',
     'sum':                                  '--cksum',
