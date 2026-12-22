@@ -189,5 +189,32 @@ class MyTests(unittest.TestCase):
         self.assertEqual(jc.parsers.ip_address.parse(data, quiet=True), expected)
 
 
+    def test_ip_address_unspecified_and_loopback(self):
+        """
+        Test that the is_* fields describe the address and not the interface
+        """
+        cases = [
+            ('0.0.0.0', 'is_unspecified', True),
+            ('0.0.0.0/8', 'is_unspecified', True),
+            ('::', 'is_unspecified', True),
+            ('::/64', 'is_unspecified', True),
+            ('127.0.0.1', 'is_loopback', True),
+            ('127.0.0.1/8', 'is_loopback', True),
+            ('::1', 'is_loopback', True),
+            ('::1/64', 'is_loopback', True),
+            ('192.0.2.1', 'is_unspecified', False),
+            ('192.0.2.1/24', 'is_loopback', False),
+            ('2001:db8::1/32', 'is_loopback', False),
+            ('2001:db8::1/32', 'is_unspecified', False)
+        ]
+
+        for data, field, expected in cases:
+            with self.subTest(data=data, field=field):
+                self.assertEqual(
+                    jc.parsers.ip_address.parse(data, quiet=True)[field],
+                    expected
+                )
+
+
 if __name__ == '__main__':
     unittest.main()
