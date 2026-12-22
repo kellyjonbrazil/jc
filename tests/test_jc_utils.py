@@ -48,6 +48,15 @@ class MyTests(unittest.TestCase):
             '2003-10-11T22:14:15.003Z': {'string': '2003-10-11T22:14:15.003Z', 'format': 1300, 'naive': 1065935655, 'utc': 1065910455},
             # ISO Format without TZ (found in syslog 5424)
             '2003-10-11T22:14:15.003': {'string': '2003-10-11T22:14:15.003', 'format': 1310, 'naive': 1065935655, 'utc': None},
+            # ISO Format without fractional seconds (RFC 3339 allows omitting them)
+            '2003-10-11T22:14:15Z': {'string': '2003-10-11T22:14:15Z', 'format': 1320, 'naive': 1065935655, 'utc': 1065910455},
+            '2003-10-11T22:14:15+00:00': {'string': '2003-10-11T22:14:15+00:00', 'format': 1330, 'naive': 1065935655, 'utc': 1065910455},
+            '2003-10-11T22:14:15': {'string': '2003-10-11T22:14:15', 'format': 1340, 'naive': 1065935655, 'utc': None},
+            '2003-10-11T22:14:15.003+00:00': {'string': '2003-10-11T22:14:15.003+00:00', 'format': 1350, 'naive': 1065935655, 'utc': 1065910455},
+            # nanosecond precision is truncated to microseconds, even when the
+            # fraction is immediately followed by Z or an offset
+            '2003-10-11T22:14:15.003456789Z': {'string': '2003-10-11T22:14:15.003456789Z', 'format': 1300, 'naive': 1065935655, 'utc': 1065910455},
+            '2003-10-11T22:14:15.003456789+00:00': {'string': '2003-10-11T22:14:15.003456789+00:00', 'format': 1350, 'naive': 1065935655, 'utc': 1065910455},
             # CEF Format with UTC
             'Nov 08 2022 12:30:00.111 UTC': {'string': 'Nov 08 2022 12:30:00.111 UTC', 'format': 1400, 'naive': 1667939400, 'utc': 1667910600},
             # CEF Format without TZ
