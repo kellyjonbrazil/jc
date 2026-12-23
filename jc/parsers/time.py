@@ -51,7 +51,10 @@ https://man7.org/linux/man-pages/man1/time.1.html
       "messages_received":                  integer,
       "signals_received":                   integer,
       "voluntary_context_switches":         integer,
-      "involuntary_context_switches":       integer
+      "involuntary_context_switches":       integer,
+      "instructions_retired":               integer,
+      "cycles_elapsed":                     integer,
+      "peak_memory_footprint":              integer,
       "command_being_timed":                string,
       "average_stack_size":                 integer,
       "average_total_size":                 integer,
@@ -127,6 +130,7 @@ Examples:
       "exit_status": "0"
     }
 """
+import re
 import jc.utils
 
 
@@ -162,7 +166,8 @@ def _process(proc_data):
         'swaps', 'page_reclaims', 'page_faults', 'messages_sent', 'messages_received',
         'signals_received', 'voluntary_context_switches', 'involuntary_context_switches',
         'average_stack_size', 'average_total_size', 'average_resident_set_size',
-        'signals_delivered', 'page_size', 'exit_status'
+        'signals_delivered', 'page_size', 'exit_status', 'instructions_retired', 'cycles_elapsed',
+        'peak_memory_footprint'
     }
 
     float_list = {'real_time', 'user_time', 'system_time'}
@@ -228,7 +233,9 @@ def parse(data, raw=False, quiet=False):
             # linux default style:
             # 0.00user 0.00system 0:03.00elapsed 0%CPU (0avgtext+0avgdata 2148maxresident)k
             # 0inputs+0outputs (0major+71minor)pagefaults 0swaps
-            if time_type != 'linux_brief' and 'elapsed' in line:
+            # The label directly follows the time. `time -l` on newer macOS versions
+            # prints a `cycles elapsed` line, which is not this style.
+            if time_type != 'linux_brief' and re.search(r'\delapsed', line):
                 time_type = 'linux_brief'
 
             # BSD/OSX default style:
