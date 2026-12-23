@@ -847,6 +847,45 @@ class MyTests(unittest.TestCase):
         result = jc.parsers.ls.parse(data, raw=True, quiet=True)
         self.assertEqual([(r['date'], r['filename']) for r in result], [('11476-08-14 10:00', 'a b'), ('-002-12-31 10:00', 'c d'), ('2024-01-01 10:00', 'e f')])
 
+    def test_ls_l_darwin_file_flags(self):
+        """
+        Test the file flags column of 'ls -lO' on macOS
+        """
+        data = (
+            'total 10\n'
+            'drwxrwxr-x  61 root  admin  sunlnk                 1952 Dec 22 23:53 Applications\n'
+            '-rwxr-xr-x@  1 root  wheel  restricted,compressed 84032 Nov  6 10:42 true\n'
+            '-rw-r--r--   1 user  staff  -                         0 Dec 23 19:14 a file\n'
+        )
+        output = jc.parsers.ls.parse(data, quiet=True)
+        self.assertEqual(
+            [(e['filename'], e['file_flags'], e['size'], e['date']) for e in output],
+            [
+                ('Applications', 'sunlnk', 1952, 'Dec 22 23:53'),
+                ('true', 'restricted,compressed', 84032, 'Nov 6 10:42'),
+                ('a file', '-', 0, 'Dec 23 19:14')
+            ]
+        )
+
+    def test_ls_l_darwin_hex_device_number(self):
+        """
+        Test device entries that macOS prints with a hexadecimal device number
+        """
+        data = (
+            'crw-rw-rw-  1 root  wheel  0x3000002 Dec 23 19:14 /dev/null\n'
+            'crw-rw-rw-  1 root  wheel    9,   1 Dec 23 19:14 /dev/example\n'
+            'crw-rw-rw-  1 root  wheel  -  0x3000003 Dec 23 19:14 /dev/zero\n'
+        )
+        output = jc.parsers.ls.parse(data, quiet=True)
+        self.assertEqual(
+            [(e['filename'], e['major_number'], e['minor_number'], e['date']) for e in output],
+            [
+                ('/dev/null', 3, 2, 'Dec 23 19:14'),
+                ('/dev/example', 9, 1, 'Dec 23 19:14'),
+                ('/dev/zero', 3, 3, 'Dec 23 19:14')
+            ]
+        )
+
 
 if __name__ == '__main__':
     unittest.main()
