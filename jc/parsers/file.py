@@ -6,9 +6,8 @@ r"""jc - JSON Convert `file` command output parser
 > `: `, for example a symbolic link whose target contains it, puts part
 > of the description in `filename`.
 >
-> macOS universal binaries are split before `Mach-O universal binary`. The
-> `(for architecture ...)` lines that follow them are skipped, since the
-> first line already describes each architecture.
+> The `(for architecture ...)` lines that macOS prints after a universal
+> binary are skipped.
 
 Usage (cli):
 
@@ -74,7 +73,7 @@ import jc.parsers.universal
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.8'
+    version = '1.7'
     description = '`file` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -88,11 +87,8 @@ __version__ = info.version
 
 # /bin/ls: Mach-O universal binary with 2 architectures: [x86_64:Mach-O ...
 _UNIVERSAL_BINARY = re.compile(
-    r'(.*): +(Mach-O universal binary with [0-9]+ architectures?: .*)', re.DOTALL
+    r'(.*): +(Mach-O universal binary with ([0-9]+) architectures?: .*)', re.DOTALL
 )
-
-# /bin/ls (for architecture x86_64):<TAB>Mach-O 64-bit executable x86_64
-_ARCHITECTURE_LINE = re.compile(r' \(for architecture [^()]+\):\t')
 
 
 def _process(proc_data):
@@ -131,19 +127,25 @@ def parse(data, raw=False, quiet=False):
     raw_output = []
 
     warned = False
+    arch_lines = 0
 
     if jc.utils.has_data(data):
 
         for line in filter(None, jc.utils.splitlines(data)):
 
-            if _ARCHITECTURE_LINE.search(line):
+            # /bin/ls (for architecture x86_64):<TAB>Mach-O 64-bit executable x86_64
+            if arch_lines and line.startswith(f'{filename} (for architecture '):
+                arch_lines -= 1
                 continue
+
+            arch_lines = 0
 
             universal_binary = _UNIVERSAL_BINARY.fullmatch(line)
 
             # the description of a universal binary contains ': '
             if universal_binary:
-                linedata = universal_binary.groups()
+                linedata = universal_binary.group(1, 2)
+                arch_lines = int(universal_binary.group(3))
 
             # fix case for gzip files where description contains ': ' delimiter
             elif 'gzip compressed data, last modified: ' in line:

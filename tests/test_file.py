@@ -75,11 +75,13 @@ class MyTests(unittest.TestCase):
             f'a: b:          {dyld_type}\n'
             'a: b (for architecture x86_64):\tMach-O 64-bit dynamic linker x86_64\n'
             'a: b (for architecture arm64e):\tMach-O 64-bit dynamic linker arm64e\n'
+            'note (for architecture arm64e):\thidden: ASCII text\n'
         )
         expected = [
             {'filename': '/etc/hosts', 'type': 'ASCII text'},
             {'filename': '/bin/ls', 'type': ls_type},
-            {'filename': 'a: b', 'type': dyld_type}
+            {'filename': 'a: b', 'type': dyld_type},
+            {'filename': 'note (for architecture arm64e):\thidden', 'type': 'ASCII text'}
         ]
 
         # file(1) is not supported on Windows, and that warning is not under test
