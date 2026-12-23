@@ -36,6 +36,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-osx-icmp-b.json'), 'r', encoding='utf-8') as f:
         generic_netstat_osx_icmp_b_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-osx-anv.out'), 'r', encoding='utf-8') as f:
+        generic_netstat_osx_anv = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-osx-anv.json'), 'r', encoding='utf-8') as f:
+        generic_netstat_osx_anv_json = json.loads(f.read())
+
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-osx-icmp-v.out'), 'r', encoding='utf-8') as f:
         generic_netstat_osx_icmp_v = f.read()
 
@@ -1281,6 +1287,32 @@ class MyTests(unittest.TestCase):
         self.assertEqual([x for x in result if 'addr' not in x], [x for x in self.osx_14_6_netstat_json if 'addr' not in x])
         self.assertEqual(len(result), len(self.osx_14_6_netstat_json))
         self.assertEqual([x['addr'] for x in result if x.get('addr', '').startswith('x')], [path])
+
+    def test_netstat_osx_anv(self):
+        """
+        Test 'netstat -anv' on macOS 26: process names with spaces, the socket state column and routing sockets
+        """
+        self.assertEqual(jc.parsers.netstat.parse(self.generic_netstat_osx_anv, quiet=True), self.generic_netstat_osx_anv_json)
+
+    def test_netstat_osx_routing_sockets(self):
+        """
+        Test 'netstat -an' on macOS 26, where the routing sockets follow the kernel control sockets
+        """
+        data = (
+            'Active kernel control sockets\n'
+            'Proto Recv-Q Send-Q   unit     id name\n'
+            'kctl       0      0      1      2 com.apple.flow-divert\n'
+            'Active pfkey sockets\n'
+            'Proto  Recv-Q Send-Q Local Address      Foreign Address    \n'
+            'Active routing sockets\n'
+            'Proto  Recv-Q Send-Q Local Address      Foreign Address    \n'
+            'unspec    166      0                                       \n'
+        )
+        expected = [
+            {"proto":"kctl","recv_q":0,"send_q":0,"unit":1,"id":"2","name":"com.apple.flow-divert","kind":"Active kernel control socket"},
+            {"proto":"unspec","recv_q":166,"send_q":0,"local_address":None,"foreign_address":None,"kind":"Active routing socket"}
+        ]
+        self.assertEqual(jc.parsers.netstat.parse(data, quiet=True), expected)
 
 
 if __name__ == '__main__':

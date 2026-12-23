@@ -31,12 +31,23 @@ _SOCKET_ROW_RE = re.compile(
     r' +[0-9a-f]+ +[0-9a-f]+ +[0-9a-f]+ +[0-9a-f]+(?: |$)'
 )
 
+# the process:pid column that netstat -v prints on macOS. The process name can
+# contain spaces, and it is empty when the process is gone, so the column is
+# found by the numeric columns around it: byte counts and buffer sizes before
+# it, and the socket state, the options and the generation count (zero-padded
+# hex) after it.
+_PROCESS_PID_RE = re.compile(
+    r'(?: +[0-9]+){4,} +((?:\S.*?)?:[0-9]+) +(?=[0-9a-f]{5,} +[0-9a-f]{8} +[0-9a-f]{16} )'
+)
+
 # the sections that netstat prints after the UNIX domain sockets on macOS.
 # On FreeBSD the UNIX domain sockets are the last section.
 _KERNEL_TITLES = (
     'Registered kernel control modules',
     'Active kernel event sockets',
-    'Active kernel control sockets'
+    'Active kernel control sockets',
+    'Active pfkey sockets',
+    'Active routing sockets'
 )
 
 
@@ -49,6 +60,9 @@ def normalize_headers(header):
     header = header.lower()
     header = header.replace('local address', 'local_address')
     header = header.replace('foreign address', 'foreign_address')
+    # -v on macOS adds a second state column with the state flags of the socket
+    if '(state)' in header:
+        header = re.sub(r'\bstate\b(?!\))', 'so_state', header)
     header = header.replace('(state)', 'state')
     header = header.replace('inode', 'unix_inode')
     header = header.replace('flags', 'unix_flags')
@@ -99,9 +113,20 @@ def _socket_row_width(cleandata):
     return 0
 
 
+def split_columns(headers, line):
+    """Split a row at the spaces, but keep the process name in one piece."""
+    process = _PROCESS_PID_RE.search(line) if 'process:pid' in headers else None
+    if not process:
+        return line.split(maxsplit=len(headers) - 1)
+
+    entry = line[:process.start(1)].split() + [process.group(1)]
+    # only the last column can contain spaces, e.g. the path of a UNIX socket
+    return entry + line[process.end():].split(maxsplit=max(len(headers) - len(entry) - 1, 0))
+
+
 def parse_item(headers, entry, kind, flags):
     has_socket, has_0win, has_state = flags
-    entry = entry.split(maxsplit=len(headers) - 1)
+    entry = split_columns(headers, entry)
 
     # only the protocol column says whether this is a row with no state: other
     # columns (for example a peer host name) can contain the text `udp`
@@ -117,6 +142,10 @@ def parse_item(headers, entry, kind, flags):
 
     if kind == 'network' and has_socket and proto_has_no_state:
         entry.insert(7, None)
+
+    # fixup pfkey and routing sockets, which have no addresses
+    if kind in ('Active pfkey socket', 'Active routing socket'):
+        entry[3:3] = [None, None]
 
     # fixup -T output on FreeBSD: the three blank columns follow the protocol
     # column, which is not the first column when -A is also used
@@ -256,6 +285,8 @@ def parse(cleandata):
     reg_kernel_control = False
     active_kernel_event = False
     active_kernel_control = False
+    # the kind of the records in the pfkey and routing socket sections
+    address_family = None
     routing_table = False
     interface_table = False
     # the lines that follow a socket row and belong to its path. None until
@@ -291,6 +322,7 @@ def parse(cleandata):
             reg_kernel_control = False
             active_kernel_event = False
             active_kernel_control = False
+            address_family = None
             routing_table = False
             interface_table = False
             continue
@@ -302,6 +334,7 @@ def parse(cleandata):
             reg_kernel_control = False
             active_kernel_event = False
             active_kernel_control = False
+            address_family = None
             routing_table = False
             interface_table = False
             continue
@@ -314,6 +347,7 @@ def parse(cleandata):
             reg_kernel_control = False
             active_kernel_event = False
             active_kernel_control = False
+            address_family = None
             routing_table = False
             interface_table = False
             # only macOS prints sections after this one
@@ -327,6 +361,7 @@ def parse(cleandata):
             reg_kernel_control = True
             active_kernel_event = False
             active_kernel_control = False
+            address_family = None
             routing_table = False
             interface_table = False
             continue
@@ -338,6 +373,7 @@ def parse(cleandata):
             reg_kernel_control = False
             active_kernel_event = True
             active_kernel_control = False
+            address_family = None
             routing_table = False
             interface_table = False
             continue
@@ -349,6 +385,7 @@ def parse(cleandata):
             reg_kernel_control = False
             active_kernel_event = False
             active_kernel_control = True
+            address_family = None
             routing_table = False
             interface_table = False
             continue
@@ -360,6 +397,7 @@ def parse(cleandata):
             reg_kernel_control = False
             active_kernel_event = False
             active_kernel_control = False
+            address_family = None
             routing_table = True
             interface_table = False
             continue
@@ -371,11 +409,30 @@ def parse(cleandata):
             reg_kernel_control = False
             active_kernel_event = False
             active_kernel_control = False
+            address_family = None
             routing_table = False
             interface_table = True
             # don't continue since there is no real header row for this table
 
+        if line.startswith(('Active pfkey sockets', 'Active routing sockets')):
+            network = False
+            multipath = False
+            socket = False
+            reg_kernel_control = False
+            active_kernel_event = False
+            active_kernel_control = False
+            address_family = line.strip()[:-1]
+            routing_table = False
+            interface_table = False
+            continue
+
         # get headers
+        if address_family and line.startswith('Proto '):
+            header_text = normalize_headers(line)
+            headers = header_text.split()
+            flags = header_flags(headers)
+            continue
+
         if network and (line.startswith('Socket ') or line.startswith('Proto ') or line.startswith('Tcpcb ')):
             header_text = normalize_headers(line)
             headers = header_text.split()
@@ -419,6 +476,10 @@ def parse(cleandata):
             continue
 
         # get items
+        if address_family:
+            raw_output.append(parse_item(headers, line, address_family, flags))
+            continue
+
         if network:
             raw_output.append(parse_item(headers, line, 'network', flags))
             continue
