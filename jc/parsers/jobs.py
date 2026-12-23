@@ -175,7 +175,7 @@ _SIGNAL_STATUS = re.compile(r"""
             User[ ](?:defined[ ])?signal[ ]\d
         )
         # macOS and BSD add the signal number
-        (?: :[ ]\d+ | (?=[ (]|$) )
+        (?: :[ ]\d+ )?
         |
         # Quit, Aborted, etc. only need this if a core file was written
         [^\s(]+ (?=[ ]*\(core[ ]?dump)

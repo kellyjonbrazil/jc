@@ -206,6 +206,20 @@ class MyTests(unittest.TestCase):
         ]
         self.assertEqual(jc.parsers.jobs.parse(data, quiet=True), expected)
 
+    def test_jobs_status_fills_padding(self):
+        """
+        Test bash 'jobs' with no space between the status and the command
+        """
+        data = (
+            '[1]-  Floating point exceptiondie FPE\n'
+            '[2]+  File size limit exceededdie XFSZ\n'
+        )
+        expected = [
+            {"job_number":1,"history":"previous","status":"Floating point exception","command":"die FPE"},
+            {"job_number":2,"history":"current","status":"File size limit exceeded","command":"die XFSZ"}
+        ]
+        self.assertEqual(jc.parsers.jobs.parse(data, quiet=True), expected)
+
     def test_jobs_not_jobs_data(self):
         """
         Test 'jobs' with data that is not 'jobs' output
