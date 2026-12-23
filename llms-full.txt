@@ -86,6 +86,7 @@ Use a parser by piping text into it (`COMMAND | jc --FLAG`) or, for the commands
 - [--kv-dup](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/kv_dup.md): Key/Value with duplicate key file and string parser
 - [--last](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/last.md): `last` and `lastb` command parser (magic: `last`, `lastb`; platforms: linux, darwin, aix, freebsd)
 - [--ldd](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/ldd.md): `ldd` command parser (magic: `ldd`; platforms: linux)
+- [--lpstat](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/lpstat.md): `lpstat` command parser (magic: `lpstat -t`, `lpstat -p`, `lpstat -o`, `lpstat -a`, `lpstat -c`, `lpstat -d`, `lpstat -r`, `lpstat -v`)
 - [--ls](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/ls.md): `ls` command parser (magic: `ls`, `vdir`; platforms: linux, darwin, cygwin, aix, freebsd)
 - [--lsattr](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/lsattr.md): `lsattr` command parser (magic: `lsattr`; platforms: linux)
 - [--lsb-release](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/lsb_release.md): `lsb_release` command parser (magic: `lsb_release`)

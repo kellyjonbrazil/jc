@@ -56,7 +56,10 @@ https://man7.org/linux/man-pages/man1/time.1.html
       "messages_received":                  integer,
       "signals_received":                   integer,
       "voluntary_context_switches":         integer,
-      "involuntary_context_switches":       integer
+      "involuntary_context_switches":       integer,
+      "instructions_retired":               integer,
+      "cycles_elapsed":                     integer,
+      "peak_memory_footprint":              integer,
       "command_being_timed":                string,
       "average_stack_size":                 integer,
       "average_total_size":                 integer,
@@ -157,4 +160,4 @@ Compatibility:  linux, darwin, cygwin, aix, freebsd
 
 Source: [`jc/parsers/time.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/time.py)
 
-Version 1.6 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.7 by Kelly Brazil (kellyjonbrazil@gmail.com)

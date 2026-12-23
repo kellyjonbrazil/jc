@@ -10,6 +10,9 @@ jc - JSON Convert `file` command output parser
 > description includes `last modified: `). A description that contains
 > `: `, for example a symbolic link whose target contains it, puts part
 > of the description in `filename`.
+>
+> The `(for architecture ...)` lines that macOS prints after a universal
+> binary are skipped.
 
 Usage (cli):
 

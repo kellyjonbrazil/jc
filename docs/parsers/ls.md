@@ -67,19 +67,25 @@ Schema:
         "parent":       string,
         "owner":        string,
         "group":        string,
+        "file_flags": [              # [0]
+                        string
+        ],
         "size":         integer,
-        "major_number": integer,     # [0]
-        "minor_number": integer,     # [0]
+        "major_number": integer,     # [1]
+        "minor_number": integer,     # [1]
         "date":         string,
-        "epoch":        integer,     # [1]
-        "epoch_utc":    integer      # [2]
+        "epoch":        integer,     # [2]
+        "epoch_utc":    integer      # [3]
       }
     ]
 
-    [0] only exists for block (b) and character (c) device entries,
-        in place of size.
-    [1] naive timestamp if date field exists and can be converted.
-    [2] timezone aware timestamp if date field is in UTC and can
+    [0] only exists if the file flags column is printed (e.g. `ls -lO`
+        on macOS). Empty if the entry has no flags.
+    [1] only exists for block (b) and character (c) device entries,
+        in place of size. A single device number, as printed on macOS
+        (e.g. 0x3000002), is split into both numbers.
+    [2] naive timestamp if date field exists and can be converted.
+    [3] timezone aware timestamp if date field is in UTC and can
         be converted.
 
 Examples:
