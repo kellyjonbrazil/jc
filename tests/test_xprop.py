@@ -123,6 +123,28 @@ class MyTests(unittest.TestCase):
         ]
         self.assertEqual(jc.parse('xprop', data, quiet=True), expected)
 
+    def test_xprop_colon_in_property_name(self):
+        """
+        Test property names that have a colon in them, with and without the type
+        """
+        data = (
+            'text/x-moz:url(STRING) = "http://example.com/a(b): c = d"\n'
+            'app:window(WINDOW): window id # 0x400003\n'
+            'no:such:  no such atom on any window.\n'
+            'app:count = 5\n'
+            'WM_PROTOCOLS: protocols  WM_DELETE_WINDOW, app:ping\n'
+            'WM_NAME = "title (draft): a = b"\n'
+        )
+        expected = [
+            {'name': 'text/x-moz:url', 'type': 'STRING', 'value': ['http://example.com/a(b): c = d'], 'properties': {}, 'message': ''},
+            {'name': 'app:window', 'type': 'WINDOW', 'value': ['0x400003'], 'properties': {}, 'message': ''},
+            {'name': 'no:such', 'type': None, 'value': [], 'properties': {}, 'message': 'no such atom on any window.'},
+            {'name': 'app:count', 'type': None, 'value': ['5'], 'properties': {}, 'message': ''},
+            {'name': 'WM_PROTOCOLS', 'type': None, 'value': ['WM_DELETE_WINDOW', 'app:ping'], 'properties': {}, 'message': ''},
+            {'name': 'WM_NAME', 'type': None, 'value': ['title (draft): a = b'], 'properties': {}, 'message': ''},
+        ]
+        self.assertEqual(jc.parse('xprop', data, quiet=True), expected)
+
 
 if __name__ == '__main__':
     unittest.main()

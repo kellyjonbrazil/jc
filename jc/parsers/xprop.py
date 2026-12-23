@@ -115,16 +115,20 @@ class info():
 
 __version__ = info.version
 
+# the colon that ends a name is followed by a space or the end of the line, so
+# any other colon is part of the name
+_NAME = r'[^\s=:()](?:(?:[^=:()]|:(?=[^\s=:()]))*[^\s=:()])?'
+
 _PROP_EQ_RE = re.compile(
-    r'^([^\s=:()](?:[^=:()]*[^\s=:()])?)(?:\(([^()]+)\))? = ?(.*)$',
+    rf'^({_NAME})(?:\(([^()]+)\))? = ?(.*)$',
     re.ASCII
 )
 _PROP_COLON_RE = re.compile(
-    r'^([^\s=:()](?:[^=:()]*[^\s=:()])?)(?:\(([^()]+)\))?:(.*)$',
+    rf'^({_NAME})(?:\(([^()]+)\))?:(.*)$',
     re.ASCII
 )
 _PROP_MISSING_RE = re.compile(
-    r'^([^\s=:()](?:[^=:()]*[^\s=:()])?):  (not found\.|not defined\.|no such atom on any window\.)$',
+    rf'^({_NAME}):  (not found\.|not defined\.|no such atom on any window\.)$',
     re.ASCII
 )
 _ID_PREFIX_RE = re.compile(
