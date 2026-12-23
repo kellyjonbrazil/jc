@@ -128,7 +128,7 @@ def parse(data, raw=False, quiet=False):
 
             parsed_line = data.split(maxsplit=3)
 
-            if len(parsed_line) < 3:
+            if len(parsed_line) < 4:
                 raise ParseError('Could not parse uname output. Make sure to use "uname -a".')
 
             raw_output['kernel_name'] = parsed_line.pop(0)
@@ -136,6 +136,9 @@ def parse(data, raw=False, quiet=False):
             raw_output['kernel_release'] = parsed_line.pop(0)
 
             parsed_line = parsed_line[-1].rsplit(maxsplit=4)
+
+            if len(parsed_line) < 5:
+                raise ParseError('Could not parse uname output. Make sure to use "uname -a".')
 
             raw_output['operating_system'] = parsed_line.pop(-1)
             raw_output['processor'] = parsed_line.pop(-1)

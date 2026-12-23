@@ -160,6 +160,13 @@ class MyTests(unittest.TestCase):
         """
         self.assertEqual(jc.parsers.uname.parse(self.debian_10_uname_a, quiet=True), self.debian_10_uname_a_json)
 
+    def test_uname_truncated_linux_raises_parse_error(self):
+        """
+        Test truncated Linux 'uname' output raises ParseError instead of IndexError
+        """
+        self.assertRaises(ParseError, jc.parsers.uname.parse, 'Linux host 6.1.0', quiet=True)
+        self.assertRaises(ParseError, jc.parsers.uname.parse, 'Linux host 6.1.0 #1 SMP', quiet=True)
+
 
 if __name__ == '__main__':
     unittest.main()
