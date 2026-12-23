@@ -132,6 +132,26 @@ class MyTests(unittest.TestCase):
         """
         self.assertEqual(jc.parsers.plist.parse(self.nextstep2, quiet=True), self.nextstep2_json)
 
+    def test_plist_nextstep_octal_escapes(self):
+        """
+        Test NeXTSTEP style plist strings with octal escapes: each escape is
+        one byte written as one to three octal digits
+        """
+        cases = {
+            '{ a = "\\101"; }': 'A',
+            '{ a = "\\1013"; }': 'A3',
+            '{ a = "\\0101"; }': '\x081',
+            '{ a = "\\057bin\\057sh"; }': '/bin/sh',
+            '{ a = "\\12"; }': '\n',
+            '{ a = "\\1"; }': '\x01',
+            '{ a = "\\200"; }': '\xa0',
+            '{ a = "\\400"; }': '\x00'
+        }
+
+        for data, expected in cases.items():
+            with self.subTest(data):
+                self.assertEqual(jc.parsers.plist.parse(data, quiet=True), {'a': expected})
+
     @unittest.skipUnless(sys.version_info >= (3, 10), 'collections has MutableMapping before python 3.10')
     def test_plist_nextstep_collections_module(self):
         """
