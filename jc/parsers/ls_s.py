@@ -59,12 +59,15 @@ Schema:
       "parent":         string,
       "owner":          string,
       "group":          string,
+      "file_flags": [                # [0]
+                        string
+      ],
       "size":           integer,
-      "major_number":   integer,     # [0]
-      "minor_number":   integer,     # [0]
+      "major_number":   integer,     # [1]
+      "minor_number":   integer,     # [1]
       "date":           string,
-      "epoch":          integer,     # [1]
-      "epoch_utc":      integer,     # [2]
+      "epoch":          integer,     # [2]
+      "epoch_utc":      integer,     # [3]
 
       # below object only exists if using -qq or ignore_exceptions=True
       "_jc_meta": {
@@ -74,10 +77,13 @@ Schema:
       }
     }
 
-    [0] only exists for block (b) and character (c) device entries,
-        in place of size.
-    [1] naive timestamp if date field exists and can be converted.
-    [2] timezone aware timestamp if date field is in UTC and can
+    [0] only exists if the file flags column is printed (e.g. `ls -lO`
+        on macOS). Empty if the entry has no flags.
+    [1] only exists for block (b) and character (c) device entries,
+        in place of size. A single device number, as printed on macOS
+        (e.g. 0x3000002), is split into both numbers.
+    [2] naive timestamp if date field exists and can be converted.
+    [3] timezone aware timestamp if date field is in UTC and can
         be converted
 
 Examples:
@@ -104,6 +110,7 @@ from jc.streaming import (
     add_jc_meta, streaming_input_type_check, streaming_line_input_type_check, raise_or_yield
 )
 from jc.exceptions import ParseError
+from jc.parsers.ls import _normalize_entry
 
 _PERM_RE = re.compile(r'[-dclpsbDCMnP?](([-r][-w][-xsS]){2}([-r][-w][-xtT])|\?{9})[+]?')
 # entries `ls` cannot stat print '?' for the permissions and every field
@@ -268,6 +275,9 @@ def _process(proc_data):
         if key in int_list:
             proc_data[key] = jc.utils.convert_to_int(proc_data[key])
 
+    if 'file_flags' in proc_data:
+        proc_data['file_flags'] = [] if proc_data['file_flags'] == '-' else proc_data['file_flags'].split(',')
+
     if proc_data.get('date') is not None:
         # to speed up processing only try to convert the date if it's not the default format
         if not re.match(r'[a-zA-Z]{3}\s{1,2}\d{1,2}\s{1,2}[0-9:]{4,5}', proc_data['date']):
@@ -336,37 +346,39 @@ def parse(data, raw=False, quiet=False, ignore_exceptions=False):
             if not _PERM_RE.match(line):
                 raise ParseError('Not ls -l data')
 
+            entry, file_flags = _normalize_entry(line)
+
             # entries `ls` cannot stat have a single '?' in each field
             # and no link target
-            no_stat = bool(_NO_STAT_RE.match(line))
+            no_stat = bool(_NO_STAT_RE.match(entry))
 
             # block (b) and character (c) device entries report
             # major,minor instead of a size, which takes one extra
             # whitespace-separated token
-            device = line[0] in ('b', 'c') and not no_stat
+            device = entry[0] in ('b', 'c') and not no_stat
             size_width = 2 if device else 1
 
             # a date printed as a number of seconds is a single token,
             # like the '?' of an entry `ls` cannot stat, and does not show
             # the date format of the listing
             seconds_date_re = _SECONDS_DATE_DEVICE_RE if device else _SECONDS_DATE_RE
-            single_token_date = no_stat or bool(seconds_date_re.match(line))
+            single_token_date = no_stat or bool(seconds_date_re.match(entry))
 
             # date field width is consistent for the whole `ls` invocation,
             # so it only needs to be detected once per stream
             if date_width is None and not single_token_date:
-                date_width = _detect_date_width(line)
+                date_width = _detect_date_width(entry)
 
             entry_date_width = 1 if single_token_date else date_width
             fixed_width = 4 + size_width + entry_date_width
-            parsed_line, filename = _split_entry(line, fixed_width)
+            parsed_line, filename = _split_entry(entry, fixed_width)
             output_line = {}
 
             # split filenames and links
             if filename is None:
                 # in case of filenames starting with a newline character
                 filename_field = ['']
-            elif line[0] == 'l' and not no_stat:
+            elif entry[0] == 'l' and not no_stat:
                 # only symbolic links print ' -> target'. A link name that
                 # contains ' -> ' is ambiguous, so split at the first one
                 filename_field = filename.split(' -> ', 1)
@@ -386,6 +398,9 @@ def parse(data, raw=False, quiet=False, ignore_exceptions=False):
             output_line['links'] = parsed_line[1]
             output_line['owner'] = parsed_line[2]
             output_line['group'] = parsed_line[3]
+
+            if file_flags is not None:
+                output_line['file_flags'] = file_flags
 
             if device:
                 output_line['major_number'] = parsed_line[4].rstrip(',')

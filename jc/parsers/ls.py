@@ -62,19 +62,25 @@ Schema:
         "parent":       string,
         "owner":        string,
         "group":        string,
+        "file_flags": [              # [0]
+                        string
+        ],
         "size":         integer,
-        "major_number": integer,     # [0]
-        "minor_number": integer,     # [0]
+        "major_number": integer,     # [1]
+        "minor_number": integer,     # [1]
         "date":         string,
-        "epoch":        integer,     # [1]
-        "epoch_utc":    integer      # [2]
+        "epoch":        integer,     # [2]
+        "epoch_utc":    integer      # [3]
       }
     ]
 
-    [0] only exists for block (b) and character (c) device entries,
-        in place of size.
-    [1] naive timestamp if date field exists and can be converted.
-    [2] timezone aware timestamp if date field is in UTC and can
+    [0] only exists if the file flags column is printed (e.g. `ls -lO`
+        on macOS). Empty if the entry has no flags.
+    [1] only exists for block (b) and character (c) device entries,
+        in place of size. A single device number, as printed on macOS
+        (e.g. 0x3000002), is split into both numbers.
+    [2] naive timestamp if date field exists and can be converted.
+    [3] timezone aware timestamp if date field is in UTC and can
         be converted.
 
 Examples:
@@ -171,6 +177,17 @@ _LONG_ISO_TIME_RE = re.compile(r'^\d{2}:\d{2}$')
 # follows the size, or the major and minor numbers of a device entry
 _SECONDS_DATE_RE = re.compile(r'(?:[^ \t]+[ \t]+){5}-?\d{17,}(?:[ \t]|$)')
 _SECONDS_DATE_DEVICE_RE = re.compile(r'(?:[^ \t]+[ \t]+){6}-?\d{17,}(?:[ \t]|$)')
+# the file flags column that `ls -O` prints between the group and the size.
+# Only known flag names are accepted, so that a group name containing a space
+# is not read as this column
+_FILE_FLAG = (r'(?:arch|compressed|dataless|datavault|hidden|nodump|opaque|restricted'
+              r'|sappnd|schg|sunlnk|uappnd|uarch|uchg|uunlnk|offline|rdonly|reparse'
+              r'|snapshot|sparse|system)')
+_FILE_FLAGS_RE = re.compile(
+    r'((?:[^ \t]+[ \t]+){4})(-|' + _FILE_FLAG + r'(?:,' + _FILE_FLAG + r')*)[ \t]+(?=[0-9?])'
+)
+# macOS prints a device number as one hex value, and as `0` if it is zero
+_SINGLE_DEVICE_RE = re.compile(r'([bc](?:[^ \t]+[ \t]+){4})(0(?:x[0-9a-fA-F]+)?)(?=[ \t])')
 
 
 class info():
@@ -205,6 +222,29 @@ def _detect_date_width(sample_line):
         return 2
 
     return 3
+
+
+def _normalize_entry(line):
+    """
+    Return an `ls -l` entry line with the columns that only macOS and BSD
+    print changed to the common format, and the file flags. The file flags
+    column is removed from the line (the file flags are None if there is no
+    such column), and a single device number is changed to `major, minor`.
+    """
+    file_flags = None
+    match = _FILE_FLAGS_RE.match(line)
+
+    if match:
+        file_flags = match.group(2)
+        line = match.group(1) + line[match.end():]
+
+    match = _SINGLE_DEVICE_RE.match(line)
+
+    if match:
+        number = int(match.group(2), 16)
+        line = f'{match.group(1)}{number >> 24}, {number & 0xffffff}{line[match.end():]}'
+
+    return line, file_flags
 
 
 def _split_entry(line, field_count):
@@ -360,6 +400,9 @@ def _process(proc_data):
             if key in int_list:
                 entry[key] = jc.utils.convert_to_int(entry[key])
 
+        if 'file_flags' in entry:
+            entry['file_flags'] = [] if entry['file_flags'] == '-' else entry['file_flags'].split(',')
+
         if entry.get('date') is not None:
             # to speed up processing only try to convert the date if it's not the default format
             if not re.match(r'[a-zA-Z]{3}\s{1,2}\d{1,2}\s{1,2}[0-9:]{4,5}', entry['date']):
@@ -491,6 +534,7 @@ def parse(data, raw=False, quiet=False):
                     continue
 
                 new_section = False
+                entry, file_flags = _normalize_entry(entry)
 
                 # entries `ls` cannot stat have a single '?' in each field
                 # and no link target
@@ -540,6 +584,9 @@ def parse(data, raw=False, quiet=False):
                 output_line['links'] = parsed_line[1]
                 output_line['owner'] = parsed_line[2]
                 output_line['group'] = parsed_line[3]
+
+                if file_flags is not None:
+                    output_line['file_flags'] = file_flags
 
                 if device:
                     output_line['major_number'] = parsed_line[4].rstrip(',')
