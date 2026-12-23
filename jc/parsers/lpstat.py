@@ -1,4 +1,8 @@
-r"""jc - JSON Convert `lpstat` command output parser
+r"""jc - JSON Convert `lpstat` command parser
+
+> Note: The output must be in English (e.g. run `lpstat` with `LC_ALL=C`).
+> Lines the parser does not recognize, such as `lpstat -l` details, are
+> skipped with a warning.
 
 Usage (cli):
 
@@ -21,7 +25,9 @@ Schema:
       "printers": [
         {
           "printer":                        string,
-          "members":                        [string],
+          "members": [
+                                            string
+          ],
           "device":                         string/null,
           "accepting":                      boolean/null,
           "accepting_requests_since":       string/null,
@@ -32,7 +38,9 @@ Schema:
           "enabled_since_epoch":            integer/null,
           "disabled_since":                 string/null,
           "disabled_since_epoch":           integer/null,
-          "reasons":                        [string]
+          "reasons": [
+                                            string
+          ]
         }
       ],
       "jobs": [
@@ -63,63 +71,82 @@ Examples:
           "device": "///dev/null",
           "accepting": true,
           "accepting_requests_since": "Sun Nov 29 21:15:02 2026",
-          "status": "idle",
-          "enabled_since": "Sun Nov 29 21:15:02 2026",
           "accepting_requests_since_epoch": 1796015702,
-          "enabled_since_epoch": 1796015702
+          "status": "idle",
+          "printing_job": null,
+          "enabled_since": "Sun Nov 29 21:15:02 2026",
+          "enabled_since_epoch": 1796015702,
+          "disabled_since": null,
+          "disabled_since_epoch": null,
+          "reasons": []
         },
         {
           "printer": "Basement",
+          "members": [],
           "device": "socket://192.0.2.20:9100",
           "accepting": false,
           "accepting_requests_since": "Sun Nov 29 21:15:02 2026",
+          "accepting_requests_since_epoch": 1796015702,
+          "status": "idle",
+          "printing_job": null,
+          "enabled_since": "Sun Nov 29 21:15:02 2026",
+          "enabled_since_epoch": 1796015702,
+          "disabled_since": null,
+          "disabled_since_epoch": null,
           "reasons": [
             "Moving to the new office"
-          ],
-          "status": "idle",
-          "enabled_since": "Sun Nov 29 21:15:02 2026",
-          "accepting_requests_since_epoch": 1796015702,
-          "enabled_since_epoch": 1796015702
+          ]
         },
         {
           "printer": "Front_Desk",
+          "members": [],
           "device": "lpd://192.0.2.15/queue",
           "accepting": true,
           "accepting_requests_since": "Sun Nov 29 21:15:02 2026",
+          "accepting_requests_since_epoch": 1796015702,
           "status": "disabled",
+          "printing_job": null,
+          "enabled_since": null,
+          "enabled_since_epoch": null,
           "disabled_since": "Sun Nov 29 21:15:02 2026",
+          "disabled_since_epoch": 1796015702,
           "reasons": [
             "Out of toner"
-          ],
-          "accepting_requests_since_epoch": 1796015702,
-          "disabled_since_epoch": 1796015702
+          ]
         },
         {
           "printer": "Lab_Printer",
+          "members": [],
           "device": "ipp://lab-printer.example.com:631/ipp/print",
           "accepting": true,
           "accepting_requests_since": "Sun Nov 29 21:15:02 2026",
+          "accepting_requests_since_epoch": 1796015702,
           "status": "disabled",
+          "printing_job": null,
+          "enabled_since": null,
+          "enabled_since_epoch": null,
           "disabled_since": "Sun Nov 29 21:15:02 2026",
+          "disabled_since_epoch": 1796015702,
           "reasons": [
             "Paused"
-          ],
-          "accepting_requests_since_epoch": 1796015702,
-          "disabled_since_epoch": 1796015702
+          ]
         },
         {
           "printer": "Office_Printer",
+          "members": [],
           "device": "socket://127.0.0.1:9100",
           "accepting": true,
           "accepting_requests_since": "Sun Nov 29 21:15:02 2026",
+          "accepting_requests_since_epoch": 1796015702,
           "status": "printing",
           "printing_job": "Office_Printer-4",
           "enabled_since": "Sun Nov 29 21:15:02 2026",
+          "enabled_since_epoch": 1796015702,
+          "disabled_since": null,
+          "disabled_since_epoch": null,
           "reasons": [
             "The printer may not exist or is unavailable at this time."
-          ],
-          "accepting_requests_since_epoch": 1796015702,
-          "enabled_since_epoch": 1796015702
+          ]
         }
       ],
       "jobs": [
@@ -200,6 +227,36 @@ class info():
 __version__ = info.version
 
 
+_DOW = r'(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)'
+_MONTH = r'(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)'
+
+# CUPS dates: C locale and en_US locale
+_DATE_C = rf'{_DOW} {_MONTH} [ \d]?\d \d{{2}}:\d{{2}}:\d{{2}} \d{{4}}'
+_DATE_EN = (
+    rf'{_DOW} \d{{1,2}} {_MONTH} \d{{4}} \d{{2}}:\d{{2}}:\d{{2}} [AP]M'
+    rf'(?: (?:[A-Za-z]{{2,6}}(?:[+-]\d{{1,2}}(?::?\d{{2}})?)?|[+-]\d{{2}}:?\d{{2}}))?'
+)
+_DATE_SUFFIX_RE = re.compile(rf'(?:{_DATE_EN}|{_DATE_C})$')
+_JOB_RE = re.compile(r'^\S+-\d+$')
+_SIZE_RE = re.compile(r'[0-9]+')
+
+# tab-indented detail lines printed by `lpstat -l`
+_LONG_DETAIL_PREFIXES = (
+    'Description:',
+    'Make and Model:',
+    'Alerts:',
+    'Location:',
+    'queued for '
+)
+
+
+def _epoch(date_string):
+    """Return the naive epoch for a CUPS date string, or None."""
+    if date_string is None:
+        return None
+    return jc.utils.timestamp(date_string).naive
+
+
 def _process(proc_data):
     """
     Final processing to conform to the schema.
@@ -215,24 +272,42 @@ def _process(proc_data):
     if 'scheduler_running' in proc_data:
         proc_data['scheduler_running'] = proc_data['scheduler_running'] == 'running'
 
-    for printer in proc_data.get('printers', []):
-        if 'accepting' in printer:
-            printer['accepting'] = printer['accepting'] == 'accepting'
+    if 'printers' in proc_data:
+        processed_printers = []
+        for printer in proc_data['printers']:
+            accepting = printer.get('accepting')
+            if accepting is not None:
+                accepting = accepting == 'accepting'
 
-        for key in ('accepting_requests_since', 'enabled_since', 'disabled_since'):
-            if key in printer:
-                timestamp = jc.utils.timestamp(printer[key])
-                if timestamp.naive is not None:
-                    printer[key + '_epoch'] = timestamp.naive
+            processed_printers.append({
+                'printer': printer.get('printer'),
+                'members': printer.get('members', []),
+                'device': printer.get('device'),
+                'accepting': accepting,
+                'accepting_requests_since': printer.get('accepting_requests_since'),
+                'accepting_requests_since_epoch': _epoch(printer.get('accepting_requests_since')),
+                'status': printer.get('status'),
+                'printing_job': printer.get('printing_job'),
+                'enabled_since': printer.get('enabled_since'),
+                'enabled_since_epoch': _epoch(printer.get('enabled_since')),
+                'disabled_since': printer.get('disabled_since'),
+                'disabled_since_epoch': _epoch(printer.get('disabled_since')),
+                'reasons': printer.get('reasons', [])
+            })
+        proc_data['printers'] = processed_printers
 
-    for job in proc_data.get('jobs', []):
-        if 'size' in job:
-            job['size'] = int(job['size'])
-
-        if 'submitted' in job:
-            timestamp = jc.utils.timestamp(job['submitted'])
-            if timestamp.naive is not None:
-                job['submitted_epoch'] = timestamp.naive
+    if 'jobs' in proc_data:
+        processed_jobs = []
+        for job in proc_data['jobs']:
+            processed_jobs.append({
+                'job': job.get('job'),
+                'printer': job.get('printer'),
+                'user': job.get('user'),
+                'size': int(job['size']) if job.get('size') is not None else None,
+                'submitted': job.get('submitted'),
+                'submitted_epoch': _epoch(job.get('submitted'))
+            })
+        proc_data['jobs'] = processed_jobs
 
     return proc_data
 
@@ -240,16 +315,87 @@ def _process(proc_data):
 def _get_printer(printers, name):
     """Return the mutable dictionary for a printer or class name."""
     if name not in printers:
-        printers[name] = {'printer': name}
+        printers[name] = {
+            'printer': name,
+            'members': [],
+            'device': None,
+            'accepting': None,
+            'accepting_requests_since': None,
+            'status': None,
+            'printing_job': None,
+            'enabled_since': None,
+            'disabled_since': None,
+            'reasons': []
+        }
     return printers[name]
 
 
 def _clean_date(date_string):
     """Remove the trailing state message indicator (' -') from a date."""
-    date_string = date_string.rstrip()
+    date_string = date_string.rstrip(' \t')
     if date_string.endswith(' -'):
-        date_string = date_string[:-2].rstrip()
+        date_string = date_string[:-2].rstrip(' \t')
     return date_string
+
+
+def _parse_job_line(line):
+    """
+    Parse a queued job line from the right: the date at the end, the size as
+    the last token before it, the job id as the first token, and the user
+    name (which can contain spaces) as everything in between. Return None if
+    the line is not a job line.
+    """
+    date_match = _DATE_SUFFIX_RE.search(line)
+    if not date_match:
+        return None
+
+    prefix = line[:date_match.start()]
+    end = len(prefix)
+    while end > 0 and prefix[end - 1] in ' \t':
+        end -= 1
+
+    size_start = end
+    while size_start > 0 and prefix[size_start - 1] not in ' \t':
+        size_start -= 1
+    size = prefix[size_start:end]
+    if size_start == 0 or not _SIZE_RE.fullmatch(size):
+        return None
+
+    user_end = size_start
+    while user_end > 0 and prefix[user_end - 1] in ' \t':
+        user_end -= 1
+
+    job_end = 0
+    while job_end < user_end and prefix[job_end] not in ' \t':
+        job_end += 1
+    if job_end == 0 or job_end == user_end:
+        return None
+
+    job = prefix[:job_end]
+    if not _JOB_RE.match(job):
+        return None
+
+    user_start = job_end
+    while user_start < user_end and prefix[user_start] in ' \t':
+        user_start += 1
+
+    user = prefix[user_start:user_end]
+    if not user:
+        return None
+
+    return {
+        'job': job,
+        'printer': job.rsplit('-', 1)[0],
+        'user': user,
+        'size': size,
+        'submitted': line[date_match.start():]
+    }
+
+
+def _warn_skipped(line, quiet):
+    """Print a warning for a line the parser does not recognize."""
+    if not quiet:
+        jc.utils.warning_message([f'Skipping unrecognized line: {line}'])
 
 
 def parse(data, raw=False, quiet=False):
@@ -276,24 +422,34 @@ def parse(data, raw=False, quiet=False):
     printers = {}
     jobs = []
     pending = None
+    reason_sets = {}
 
     for line in jc.utils.splitlines(data):
-        line = line.rstrip()
+        line = line.rstrip(' \t')
 
-        if not line.strip():
+        if not line.strip(' \t'):
             continue
 
         if line[0] in (' ', '\t'):
             value = line.strip(' \t')
-            if pending is None or not value:
+            if not value:
+                continue
+            if pending is None:
+                _warn_skipped(value, quiet)
                 continue
             entry, field = pending
             if field == 'members':
-                entry.setdefault('members', []).append(value)
+                entry['members'].append(value)
+            elif value.startswith(_LONG_DETAIL_PREFIXES):
+                # `lpstat -l` details are not supported; skip the rest of
+                # the detail lines after the first one
+                _warn_skipped(value, quiet)
+                pending = None
             else:
-                reasons = entry.setdefault('reasons', [])
-                if value not in reasons:
-                    reasons.append(value)
+                seen = reason_sets.setdefault(entry['printer'], set())
+                if value not in seen:
+                    seen.add(value)
+                    entry['reasons'].append(value)
             continue
 
         pending = None
@@ -318,7 +474,6 @@ def parse(data, raw=False, quiet=False):
         match = re.match(r'^members of class (.+):$', line)
         if match:
             printer = _get_printer(printers, match.group(1))
-            printer.setdefault('members', [])
             pending = (printer, 'members')
             continue
 
@@ -369,17 +524,12 @@ def parse(data, raw=False, quiet=False):
             pending = (printer, 'reasons')
             continue
 
-        match = re.match(r'^(\S+-\d+)[ \t]+(\S+)[ \t]+(\d+)[ \t]+(.+)$', line)
-        if match:
-            jobs.append(
-                {
-                    'job': match.group(1),
-                    'printer': match.group(1).rsplit('-', 1)[0],
-                    'user': match.group(2),
-                    'size': match.group(3),
-                    'submitted': match.group(4),
-                }
-            )
+        job = _parse_job_line(line)
+        if job:
+            jobs.append(job)
+            continue
+
+        _warn_skipped(line, quiet)
 
     if printers:
         raw_output['printers'] = list(printers.values())
