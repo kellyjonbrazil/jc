@@ -158,6 +158,17 @@ class MyTests(unittest.TestCase):
         result = jc.parsers.syslog.parse("\n".join(data), raw=True, quiet=True)
         self.assertEqual([x['proc_id'] for x in result], ['4242', None, '[APP/TASK/job-12/0]', 'web.1'])
 
+    def test_syslog_5424_utc_offset(self):
+        """
+        Test 'syslog' with a real RFC 5424 line from util-linux
+        logger --rfc5424 on a machine set to UTC
+        """
+        data = '<13>1 2026-12-22T23:02:56.455888+00:00 host app - - [timeQuality tzKnown="1" isSynced="1" syncAccuracy="111260"] hello'
+        result = jc.parsers.syslog.parse(data, quiet=True)[0]
+        self.assertEqual(result['timestamp_epoch'], 1798009376)
+        self.assertEqual(result['timestamp_epoch_utc'], 1797980576)
+        self.assertEqual(result['message'], 'hello')
+
 
 if __name__ == '__main__':
     unittest.main()

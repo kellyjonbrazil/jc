@@ -1532,8 +1532,8 @@ class timestamp:
             {'id': 1300, 'format': '%Y-%m-%dT%H:%M:%S.%f%Z', 'locale': None}, # ISO Format with UTC (found in syslog 5424): 2003-10-11T22:14:15.003Z
             {'id': 1310, 'format': '%Y-%m-%dT%H:%M:%S.%f', 'locale': None}, # ISO Format without TZ (found in syslog 5424): 2003-10-11T22:14:15.003
             {'id': 1320, 'format': '%Y-%m-%dT%H:%M:%S%Z', 'locale': None}, # ISO Format with UTC, no fractional seconds: 2003-10-11T22:14:15Z
-            {'id': 1330, 'format': '%Y-%m-%dT%H:%M:%S%z', 'locale': None}, # ISO Format with UTC offset, no fractional seconds: 2003-10-11T22:14:15+00:00
-            {'id': 1340, 'format': '%Y-%m-%dT%H:%M:%S', 'locale': None}, # ISO Format without TZ or fractional seconds: 2003-10-11T22:14:15
+            {'id': 1330, 'format': '%Y-%m-%dT%H:%M:%S', 'locale': None}, # ISO Format without TZ or fractional seconds: 2003-10-11T22:14:15
+            {'id': 1340, 'format': '%Y-%m-%dT%H:%M:%S%z', 'locale': None}, # ISO Format with UTC offset, no fractional seconds: 2003-10-11T22:14:15+00:00
             {'id': 1350, 'format': '%Y-%m-%dT%H:%M:%S.%f%z', 'locale': None}, # ISO Format with UTC offset: 2003-10-11T22:14:15.003+00:00
             {'id': 1400, 'format': '%b %d %Y %H:%M:%S.%f UTC', 'locale': None}, # CEF Format with UTC: Nov 08 2022 12:30:00.111 UTC
             {'id': 1410, 'format': '%b %d %Y %H:%M:%S.%f', 'locale': None}, # CEF Format without TZ: Nov 08 2022 12:30:00.111
