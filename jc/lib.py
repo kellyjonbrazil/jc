@@ -269,6 +269,7 @@ parsers: List[str] = [
     'x509-crl',
     'x509-csr',
     'xml',
+    'xprop',
     'xrandr',
     'yaml',
     'zipinfo',

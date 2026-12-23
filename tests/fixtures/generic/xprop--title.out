@@ -1,0 +1,3 @@
+WM_NAME(STRING) = "a", "b"
+WM_ICON_NAME(STRING) = "a\\b"
+WM_NAME(STRING) = "a\123"
