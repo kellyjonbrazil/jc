@@ -209,6 +209,7 @@ Output is compact JSON by default. Use `-p` to pretty-print it.
 |  `--jar-manifest` | Java MANIFEST.MF file parser                            | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/jar_manifest)   |
 |          `--jobs` | `jobs` command parser                                   | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/jobs)           |
 |           `--jwt` | JWT string parser                                       | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/jwt)            |
+|       `--kconfig` | KDE KConfig file parser                                 | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/kconfig)        |
 |   `--known-hosts` | `known_hosts` file parser                               | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/known_hosts)    |
 |            `--kv` | Key/Value file and string parser                        | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/kv)             |
 |        `--kv-dup` | Key/Value with duplicate key file and string parser     | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/kv_dup)         |
@@ -329,6 +330,7 @@ Output is compact JSON by default. Use `-p` to pretty-print it.
 |      `--x509-crl` | X.509 PEM/DER certificate revocation list file parser   | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/x509_crl)       |
 |      `--x509-csr` | X.509 PEM and DER certificate request file parser       | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/x509_csr)       |
 |           `--xml` | XML file parser                                         | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/xml)            |
+|         `--xprop` | `xprop` command parser                                  | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/xprop)          |
 |        `--xrandr` | `xrandr` command parser                                 | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/xrandr)         |
 |          `--yaml` | YAML file parser                                        | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/yaml)           |
 |       `--zipinfo` | `zipinfo` command parser                                | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/zipinfo)        |

@@ -80,6 +80,7 @@ Use a parser by piping text into it (`COMMAND | jc --FLAG`) or, for the commands
 - [--jar-manifest](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/jar_manifest.md): Java MANIFEST.MF file parser
 - [--jobs](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/jobs.md): `jobs` command parser (magic: `jobs`; platforms: linux, darwin, cygwin, aix, freebsd)
 - [--jwt](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/jwt.md): JWT string parser (supports `--slurp`)
+- [--kconfig](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/kconfig.md): KDE KConfig file parser
 - [--known-hosts](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/known_hosts.md): `known_hosts` file parser (magic: `ssh-keygen -F`, `ssh-keyscan`)
 - [--kv](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/kv.md): Key/Value file and string parser
 - [--kv-dup](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/kv_dup.md): Key/Value with duplicate key file and string parser
@@ -185,6 +186,7 @@ Use a parser by piping text into it (`COMMAND | jc --FLAG`) or, for the commands
 - [--x509-crl](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/x509_crl.md): X.509 PEM/DER certificate revocation list file parser
 - [--x509-csr](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/x509_csr.md): X.509 PEM and DER certificate request file parser
 - [--xml](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/xml.md): XML file parser
+- [--xprop](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/xprop.md): `xprop` command parser (magic: `xprop`; platforms: linux, darwin, cygwin, freebsd)
 - [--xrandr](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/xrandr.md): `xrandr` command parser (magic: `xrandr`; platforms: linux, darwin, cygwin, aix, freebsd)
 - [--yaml](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/yaml.md): YAML file parser
 - [--zipinfo](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/zipinfo.md): `zipinfo` command parser (magic: `zipinfo`; platforms: linux, darwin)
