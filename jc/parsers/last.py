@@ -141,7 +141,15 @@ __version__ = info.version
 
 
 class _BootTimeRow(dict):
-    """A row read from the FreeBSD/macOS `boot time` line."""
+    """A row read from a FreeBSD/macOS `boot time`, `reboot time`, or
+    `shutdown time` line."""
+
+
+_BSD_TIME_USERS = {
+    'boot_time': 'boot time',
+    'reboot_time': 'reboot time',
+    'shutdown_time': 'shutdown time'
+}
 
 
 def _process(proc_data):
@@ -157,8 +165,8 @@ def _process(proc_data):
         List of Dictionaries. Structured data to conform to the schema.
     """
     for entry in proc_data:
-        if isinstance(entry, _BootTimeRow) and entry.get('user') == 'boot_time':
-            entry['user'] = 'boot time'
+        if isinstance(entry, _BootTimeRow):
+            entry['user'] = _BSD_TIME_USERS[entry['user']]
 
         if 'tty' in entry and entry['tty'] in ('~', ''):
             entry['tty'] = None
@@ -418,6 +426,8 @@ def parse(data, raw=False, quiet=False):
                 continue
 
             entry = entry.replace('boot time', 'boot_time')
+            if entry.startswith('shutdown time '):
+                entry = entry.replace('shutdown time', 'shutdown_time', 1)
             entry = entry.replace('  still logged in', '- still_logged_in')
             entry = entry.replace('  gone - no logout', '- gone_-_no_logout')
 
@@ -435,7 +445,7 @@ def parse(data, raw=False, quiet=False):
                 linedata.insert(2, '-')
 
             # freebsd fix
-            if linedata[0] == 'boot_time':
+            if linedata[0] in _BSD_TIME_USERS:
                 linedata.insert(1, '-')
                 linedata.insert(1, '~')
                 bsd_boot_time = True
