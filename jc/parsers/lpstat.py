@@ -189,6 +189,7 @@ or
 
     $ lpstat -o | jc --lpstat -p -r
     {
+      "printers": [],
       "jobs": [
         {
           "job": "Lab_Printer-1",
@@ -532,10 +533,7 @@ def parse(data, raw=False, quiet=False):
 
         _warn_skipped(line, quiet)
 
-    if printers:
-        raw_output['printers'] = list(printers.values())
-
-    if jobs:
-        raw_output['jobs'] = jobs
+    raw_output['printers'] = list(printers.values())
+    raw_output['jobs'] = jobs
 
     return raw_output if raw else _process(raw_output)

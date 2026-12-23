@@ -78,6 +78,11 @@ def _job(job, printer, user, size, submitted, submitted_epoch):
     }
 
 
+def _output(**kwargs):
+    """Processed output with empty lists for what lpstat did not print."""
+    return dict({'printers': [], 'jobs': []}, **kwargs)
+
+
 class MyTests(unittest.TestCase):
 
     def test_lpstat_nodata(self):
@@ -194,7 +199,22 @@ class MyTests(unittest.TestCase):
 
         for data, expected in cases.items():
             with self.subTest(data=data):
-                self.assertEqual(jc.parse('lpstat', data, quiet=True), expected)
+                self.assertEqual(jc.parse('lpstat', data, quiet=True), _output(**expected))
+
+    def test_lpstat_no_jobs(self):
+        """
+        Test 'lpstat -t' without queued jobs has an empty jobs list
+        """
+        data = (
+            'scheduler is running\n'
+            'system default destination: Lab_Printer\n'
+            'printer Lab_Printer is idle.  enabled since Sun Nov 29 21:15:02 2026\n'
+        )
+        for raw in (False, True):
+            with self.subTest(raw=raw):
+                result = jc.parse('lpstat', data, raw=raw, quiet=True)
+                self.assertEqual(len(result['printers']), 1)
+                self.assertEqual(result['jobs'], [])
 
     def test_lpstat_job_user_with_spaces(self):
         """
@@ -238,7 +258,7 @@ class MyTests(unittest.TestCase):
 
         for data, expected in cases:
             with self.subTest(data=data):
-                self.assertEqual(jc.parse('lpstat', data, quiet=True), {'jobs': [expected]})
+                self.assertEqual(jc.parse('lpstat', data, quiet=True), _output(jobs=[expected]))
 
     def test_lpstat_schema_keys(self):
         """
@@ -276,7 +296,7 @@ class MyTests(unittest.TestCase):
 
         self.assertEqual(
             jc.parse('lpstat', 'device for Foo: file:///dev/null\n', quiet=True),
-            {'printers': [_printer('Foo', device='file:///dev/null')]}
+            _output(printers=[_printer('Foo', device='file:///dev/null')])
         )
 
         self.assertEqual(
@@ -295,7 +315,8 @@ class MyTests(unittest.TestCase):
                         'disabled_since': None,
                         'reasons': []
                     }
-                ]
+                ],
+                'jobs': []
             }
         )
 
@@ -372,7 +393,8 @@ class MyTests(unittest.TestCase):
             )
         )
 
-        for data, expected, warnings in cases:
+        for data, printed, warnings in cases:
+            expected = _output(**printed)
             with self.subTest(data=data):
                 stderr = io.StringIO()
                 with mock.patch('shutil.get_terminal_size', return_value=os.terminal_size((500, 24))), \
@@ -456,7 +478,7 @@ class MyTests(unittest.TestCase):
         self.assertLess(elapsed, 2.0)
 
         start = time.monotonic()
-        self.assertEqual(jc.parse('lpstat', 'not a real line ' * 20000, quiet=True), {})
+        self.assertEqual(jc.parse('lpstat', 'not a real line ' * 20000, quiet=True), _output())
         self.assertLess(time.monotonic() - start, 2.0)
 
 
