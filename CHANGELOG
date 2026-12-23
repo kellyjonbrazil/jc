@@ -1,24 +1,229 @@
 jc changelog
 
-20261129 v1.26.4
-- Enhance CLI to show input bytes that are not valid UTF-8 as backslash
-  escapes (e.g. `\xff`) for all parsers and "magic" commands, instead of
-  failing with a parse error. Parsers that read binary data (`x509-cert`,
-  `x509-csr`, `x509-crl`, and `plist`) still get the bytes unchanged
-- Enhance CLI to write non-ASCII characters as escape sequences (e.g.
-  `\u00e9`) when STDOUT is not UTF-8 (e.g. a pipe on Windows with Python 3.14
-  and earlier), so JSON and YAML output stays valid UTF-8. Set
+20261223 v1.27.0
+- Note: this release changes some existing output. Entries that can affect
+  scripts are marked with "Note:"
+- Enhance CLI to show input bytes that are not valid UTF-8 as backslash escapes
+  (e.g. `\xff`) for all parsers, "magic" commands, and files (e.g.
+  `jc /proc/...`), instead of failing with a parse error. Parsers that read
+  binary data (`x509-cert`, `x509-csr`, `x509-crl`, and `plist`) still get the
+  bytes unchanged
+- Enhance CLI to write non-ASCII characters as escape sequences (e.g. `\u00e9`)
+  when STDOUT is not UTF-8 (e.g. a pipe on Windows with Python 3.14 and
+  earlier), so JSON and YAML output stays valid UTF-8. Set
   `PYTHONIOENCODING=utf-8` to write UTF-8 characters instead
+- Add `kconfig` file parser for KDE KConfig files
+- Add `known-hosts` file parser for `~/.ssh/known_hosts` files and
+  `ssh-keyscan` output
+- Add `lpstat` command parser
 - Add `mbox` file parser for mailbox files
 - Add `mbox-s` streaming file parser for mailbox files
-- Fix `email-address` parser to handle an address with a display name (e.g.
-  `Joe User <joe@example.com>`), and add a `display_name` field
+- Add `tnsnames` file parser for Oracle TNS names files
+- Add `xprop` command parser
+- Deprecate `airport` and `airport-s` parsers, since Apple deprecated the
+  `airport` command in macOS 14.4. They still work, but print a warning and
+  will be removed in a later release
+- Enhance `apt-get-sqq` parser to support updates deferred due to phasing
+  (`-sq`), packages to remove or purge, and an `origins` list
+- Enhance `asciitable` and `asciitable-m` parsers to keep every column when
+  column names repeat. The later ones get a suffix (e.g. `name_2`). Note: the
+  first column now keeps the plain name; previously it was replaced by the last
+  one
+- Enhance `asciitable` and `asciitable-m` parsers to keep letters and digits of
+  any language in key names. Note: these characters were previously removed or
+  changed to underscores
+- Enhance `cef` and `cef-s` parsers to keep an extension value that has the
+  same name as another field as `extension_<name>`. Note: previously it
+  replaced the other field
+- Enhance `dir` parser to add a `link_to` field and to report junctions and
+  directory symbolic links as directories. Note: the link target was previously
+  part of `filename`, and `dir` was `false` for these entries
+- Enhance `dmidecode` parser to keep repeated keys within an entry (e.g.
+  `cpu_id_2`)
+- Enhance `email-address` parser to handle an address with a display name (e.g.
+  `Joe User <joe@example.com>`), and add a `display_name` field. Note: text
+  that is not exactly one address now gives an empty object and a warning
+- Enhance `git-log` and `git-log-s` parsers to add a `notes` field for git
+  notes. Note: `git-log` previously added the notes to `message`
+- Enhance `ip-route` parser to support route types (e.g. `blackhole`) and
+  multipath routes, with new `type`, `nexthops`, `table`, and `pref` fields.
+  Note: a route type was previously reported as the destination in `ip`
+- Enhance `jobs` parser to support `zsh`, `ksh`, and `dash`, pipelines, and
+  statuses with several words. Note: `status` now includes the exit code or
+  detail (e.g. `Exit 1` instead of `Exit`), and each process of a pipeline has
+  its own object with `-l`
+- Enhance `ls` and `ls-s` parsers to support the file flags column of `ls -lO`
+  on macOS with a `file_flags` field, and device numbers printed as a single
+  value on macOS
+- Enhance `m3u` parser speed for long attribute values
+- Enhance `needrestart` parser to add a `container_list` field
+- Enhance `proc-locks` parser to support processes waiting for a lock, and add
+  a `blocked` field
+- Enhance `proc-pid-fdinfo` parser to support all io_uring entries, as lists.
+  Note: these entries were previously numbered keys (e.g. `0`)
+- Enhance `proc-pid-mountinfo` and `findmnt` parsers to list every value of a
+  repeated option (e.g. `lowerdir+`)
+- Enhance `sshd-conf` parser to output every `setenv`, `hostcertificate`, and
+  `subsystem` line, and add a `subsystem_list` field. Note: `setenv` and
+  `hostcertificate` are now lists
+- Enhance `syslog` and `syslog-s` parsers to keep every value of a repeated
+  structured data parameter in a `repeated_parameters` field
+- Enhance `time` parser to support the new `time -l` fields on macOS
+  (`instructions_retired`, `cycles_elapsed`, and `peak_memory_footprint`)
+- Enhance `x509-cert` parser to support certificate chains in DER files
+- Enhance `yaml` parser speed for files with many anchors, aliases, and
+  comments
+- Add `shell_split()`, `shell_unquote()`, `ascii_lower()`, `char_width()`, and
+  `convert_count_to_int()` functions to `jc.utils`
+- Fix the timestamp utility to convert ISO 8601 timestamps without fractional
+  seconds and with a UTC offset. This adds missing epoch values in the `syslog`
+  parsers (e.g. for `logger --rfc5424` output on a system set to UTC)
+- Fix YAML output (`-y`) of strings that contain Unicode line separators
+- Fix `arp` parser for proxy and permanent entries, and for host and interface
+  names that contain words such as `permanent`
+- Fix `blkid` parser for unusual device names and for escaped values with
+  `-o export`
+- Fix `bluetoothctl` parser for devices without a name or named "not available"
+- Fix `cbt` parser for values and row keys that span lines
+- Fix `clf` and `clf-s` parsers for request URLs that contain ` HTTP/`
+- Fix `conntrack` parser to keep a flow that the STDERR summary was printed
+  into
+- Fix `crontab` and `crontab-u` parsers to list variables and shortcuts (e.g.
+  `@reboot`) in file order. Note: they were previously in reverse order
+- Fix `csv`, `csv-s`, `csv-ih`, `csv-ih-s`, `tsv`, `tsv-s`, `tsv-ih`, and
+  `tsv-ih-s` parsers to detect the delimiter from more rows and to not remove
+  leading spaces from values because of one quoted field
+- Fix `df` parser for several long filesystem names, names with spaces, and
+  inode counts with a unit (`df -ih`)
+- Fix `dig` parser for the output of several `dig` commands in one input
+- Fix `file` parser to keep whitespace at the start and end of file names, and
+  to read macOS universal binaries correctly
+- Fix `findmnt` parser for tables with blank cells
+- Fix `finger` parser for rows with text that looks like a date in another
+  column
 - Fix `free` parser so `free -h` sizes are in KiB like the default `free`
-  output, with new `_bytes` fields for the size in bytes, and so older `free -h`
-  output (e.g. `3.7G`) is read as binary units. Note: `free -h` sizes were
-  previously in bytes
+  output, with new `_bytes` fields for the size in bytes, and so older
+  `free -h` output (e.g. `3.7G`) is read as binary units. Note: `free -h` sizes
+  were previously in bytes
+- Fix `fstab` parser for entries that omit the mount options (`fs_mntops` is
+  `null`)
+- Fix `git-log` and `git-log-s` parsers for commits without a subject, SHA-256
+  hashes, and file names that start with a space. Note: `message` now keeps the
+  indentation of the original message
+- Fix `gpg` parser for subpacket records and `cfg` records
+- Fix `hash` and `zipinfo` parsers to keep whitespace at the start and end of
+  names
+- Fix `hashsum` parser for `md5 -r` output, which lost the first character of
+  file names
+- Fix `history` parser to keep commands with more than one line together
+- Fix `host` parser to give each host name its own record, and to keep all
+  quotes inside TXT records. Note: the addresses of several names were
+  previously merged into one record
 - Fix `http-headers` and `curl-head` parsers to return `_response_reason` as a
   string (e.g. `"OK"`) instead of a one-item list, as the schema documents
+- Fix `http-headers` and `curl-head` parsers to return `expires` and
+  `retry-after` as strings, as the schema documents, and add a
+  `retry-after_seconds` field. Note: numeric values were previously integers
+- Fix `http-headers` and `curl-head` parsers to keep every value of repeated
+  list headers, and to support folded header lines, quoted commas, and
+  `wget -S` output. Note: `x-forwarded-for` and similar headers are now lists
+- Fix `http-headers`, `curl-head`, `ssh-conf`, `sshd-conf`, `syslog`, and
+  `syslog-s` parsers to return `null` for an integer field that is not a whole
+  number (e.g. `5, 5`). Note: the digits were previously joined (e.g. `55`)
+- Fix `ifconfig` parser for FreeBSD interfaces without flags and for more IPv6
+  address types
+- Fix `ip-address` parser for the `is_unspecified` and `is_loopback` fields of
+  addresses with a network prefix
+- Fix `iptables` parser to report `default_policy` without `-v`
+- Fix `iw-scan` parser for access points with both WPA and WPA2. Note: the WPA
+  details now have a `wpa_` prefix (e.g. `wpa_group_cipher`)
+- Fix `jar-manifest` parser to report the value Java uses when an attribute
+  repeats
+- Fix `last` parser for macOS `reboot time` and `shutdown time` lines, and for
+  names and host names with spaces
+- Fix `ls` and `ls-s` parsers for macOS listings with empty directories and for
+  dates printed as a number of seconds
+- Fix `lsattr` parser for older versions of e2fsprogs
+- Fix `lsof` parser for user names with spaces or non-ASCII characters. Note:
+  `ppid` and `pgid` are now integers
+- Fix `mount` parser for labels that contain brackets
+- Fix `net-user` parser to keep all lines of the allowed logon hours
+- Fix `netstat` parser for `netstat -anv` on current versions of macOS, with a
+  new `so_state` field. Note: `state` is now the connection state (e.g.
+  `ESTABLISHED`) in this output
+- Fix `netstat` parser for FreeBSD and macOS protocols without a state, Linux
+  raw sockets, and program names with spaces
+- Fix `nftables` parser for tables with an owner and for `counter jump` and
+  `counter goto` rules
+- Fix `nmcli` parser for several connections in one output. Note: Wi-Fi names
+  (SSIDs) that look like numbers are now strings
+- Fix `nsd-control` parser to list every zone once
+- Fix `ntpq` parser to convert `when` and `poll` values with a unit to seconds
+  (e.g. `35m`). Note: the unit was previously ignored
+- Fix `openvpn` parser for common names that contain a comma
+- Fix `pidstat` and `pidstat-s` parsers for process names that contain a
+  newline
+- Fix `ping` and `ping-s` parsers for Linux error lines and unusual packet loss
+  values
+- Fix `plist` parser for octal escapes in old-style files (e.g.
+  `DefaultKeyBinding.dict` on macOS) and for keys that are not strings in
+  binary files
+- Fix `proc` parsers to recognize more variations of the files (e.g. empty
+  process names)
+- Fix `proc-pid-status` parser for processes in containers. The namespace IDs
+  (e.g. `NSpid`) are now the outermost ID, with all IDs in new fields (e.g.
+  `NSpid_list`). Note: the IDs were previously joined into one number
+- Fix `ps` parser for user names with spaces
+- Fix `route` parser for persistent routes on Windows
+- Fix `rpm-qi`, `apt-cache-show`, and `pkg-index-deb` parsers to keep every
+  line of a field with several lines (e.g. `Depends`)
+- Fix `rsync` and `rsync-s` parsers for symbolic links, deleted files, and more
+  `--stats` lines
+- Fix `ss` parser for SCTP, MPTCP, DCCP, and vsock sockets, and for socket and
+  process names with spaces
+- Fix `ssh-conf` and `sshd-conf` parsers to read quotes, `=` separators, and
+  comments like OpenSSH does, and to handle `Match all` blocks
+- Fix `stat` and `stat-s` parsers for user, group, and file names with spaces,
+  quotes, or newlines
+- Fix `syslog` and `syslog-s` parsers to keep backslashes in `message`. Note:
+  escapes such as `\"` in the message were previously changed
+- Fix `syslog`, `syslog-s`, `syslog-bsd`, and `syslog-bsd-s` parsers for
+  indented lines, which are now unparsable, and for messages without a tag
+- Fix `systemctl`, `systemctl-lj`, `systemctl-ls`, and `systemctl-luf` parsers
+  to keep non-ASCII text
+- Fix `top` and `top-s` parsers for `uptime`, which is now the text that `top`
+  prints (e.g. `1:18`), with new `uptime_days`, `uptime_hours`,
+  `uptime_minutes`, and `uptime_total_seconds` fields. Note: `uptime` was
+  previously an integer made of its digits (e.g. `118`)
+- Fix `top` and `top-s` parsers to read process memory without a unit as KiB,
+  and to keep the unit of large values. Note: the `_bytes` fields of these
+  values were previously 1024 times too small
+- Fix `top` and `top-s` parsers to keep process columns that are not in the
+  schema
+- Fix `traceroute` and `traceroute-s` parsers for IPv6 addresses and wrapped
+  lines
+- Fix `typeset` parser to keep empty variables and values with several lines,
+  and to stop at function definitions
+- Fix `ufw` parser for IPv6 addresses, comments, and application names
+- Fix `ufw-appinfo` parser for wrapped titles and descriptions
+- Fix `uname` parser to give a helpful error message for output that is not
+  from `uname -a`
+- Fix `uptime` parser for BSD and macOS output such as `3 hrs` and `45 secs`
+- Fix `url` parser to not encode a URL twice, to keep encoded slashes (`%2F`)
+  in their path segment, and to include query parameters without a value. Note:
+  this changes the `encoded` fields of URLs that are already encoded, and
+  `query_obj` has more items
+- Fix `vmstat` and `vmstat-s` parsers to raise a parse error for rows that do
+  not match the header
+- Fix `who` parser for users with names such as `LOGIN` or `reboot`
+- Fix `x509-cert`, `x509-csr`, and `x509-crl` parsers to detect DER files
+  reliably, and for repeated serial number attributes and very old dates
+- Fix `xrandr` parser for repeated property values and for monitor data that
+  cannot be decoded
+- Fix `zipinfo` parser for empty archives and for several archives in one
+  output
+- Fix `zpool-iostat` and `zpool-status` parsers to convert counters with a unit
+  (e.g. `12.5K`). Note: the unit was previously ignored
 
 20261128 v1.26.3
 - Enhance CLI startup time. Commands now start about 33 ms (43%) faster, and
