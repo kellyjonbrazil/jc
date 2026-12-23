@@ -34,6 +34,7 @@ Schema:
         "foreign_port":           string,
         "foreign_port_num":       integer,
         "state":                  string,
+        "so_state":               string,
         "program_name":           string,
         "pid":                    integer,
         "user":                   string,

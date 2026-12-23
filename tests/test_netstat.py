@@ -36,6 +36,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-osx-icmp-b.json'), 'r', encoding='utf-8') as f:
         generic_netstat_osx_icmp_b_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-osx-anv.out'), 'r', encoding='utf-8') as f:
+        generic_netstat_osx_anv = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-osx-anv.json'), 'r', encoding='utf-8') as f:
+        generic_netstat_osx_anv_json = json.loads(f.read())
+
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-osx-icmp-v.out'), 'r', encoding='utf-8') as f:
         generic_netstat_osx_icmp_v = f.read()
 
@@ -1281,6 +1287,71 @@ class MyTests(unittest.TestCase):
         self.assertEqual([x for x in result if 'addr' not in x], [x for x in self.osx_14_6_netstat_json if 'addr' not in x])
         self.assertEqual(len(result), len(self.osx_14_6_netstat_json))
         self.assertEqual([x['addr'] for x in result if x.get('addr', '').startswith('x')], [path])
+
+    def test_netstat_osx_anv(self):
+        """
+        Test 'netstat -anv' on macOS 26: process names with spaces, the socket state column and routing sockets
+        """
+        self.assertEqual(jc.parsers.netstat.parse(self.generic_netstat_osx_anv, quiet=True), self.generic_netstat_osx_anv_json)
+
+    def test_netstat_osx_process_names(self):
+        """
+        Test 'netstat -anv' and 'netstat -Aanv' on macOS with process names that start with a number and a space
+        """
+        header = 'Proto Recv-Q Send-Q  Local Address          Foreign Address        (state)          rxbytes      txbytes  rhiwat  shiwat          process:pid    state  options           gencnt    flags   flags1 usecnt rtncnt fltrs\n'
+        rows = (
+            'tcp4       0      0  192.0.2.10.53003       198.51.100.20.443      ESTABLISHED        10754         2967  131072  132480    7 Days to Die:12345  00102 00000108 0000000000001002 00000081 04000900      2      0 000000\n',
+            'udp4       0      0  *.5353                 *.*                                           0          456  786896    9216    7 Days to Die:12345  00100 00000204 0000000000001005 00000000 00000800      1      0 000000\n'
+        )
+        expected = [
+            ('tcp4', 'ESTABLISHED', 10754, '132480', '7 Days to Die:12345', '00102', '00000108', '000000'),
+            ('udp4', None, 0, '9216', '7 Days to Die:12345', '00100', '00000204', '000000')
+        ]
+        keys = ('proto', 'state', 'rxbytes', 'shiwat', 'process:pid', 'so_state', 'options', 'fltrs')
+        title = 'Active Internet connections (including servers)\n'
+        cases = {
+            '-anv': title + header + ''.join(rows),
+            '-Aanv': title + 'Socket           Flowhash ' + header + ''.join('1a2b3c4d5e6f7081 cedd0cbf ' + row for row in rows)
+        }
+        for option, data in cases.items():
+            with self.subTest(option=option):
+                result = jc.parsers.netstat.parse(data, quiet=True)
+                self.assertEqual([tuple(x[key] for key in keys) for x in result], expected)
+
+    def test_netstat_osx_no_process_name(self):
+        """
+        Test 'netstat -anv' on macOS with an empty process name and a UNIX socket path that looks like the columns
+        """
+        data = (
+            'Active LOCAL (UNIX) domain sockets\n'
+            'Address          Type   Recv-Q Send-Q            Inode             Conn             Refs          Nextref      rxbytes      txbytes  rhiwat  shiwat          process:pid    state  options           gencnt    flags   flags1 usecnt rtncnt fltrs Addr\n'
+            '1a2b3c4d5e6f7083 stream      0      0 1a2b3c4d5e6f7084                0                0                0            0            0    8192    8192                 :1003   00182 00000000 0000000000001007 00048001 01000000      1      0 000000 /tmp/x e:9 00182 00000000 0000000000001007 y\n'
+        )
+        result = jc.parsers.netstat.parse(data, quiet=True)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]['process:pid'], ':1003')
+        self.assertEqual(result[0]['gencnt'], '0000000000001007')
+        self.assertEqual(result[0]['addr'], '/tmp/x e:9 00182 00000000 0000000000001007 y')
+
+    def test_netstat_osx_routing_sockets(self):
+        """
+        Test 'netstat -an' on macOS 26, where the routing sockets follow the kernel control sockets
+        """
+        data = (
+            'Active kernel control sockets\n'
+            'Proto Recv-Q Send-Q   unit     id name\n'
+            'kctl       0      0      1      2 com.apple.flow-divert\n'
+            'Active pfkey sockets\n'
+            'Proto  Recv-Q Send-Q Local Address      Foreign Address    \n'
+            'Active routing sockets\n'
+            'Proto  Recv-Q Send-Q Local Address      Foreign Address    \n'
+            'unspec    166      0                                       \n'
+        )
+        expected = [
+            {"proto":"kctl","recv_q":0,"send_q":0,"unit":1,"id":"2","name":"com.apple.flow-divert","kind":"Active kernel control socket"},
+            {"proto":"unspec","recv_q":166,"send_q":0,"local_address":None,"foreign_address":None,"kind":"Active routing socket"}
+        ]
+        self.assertEqual(jc.parsers.netstat.parse(data, quiet=True), expected)
 
 
 if __name__ == '__main__':
