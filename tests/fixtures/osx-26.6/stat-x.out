@@ -1,0 +1,32 @@
+  File: "/etc/hosts"
+  Size: 231          FileType: Regular File
+  Mode: (0644/-rw-r--r--)         Uid: (    0/    root)  Gid: (    0/   wheel)
+Device: 1,13   Inode: 21543495    Links: 1
+Access: Wed Aug  5 17:35:05 2026
+Modify: Wed Aug  5 17:35:05 2026
+Change: Wed Aug  5 17:35:05 2026
+ Birth: Wed Aug  5 17:35:05 2026
+  File: "/tmp"
+  Size: 11           FileType: Symbolic Link
+  Mode: (0755/lrwxr-xr-x)         Uid: (    0/    root)  Gid: (    0/   wheel)
+Device: 1,13   Inode: 1152921500312571551    Links: 1
+Access: Wed Jul 22 14:57:28 2026
+Modify: Wed Jul 22 14:57:28 2026
+Change: Wed Jul 22 14:57:28 2026
+ Birth: Wed Jul 22 14:57:28 2026
+  File: "/dev/null"
+  Size: 0            FileType: Character Device
+  Mode: (0666/crw-rw-rw-)         Uid: (    0/    root)  Gid: (    0/   wheel)
+Device: 184,14242869   Inode: 342    Links: 1
+Access: Wed Dec 23 10:22:13 2026
+Modify: Wed Dec 23 10:22:22 2026
+Change: Wed Dec 23 10:22:22 2026
+ Birth: Wed Dec 31 16:00:00 1969
+  File: "/"
+  Size: 736          FileType: Directory
+  Mode: (0755/drwxr-xr-x)         Uid: (    0/    root)  Gid: (    0/   wheel)
+Device: 1,13   Inode: 2    Links: 23
+Access: Tue Sep  1 20:47:26 2026
+Modify: Tue Sep  1 20:46:23 2026
+Change: Tue Sep  1 20:46:23 2026
+ Birth: Wed Jul 22 14:57:28 2026

@@ -15,6 +15,9 @@ U+2019), and that pair is removed. With versions that print names without
 quotes, a name that starts with U+2018 and ends with U+2019 loses those two
 characters.
 
+The FreeBSD/macOS `stat -x` format has no `blocks`, `io_blocks` or `link_to`
+fields, and prints the `type` in title case (e.g. `Regular File`).
+
 > Note: `stat` prints newlines in file names as is. jc warns when it detects
 > such a name, but a name that contains whole, well-formed `stat` records
 > cannot be detected.
@@ -206,9 +209,10 @@ _BSD_STAT_RAW_RE = re.compile(
 #   Access: (0644/-rw-r--r--)  Uid: ( 1000/ kbrazil)   Gid: ( 1000/ kbrazil)
 # The user and group names are printed as is and can contain any character,
 # so they are delimited by the text around them and not by whitespace. The
-# group name is the rest of the line up to its closing parenthesis.
+# group name is the rest of the line up to its closing parenthesis. The line
+# starts with `  Mode:` in the FreeBSD/macOS `stat -x` format.
 _LINUX_ACCESS_RE = re.compile(
-    r'Access: \((\d+)/(\S+)\)[ \t]+Uid: \([ \t]*(\d+)/(.*?)'
+    r'(?:Access|  Mode): \((\d+)/(\S+)\)[ \t]+Uid: \([ \t]*(\d+)/(.*?)'
     r'\)[ \t]+Gid: \([ \t]*(\d+)/'
 )
 
@@ -428,6 +432,15 @@ def parse(data, raw=False, quiet=False):
             if line.startswith('  Size:'):
                 changed |= _add_label(labels, 'size')
                 line_list = line.split(maxsplit=7)
+
+                # FreeBSD/macOS `stat -x` prints the type here instead of the
+                # blocks, and double quotes around the name
+                if line_list[2] == 'FileType:':
+                    output_line['file'] = file_field[1:-1]
+                    output_line['size'] = line_list[1]
+                    output_line['type'] = line.split(maxsplit=3)[3]
+                    continue
+
                 output_line['size'] = line_list[1]
                 output_line['blocks'] = line_list[3]
                 output_line['io_blocks'] = line_list[6]
@@ -448,7 +461,7 @@ def parse(data, raw=False, quiet=False):
                 continue
 
             # line #4
-            if line.startswith('Access: ('):
+            if line.startswith(('Access: (', '  Mode: (')):
                 changed |= _add_label(labels, 'access')
                 output_line.update(_parse_access(line))
                 continue

@@ -30,6 +30,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/osx-10.14.6/stat.out'), 'r', encoding='utf-8') as f:
         osx_10_14_6_stat = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/osx-26.6/stat-x.out'), 'r', encoding='utf-8') as f:
+        osx_26_6_stat_x = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/osx-26.6/stat-x.json'), 'r', encoding='utf-8') as f:
+        osx_26_6_stat_x_json = json.loads(f.read())
+
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/osx-10.14.6/stat-filename-with-spaces.out'), 'r', encoding='utf-8') as f:
         osx_10_14_6_stat_filename_with_spaces = f.read()
 
@@ -316,6 +322,19 @@ class MyTests(unittest.TestCase):
         self.assertEqual([r['_jc_meta']['success'] for r in result], [False, True])
         self.assertEqual(result[0]['_jc_meta']['line'], 'not stat data')
         self.assertEqual(result[1]['file'], 'a')
+
+    def test_stat_s_x_osx_26_6(self):
+        """
+        Test 'stat -x' on macOS 26.6
+        """
+        self.assertEqual(list(jc.parsers.stat_s.parse(self.osx_26_6_stat_x.splitlines(True), quiet=True)), self.osx_26_6_stat_x_json)
+
+    def test_stat_s_x_quoted_filename(self):
+        """
+        Test 'stat -x' on macOS removes only the outer quotes from a file name with quotes and a newline
+        """
+        data = self.osx_26_6_stat_x.replace('"/etc/hosts"', '""a"\nb"')
+        self.assertEqual(list(jc.parsers.stat_s.parse(data.splitlines(True), quiet=True))[0]['file'], '"a"\nb')
 
 
 if __name__ == '__main__':
