@@ -1,0 +1,27 @@
+[
+  {
+    "nameserver": "192.0.2.1",
+    "zone": "example.net",
+    "mname": "ns1.example.net.",
+    "rname": "hostmaster.example.net.",
+    "serial": 2024010101,
+    "refresh": 7200,
+    "retry": 3600,
+    "expire": 1209600,
+    "minimum": 300
+  },
+  {
+    "nameserver": "192.0.2.2"
+  },
+  {
+    "nameserver": "192.0.2.3",
+    "zone": "example.net",
+    "mname": "ns1.example.net.",
+    "rname": "hostmaster.example.net.",
+    "serial": 2024010101,
+    "refresh": 7200,
+    "retry": 3600,
+    "expire": 1209600,
+    "minimum": 300
+  }
+]

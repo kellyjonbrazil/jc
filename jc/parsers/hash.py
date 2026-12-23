@@ -38,7 +38,7 @@ import jc.parsers.universal
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.5'
+    version = '1.6'
     description = '`hash` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -93,8 +93,22 @@ def parse(data, raw=False, quiet=False):
 
     if jc.utils.has_data(data):
 
-        cleandata[0] = cleandata[0].lower()
-        raw_output = jc.parsers.universal.simple_table_parse(cleandata)
+        header = cleandata[0].lower()
+
+        for line in cleandata[1:]:
+            # `hash` prints the hits, one tab and the command. Everything
+            # after the tab is the command, including blanks at its start
+            # or end.
+            hits, tab, command = line.partition('\t')
+            hits = hits.strip(' ')
+
+            if tab and hits and ' ' not in hits:
+                raw_output.append({'hits': hits, 'command': command})
+            else:
+                # not tab-delimited: columns separated by blanks
+                raw_output.extend(
+                    jc.parsers.universal.simple_table_parse([header, line])
+                )
 
     if raw:
         return raw_output

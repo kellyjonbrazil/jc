@@ -1,0 +1,16 @@
+WM_PROTOCOLS(ATOM): protocols  WM_DELETE_WINDOW
+WM_CLIENT_LEADER(WINDOW): window id # 0x200003
+WM_LOCALE_NAME(STRING) = "C"
+WM_CLASS(STRING) = "xlogo", "XLogo"
+WM_HINTS(WM_HINTS):
+		Client accepts input or input focus: True
+		Initial state is Normal State.
+		bitmap id # to use for icon: 0x200001
+		bitmap id # of mask for icon: 0x200001
+WM_NORMAL_HINTS(WM_SIZE_HINTS):
+		program specified size: 100 by 100
+		window gravity: NorthWest
+WM_CLIENT_MACHINE(STRING) = "t3code"
+WM_COMMAND(STRING) = { "xlogo" }
+WM_ICON_NAME(STRING) = "xlogo"
+WM_NAME(STRING) = "xlogo"

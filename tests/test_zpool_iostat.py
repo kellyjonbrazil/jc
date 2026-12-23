@@ -19,7 +19,10 @@ class MyTests(unittest.TestCase):
                 'fixtures/generic/zpool-iostat.json'),
             'zpool_iostat_v': (
                 'fixtures/generic/zpool-iostat-v.out',
-                'fixtures/generic/zpool-iostat-v.json')
+                'fixtures/generic/zpool-iostat-v.json'),
+            'zpool_iostat_ops': (
+                'fixtures/generic/zpool-iostat-ops.out',
+                'fixtures/generic/zpool-iostat-ops.json')
         }
 
         for file, filepaths in fixtures.items():
@@ -52,6 +55,15 @@ class MyTests(unittest.TestCase):
         self.assertEqual(
             parse(self.f_in['zpool_iostat_v'], quiet=True),
             self.f_json['zpool_iostat_v']
+        )
+
+    def test_zpool_iostat_ops(self):
+        """
+        Test 'zpool iostat' with shortened operation counts (1.21K, 3M)
+        """
+        self.assertEqual(
+            parse(self.f_in['zpool_iostat_ops'], quiet=True),
+            self.f_json['zpool_iostat_ops']
         )
 
 

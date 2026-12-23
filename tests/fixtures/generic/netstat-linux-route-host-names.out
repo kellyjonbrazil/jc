@@ -1,0 +1,7 @@
+Kernel IP routing table
+Destination     Gateway         Genmask         Flags   MSS Window  irtt Iface
+default         _gateway        0.0.0.0         UG        0 0          0 eth0
+peer7.vpn.test  10.0.0.2        255.255.255.255 UGH       0 0          0 eth0
+Proto.vpn.test  10.0.0.2        255.255.255.255 UGH       0 0          0 eth0
+Destination     10.0.0.2        255.255.255.255 UGH       0 0          0 eth0
+10.0.0.0        0.0.0.0         255.255.255.0   U         0 0          0 eth0

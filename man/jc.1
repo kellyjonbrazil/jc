@@ -1,4 +1,4 @@
-.TH jc 1 2026-11-28 1.26.3 "JSON Convert"
+.TH jc 1 2026-12-23 1.27.0 "JSON Convert"
 .SH NAME
 \fBjc\fP \- JSON Convert JSONifies the output of many CLI tools, file-types,
 and strings
@@ -43,12 +43,12 @@ Parsers:
 .TP
 .B
 \fB--airport\fP
-`airport -I` command parser
+Deprecated - `airport -I` command parser
 
 .TP
 .B
 \fB--airport-s\fP
-`airport -s` command parser
+Deprecated - `airport -s` command parser
 
 .TP
 .B
@@ -73,7 +73,7 @@ Parsers:
 .TP
 .B
 \fB--apt-get-sqq\fP
-`apt-get -sqq` command parser
+`apt-get -sq` and `apt-get -sqq` command parser
 
 .TP
 .B
@@ -447,6 +447,16 @@ JWT string parser
 
 .TP
 .B
+\fB--kconfig\fP
+KDE KConfig file parser
+
+.TP
+.B
+\fB--known-hosts\fP
+`known_hosts` file parser
+
+.TP
+.B
 \fB--kv\fP
 Key/Value file and string parser
 
@@ -464,6 +474,11 @@ Key/Value with duplicate key file and string parser
 .B
 \fB--ldd\fP
 `ldd` command parser
+
+.TP
+.B
+\fB--lpstat\fP
+`lpstat` command parser
 
 .TP
 .B
@@ -514,6 +529,16 @@ Key/Value with duplicate key file and string parser
 .B
 \fB--m3u\fP
 M3U and M3U8 file parser
+
+.TP
+.B
+\fB--mbox\fP
+`mbox` file parser
+
+.TP
+.B
+\fB--mbox-s\fP
+`mbox` file streaming parser
 
 .TP
 .B
@@ -643,12 +668,12 @@ PostgreSQL password file parser
 .TP
 .B
 \fB--pidstat\fP
-`pidstat -H` command parser
+`pidstat -h -H` command parser
 
 .TP
 .B
 \fB--pidstat-s\fP
-`pidstat -H` command streaming parser
+`pidstat -h -H` command streaming parser
 
 .TP
 .B
@@ -1122,6 +1147,11 @@ Unix Epoch Timestamp string parser
 
 .TP
 .B
+\fB--tnsnames\fP
+Oracle `tnsnames.ora` file parser
+
+.TP
+.B
 \fB--toml\fP
 TOML file parser
 
@@ -1289,6 +1319,11 @@ X.509 PEM and DER certificate request file parser
 .B
 \fB--xml\fP
 XML file parser
+
+.TP
+.B
+\fB--xprop\fP
+`xprop` command parser
 
 .TP
 .B
@@ -1681,8 +1716,11 @@ $ export LANG=C
 $ export LC_NUMERIC=C
 .RE
 
-On some older systems UTF-8 output will be downgraded to ASCII with \fB\\u\fP
-escape sequences if the \fBC\fP locale does not support UTF-8 encoding.
+When \fBSTDOUT\fP does not use UTF-8 encoding (e.g. a \fBC\fP locale without
+UTF-8 support on some older systems, a Latin-1 locale, or a pipe on Windows
+with Python 3.14 and earlier), non-ASCII characters in JSON and YAML output are
+written as escape sequences (e.g. \fB\\u00e9\fP), so the output is still valid
+UTF-8. Set \fBPYTHONIOENCODING=utf-8\fP to write UTF-8 characters instead.
 
 \fBTimezones\fP
 
@@ -1705,8 +1743,12 @@ separator, stay part of that line. Parsers for file formats that can use CR-only
 lone CR as a line ending.
 
 Streaming parsers split \fBSTDIN\fP lines the same way (LF and CRLF only).
-Bytes in \fBSTDIN\fP that are not valid UTF-8 are shown as backslash escapes
-(e.g. \fB\\xff\fP) instead of stopping the parser.
+Their output can differ slightly from the matching standard parser (e.g. in
+line endings), and any differences are noted in the parser's documentation.
+Bytes in \fBSTDIN\fP or in "magic" command output that are not valid UTF-8 are
+shown as backslash escapes (e.g. \fB\\xff\fP) instead of stopping the parser.
+Parsers that read binary data (e.g. \fBx509-cert\fP and \fBplist\fP) get the
+bytes unchanged.
 
 .SH EXAMPLES
 Standard Syntax:

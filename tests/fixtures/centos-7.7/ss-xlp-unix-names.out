@@ -1,0 +1,7 @@
+Netid  State      Recv-Q Send-Q Local Address:Port                 Peer Address:Port                
+u_str  LISTEN     0      100    public/pickup 22610                 * 0                     users:(("master",pid=1203,fd=17))
+u_str  LISTEN     0      100    public/pickup 22610                           * 0 users:(("master",pid=1203,fd=17)) 31337                 * 0                     users:(("nc",pid=4242,fd=3))
+u_str  LISTEN     0      100    public/pickup 22610 * 0 users:(("master",pid=1203,fd=17),( 31338                 * 0                     users:(("nc",pid=4243,fd=3))
+u_str  LISTEN     0      128    /var/run/docker.sock 22040                 * 0                     users:(("dockerd",pid=1187,fd=4))
+u_str  LISTEN     0      30     @/tmp/dbus-b7S6Mw5Bmr 19008                 * 0                     users:(("dbus daemon",pid=1131,fd=12))
+u_str  ESTAB      0      0       * 22303                 * 22304                 users:(("master",pid=1203,fd=5))

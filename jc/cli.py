@@ -56,6 +56,8 @@ YAML11_NON_STR_RE = re.compile(r'''^(?:y|Y|yes|Yes|YES|n|N|no|No|NO|on|On|ON|off
     |[-+]?[1-9][0-9_]*(?::[0-5]?[0-9])+                 # sexagesimal int
     |[-+]?[0-9][0-9_]*(?::[0-5]?[0-9])+\.[0-9_]*)$''',  # sexagesimal float
     re.VERBOSE)
+# characters ruamel.yaml writes as line breaks unless they are escaped
+YAML_LINE_BREAK_RE = re.compile('[\x85\u2028\u2029]')
 
 
 
@@ -442,6 +444,14 @@ class JcCli():
                 def ignore_aliases(self, data):
                     return True
 
+                # NEL, LS and PS are only escaped in double quotes. The other
+                # styles write them raw as line breaks, which readers fold
+                # to a space or load as a newline.
+                def represent_scalar(self, tag, value, style=None, **kwargs):
+                    if YAML_LINE_BREAK_RE.search(value):
+                        style = '"'
+                    return super().represent_scalar(tag, value, style=style, **kwargs)
+
             # quote strings that YAML 1.1 readers would load as booleans or
             # numbers (e.g. yes, off, 1:30) so they stay strings for them too
             def represent_str(rep, data):
@@ -522,8 +532,30 @@ class JcCli():
 
         return j_string
 
+    @staticmethod
+    def stdout_is_utf8() -> bool:
+        """
+        True if STDOUT writes UTF-8, or has no encoding (e.g. a StringIO).
+        Other encodings, such as cp1252 for a pipe on Windows or a Latin-1
+        locale, can write some non-ASCII characters, but not as UTF-8.
+        """
+        encoding = getattr(sys.stdout, 'encoding', None)
+        if not encoding:
+            return True
+
+        import codecs
+        try:
+            return codecs.lookup(encoding).name == 'utf-8'
+        except LookupError:
+            return False
+
     def safe_print_out(self) -> None:
         """Safely prints JSON or YAML output in both UTF-8 and ASCII systems"""
+        # JSON and YAML readers expect UTF-8, so use ASCII escapes instead of
+        # writing non-ASCII characters in another encoding
+        if not self.stdout_is_utf8():
+            self.ascii_only = True
+
         if self.yaml_output:
             try:
                 print(self.yaml_out(), flush=self.unbuffer)
@@ -622,7 +654,11 @@ class JcCli():
 
     @staticmethod
     def open_text_file(path_string: str) -> str:
-        with open(path_string, 'r', newline='') as f:
+        # /proc files can contain names that are not valid UTF-8 (process,
+        # socket, file, and mount names). Show those bytes as backslash
+        # escapes, like stdin_lines() does, instead of failing the whole file
+        with open(path_string, 'r', encoding='utf-8',
+                  errors='backslashreplace', newline='') as f:
             return f.read()
 
     def run_user_command(self) -> None:
@@ -640,8 +676,8 @@ class JcCli():
             )
 
             stdout_bytes, stderr_bytes = proc.communicate()
-            self.magic_stdout = stdout_bytes.decode('utf-8')
-            self.magic_stderr = stderr_bytes.decode('utf-8')
+            self.magic_stdout = stdout_bytes.decode('utf-8', errors='backslashreplace')
+            self.magic_stderr = stderr_bytes.decode('utf-8', errors='backslashreplace')
             self.magic_stdout = self.magic_stdout or '\n'
             self.magic_returncode = proc.returncode
 
@@ -964,6 +1000,11 @@ class JcCli():
 
                 self.safe_print_out()
 
+    def parser_accepts_binary(self) -> bool:
+        """True if the selected parser is tagged to accept binary data"""
+        parser_info = getattr(self.parser_module, 'info', None)
+        return 'binary' in getattr(parser_info, 'tags', [])
+
     def standard_parse_and_print(self) -> None:
         """supports binary and UTF-8 string data"""
         # magic output can be an empty string (e.g. an empty /proc file), so
@@ -973,12 +1014,15 @@ class JcCli():
         else:
             self.data_in = self.magic_stdout
 
-        # convert to UTF-8, if possible. Otherwise, leave as bytes
-        try:
-            if isinstance(self.data_in, bytes):
+        # convert to UTF-8, if possible. Otherwise, leave as bytes for parsers
+        # that accept binary data, or show the bytes that cannot be decoded as
+        # backslash escapes, like the streaming parsers do.
+        if isinstance(self.data_in, bytes):
+            try:
                 self.data_in = self.data_in.decode('utf-8')
-        except UnicodeDecodeError:
-            pass
+            except UnicodeDecodeError:
+                if not self.parser_accepts_binary():
+                    self.data_in = self.data_in.decode('utf-8', errors='backslashreplace')
 
         self.slicer()
 

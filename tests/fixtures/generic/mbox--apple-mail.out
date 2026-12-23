@@ -1,0 +1,90 @@
+From sender@mail.example.org Mon Nov 16 19:09:50 2026
+Delivered-To: user@example.com
+Received: by 2001:db8::1 with SMTP id h11csp388520imi;
+        Mon, 16 Nov 2026 11:09:50 -0800 (PST)
+ARC-Seal: i=1; a=rsa-sha256; t=1794856190; cv=none;
+        d=example.com; s=arc-20260327;
+        b=QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVphYmNkZWZnaGlqa2xtbm9wcXJz
+         dHV2d3h5ejAxMjM0NTY3ODk=
+Return-Path: <sender@mail.example.org>
+Received-SPF: pass (example.com: domain of sender@mail.example.org designates 192.0.2.10 as permitted sender) client-ip=192.0.2.10;
+Authentication-Results: mx.example.com;
+       spf=pass smtp.mailfrom=sender@mail.example.org;
+       dmarc=pass (p=NONE sp=NONE dis=NONE) header.from=mail.example.org
+From: Example Sender <sender@mail.example.org>
+To: user@example.com
+Subject: =?UTF-8?B?WW91ciB3ZWVrbHkgc3VtbWFyeSDinJM=?=
+Date: Mon, 16 Nov 2026 19:09:48 +0000
+Content-Type: text/html
+Content-Transfer-Encoding: base64
+Message-ID:
+ <MSGID0001@mail.example.org>
+MIME-Version: 1.0
+X-Microsoft-Antispam:
+	BCL:0;ARA:13230040|376014
+X-MS-Exchange-CrossTenant-OriginalArrivalTime: 16 Nov 2026 19:09:48.9861
+ (UTC)
+
+PHA+VGhpcyBpcyBhIHRlc3QgbWVzc2FnZSB3aXRoIGEgd2Vla2x5IHN1bW1hcnkuPC9wPg==
+
+From """""  Ξ Ξ Ξ CARD∺OF∺EXAMPLE Ξ Ξ Ξ""""""  <news@mail.example.net> Mon Nov 16 18:16:36 2026
+Delivered-To: user@example.com
+Received: from mail.example.net (mail.example.net. [192.0.2.20])
+        by mx.example.com with ESMTPS id abc123
+        for <user@example.com>;
+        Mon, 16 Nov 2026 10:16:36 -0800 (PST)
+From: """""  Ξ Ξ Ξ CARD∺OF∺EXAMPLE Ξ Ξ Ξ"""""" <news@mail.example.net>
+To: user@example.com
+Subject: =?UTF-8?Q?Your_monthly_newsletter?=
+Date: Mon, 16 Nov 2026 13:16:36 -0500.
+Message-ID: <MSGID0002@mail.example.net>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Hello,
+
+This month's newsletter is ready.
+
+From bounce@mailer.example.com Tue Nov 10 18:21:52 2026
+Delivered-To: user@example.com
+Received: from mailer.example.com (mailer.example.com. [192.0.2.30])
+        by mx.example.com with ESMTPS id def456
+        for <user@example.com>;
+        Tue, 10 Nov 2026 10:21:52 -0800 (PST)
+Subject: Account notice
+From: Example Service <service@example.com>
+To: user@example.com
+MIME-Version: 1.0
+Precedence: bulk
+Content-Length: 45
+Content-Length: 45
+Message-ID: <MSGID0003@example.com>
+Content-Type: multipart/alternative; boundary="b1_example"
+Content-Transfer-Encoding: 7bit
+Date: Tue, 10 Nov 2026 18:21:50 +0000
+
+--b1_example
+Content-Type: text/plain; charset=us-ascii
+
+This is a notice about your account.
+
+From the example service team.
+--b1_example
+Content-Type: text/html; charset=us-ascii
+
+<p>This is a notice about your account.</p>
+--b1_example--
+
+From noreply@example.org Mon Nov 30 02:42:56 2026
+Delivered-To: user@example.com
+Date: 11-30-2026
+From: Example Store <noreply@example.org>
+Subject: =?UTF-8?B?T3JkZXIgdXBkYXRl?=
+List-Unsubscribe:
+ <mailto:unsubscribe@example.org>
+Message-ID: <MSGID0004@example.org>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Your order has shipped.
+

@@ -39,6 +39,7 @@ Schema:
         "foreign_port":           string,
         "foreign_port_num":       integer,
         "state":                  string,
+        "so_state":               string,
         "program_name":           string,
         "pid":                    integer,
         "user":                   string,
@@ -380,4 +381,4 @@ Compatibility:  linux, darwin, freebsd, win32
 
 Source: [`jc/parsers/netstat.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/netstat.py)
 
-Version 1.18 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.19 by Kelly Brazil (kellyjonbrazil@gmail.com)

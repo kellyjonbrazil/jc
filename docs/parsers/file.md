@@ -10,6 +10,9 @@ jc - JSON Convert `file` command output parser
 > description includes `last modified: `). A description that contains
 > `: `, for example a symbolic link whose target contains it, puts part
 > of the description in `filename`.
+>
+> The `(for architecture ...)` lines that macOS prints after a universal
+> binary are skipped.
 
 Usage (cli):
 
@@ -93,4 +96,4 @@ Compatibility:  linux, aix, freebsd, darwin
 
 Source: [`jc/parsers/file.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/file.py)
 
-Version 1.6 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.7 by Kelly Brazil (kellyjonbrazil@gmail.com)

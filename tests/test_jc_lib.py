@@ -7,6 +7,7 @@ from typing import Generator
 from types import ModuleType
 import jc.lib
 import jc.magic_commands
+from jc.exceptions import LibraryNotInstalled
 import jc.parsers.csv as csv_parser
 import jc.parsers.disabled_parser as disabled_parser
 
@@ -95,6 +96,31 @@ class MyTests(unittest.TestCase):
         self.assertEqual(len(names), len(set(names)))
         for name in list(aliases) + list(wrapped):
             self.assertIn(name, names)
+
+    def test_lib_binary_tag_matches_bytes_input(self):
+        """
+        Test that the parsers tagged 'binary' are exactly the standard parsers
+        that accept bytes. The CLI passes input that is not valid UTF-8 as bytes
+        only to parsers with this tag, and decodes it with escapes for the rest.
+        """
+        for mod in jc.lib.parser_mod_list(show_hidden=True, show_deprecated=True):
+            parser = jc.lib.get_parser(mod)
+            if getattr(parser.info, 'streaming', False):
+                continue
+
+            binary = 'binary' in getattr(parser.info, 'tags', [])
+            with self.subTest(parser=mod):
+                try:
+                    parser.parse(b'a b c\n1 2 3\n', quiet=True)
+                    rejected = False
+                except LibraryNotInstalled:
+                    self.skipTest(f'{mod} needs a library that is not installed')
+                except TypeError as e:
+                    rejected = str(e) == "Input data must be a 'str' object."
+                except Exception:
+                    rejected = False
+
+                self.assertNotEqual(binary, rejected)
 
     def test_lib_get_parser_module(self):
         p = jc.lib.get_parser(csv_parser)

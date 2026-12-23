@@ -1,0 +1,156 @@
+[
+  {
+    "name": "_NET_WM_DESKTOP",
+    "type": "CARDINAL",
+    "value": [
+      6
+    ],
+    "properties": {},
+    "message": ""
+  },
+  {
+    "name": "_NET_WM_STATE",
+    "type": "ATOM",
+    "value": [],
+    "properties": {},
+    "message": ""
+  },
+  {
+    "name": "WM_STATE",
+    "type": "WM_STATE",
+    "value": [],
+    "properties": {
+      "window_state": "Normal",
+      "icon_window": "0x0"
+    },
+    "message": ""
+  },
+  {
+    "name": "_NET_STARTUP_ID",
+    "type": "UTF8_STRING",
+    "value": [
+      "i3/terminal/809-278-daniel-hpenvy14notebookpc_TIME974344783"
+    ],
+    "properties": {},
+    "message": ""
+  },
+  {
+    "name": "_NET_WM_PID",
+    "type": "CARDINAL",
+    "value": [
+      1089
+    ],
+    "properties": {},
+    "message": ""
+  },
+  {
+    "name": "WM_PROTOCOLS",
+    "type": "ATOM",
+    "value": [
+      "WM_DELETE_WINDOW",
+      "_NET_WM_PING"
+    ],
+    "properties": {},
+    "message": ""
+  },
+  {
+    "name": "WM_LOCALE_NAME",
+    "type": "STRING",
+    "value": [
+      "en_US.UTF-8"
+    ],
+    "properties": {},
+    "message": ""
+  },
+  {
+    "name": "WM_CLASS",
+    "type": "STRING",
+    "value": [
+      "urxvt",
+      "URxvt"
+    ],
+    "properties": {},
+    "message": ""
+  },
+  {
+    "name": "WM_HINTS",
+    "type": "WM_HINTS",
+    "value": [],
+    "properties": {
+      "client_accepts_input_or_input_focus": true,
+      "initial_state": "Normal State",
+      "window_id_of_group_leader": "0x1e17e9f"
+    },
+    "message": ""
+  },
+  {
+    "name": "WM_NORMAL_HINTS",
+    "type": "WM_SIZE_HINTS",
+    "value": [],
+    "properties": {
+      "program_specified_minimum_size": "14 by 24",
+      "program_specified_resize_increment": "10 by 20",
+      "program_specified_base_size": "4 by 4",
+      "window_gravity": "NorthWest"
+    },
+    "message": ""
+  },
+  {
+    "name": "WM_CLIENT_MACHINE",
+    "type": "STRING",
+    "value": [
+      "daniel-hpenvy14notebookpc"
+    ],
+    "properties": {},
+    "message": ""
+  },
+  {
+    "name": "WM_COMMAND",
+    "type": "STRING",
+    "value": [
+      "urxvt",
+      "-cd",
+      "/home/daniel",
+      "-e",
+      "fish"
+    ],
+    "properties": {},
+    "message": ""
+  },
+  {
+    "name": "_NET_WM_ICON_NAME",
+    "type": "UTF8_STRING",
+    "value": [
+      "~/proj"
+    ],
+    "properties": {},
+    "message": ""
+  },
+  {
+    "name": "WM_ICON_NAME",
+    "type": "STRING",
+    "value": [
+      "~/proj"
+    ],
+    "properties": {},
+    "message": ""
+  },
+  {
+    "name": "_NET_WM_NAME",
+    "type": "UTF8_STRING",
+    "value": [
+      "~/proj"
+    ],
+    "properties": {},
+    "message": ""
+  },
+  {
+    "name": "WM_NAME",
+    "type": "STRING",
+    "value": [
+      "~/proj"
+    ],
+    "properties": {},
+    "message": ""
+  }
+]

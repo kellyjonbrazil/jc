@@ -30,7 +30,8 @@ Schema:
             {
               "props": {
 
-                # either an EdidModel object or key value pairs
+                # either an EdidModel object or key value pairs. EdidModel
+                # is only present if the EDID block can be decoded
                 <key_name> : {
                   "name": string,
                   "product_id": string,
@@ -207,7 +208,7 @@ except AttributeError:
 class info:
     """Provides parser metadata (version, author, etc.)"""
 
-    version = "2.2"
+    version = "2.3"
     description = "`xrandr` command parser"
     author = "Kevin Lyter"
     author_email = "code (at) lyterk.com"
@@ -481,10 +482,17 @@ def _parse_resolution_mode(line: _Line) -> ResolutionMode:
     return mode
 
 
-def _parse_props(index: int, line: _Line, lines: List[str]) -> Tuple[int, Props]:
+def _parse_props(index: int, lines: List[str]) -> Tuple[int, Props]:
     tmp_props: Dict[str, List[str]] = {}
     key = ""
-    while index <= len(lines):
+    while index < len(lines):
+        try:
+            line = _Line.categorize(lines[index])
+        except Exception:
+            # Skip lines that can't be categorized (e.g. blank lines)
+            index += 1
+            continue
+
         if line.t == LineType.PropKey:
             d = line.m.groupdict()
             # See _prop_key_pattern
@@ -501,20 +509,24 @@ def _parse_props(index: int, line: _Line, lines: List[str]) -> Tuple[int, Props]
             index = index - 1
             break
         index += 1
-        try:
-            line = _Line.categorize(lines[index])
-        except Exception:
-            pass
 
     props: Props = {}
     if "EDID" in tmp_props:
-        edid = Edid(EdidHelper.hex2bytes("".join(tmp_props["EDID"])))
-        model: EdidModel = {
-            "name": edid.name or "Generic",
-            "product_id": str(edid.product),
-            "serial_number": str(edid.serial),
-        }
-        props["EdidModel"] = model
+        # The EDID block comes from the monitor and may not be decodable (bad
+        # checksum, header, length, or hex). Keep the raw EDID lines and leave
+        # out the EdidModel in that case.
+        try:
+            edid = Edid(EdidHelper.hex2bytes("".join(tmp_props["EDID"])))
+        except ValueError:
+            edid = None
+
+        if edid:
+            model: EdidModel = {
+                "name": edid.name or "Generic",
+                "product_id": str(edid.product),
+                "serial_number": str(edid.serial),
+            }
+            props["EdidModel"] = model
 
     return index, {**tmp_props, **props}
 
@@ -569,7 +581,7 @@ def parse(data: str, raw: bool = False, quiet: bool = False) -> Response:
                 device["resolution_modes"].append(resolution_mode)
             elif line.t == LineType.PropKey:
                 # Props needs to be state aware, it owns the index.
-                ix, props = _parse_props(index, line, lines)
+                ix, props = _parse_props(index, lines)
                 index = ix
                 if not device:
                     raise Exception("Undefined device")

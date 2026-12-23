@@ -33,6 +33,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/osx-10.14.6/time-lp.out'), 'r', encoding='utf-8') as f:
         osx_10_14_6_time_lp = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/osx-26.7.3/time-l.out'), 'r', encoding='utf-8') as f:
+        osx_26_7_3_time_l = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/osx-26.7.3/time-lp.out'), 'r', encoding='utf-8') as f:
+        osx_26_7_3_time_lp = f.read()
+
     # output
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/ubuntu-18.04/time.json'), 'r', encoding='utf-8') as f:
         ubuntu_18_4_time_json = json.loads(f.read())
@@ -57,6 +63,12 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/osx-10.14.6/time-lp.json'), 'r', encoding='utf-8') as f:
         osx_10_14_6_time_lp_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/osx-26.7.3/time-l.json'), 'r', encoding='utf-8') as f:
+        osx_26_7_3_time_l_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/osx-26.7.3/time-lp.json'), 'r', encoding='utf-8') as f:
+        osx_26_7_3_time_lp_json = json.loads(f.read())
 
 
     def test_time_nodata(self):
@@ -142,6 +154,27 @@ class MyTests(unittest.TestCase):
         Exit status: 0'''
 
         expected = {"command_being_timed":"echo","user_time":5156.2,"system_time":0.05,"cpu_percent":99,"elapsed_time":"1:25:56","average_shared_text_size":0,"average_unshared_data_size":0,"average_stack_size":0,"average_total_size":0,"maximum_resident_set_size":21760,"average_resident_set_size":0,"major_pagefaults":0,"minor_pagefaults":4975,"voluntary_context_switches":1,"involuntary_context_switches":8159,"swaps":0,"block_input_operations":0,"block_output_operations":6272,"messages_sent":0,"messages_received":0,"signals_delivered":0,"page_size":4096,"exit_status":0,"elapsed_time_hours":1,"elapsed_time_minutes":25,"elapsed_time_seconds":56,"elapsed_time_centiseconds":0,"elapsed_time_total_seconds":5156.0}
+        self.assertEqual(jc.parsers.time.parse(data, quiet=True), expected)
+
+    def test_time_l_osx_26_7_3(self):
+        """
+        Test 'time -l' on OSX 26.7.3, which prints a 'cycles elapsed' line
+        """
+        self.assertEqual(jc.parsers.time.parse(self.osx_26_7_3_time_l, quiet=True), self.osx_26_7_3_time_l_json)
+
+    def test_time_lp_osx_26_7_3(self):
+        """
+        Test 'time -lp' on OSX 26.7.3, which prints a 'cycles elapsed' line
+        """
+        self.assertEqual(jc.parsers.time.parse(self.osx_26_7_3_time_lp, quiet=True), self.osx_26_7_3_time_lp_json)
+
+    def test_time_verbose_command_with_elapsed(self):
+        """
+        Test 'time --verbose' with a command that contains the word 'elapsed'
+        """
+        data = self.ubuntu_18_4_time_verbose.replace('"echo"', '"./elapsed 2.5"')
+        self.assertIn('./elapsed', data)
+        expected = dict(self.ubuntu_18_4_time_verbose_json, command_being_timed='./elapsed 2.5')
         self.assertEqual(jc.parsers.time.parse(data, quiet=True), expected)
 
 

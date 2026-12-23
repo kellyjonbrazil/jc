@@ -1,12 +1,17 @@
 import os
 import json
 import unittest
+from jc.exceptions import ParseError
 import jc.parsers.vmstat
 
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
 class MyTests(unittest.TestCase):
+
+    # new input fixtures
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/vmstat-stray-line.out'), 'r', encoding='utf-8') as f:
+        generic_vmstat_stray_line = f.read()
 
     # input
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/centos-7.7/vmstat.out'), 'r', encoding='utf-8') as f:
@@ -124,6 +129,72 @@ class MyTests(unittest.TestCase):
         Test 'vmstat -w' with wider output
         """
         self.assertEqual(jc.parsers.vmstat.parse(self.generic_vmstat_extra_wide, quiet=True), self.generic_vmstat_extra_wide_json)
+
+    def test_vmstat_stray_line(self):
+        """
+        Test 'vmstat' with a line that is not vmstat data after the header. Should raise ParseError
+        """
+        self.assertRaises(ParseError, jc.parsers.vmstat.parse, self.generic_vmstat_stray_line, quiet=True)
+
+    def test_vmstat_ragged_rows(self):
+        """
+        Test 'vmstat' rows with fewer or more values than the header, or with values that are not integers. Each should raise ParseError
+        """
+        header = (
+            'procs -----------memory---------- ---swap-- -----io---- -system-- ------cpu-----\n'
+            ' r  b   swpd   free   buff  cache   si   so    bi    bo   in   cs us sy id wa st\n'
+        )
+        row = ' 2  0      0 2794468   2108 741208    0    0     1     3   29   57  0  0 99  0  0'
+        bad_rows = (
+            ' 2  0      0 2794468   2108 741208    0    0     1     3   29   57  0  0 99  0',
+            ' 2  0      0 27944' + row,
+            row + ' 2021-09-16 20:33:13',
+            ' 2  0      0 2794468   2108 741208    0    0     1     3   29   57  0  0 99  0  x',
+            'sda    15257    100  841035    8395  50851   5502 1648657  146540      0     44',
+            'random'
+        )
+        for bad in bad_rows:
+            self.assertRaises(ParseError, jc.parsers.vmstat.parse, header + row + '\n' + bad + '\n', quiet=True)
+
+        result = jc.parsers.vmstat.parse(header + row + '\r\n' + row + '\n', quiet=True)
+        self.assertEqual([r['stolen_time'] for r in result], [0, 0])
+
+    def test_vmstat_d_ragged_rows(self):
+        """
+        Test 'vmstat -d' rows that do not fit the disk report, like the rows of a 'vmstat' report that follows it. Each should raise ParseError
+        """
+        header = (
+            'disk- ------------reads------------ ------------writes----------- -----IO------\n'
+            '       total merged sectors      ms  total merged sectors      ms    cur    sec\n'
+        )
+        bad_rows = (
+            ' 2  0      0 2794468   2108 741208    0    0     1     3   29   57  0  0 99  0  0',
+            'sda    15257    100  841035    8395  50851   5502 1648657  146540      0',
+            'sda    15257    100  841035    8395  50851   5502 1648657  146540      0     44 2021-09-16 20:32:28',
+            'sda    15257    100  841035    8395  50851   5502 1648657  146540      0     4x',
+            'random'
+        )
+        for bad in bad_rows:
+            self.assertRaises(ParseError, jc.parsers.vmstat.parse, header + bad + '\n', quiet=True)
+
+    def test_vmstat_wt_guest_column(self):
+        """
+        Test 'vmstat -wt' from a vmstat version that prints a guest time (gu) column. The row has one value per header column and the timestamp is the date and time only
+        """
+        header = (
+            '--procs-- -----------------------memory---------------------- ---swap-- -----io---- -system-- ----------cpu---------- -----timestamp-----\n'
+            '   r    b         swpd         free         buff        cache   si   so    bi    bo   in   cs  us  sy  id  wa  st  gu                 UTC\n'
+        )
+        row = '   1    0            0      7146672        27304       607612    0    0 24070   643 1790 2154  11  17  70   3   0   0 2026-11-19 17:45:24\n'
+        result = jc.parsers.vmstat.parse(header + row, quiet=True)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]['stolen_time'], 0)
+        self.assertEqual(result[0]['timestamp'], '2026-11-19 17:45:24')
+        self.assertEqual(result[0]['timezone'], 'UTC')
+        self.assertEqual(result[0]['epoch_utc'], 1795110324)
+
+        short_row = '   1    0            0      7146672        27304       607612    0    0 24070   643 1790 2154  11  17  70   3   0 2026-11-19 17:45:24\n'
+        self.assertRaises(ParseError, jc.parsers.vmstat.parse, header + short_row, quiet=True)
 
 
 if __name__ == '__main__':

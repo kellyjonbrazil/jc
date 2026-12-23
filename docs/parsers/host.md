@@ -24,7 +24,7 @@ Schema:
 
     [
       {
-        "hostname":     string,
+        "hostname":     string,         # [0]
         "address": [
                         string
         ],
@@ -33,13 +33,16 @@ Schema:
         ],
         "mail": [
                         string
+        ],
+        "text": [
+                        string          # [1]
         ]
       }
     ]
 
     [
       {
-        "nameserver":   string,
+        "nameserver":   string,         # [2]
         "zone":         string,
         "mname":        string,
         "rname":        string,
@@ -50,6 +53,13 @@ Schema:
         "minimum":      integer
       }
     ]
+
+    [0] one record per owner name, in order of first appearance. Names
+        are compared case-insensitively and the first spelling is kept
+    [1] a TXT record of several strings keeps the separators between
+        them, e.g. `v=spf1 include:a.example" "-all`
+    [2] with `host -C`, a nameserver that did not answer with an SOA
+        record (e.g. `not found: 5(REFUSED)`) has only this field
 
 Examples:
 
@@ -112,4 +122,4 @@ Compatibility:  linux, darwin, cygwin, win32, aix, freebsd
 
 Source: [`jc/parsers/host.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/host.py)
 
-Version 1.2 by Pettai (pettai@sunet.se)
+Version 1.3 by Pettai (pettai@sunet.se)

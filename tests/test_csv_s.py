@@ -55,6 +55,15 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/csv-apostrophes-pipe.csv'), 'r', encoding='utf-8') as f:
         generic_csv_apostrophes_pipe = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/csv-leading-space.csv'), 'r', encoding='utf-8') as f:
+        generic_csv_leading_space = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/csv-space-delimited.csv'), 'r', encoding='utf-8') as f:
+        generic_csv_space_delimited = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/csv-long-first-record.csv'), 'r', encoding='utf-8') as f:
+        generic_csv_long_first_record = f.read()
+
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/csv-utf-8-bom.csv'), 'r', encoding='utf-8') as f:
         generic_csv_utf8_bom = f.read()
 
@@ -109,6 +118,15 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/csv-apostrophes-pipe-streaming.json'), 'r', encoding='utf-8') as f:
         generic_csv_apostrophes_pipe_streaming_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/csv-leading-space-streaming.json'), 'r', encoding='utf-8') as f:
+        generic_csv_leading_space_streaming_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/csv-space-delimited-streaming.json'), 'r', encoding='utf-8') as f:
+        generic_csv_space_delimited_streaming_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/csv-long-first-record-streaming.json'), 'r', encoding='utf-8') as f:
+        generic_csv_long_first_record_streaming_json = json.loads(f.read())
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/csv-utf-8-bom-streaming.json'), 'r', encoding='utf-8') as f:
         generic_csv_utf8_bom_streaming_json = json.loads(f.read())
@@ -422,6 +440,149 @@ class MyTests(unittest.TestCase):
             self.assertFalse(result[-2]['_jc_meta']['success'])
             self.assertEqual(result[-2]['_jc_meta']['line'], data[1])
             self.assertEqual(result[-1], last)
+
+
+    def test_csv_s_empty_last_column(self):
+        """
+        Test 'csv_s' detects the tab delimiter when a row ends with an empty field
+        """
+        data = ['user\trole\tcomment', 'alice\tadmin\tok', 'maureen\tuser\t', 'bob\tuser\ton leave']
+        expected = [
+            {'user': 'alice', 'role': 'admin', 'comment': 'ok'},
+            {'user': 'maureen', 'role': 'user', 'comment': ''},
+            {'user': 'bob', 'role': 'user', 'comment': 'on leave'}
+        ]
+        self.assertEqual(list(jc.parsers.csv_s.parse(data, quiet=True)), expected)
+        self.assertEqual(list(jc.parsers.csv_s.parse([x + '\r\n' for x in data], quiet=True)), expected)
+        self.assertEqual(list(jc.parsers.csv_s.parse(data, quiet=True)), jc.parsers.csv.parse('\n'.join(data), quiet=True))
+
+    def test_csv_s_input_error_ignore_exceptions(self):
+        """
+        Test 'csv_s' with ignore_exceptions=True: an error raised by the input
+        itself is raised and the stream does not end normally
+        """
+        def lines():
+            yield 'a,b'
+            for i in range(300):
+                yield '1,2'
+            raise UnicodeDecodeError('utf-8', b'\xff', 0, 1, 'invalid start byte')
+
+        with self.assertRaises(UnicodeDecodeError):
+            list(jc.parsers.csv_s.parse(lines(), quiet=True, ignore_exceptions=True))
+
+    def test_csv_s_lone_cr_before_quote_ignore_exceptions(self):
+        """
+        Test 'csv_s' with ignore_exceptions=True and a quote after a lone CR
+        in an unquoted field: the next rows are not skipped
+        """
+        data = ['user,name', 'alice,first', 'bob,x\r"y', 'carol,second', 'dave,third']
+        result = list(jc.parsers.csv_s.parse(data, quiet=True, ignore_exceptions=True))
+        self.assertEqual(len(result), 4)
+        self.assertFalse(result[1]['_jc_meta']['success'])
+        self.assertEqual(result[2], {'user': 'carol', 'name': 'second', '_jc_meta': {'success': True}})
+        self.assertEqual(result[3], {'user': 'dave', 'name': 'third', '_jc_meta': {'success': True}})
+
+    def test_csv_s_blank_lines_before_header(self):
+        """
+        Test 'csv_s', 'tsv_s' and 'csv_ih_s' with blank lines before the header row
+        """
+        expected = [{'user': 'alice', 'role': 'admin'}, {'user': 'bob', 'role': 'viewer'}]
+        for blank in ('\n', '\r\n\n', '\ufeff\n', '\n' * 150):
+            for parser, sep in ((jc.parsers.csv_s, ','), (jc.parsers.tsv_s, '\t')):
+                data = blank + 'user' + sep + 'role\nalice' + sep + 'admin\nbob' + sep + 'viewer\n'
+                self.assertEqual(list(parser.parse(data.split('\n'), quiet=True)), expected)
+                self.assertEqual(list(parser.parse(data.splitlines(keepends=True), quiet=True)), expected)
+
+        data = ['', 'user,role', 'alice,admin']
+        self.assertEqual(
+            list(jc.parsers.csv_s.parse(data, quiet=True, ignore_exceptions=True)),
+            [{'user': 'alice', 'role': 'admin', '_jc_meta': {'success': True}}]
+        )
+        self.assertEqual(
+            list(jc.parsers.csv_ih_s.parse(['', '1,2', '3,4'], quiet=True)),
+            [{'c0': '1', 'c1': '2'}, {'c0': '3', 'c1': '4'}]
+        )
+
+    def test_csv_s_long_first_record(self):
+        """
+        Test 'csv-long-first-record.csv' file to ensure a first record longer than 1024 characters does not change the delimiter
+        """
+        self.assertEqual(list(jc.parsers.csv_s.parse(self.generic_csv_long_first_record.splitlines(), quiet=True)), self.generic_csv_long_first_record_streaming_json)
+
+    def test_csv_s_long_rows(self):
+        """
+        Test 'csv_s' and 'csv_ih_s' with a first record that ends before or after the first 1024 characters or 64 KB
+        """
+        for length in (900, 1100, 70000):
+            value = 'x,admin,' + 'B' * length
+            data = ['User Name|Role|Comment', f'zoe|user|{value}', 'alice|admin|ok', 'dave|admin|hi']
+            expected = [
+                {'User Name': 'zoe', 'Role': 'user', 'Comment': value},
+                {'User Name': 'alice', 'Role': 'admin', 'Comment': 'ok'},
+                {'User Name': 'dave', 'Role': 'admin', 'Comment': 'hi'}
+            ]
+            self.assertEqual(list(jc.parsers.csv_s.parse(data, quiet=True)), expected)
+
+            value = 'x;root;admin;' + 'A' * length
+            data = [f'{value},zoe,user', 'alice,admin,ok']
+            expected = [
+                {'c0': value, 'c1': 'zoe', 'c2': 'user'},
+                {'c0': 'alice', 'c1': 'admin', 'c2': 'ok'}
+            ]
+            self.assertEqual(list(jc.parsers.csv_ih_s.parse(data, quiet=True)), expected)
+
+    def test_csv_s_leading_space(self):
+        """
+        Test 'csv-leading-space.csv' file to ensure a value with a leading space after a quoted field keeps the space
+        """
+        self.assertEqual(list(jc.parsers.csv_s.parse(self.generic_csv_leading_space.splitlines(), quiet=True)), self.generic_csv_leading_space_streaming_json)
+
+    def test_csv_s_space_delimited(self):
+        """
+        Test 'csv-space-delimited.csv' file to ensure an empty field after a quoted field is kept in a space-delimited file
+        """
+        self.assertEqual(list(jc.parsers.csv_s.parse(self.generic_csv_space_delimited.splitlines(), quiet=True)), self.generic_csv_space_delimited_streaming_json)
+
+    def test_csv_ih_s_leading_space(self):
+        """
+        Test 'csv_ih_s' with a value with a leading space after a quoted field
+        """
+        data = ['System,root,admin', '"Doe, John", root,user']
+        expected = [
+            {'c0': 'System', 'c1': 'root', 'c2': 'admin'},
+            {'c0': 'Doe, John', 'c1': ' root', 'c2': 'user'}
+        ]
+        self.assertEqual(list(jc.parsers.csv_ih_s.parse(data, quiet=True)), expected)
+
+    def test_csv_s_skip_spaces_quoted_header(self):
+        """
+        Test 'csv_s' with a space between each delimiter and quoted field of the header row: the spaces after the delimiters are skipped
+        """
+        data = ['"name", "login", "role"', '"Doe, John", "root", "user"', 'Bob, bob, user']
+        expected = [
+            {'name': 'Doe, John', 'login': 'root', 'role': 'user'},
+            {'name': 'Bob', 'login': 'bob', 'role': 'user'}
+        ]
+        self.assertEqual(list(jc.parsers.csv_s.parse(data, quiet=True)), expected)
+
+    def test_csv_s_tsv_s_space_after_tab(self):
+        """
+        Test 'csv_s', 'tsv_s' and 'tsv_ih_s' with a space after a tab: the space is part of the value
+        """
+        data = ['login\t city\troom', 'root\t Seattle\t1', 'bob\t "Portland, OR"\t 2']
+        expected = [
+            {'login': 'root', ' city': ' Seattle', 'room': '1'},
+            {'login': 'bob', ' city': ' "Portland, OR"', 'room': ' 2'}
+        ]
+        self.assertEqual(list(jc.parsers.csv_s.parse(data, quiet=True)), expected)
+        self.assertEqual(list(jc.parsers.tsv_s.parse(data, quiet=True)), expected)
+
+        data = ['"a\tb"\t root', 'c\t d']
+        expected = [
+            {'c0': 'a\tb', 'c1': ' root'},
+            {'c0': 'c', 'c1': ' d'}
+        ]
+        self.assertEqual(list(jc.parsers.tsv_ih_s.parse(data, quiet=True)), expected)
 
 
 if __name__ == '__main__':

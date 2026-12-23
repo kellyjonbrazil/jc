@@ -1256,6 +1256,36 @@ class MyTests(unittest.TestCase):
             line = '56 bytes from 192.0.2.1: ' + message
             self.assertEqual(jc.parsers.ping_s._error_type_v4(line), jc.parsers.ping._error_type(line), message)
 
+    def test_ping_s_linux_error_sender_with_odd_name(self):
+        """
+        Test a Linux error line whose resolved name contains an address and sequence number
+        """
+        data = [
+            'PING 10.0.0.2 (10.0.0.2) 56(84) bytes of data.',
+            'From fw.corp.example (10.0.0.1) icmp_seq=7 (198.51.100.99) icmp_seq=2 Destination Host Unreachable',
+            '[1700000000.5] From a\u00a0b (10.0.0.9) icmp_seq=3 Destination Host Unreachable'
+        ]
+        result = list(jc.parsers.ping_s.parse(data, quiet=True))
+        self.assertEqual(result[0]['response_ip'], '198.51.100.99')
+        self.assertEqual(result[0]['icmp_seq'], 2)
+        self.assertEqual(result[1]['response_ip'], '10.0.0.9')
+        self.assertEqual(result[1]['icmp_seq'], 3)
+        self.assertEqual(result[1]['timestamp'], 1700000000.5)
+
+    def test_ping_s_linux_packet_loss_formats(self):
+        """
+        Test negative and exponent packet loss values
+        """
+        for text, expected in (('-100', -100.0), ('5e-05', 5e-05), ('0', 0.0), ('12.5', 12.5)):
+            data = [
+                'PING 10.0.0.2 (10.0.0.2) 56(84) bytes of data.',
+                '',
+                '--- 10.0.0.2 ping statistics ---',
+                '4 packets transmitted, 0 received, ' + text + '% packet loss, time 3ms'
+            ]
+            result = list(jc.parsers.ping_s.parse(data, quiet=True))
+            self.assertEqual(result[-1]['packet_loss_percent'], expected, text)
+
 
 if __name__ == '__main__':
     unittest.main()

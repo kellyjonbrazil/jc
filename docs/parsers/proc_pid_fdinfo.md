@@ -88,11 +88,87 @@ Any unspecified fields are strings.
       ],
       "it_interval": [
                                     integer
+      ],
+      "sqes": [
+        {
+          "index":                  integer,
+          "opcode":                 string,
+          "fd":                     integer,
+          "flags":                  string,
+          "off":                    integer,
+          "addr":                   string,
+          "rw_flags":               string,
+          "buf_index":              integer,
+          "user_data":              integer,
+          "e0":                     string,   # [2]
+          "error":                  string    # [3]
+        }
+      ],
+      "cqes": [
+        {
+          "index":                  integer,
+          "user_data":              integer,
+          "res":                    integer,
+          "flags":                  string,   # [4]
+          "extra1":                 integer,  # [2]
+          "extra2":                 integer   # [2]
+        }
+      ],
+      "user_files": [
+        {
+          "index":                  integer,
+          "name":                   string    # [5]
+        }
+      ],
+      "user_bufs": [
+        {
+          "index":                  integer,
+          "address":                string/null,
+          "length":                 integer/null
+        }
+      ],
+      "personalities": [                      # [6]
+        {
+          "id":                     integer,
+          "Uid": [
+                                    integer
+          ],
+          "Gid": [
+                                    integer
+          ],
+          "Groups": [
+                                    integer
+          ],
+          "CapEff":                 string
+        }
+      ],
+      "poll_list": [
+        {
+          "op":                     integer,
+          "task_works":             integer
+        }
+      ],
+      "cq_overflow_list": [                   # [7]
+        {
+          "user_data":              integer,
+          "res":                    integer,
+          "flags":                  string
+        }
       ]
     }
 
     [0] converted from octal
     [1] converted from hexadecimal
+    [2] io_uring with 128-byte SQEs: e0 to e7. 32-byte CQEs: extra1 and
+        extra2
+    [3] only the index and error are present for an entry the kernel
+        reports as invalid
+    [4] `flag` before Linux 6.19
+    [5] before Linux 6.14: the file name without its directory, or
+        `<none>` for an empty slot. Since Linux 6.14: the full path, with
+        space, tab, newline and backslash as `\ooo` octal escapes
+    [6] Linux 6.15 and older
+    [7] Linux 6.1 and newer
 
 Examples:
 
@@ -181,4 +257,4 @@ Compatibility:  linux
 
 Source: [`jc/parsers/proc_pid_fdinfo.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/proc_pid_fdinfo.py)
 
-Version 2.0 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 2.1 by Kelly Brazil (kellyjonbrazil@gmail.com)

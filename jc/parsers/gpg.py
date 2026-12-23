@@ -81,8 +81,10 @@ Field definitions from https://git.gnupg.org/cgi-bin/gitweb.cgi?p=gnupg.git;a=bl
     [0] for 'pkd' type
     [1] for 'tfs' type
     [2] for 'tru' type
-    [3] for 'skp' type
-    [4] for 'cfg' type
+    [3] for 'spk' type
+    [4] for 'cfg' type. Other 'cfg' items (e.g. `cfg:pubkeyname:RSA;ELG`)
+        keep the standard field names: the item name is in `validity` and
+        its value is in `key_length`
 
 Examples:
 
@@ -120,7 +122,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.1'
+    version = '1.2'
     description = '`gpg --with-colons` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -206,7 +208,7 @@ def parse(
                 'comment': _list_get(values, 20)
             }
 
-            # field mappings change for special types: pkd, tfs, tru, skp, cfg
+            # field mappings change for special types: pkd, tfs, tru, spk, cfg
 
             if temp_obj['type'] == 'pkd':
                 # pkd:0:1024:B665B1435F4C2 .... FF26ABB:
@@ -263,7 +265,7 @@ def parse(
                     'cert_chain_max_depth': temp_obj['certsn_uidhash_trustinfo']
                 }
 
-            elif temp_obj['type'] == 'skp':
+            elif temp_obj['type'] == 'spk':
                 # - Field 2 :: Subpacket number as per RFC-4880 and later.
                 # - Field 3 :: Flags in hex.
                 # - Field 4 :: Length of the subpacket.
@@ -329,6 +331,11 @@ def parse(
                         'type': temp_obj['type'],
                         'curve_names': temp_obj['key_length']
                     }
+
+                else:
+                    # other items keep the standard field names
+                    # cfg:pubkeyname:RSA;ELG;DSA
+                    line_obj = temp_obj
 
             else:
                 line_obj = temp_obj

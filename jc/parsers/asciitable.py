@@ -2,8 +2,9 @@ r"""jc - JSON Convert `asciitable` parser
 
 This parser converts ASCII and Unicode text tables with single-line rows.
 
-Column headers must be at least two spaces apart from each other and must
-be unique. For best results, column headers should be left-justified. If
+Column headers must be at least two spaces apart from each other. If headers
+give the same key, a numeric suffix is added to the later ones (e.g. `foo`,
+`foo_2`). For best results, column headers should be left-justified. If
 column separators are present, then non-left-justified headers will be fixed
 automatically.
 
@@ -56,6 +57,9 @@ strings, except empty strings, which are converted to None/null.
 
 > Note: To preserve the case of the keys use the `-r` cli option or
 > `raw=True` argument in `parse()`.
+
+> Note: table column separator characters (e.g. `|` and `│`) inside the
+> cell data are replaced with spaces.
 
 Usage (cli):
 
@@ -117,15 +121,17 @@ Examples:
     ]
 """
 import re
+import unicodedata
 from functools import lru_cache
-from typing import List, Dict
+from typing import Callable, List, Dict, Set, Tuple
 import jc.utils
 from jc.parsers.universal import sparse_table_parse
+from jc.utils import char_width
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.3'
+    version = '1.4'
     description = 'ASCII and Unicode table parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -149,15 +155,38 @@ def _process(proc_data: List[Dict]) -> List[Dict]:
         List of Dictionaries. Structured to conform to the schema.
     """
     # normalize keys: convert to lowercase. Each distinct key is converted
-    # once and the result is shared by all rows.
-    lower_keys: Dict[str, str] = {}
-    for item in proc_data:
-        for key in item.copy():
-            if key not in lower_keys:
-                lower_keys[key] = key.lower()
-            item[lower_keys[key]] = item.pop(key)
+    # once and the result is shared by all rows. Keys that become the same
+    # get a numeric suffix.
+    keys = list(dict.fromkeys(key for item in proc_data for key in item))
+    lower_keys = dict(zip(keys, _unique_keys([key.lower() for key in keys])))
 
-    return proc_data
+    return [{lower_keys[key]: value for key, value in item.items()} for item in proc_data]
+
+
+def _unique_keys(keys: List[str]) -> List[str]:
+    """
+    Return the keys with a numeric suffix (`_2`, `_3`, ...) added to each
+    repeated key, so no column replaces another one. The first column keeps
+    the key, and a suffixed key is never one of the given keys.
+    """
+    taken = set(keys)
+    seen: Set[str] = set()
+    last_suffix: Dict[str, int] = {}
+    result: List[str] = []
+    for key in keys:
+        if key in seen:
+            suffix = last_suffix.get(key, 1)
+            new_key = key
+            while new_key in taken:
+                suffix += 1
+                new_key = f'{key}_{suffix}'
+            last_suffix[key] = suffix
+            taken.add(new_key)
+            key = new_key
+        seen.add(key)
+        result.append(key)
+
+    return result
 
 
 # a complete CSI sequence (e.g. an SGR color code): parameter bytes and a
@@ -173,6 +202,11 @@ def _remove_ansi(string: str) -> str:
     return _ansi_escape.sub('', string)
 
 
+def _display_width(string: str) -> int:
+    """number of terminal cells a string fills"""
+    return sum(1 if c < '\x80' else char_width(c) for c in string)
+
+
 def _lstrip(string: str) -> str:
     """find the leftmost non-whitespace character and lstrip to that index"""
     lstrip_list = [x for x in jc.utils.splitlines(string) if not len(x.strip()) == 0]
@@ -182,12 +216,24 @@ def _lstrip(string: str) -> str:
     return '\n'.join(new_lstrip_list)
 
 
+def _cut_cells(line: str, cells: int) -> str:
+    """cut a line after the given number of display cells"""
+    width = 0
+    for i, char in enumerate(line):
+        # zero-width characters stay with the character before them
+        if width >= cells and char_width(char) > 0:
+            return line[:i]
+        width += 1 if char < '\x80' else char_width(char)
+
+    return line
+
+
 def _rstrip(string: str) -> str:
-    """find the rightmost non-whitespace character and rstrip to that index"""
+    """find the rightmost non-whitespace cell and rstrip to that position"""
     rstrip_list = [x for x in jc.utils.splitlines(string) if not len(x.strip()) == 0]
-    end_points = (len(x.rstrip()) for x in rstrip_list)
+    end_points = (_display_width(x.rstrip()) for x in rstrip_list)
     max_point = max(end_points)
-    new_rstrip_list = (x[:max_point] for x in rstrip_list)
+    new_rstrip_list = (_cut_cells(x, max_point) for x in rstrip_list)
     return '\n'.join(new_rstrip_list)
 
 
@@ -195,6 +241,7 @@ def _strip(string: str) -> str:
     string = _lstrip(string)
     string = _rstrip(string)
     return string
+
 
 @lru_cache(maxsize=32)
 def _is_separator(line: str) -> bool:
@@ -251,13 +298,47 @@ def _is_separator(line: str) -> bool:
     return False
 
 
+def _replace_special(text: str, replace: Callable[[str], str], keep: str) -> str:
+    """
+    Replace each special character with the result of replace(char).
+    Letters and digits of any script, combining marks after them, and the
+    characters in keep are not special.
+    """
+    def replace_run(match):
+        # the character before a run of special characters is an ASCII
+        # letter or digit, or a character in keep
+        in_word = match.start() > 0 and text[match.start() - 1].isalnum()
+        chars = []
+        for char in match.group():
+            if char.isalnum() or (in_word and unicodedata.category(char)[0] == 'M'):
+                in_word = True
+            else:
+                in_word = False
+                char = replace(char)
+            chars.append(char)
+        return ''.join(chars)
+
+    return re.sub('[^a-zA-Z0-9' + re.escape(keep) + ']+', replace_run, text)
+
+
 def _snake_case(line: str) -> str:
     """
     Replace spaces between words and special characters with an underscore.
     Ignore the replacement char (�) used for header padding.
+
+    The header names must stay at their display positions since
+    sparse_table_parse uses them to find the columns of the data rows. So a
+    special character is replaced with one underscore for each terminal cell
+    it fills (two for East Asian wide characters). Combining and zero-width
+    characters fill no cell: they are kept here and replaced in
+    _fixup_headers, which also removes the repeated underscores. Letters and
+    digits are kept as they are, so they keep their width.
     """
-    line = re.sub(r'[^a-zA-Z0-9� ]', '_', line)  # special characters
-    line = re.sub(r'\b \b', '_', line)           # spaces between words
+    # special characters
+    line = _replace_special(line, lambda c: '_' * char_width(c) or c, '� ')
+    # spaces between words. Only letters, digits, underscores and zero-width
+    # special characters are left in the words.
+    line = re.sub(r'(?<=[^� ]) (?=[^� ])', '_', line)
     return line
 
 
@@ -270,7 +351,7 @@ def _normalize_rows(table: str) -> List[str]:
     """
     result: List[str] = []
     table_lines = jc.utils.splitlines(table)
-    max_len = max([len(x) for x in table_lines]) if table_lines else 0
+    max_len = max([_display_width(x) for x in table_lines]) if table_lines else 0
     for line in table_lines:
         # skip blank lines
         if not line.strip():
@@ -282,9 +363,10 @@ def _normalize_rows(table: str) -> List[str]:
 
         # header or data row found - remove column separators
         if not result:  # this is the header row
-            # pad the header to the table width. Data rows do not need to be
-            # padded since sparse_table_parse handles short lines.
-            line = line + ' ' * (max_len - len(line))
+            # pad the header to the table width in display cells. Data rows
+            # do not need to be padded since sparse_table_parse handles short
+            # lines.
+            line = line + ' ' * (max_len - _display_width(line))
 
             # normalize the separator
             line = line.replace('│', '|')\
@@ -326,25 +408,54 @@ def _normalize_rows(table: str) -> List[str]:
     return result
 
 
-def _fixup_headers(table: List[Dict]) -> List[Dict]:
-    """remove consecutive underscores and any trailing underscores"""
-    new_table = []
-    new_keys: Dict[str, str] = {}  # each distinct key is fixed once
-    for row in table:
-        new_row = row.copy()
-        for k in row:
-            if k not in new_keys:
-                # remove replacement character
-                k_new = k.replace('�', '')
-                # remove consecutive underscores
-                k_new = re.sub(r'__+', '_', k_new)
-                # remove trailing underscores
-                k_new = re.sub(r'_+$', '', k_new)
-                new_keys[k] = k_new
-            new_row[new_keys[k]] = new_row.pop(k)
-        new_table.append(new_row)
+def _key_name(name: str) -> str:
+    """
+    return the key of a snake-cased column name: remove consecutive
+    underscores and any trailing underscores
+    """
+    # remove replacement character
+    name = name.replace('�', '')
+    # replace zero-width special characters kept by _snake_case
+    name = _replace_special(name, lambda c: '_', '_')
+    # remove consecutive underscores
+    name = re.sub(r'__+', '_', name)
+    # remove trailing underscores
+    return re.sub(r'_+$', '', name)
 
-    return new_table
+
+# hex digits to variation selectors, which fill no terminal cell
+_TAG_CHARS = str.maketrans('0123456789abcdef', ''.join(chr(c) for c in range(0xFE00, 0xFE10)))
+
+
+def _header_keys(header: str) -> Tuple[str, Dict[str, str]]:
+    """
+    Return the header row to give to sparse_table_parse and the key of each
+    column name in it.
+
+    sparse_table_parse keeps one column for each distinct name. If column
+    names are repeated, a different tag of zero-width characters (variation
+    selectors) is added after every name. The tags fill no terminal cell, so
+    the columns stay at their positions.
+    """
+    names = header.split()
+    columns = names
+    if len(set(names)) < len(names):
+        tag_len = len(f'{len(names) - 1:x}')
+        index = iter(range(len(names)))
+
+        def add_tag(match):
+            return match.group() + f'{next(index):0{tag_len}x}'.translate(_TAG_CHARS)
+
+        header = re.sub(r'\S+', add_tag, header)
+        columns = header.split()
+
+    keys = _unique_keys([_key_name(name) for name in names])
+    return header, dict(zip(columns, keys))
+
+
+def _fixup_headers(table: List[Dict], keys: Dict[str, str]) -> List[Dict]:
+    """rename the columns to their keys"""
+    return [{keys[k]: v for k, v in row.items()} for row in table]
 
 
 def parse(
@@ -374,7 +485,8 @@ def parse(
         data = _remove_ansi(data)
         data = _strip(data)
         data_list = _normalize_rows(data)
+        data_list[0], keys = _header_keys(data_list[0])
         raw_table = sparse_table_parse(data_list)
-        raw_output = _fixup_headers(raw_table)
+        raw_output = _fixup_headers(raw_table, keys)
 
     return raw_output if raw else _process(raw_output)

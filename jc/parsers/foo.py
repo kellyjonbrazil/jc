@@ -50,6 +50,9 @@ class info():
     compatible = ['linux', 'darwin', 'cygwin', 'win32', 'aix', 'freebsd']
 
     # tags options: generic, standard, file, string, binary, command, slurpable
+    # Use 'binary' only if parse() accepts bytes: the CLI passes input that is
+    # not valid UTF-8 as bytes to these parsers, and as text with backslash
+    # escapes (e.g. \xff) to all others.
     tags = ['command']
 
     # after changing magic_commands, run ./build-magic-commands.py

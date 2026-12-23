@@ -59,7 +59,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.7'
+    version = '1.8'
     description = '`systemctl` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -69,6 +69,12 @@ class info():
 
 
 __version__ = info.version
+
+
+# status marker (a bullet, or '*' in a non-UTF-8 locale) in front of the unit
+# name. Unit names are ASCII and have no '*', so a first field that is not
+# ASCII or is '*' is never a unit name.
+_MARKER_RE = re.compile(r'^ *(?:[^\x00-\x7f]+|\*)(?= )')
 
 
 def _process(proc_data):
@@ -110,10 +116,10 @@ def parse(data, raw=False, quiet=False):
 
     if jc.utils.has_data(data):
 
-        # clean up non-ascii characters, if any
+        # remove the status marker, if any
         cleandata = []
         for entry in linedata:
-            cleandata.append(entry.encode('ascii', errors='ignore').decode())
+            cleandata.append(_MARKER_RE.sub('', entry))
 
         header_text = cleandata[0]
         header_list = header_text.lower().split()
@@ -125,7 +131,9 @@ def parse(data, raw=False, quiet=False):
                 break
 
             else:
-                entry_list = entry.rstrip().split(maxsplit=4)
+                # columns are separated by spaces. Any other whitespace
+                # character is part of the description.
+                entry_list = re.split(' +', entry.strip(' '), maxsplit=4)
                 output_line = dict(zip(header_list, entry_list))
                 raw_output.append(output_line)
 

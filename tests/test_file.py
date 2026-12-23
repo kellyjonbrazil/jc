@@ -1,6 +1,7 @@
 import os
 import unittest
 import json
+from unittest.mock import patch
 import jc.parsers.file
 
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -49,6 +50,46 @@ class MyTests(unittest.TestCase):
         result = jc.parsers.file.parse(data, quiet=True)
         self.assertEqual(result[1]['filename'], 'a\rb\x0bc\x0cd\x1ce\x1df\x1eg\x85h\u2028i\u2029j')
         self.assertEqual(result[1]['type'], 'ASCII text')
+
+    def test_file_whitespace_in_names(self):
+        """
+        Test 'file' with leading and trailing whitespace in file names
+        """
+        names = ['a', ' a', 'a ', '\u00a0a', 'a\u00a0', ' ']
+        data = ''.join(name + ': ASCII text\n' for name in names)
+        result = jc.parsers.file.parse(data, quiet=True)
+        self.assertEqual([item['filename'] for item in result], names)
+        self.assertEqual({item['type'] for item in result}, {'ASCII text'})
+
+    def test_file_universal_binary(self):
+        """
+        Test 'file' with macOS universal binaries
+        """
+        ls_type = 'Mach-O universal binary with 2 architectures: [x86_64:Mach-O 64-bit executable x86_64] [arm64e:Mach-O 64-bit executable arm64e]'
+        dyld_type = 'Mach-O universal binary with 2 architectures: [x86_64:Mach-O 64-bit dynamic linker x86_64] [arm64e]'
+        data = (
+            '/etc/hosts:    ASCII text\n'
+            f'/bin/ls:       {ls_type}\n'
+            '/bin/ls (for architecture x86_64):\tMach-O 64-bit executable x86_64\n'
+            '/bin/ls (for architecture arm64e):\tMach-O 64-bit executable arm64e\n'
+            f'a: b:          {dyld_type}\n'
+            'a: b (for architecture x86_64):\tMach-O 64-bit dynamic linker x86_64\n'
+            'a: b (for architecture arm64e):\tMach-O 64-bit dynamic linker arm64e\n'
+            'note (for architecture arm64e):\thidden: ASCII text\n'
+        )
+        expected = [
+            {'filename': '/etc/hosts', 'type': 'ASCII text'},
+            {'filename': '/bin/ls', 'type': ls_type},
+            {'filename': 'a: b', 'type': dyld_type},
+            {'filename': 'note (for architecture arm64e):\thidden', 'type': 'ASCII text'}
+        ]
+
+        # file(1) is not supported on Windows, and that warning is not under test
+        with patch('jc.utils.compatibility'), \
+             patch('jc.utils.warning_message') as warning:
+            self.assertEqual(jc.parsers.file.parse(data), expected)
+
+        warning.assert_not_called()
 
     def test_file_nodata(self):
         """

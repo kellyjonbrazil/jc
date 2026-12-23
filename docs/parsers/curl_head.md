@@ -8,13 +8,14 @@ jc - JSON Convert `curl --head` command output parser
 This parser converts standard and verbose `curl --head` output.
 
 When converting verbose output from `curl` (to gather request headers, for
-example) you will need to redirect STDERR to STDOUT with `2>&1`. The magic
-syntax will not work in this case.
+example) you will need to redirect STDERR to STDOUT with `2>&1` and discard
+the copy of the headers `curl` writes to STDOUT with `-o /dev/null`. The
+magic syntax will not work in this case.
 
 Usage (cli):
 
     $ curl --head www.example.com | jc --curl-head
-    $ curl -Ivs www.example.com 2>&1 | jc --curl-head
+    $ curl -Ivs -o /dev/null www.example.com 2>&1 | jc --curl-head
 
 or
 
@@ -35,15 +36,21 @@ Schema:
         "_request_version":                     string,
         "_response_version":                    string,
         "_response_status":                     integer,
-        "_response_reason":                     string or null,
-        "<header>":                             string,
+        "_response_reason":                     string/null,
+        "<header>":                             string,  # [0]
 
         # well-known headers:
 
+        "a-im": [
+                                                string
+        ],
         "accept": [
                                                 string
         ],
         "accept-ch": [
+                                                string
+        ],
+        "accept-charset": [
                                                 string
         ],
         "accept-ch-lifetime":                   integer,
@@ -168,11 +175,15 @@ Schema:
         ],
         "retry-after":                          string,
         "retry-after_epoch_utc":                integer,
+        "retry-after_seconds":                  integer,
         "rtt":                                  integer,
         "sec-ch-ua": [
                                                 string
         ],
         "sec-ch-ua-full-version-list": [
+                                                string
+        ],
+        "sec-websocket-protocol": [
                                                 string
         ],
         "server": [
@@ -182,6 +193,9 @@ Schema:
                                                 string
         ],
         "set-cookie": [
+                                                string
+        ],
+        "te": [
                                                 string
         ],
         "timing-allow-origin": [
@@ -212,9 +226,15 @@ Schema:
         "x-cache-hits": [
                                                 integer
         ],
-        "x-content-duration":                   float
+        "x-content-duration":                   float,
+        "x-forwarded-for": [
+                                                string
+        ]
       }
     ]
+
+    [0] if repeated with different values, the last value is kept (the
+        first for location and content-disposition) with a warning
 
 Examples:
 
@@ -224,9 +244,7 @@ Examples:
         "_type": "response",
         "_response_version": "HTTP/1.1",
         "_response_status": 200,
-        "_response_reason": [
-          "OK"
-        ],
+        "_response_reason": "OK",
         "accept-ranges": [
           "bytes"
         ],
@@ -256,9 +274,7 @@ Examples:
         "_type": "response",
         "_response_version": "HTTP/1.1",
         "_response_status": 200,
-        "_response_reason": [
-          "OK"
-        ],
+        "_response_reason": "OK",
         "accept-ranges": [
           "bytes"
         ],
@@ -306,4 +322,4 @@ Compatibility:  linux, darwin, cygwin, win32, aix, freebsd
 
 Source: [`jc/parsers/curl_head.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/curl_head.py)
 
-Version 1.1 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.2 by Kelly Brazil (kellyjonbrazil@gmail.com)

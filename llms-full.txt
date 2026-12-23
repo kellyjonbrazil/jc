@@ -1,19 +1,17 @@
 # jc parser index
 
-> Every parser in `jc` 1.26.3, generated from the parser metadata. `jc` converts the output of command-line tools, file types, and strings to JSON. See [llms.txt](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/llms.txt) for usage and options.
+> Every parser in `jc` 1.27.0, generated from the parser metadata. `jc` converts the output of command-line tools, file types, and strings to JSON. See [llms.txt](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/llms.txt) for usage and options.
 
 Use a parser by piping text into it (`COMMAND | jc --FLAG`) or, for the commands marked "magic", let `jc` run the command itself (`jc COMMAND`). In Python use `jc.parse('MODULE', text)`, where MODULE is the flag without its leading dashes and with any remaining dashes turned into underscores (`--ls-s` is `ls_s`). Each link is that parser's documentation page, which has the schema, the options the source command must be run with, and examples.
 
 ## Parsers
 
 - [--acpi](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/acpi.md): `acpi` command parser (magic: `acpi`; platforms: linux)
-- [--airport](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/airport.md): `airport -I` command parser (magic: `airport -I`; platforms: darwin)
-- [--airport-s](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/airport_s.md): `airport -s` command parser (magic: `airport -s`; platforms: darwin)
 - [--amixer](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/amixer.md): `amixer` command parser (magic: `amixer`; platforms: linux)
 - [--ansible-list-tags](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/ansible_list_tags.md): `ansible-playbook --list-tags` command parser (magic: `ansible-playbook --list-tags`)
 - [--apachectl](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/apachectl.md): `apachectl -S` command parser (magic: `apachectl -S`, `apache2ctl -S`, `apache2 -S`, `httpd -S`)
 - [--apt-cache-show](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/apt_cache_show.md): `apt-cache show` command parser (magic: `apt-cache show`; platforms: linux)
-- [--apt-get-sqq](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/apt_get_sqq.md): `apt-get -sqq` command parser (magic: `apt-get -sqq`; platforms: linux)
+- [--apt-get-sqq](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/apt_get_sqq.md): `apt-get -sq` and `apt-get -sqq` command parser (magic: `apt-get -sq`, `apt-get -sqq`; platforms: linux)
 - [--arp](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/arp.md): `arp` command parser (magic: `arp`; platforms: linux, aix, freebsd, darwin)
 - [--asciitable](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/asciitable.md): ASCII and Unicode table parser
 - [--asciitable-m](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/asciitable_m.md): multi-line ASCII and Unicode table parser
@@ -82,10 +80,13 @@ Use a parser by piping text into it (`COMMAND | jc --FLAG`) or, for the commands
 - [--jar-manifest](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/jar_manifest.md): Java MANIFEST.MF file parser
 - [--jobs](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/jobs.md): `jobs` command parser (magic: `jobs`; platforms: linux, darwin, cygwin, aix, freebsd)
 - [--jwt](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/jwt.md): JWT string parser (supports `--slurp`)
+- [--kconfig](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/kconfig.md): KDE KConfig file parser
+- [--known-hosts](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/known_hosts.md): `known_hosts` file parser (magic: `ssh-keygen -F`, `ssh-keyscan`)
 - [--kv](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/kv.md): Key/Value file and string parser
 - [--kv-dup](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/kv_dup.md): Key/Value with duplicate key file and string parser
 - [--last](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/last.md): `last` and `lastb` command parser (magic: `last`, `lastb`; platforms: linux, darwin, aix, freebsd)
 - [--ldd](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/ldd.md): `ldd` command parser (magic: `ldd`; platforms: linux)
+- [--lpstat](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/lpstat.md): `lpstat` command parser (magic: `lpstat -t`, `lpstat -p`, `lpstat -o`, `lpstat -a`, `lpstat -c`, `lpstat -d`, `lpstat -r`, `lpstat -v`)
 - [--ls](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/ls.md): `ls` command parser (magic: `ls`, `vdir`; platforms: linux, darwin, cygwin, aix, freebsd)
 - [--lsattr](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/lsattr.md): `lsattr` command parser (magic: `lsattr`; platforms: linux)
 - [--lsb-release](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/lsb_release.md): `lsb_release` command parser (magic: `lsb_release`)
@@ -95,6 +96,7 @@ Use a parser by piping text into it (`COMMAND | jc --FLAG`) or, for the commands
 - [--lspci](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/lspci.md): `lspci -mmv` command parser (magic: `lspci`; platforms: linux)
 - [--lsusb](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/lsusb.md): `lsusb` command parser (magic: `lsusb`; platforms: linux)
 - [--m3u](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/m3u.md): M3U and M3U8 file parser
+- [--mbox](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/mbox.md): `mbox` file parser
 - [--mdadm](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/mdadm.md): `mdadm` command parser (magic: `mdadm`; platforms: linux)
 - [--mount](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/mount.md): `mount` command parser (magic: `mount`; platforms: linux, darwin, freebsd, aix)
 - [--mpstat](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/mpstat.md): `mpstat` command parser (magic: `mpstat`; platforms: linux)
@@ -118,7 +120,7 @@ Use a parser by piping text into it (`COMMAND | jc --FLAG`) or, for the commands
 - [--pci-ids](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/pci_ids.md): `pci.ids` file parser
 - [--pgpass](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/pgpass.md): PostgreSQL password file parser
 - [--php-fpm](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/php_fpm.md): `php-fpm -tt` command parser
-- [--pidstat](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/pidstat.md): `pidstat -H` command parser (magic: `pidstat`; platforms: linux)
+- [--pidstat](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/pidstat.md): `pidstat -h -H` command parser (magic: `pidstat`; platforms: linux)
 - [--ping](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/ping.md): `ping` and `ping6` command parser (magic: `ping`, `ping6`; platforms: linux, darwin, freebsd)
 - [--pip-list](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/pip_list.md): `pip list` command parser (magic: `pip list`, `pip3 list`)
 - [--pip-show](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/pip_show.md): `pip show` command parser (magic: `pip show`, `pip3 show`)
@@ -155,6 +157,7 @@ Use a parser by piping text into it (`COMMAND | jc --FLAG`) or, for the commands
 - [--time](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/time.md): `/usr/bin/time` command parser (platforms: linux, darwin, cygwin, aix, freebsd)
 - [--timedatectl](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/timedatectl.md): `timedatectl status` command parser (magic: `timedatectl`, `timedatectl status`; platforms: linux)
 - [--timestamp](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/timestamp.md): Unix Epoch Timestamp string parser (supports `--slurp`)
+- [--tnsnames](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/tnsnames.md): Oracle `tnsnames.ora` file parser
 - [--toml](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/toml.md): TOML file parser
 - [--top](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/top.md): `top -b` command parser (magic: `top -b`; platforms: linux)
 - [--tracepath](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/tracepath.md): `tracepath` and `tracepath6` command parser (magic: `tracepath`, `tracepath6`; platforms: linux)
@@ -184,6 +187,7 @@ Use a parser by piping text into it (`COMMAND | jc --FLAG`) or, for the commands
 - [--x509-crl](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/x509_crl.md): X.509 PEM/DER certificate revocation list file parser
 - [--x509-csr](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/x509_csr.md): X.509 PEM and DER certificate request file parser
 - [--xml](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/xml.md): XML file parser
+- [--xprop](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/xprop.md): `xprop` command parser (magic: `xprop`; platforms: linux, darwin, cygwin, freebsd)
 - [--xrandr](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/xrandr.md): `xrandr` command parser (magic: `xrandr`; platforms: linux, darwin, cygwin, aix, freebsd)
 - [--yaml](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/yaml.md): YAML file parser
 - [--zipinfo](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/zipinfo.md): `zipinfo` command parser (magic: `zipinfo`; platforms: linux, darwin)
@@ -201,9 +205,10 @@ These process input line by line and output JSON Lines instead of a single JSON 
 - [--git-log-s](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/git_log_s.md): `git log` command streaming parser
 - [--iostat-s](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/iostat_s.md): `iostat` command streaming parser (platforms: linux)
 - [--ls-s](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/ls_s.md): `ls` command streaming parser (platforms: linux, darwin, cygwin, aix, freebsd)
+- [--mbox-s](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/mbox_s.md): `mbox` file streaming parser
 - [--mpstat-s](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/mpstat_s.md): `mpstat` command streaming parser (platforms: linux)
 - [--nfsiostat-s](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/nfsiostat_s.md): `nfsiostat` command streaming parser (platforms: linux)
-- [--pidstat-s](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/pidstat_s.md): `pidstat -H` command streaming parser (platforms: linux)
+- [--pidstat-s](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/pidstat_s.md): `pidstat -h -H` command streaming parser (platforms: linux)
 - [--ping-s](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/ping_s.md): `ping` and `ping6` command streaming parser (platforms: linux, darwin, freebsd)
 - [--rsync-s](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/rsync_s.md): `rsync` command streaming parser (platforms: linux, darwin, freebsd)
 - [--stat-s](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/stat_s.md): `stat` command streaming parser (platforms: linux, darwin, freebsd)

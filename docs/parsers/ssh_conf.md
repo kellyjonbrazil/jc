@@ -7,7 +7,8 @@ jc - JSON Convert `ssh` configuration file and `ssh -G` command output parser
 
 This parser will work with `ssh` configuration files or the output of
 `ssh -G`. Any `Match` blocks in the `ssh` configuration file will be
-ignored.
+ignored, except `Match all` blocks, whose options are in an object
+without `host`.
 
 Usage (cli):
 
@@ -558,4 +559,4 @@ Compatibility:  linux, darwin, freebsd
 
 Source: [`jc/parsers/ssh_conf.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/ssh_conf.py)
 
-Version 1.1 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.2 by Kelly Brazil (kellyjonbrazil@gmail.com)

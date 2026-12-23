@@ -4,6 +4,7 @@ import unittest
 import json
 import jc.parsers.x509_crl
 from jc.exceptions import ParseError
+from jc.parsers.asn1crypto import pem
 
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -41,6 +42,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-crl-general-names.pem'), 'r', encoding='utf-8') as f:
         x509_crl_general_names_pem = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-crl-pem-in-der.der'), 'rb') as f:
+        x509_crl_pem_in_der = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-crl-year-zero.pem'), 'r', encoding='utf-8') as f:
+        x509_crl_year_zero_pem = f.read()
+
     # output
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-crl-der.json'), 'r', encoding='utf-8') as f:
         x509_crl_der_json = json.loads(f.read())
@@ -57,6 +64,18 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-crl-general-names.json'), 'r', encoding='utf-8') as f:
         x509_crl_general_names_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-crl-pem-in-der.json'), 'r', encoding='utf-8') as f:
+        x509_crl_pem_in_der_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-crl-year-zero.json'), 'r', encoding='utf-8') as f:
+        x509_crl_year_zero_json = json.loads(f.read())
+
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-crl-repeated-names.pem'), 'r', encoding='utf-8') as f:
+        x509_crl_repeated_names = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-crl-repeated-names.json'), 'r', encoding='utf-8') as f:
+        x509_crl_repeated_names_json = json.loads(f.read())
 
     def test_x509_crl_nodata(self):
         """
@@ -132,6 +151,21 @@ class MyTests(unittest.TestCase):
             self.assertEqual(tbs['revoked_certificates'][0]['revocation_date'], 1361182932)
             self.assertEqual(result, self.x509_crl_no_zone_json)
 
+    def test_x509_crl_year_zero(self):
+        """
+        Test 'cat x509-crl-year-zero.pem' (GeneralizedTime in year 0)
+        """
+        result = jc.parsers.x509_crl.parse(self.x509_crl_year_zero_pem, quiet=True)
+        tbs = result[0]['tbs_cert_list']
+        self.assertEqual(tbs['this_update'], -62167219200)
+        self.assertEqual(tbs['this_update_iso'], '0000-01-01T00:00:00+00:00')
+        self.assertEqual(tbs['next_update'], -62167132800)
+        self.assertEqual(tbs['next_update_iso'], '0000-01-02T00:00:00+00:00')
+        invalidity_date = tbs['revoked_certificates'][0]['crl_entry_extensions'][1]
+        self.assertEqual(invalidity_date['extn_value'], -62167219200)
+        self.assertEqual(invalidity_date['extn_value_iso'], '0000-01-01T00:00:00+00:00')
+        self.assertEqual(result, self.x509_crl_year_zero_json)
+
     def test_x509_crl_general_names(self):
         """
         Test 'cat x509-crl-general-names.pem' (GeneralNames in CRL and CRL entry extensions)
@@ -178,6 +212,38 @@ class MyTests(unittest.TestCase):
             {'type': 'uniform_resource_identifier', 'value': 'http://www.sk.ee/repository/crls/eid2011.crl'}
         ])
 
+    def test_x509_crl_pem_in_der(self):
+        """
+        Test 'cat x509-crl-pem-in-der.der' (DER file with the PEM text of another, empty crl in an extension)
+        """
+        result = jc.parsers.x509_crl.parse(self.x509_crl_pem_in_der, quiet=True)
+        self.assertEqual(result, self.x509_crl_pem_in_der_json)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]['tbs_cert_list']['issuer'], {'common_name': 'Real CA'})
+        self.assertEqual(result[0]['tbs_cert_list']['revoked_certificates'][0]['user_certificate'], 4660)
+
+    def test_x509_crl_pem_in_der_same_as_pem(self):
+        """
+        Test 'cat x509-crl-pem-in-der.der' gives the same output in PEM armor
+        """
+        armored = pem.armor('X509 CRL', self.x509_crl_pem_in_der)
+        self.assertEqual(jc.parsers.x509_crl.parse(armored, quiet=True), self.x509_crl_pem_in_der_json)
+
+
+    def test_x509_crl_repeated_names(self):
+        """
+        Test 'cat x509-crl-repeated-names.pem' (name that repeats CN, serialNumber and O)
+        """
+        result = jc.parsers.x509_crl.parse(self.x509_crl_repeated_names, quiet=True)
+        self.assertEqual(result, self.x509_crl_repeated_names_json)
+        tbs = result[0]['tbs_cert_list']
+        self.assertEqual(tbs['issuer'], {
+            'common_name': ['ca1.example.com', 'ca2.example.org'],
+            'serial_number': ['41:31:30:30:31', '42:32:30:30:32'],
+            'serial_number_str': ['A1001', 'B2002'],
+            'organization_name': ['Example Org One', 'Example Org Two'],
+            'country_name': 'US'
+        })
 
 if __name__ == '__main__':
     unittest.main()

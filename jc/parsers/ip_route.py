@@ -17,17 +17,31 @@ Schema:
 
     [
       {
-        "ip":        string,
-        "via":       string,
-        "dev":       string,
-        "metric":    integer,
-        "proto":     string,
-        "scope":     string,
-        "src":       string,
-        "via":       string,
-        "status":    string
+        "type":          string,      # [0]
+        "ip":            string,
+        "via":           string,
+        "dev":           string,
+        "metric":        integer,
+        "proto":         string,
+        "scope":         string,
+        "src":           string,
+        "table":         string,
+        "pref":          string,
+        "status":        string,
+        "nexthops": [                 # [1]
+          {
+            "via":       string,
+            "dev":       string,
+            "weight":    integer,
+            "status":    string
+          }
+        ]
       }
     ]
+
+    [0] route type (e.g. blackhole, unreachable, local) when ip shows
+        one. Absent for unicast routes.
+    [1] next hops of a multipath route
 
 Examples:
 
@@ -43,14 +57,14 @@ Examples:
       }
     ]
 """
-from typing import Dict
+from typing import Dict, List
 
 import jc.utils
 
 
 class info:
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.2'
+    version = '1.3'
     description = '`ip route` command parser'
     author = 'Julian Jackson'
     author_email = 'jackson.julian55@yahoo.com'
@@ -60,6 +74,39 @@ class info:
 
 
 __version__ = info.version
+
+
+# route types ip prints in front of the destination
+_ROUTE_TYPES = frozenset((
+    'unspec', 'unicast', 'local', 'broadcast', 'anycast', 'multicast',
+    'blackhole', 'unreachable', 'prohibit', 'throw', 'nat', 'xresolve'
+))
+
+# keywords whose value is kept ('weight' only in a next hop)
+_FIELDS = frozenset((
+    'via', 'dev', 'metric', 'proto', 'scope', 'src', 'table', 'pref',
+    'status', 'weight'
+))
+
+# address families ip can print between 'via' and the address
+_VIA_FAMILIES = frozenset(('inet', 'inet6', 'mpls', 'bridge', 'link'))
+
+# other keywords ip prints before a value, with the number of value words
+_SKIP_KEYWORDS = {
+    'from': 1, 'nhid': 1, 'as': 2, 'tos': 1, 'iif': 1, 'realm': 1,
+    'realms': 1, 'mark': 1, 'uid': 1, 'expires': 1, 'error': 1, 'users': 1,
+    'used': 1, 'age': 1, 'ipid': 1, 'ts': 1, 'tsage': 1, 'ttl-propogate': 1
+}
+
+# route metrics, printed as '<name> [lock] <value>'
+_METRICS = frozenset((
+    'mtu', 'window', 'rtt', 'rttvar', 'ssthresh', 'cwnd', 'advmss',
+    'reordering', 'hoplimit', 'initcwnd', 'features', 'rto_min', 'initrwnd',
+    'quickack', 'congctl', 'fastopen_no_cookie'
+))
+
+# words that follow the variable-length 'encap' options
+_ENCAP_END = frozenset(('via', 'dev', 'proto', 'scope', 'metric'))
 
 
 def parse(data, raw=False, quiet=False):
@@ -79,67 +126,66 @@ def parse(data, raw=False, quiet=False):
     jc.utils.compatibility(__name__, info.compatible, quiet)
     jc.utils.input_type_check(data)
 
-    structure = {}
-    items = []
-    lines = jc.utils.splitlines(data)
-    index = 0
-    place = 0
-    inc = 0
+    items: List[Dict] = []
 
     if not jc.utils.has_data(data):
         return items
 
-    for line in lines:
-        temp = line.split()
-        for word in temp:
-            if word == 'via':
-                y = {'via': temp[place + 1]}
-                place += 1
-                structure.update(y)
-            elif word == 'dev':
-                y = {'dev': temp[place + 1]}
-                place += 1
-                structure.update(y)
-            elif word == 'metric':
-                if raw:
-                    y = {'metric': temp[place + 1]}
-                else:
-                    y = {'metric': jc.utils.convert_to_int(temp[place+1])}
-                place += 1
-                structure.update(y)
-            elif word == 'proto':
-                y = {'proto': temp[place + 1]}
-                place += 1
-                structure.update(y)
-            elif word == 'scope':
-                y = {'scope': temp[place + 1]}
-                place += 1
-                structure.update(y)
-            elif word == 'src':
-                y = {'src': temp[place + 1]}
-                place += 1
-                structure.update(y)
-            elif word == 'status':
-                y = {'status': temp[place + 1]}
-                place += 1
-                structure.update(y)
-            elif word == 'default':
-                y = {'ip': 'default'}
-                place += 1
-                structure.update(y)
+    for line in jc.utils.splitlines(data):
+        words = [word for word in line.replace('\t', ' ').split(' ') if word]
+        if not words:
+            continue
+
+        i = 0
+        if line[0] in ' \t' and words[0] == 'nexthop':
+            # next hop of the multipath route on the line above
+            if not items:
+                items.append({})
+            route = items[-1]
+        else:
+            route = {}
+            items.append(route)
+            if words[0] in _ROUTE_TYPES and len(words) > 1:
+                route['type'] = words[0]
+                i = 1
+            route['ip'] = words[i]
+            i += 1
+
+        target = route
+        while i < len(words):
+            word = words[i]
+            i += 1
+
+            if word == 'nexthop':
+                target = {}
+                route.setdefault('nexthops', []).append(target)
+
+            elif word in _FIELDS:
+                if word == 'via' and i + 1 < len(words) and words[i] in _VIA_FAMILIES:
+                    i += 1
+                if i >= len(words):
+                    break
+                value = words[i]
+                i += 1
+                if word == 'weight' and target is route:
+                    continue
+                if word in ('metric', 'weight') and not raw:
+                    value = jc.utils.convert_to_int(value)
+                target[word] = value
+
             elif word == 'linkdown':
-                y = {'status': 'linkdown'}
-                place += 1
-                structure.update(y)
-            else:
-                y = {'ip': temp[0]}
-                place += 1
-                structure.update(y)
-        if y.get("ip") != "":
-            items.append(structure)
-        structure = {}
-        place = 0
-        index += 1
-        inc += 1
+                target['status'] = 'linkdown'
+
+            elif word == 'encap':
+                while i < len(words) and words[i] not in _ENCAP_END:
+                    i += 1
+
+            elif word in _METRICS:
+                if i < len(words) and words[i] == 'lock':
+                    i += 1
+                i += 1
+
+            elif word in _SKIP_KEYWORDS:
+                i += _SKIP_KEYWORDS[word]
 
     return items

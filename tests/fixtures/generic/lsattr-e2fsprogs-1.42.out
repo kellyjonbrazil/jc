@@ -1,0 +1,4 @@
+-------------e-- /etc/passwd
+----i--------e-- /etc/ld.so.preload
+-----a-------e-- /var/log/audit/audit.log
+----------I--e-- /etc/ssh

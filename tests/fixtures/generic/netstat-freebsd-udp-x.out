@@ -1,0 +1,4 @@
+Active Internet connections (including servers)
+Proto Recv-Q Send-Q Local Address      Foreign Address    R-MBUF S-MBUF R-CLUS S-CLUS R-HIWA S-HIWA R-LOWA S-LOWA R-BCNT S-BCNT R-BMAX S-BMAX   rexmt persist    keep    2msl  delack rcvtime
+tcp4       0      0 192.168.71.1.ssh   192.168.71.1.64330      0      0      0      0  65700  33580      1   2048      0      0 525600 268640    0.00    0.00 5079.93    0.00    0.00    0.00
+udp4       0      0 *.syslog           *.*                     0      0      0      0      0   9216      0   2048      0      0      0  73728

@@ -7,8 +7,9 @@ jc - JSON Convert `asciitable` parser
 
 This parser converts ASCII and Unicode text tables with single-line rows.
 
-Column headers must be at least two spaces apart from each other and must
-be unique. For best results, column headers should be left-justified. If
+Column headers must be at least two spaces apart from each other. If headers
+give the same key, a numeric suffix is added to the later ones (e.g. `foo`,
+`foo_2`). For best results, column headers should be left-justified. If
 column separators are present, then non-left-justified headers will be fixed
 automatically.
 
@@ -61,6 +62,9 @@ strings, except empty strings, which are converted to None/null.
 
 > Note: To preserve the case of the keys use the `-r` cli option or
 > `raw=True` argument in `parse()`.
+
+> Note: table column separator characters (e.g. `|` and `│`) inside the
+> cell data are replaced with spaces.
 
 Usage (cli):
 
@@ -146,4 +150,4 @@ Compatibility:  linux, darwin, cygwin, win32, aix, freebsd
 
 Source: [`jc/parsers/asciitable.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/asciitable.py)
 
-Version 1.3 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.4 by Kelly Brazil (kellyjonbrazil@gmail.com)

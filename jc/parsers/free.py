@@ -1,7 +1,5 @@
 r"""jc - JSON Convert `free` command output parser
 
-Values are normalized to bytes when using `free -h`.
-
 Usage (cli):
 
     $ free | jc --free
@@ -25,9 +23,18 @@ Schema:
         "free":                 integer,
         "shared":               integer,
         "buff_cache":           integer,
-        "available":            integer
+        "available":            integer,
+        "total_bytes":          integer,      # [0]
+        "used_bytes":           integer,      # [0]
+        "free_bytes":           integer,      # [0]
+        "shared_bytes":         integer,      # [0]
+        "buff_cache_bytes":     integer,      # [0]
+        "available_bytes":      integer       # [0]
       }
     ]
+
+    [0] only with `free -h`. The other size fields are converted to KiB
+        to match the default `free` output.
 
 Examples:
 
@@ -47,6 +54,34 @@ Examples:
         "total": 2097148,
         "used": 0,
         "free": 2097148
+      }
+    ]
+
+    $ free -h | jc --free -p
+    [
+      {
+        "type": "Mem",
+        "total": 8074035,
+        "used": 1677722,
+        "free": 1363149,
+        "shared": 8397,
+        "buff_cache": 5242880,
+        "available": 6396314,
+        "total_bytes": 8267812044,
+        "used_bytes": 1717986918,
+        "free_bytes": 1395864371,
+        "shared_bytes": 8598323,
+        "buff_cache_bytes": 5368709120,
+        "available_bytes": 6549825126
+      },
+      {
+        "type": "Swap",
+        "total": 8074035,
+        "used": 0,
+        "free": 8074035,
+        "total_bytes": 8267812044,
+        "used_bytes": 0,
+        "free_bytes": 8267812044
       }
     ]
 
@@ -75,7 +110,7 @@ import jc.parsers.universal
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.10'
+    version = '1.11'
     description = '`free` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -99,12 +134,33 @@ def _process(proc_data):
 
         List of Dictionaries. Structured data to conform to the schema.
     """
-    int_list = {'total', 'used', 'free', 'shared', 'buff_cache', 'buffers', 'cache', 'available'}
+    int_list = ('total', 'used', 'free', 'shared', 'buff_cache', 'buffers', 'cache', 'available')
+
+    values = [entry[key] for entry in proc_data for key in int_list if entry.get(key)]
+
+    # `free -h` sizes have a unit (e.g. `7.7Gi` or `0B`). Plain numbers have
+    # no unit: they are KiB by default, or the unit chosen with `-b`, `-m`, etc.
+    human = any(not value.isdigit() for value in values)
+
+    # procps-ng 3.3.15 and later write binary units as `Gi` and decimal units
+    # (`--si`) as `G`. Older versions write binary units as `G`.
+    binary = not any(value.endswith('i') for value in values)
 
     for entry in proc_data:
-        for key in entry:
-            if key in int_list:
-                entry[key] = jc.utils.convert_size_to_int(entry[key])
+        size_bytes = {}
+        for key in int_list:
+            if key not in entry:
+                continue
+
+            if human:
+                size = jc.utils.convert_size_to_int(entry[key], binary=binary)
+                size_bytes[key + '_bytes'] = size
+                # KiB, like the default `free` output
+                entry[key] = None if size is None else round(size / 1024)
+            else:
+                entry[key] = jc.utils.convert_to_int(entry[key])
+
+        entry.update(size_bytes)
 
     return proc_data
 

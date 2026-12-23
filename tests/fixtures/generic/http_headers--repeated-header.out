@@ -1,0 +1,18 @@
+GET /a HTTP/1.1
+Host: shop.example
+X-Forwarded-For: 10.0.0.1
+X-Forwarded-For: 192.0.2.10, 198.51.100.7
+TE: trailers
+TE: deflate
+X-Note: a
+X-Note: a
+
+HTTP/1.1 302 Found
+Location: https://a.example/
+Content-Type: text/plain
+Location: https://b.example/
+Content-Disposition: attachment; filename="a.txt"
+Content-Disposition: attachment; filename="b.exe"
+Content-Type: text/html
+Content-Length: 0
+

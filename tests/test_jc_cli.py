@@ -29,6 +29,9 @@ import jc.utils
 import jc.parsers.url as url_parser
 import jc.parsers.proc as proc_parser
 import jc.parsers.ls_s as ls_s_parser
+import jc.parsers.yaml as yaml_parser
+
+THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
 class StdinWithBuffer(io.StringIO):
@@ -527,6 +530,63 @@ class MyTests(unittest.TestCase):
             # a YAML 1.1 reader loads the same data
             yaml11 = ruamel.yaml.YAML(typ='safe', pure=True)
             self.assertEqual(yaml11.load('%YAML 1.1\n' + output + '\n'), test_dict)
+
+    @unittest.skipIf(not RUAMELYAML_INSTALLED, 'ruamel.yaml library not installed')
+    def test_cli_yaml_out_unicode_line_breaks(self):
+        """
+        Test YAML output escapes NEL, LS and PS, in values and keys
+        """
+        test_input = [
+            [{'filename': 'release\x85notes.txt'}],
+            [{'a\x85b': 'c\x85d', 'e': 'f\u2028g\u2029'}],
+            ['\x85\x85', 'a\u2028', '\u2029 b'],
+            [{'filename': 'release notes.txt'}]
+        ]
+
+        expected_output = [
+            '---\n- filename: "release\\Nnotes.txt"',
+            '---\n- ? "a\\Nb"\n  : "c\\Nd"\n  e: "f\\Lg\\P"',
+            '---\n- "\\N\\N"\n- "a\\L"\n- "\\P b"',
+            '---\n- filename: release notes.txt'
+        ]
+
+        for test_data, expected_yaml in zip(test_input, expected_output):
+            cli = JcCli()
+            cli.set_custom_colors()
+            cli.mono = True
+            cli.data_out = test_data
+            output = cli.yaml_out()
+            self.assertEqual(output, expected_yaml)
+            # a YAML reader loads the same data
+            yaml = ruamel.yaml.YAML(typ='safe', pure=True)
+            self.assertEqual(yaml.load(output + '\n'), test_data)
+
+    @unittest.skipIf(not RUAMELYAML_INSTALLED, 'ruamel.yaml library not installed')
+    def test_cli_yaml_out_unicode_line_breaks_yaml_parser(self):
+        """
+        Test YAML output also escapes NEL, LS and PS in the str subclasses
+        the yaml parser returns (anchored strings and block scalars)
+        """
+        data = (
+            'anchored: &a "a\\Nb"\n'
+            'literal: |\n'
+            '  a\u2028\n'
+            '  b\n'
+            'folded: >\n'
+            '  a\u2029\n'
+            '  b\n'
+        )
+        expected = {'anchored': 'a\x85b', 'literal': 'a\u2028\nb\n', 'folded': 'a\u2029\nb\n'}
+        cli = JcCli()
+        cli.set_custom_colors()
+        cli.mono = True
+        cli.data_out = yaml_parser.parse(data, quiet=True)
+        self.assertEqual(cli.data_out, [expected])
+        output = cli.yaml_out()
+        for char in '\x85\u2028\u2029':
+            self.assertNotIn(char, output)
+        yaml = ruamel.yaml.YAML(typ='safe', pure=True)
+        self.assertEqual(yaml.load(output + '\n'), [expected])
 
     @unittest.skipIf(not RUAMELYAML_INSTALLED, 'ruamel.yaml library not installed')
     def test_cli_yaml_out_no_side_effects(self):
@@ -1059,9 +1119,9 @@ power management:
         self.assertEqual(0, cm.exception.code)
         self.assertNotIn('Unrecognized', err.getvalue())
 
-    def test_slurp_non_utf8_exit_code(self):
+    def test_slurp_non_utf8(self):
         """
-        Test that --slurp exits with an error and no output for input that is not valid UTF-8
+        Test that --slurp shows input bytes that are not valid UTF-8 as escapes
         """
         stdin = io.TextIOWrapper(io.BytesIO(b'a\n\xff\n'), encoding='utf-8')
         out = io.StringIO()
@@ -1072,9 +1132,8 @@ power management:
              contextlib.redirect_stderr(err):
             with self.assertRaises(SystemExit) as cm:
                 JcCli().run()
-        self.assertEqual(100, cm.exception.code)
-        self.assertEqual('', out.getvalue())
-        self.assertIn('path parser could not parse the input data', err.getvalue())
+        self.assertEqual(0, cm.exception.code)
+        self.assertEqual(['a', '\\xff'], [x['path'] for x in json.loads(out.getvalue())])
 
     def test_streaming_error_message_qq(self):
         """
@@ -1263,6 +1322,29 @@ power management:
         finally:
             os.remove(path)
 
+    def test_magic_open_text_file_non_utf8(self):
+        """
+        Test that bytes in /proc files that are not valid UTF-8 are shown as
+        backslash escapes instead of failing the whole file
+        """
+        # /proc/net/unix with an abstract socket named b'demo\xff'
+        data = (b'Num       RefCount Protocol Flags    Type St Inode Path\n'
+                b'0000000000000000: 00000002 00000000 00010000 0001 01 17733 /run/caf\xc3\xa9\n'
+                b'0000000000000000: 00000002 00000000 00000000 0001 01 17734 @demo\xff\n')
+        fd, path = tempfile.mkstemp()
+        try:
+            with os.fdopen(fd, 'wb') as f:
+                f.write(data)
+            text = JcCli.open_text_file(path)
+        finally:
+            os.remove(path)
+
+        self.assertEqual(data.decode('utf-8', 'backslashreplace'), text)
+        self.assertTrue(text.endswith(' @demo\\xff\n'))
+        result = proc_parser.parse(text, quiet=True)
+        self.assertEqual(['/run/caf\u00e9', '@demo\\xff'],
+                         [entry['Path'] for entry in result])
+
     def test_magic_run_user_command_no_newline_translation(self):
         """
         Test that magic command output is read without newline translation
@@ -1338,18 +1420,124 @@ power management:
         self.assertEqual(['aaa', 'mmm\\xff', 'zzz'], [x['filename'] for x in records])
         self.assertTrue(all(x['_jc_meta']['success'] for x in records))
 
+    def test_standard_non_utf8(self):
+        """
+        Test that standard parsers show input bytes that are not valid UTF-8 as escapes
+        """
+        data = (b'[29-Nov-2026 15:47:20] NOTICE: [www]\n'
+                b'[29-Nov-2026 15:47:20] NOTICE: \tchdir = /var/www/caf\xe9\n'
+                b'[29-Nov-2026 15:47:20] NOTICE: \tuser = www-data\n')
+        out = self._run_jc_with_file_stdin(['--php-fpm'], data)
+        self.assertEqual(
+            [{'type': 'www', 'chdir': '/var/www/caf\\xe9', 'user': 'www-data'}],
+            json.loads(out)
+        )
+
+    def test_standard_utf8_unchanged(self):
+        """
+        Test that valid UTF-8 input, including non-ASCII text, is not escaped
+        """
+        out = self._run_jc_with_file_stdin(['--kv'], 'key=café\n'.encode('utf-8'))
+        self.assertEqual({'key': 'café'}, json.loads(out))
+
+    def test_binary_parser_keeps_bytes(self):
+        """
+        Test that parsers tagged 'binary' still get input that is not valid UTF-8 as bytes
+        """
+        der_file = os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-ca-cert.der')
+        with open(der_file, 'rb') as f:
+            der = f.read()
+
+        with self.assertRaises(UnicodeDecodeError):
+            der.decode('utf-8')
+
+        out = self._run_jc_with_file_stdin(['--x509-cert'], der)
+        self.assertEqual(jc.parse('x509_cert', der, quiet=True), json.loads(out))
+
+    def test_magic_non_utf8(self):
+        """
+        Test that magic command output that is not valid UTF-8 is shown as escapes
+        """
+        cli = JcCli()
+        cli.magic_run_command = [
+            sys.executable, '-c',
+            "import sys; sys.stdout.buffer.write(b'a\\xff\\n'); sys.stderr.buffer.write(b'e\\xfe')"
+        ]
+        cli.run_user_command()
+        self.assertEqual('a\\xff\n', cli.magic_stdout)
+        self.assertEqual('e\\xfe', cli.magic_stderr)
+        self.assertEqual(0, cli.magic_returncode)
+
     def _run_jc_with_file_stdin(self, args, data):
         fd, path = tempfile.mkstemp()
         try:
             with os.fdopen(fd, 'wb') as f:
                 f.write(data)
+            # Python writes to a pipe in the locale encoding (e.g. cp1252 on
+            # Windows), so ask for UTF-8 to read non-ASCII output the same way
+            # on every platform
+            env = dict(os.environ, PYTHONIOENCODING='utf-8')
             with open(path, 'rb') as stdin:
                 result = subprocess.run([sys.executable, '-m', 'jc', *args], stdin=stdin,
                                         stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                        check=True)
+                                        env=env, check=True)
         finally:
             os.remove(path)
-        return result.stdout.decode()
+        return result.stdout.decode('utf-8')
+
+    def _run_jc_bytes(self, args, data, encoding):
+        """
+        Run jc with STDOUT written in the given encoding and return the raw
+        bytes. Line endings are returned as LF: STDOUT on Windows is in text
+        mode and writes CRLF.
+        """
+        env = dict(os.environ, PYTHONIOENCODING=encoding)
+        env.pop('PYTHONUTF8', None)
+        result = subprocess.run([sys.executable, '-m', 'jc', *args], input=data,
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                env=env, check=True)
+        return result.stdout.replace(b'\r\n', b'\n')
+
+    def test_non_utf8_stdout_json_ascii(self):
+        """
+        Test that JSON output uses ASCII escapes when STDOUT is not UTF-8 (e.g. cp1252 on Windows)
+        """
+        data = 'key=caf\u00e9 \u20ac\n'.encode('utf-8')
+        for encoding in ('cp1252', 'latin-1'):
+            with self.subTest(encoding=encoding):
+                out = self._run_jc_bytes(['--kv'], data, encoding)
+                self.assertEqual(b'{"key":"caf\\u00e9 \\u20ac"}\n', out)
+
+    def test_utf8_stdout_json_unescaped(self):
+        """
+        Test that JSON output keeps non-ASCII characters when STDOUT is UTF-8
+        """
+        out = self._run_jc_bytes(['--kv'], 'key=caf\u00e9\n'.encode('utf-8'), 'utf-8')
+        self.assertEqual('{"key":"caf\u00e9"}\n'.encode('utf-8'), out)
+
+    @unittest.skipIf(not RUAMELYAML_INSTALLED, 'ruamel.yaml library not installed')
+    def test_non_utf8_stdout_yaml_ascii(self):
+        """
+        Test that YAML output uses ASCII escapes when STDOUT is not UTF-8
+        """
+        out = self._run_jc_bytes(['--kv', '-y'], 'key=caf\u00e9\n'.encode('utf-8'), 'cp1252')
+        yaml = ruamel.yaml.YAML(typ='safe')
+        self.assertEqual([{'key': 'caf\u00e9'}], list(yaml.load_all(out.decode('ascii'))))
+
+    def test_stdout_is_utf8(self):
+        """
+        Test detecting whether STDOUT writes UTF-8
+        """
+        cases = (('utf-8', True), ('UTF8', True), ('cp1252', False), ('latin-1', False), ('ascii', False))
+        for encoding, expected in cases:
+            with self.subTest(encoding=encoding):
+                stdout = io.TextIOWrapper(io.BytesIO(), encoding=encoding)
+                with mock.patch('sys.stdout', stdout):
+                    self.assertEqual(expected, JcCli.stdout_is_utf8())
+
+        # a StringIO has no encoding: it can hold any text
+        with mock.patch('sys.stdout', io.StringIO()):
+            self.assertTrue(JcCli.stdout_is_utf8())
 
     def test_stdin_redirected_from_file(self):
         """

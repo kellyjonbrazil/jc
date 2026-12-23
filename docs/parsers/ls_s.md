@@ -22,6 +22,10 @@ minor numbers in that column rather than a byte count.
 Entries that `ls` cannot stat (e.g. `-????????? ? ? ? ?  ? name`) report
 `null` for `links`, `owner`, `group`, `size`, and `date`.
 
+A time that `ls` cannot convert to a date is printed as a number of seconds
+since the epoch (e.g. `9223372036854775807`). It is reported as is in `date`,
+and `epoch` and `epoch_utc` are `null`.
+
 Only symbolic link (`l`) entries have a `link_to` field. The filename is
 split at the first ` -> `, so a link whose name contains ` -> ` reports
 the rest of its name as part of `link_to`.
@@ -60,12 +64,15 @@ Schema:
       "parent":         string,
       "owner":          string,
       "group":          string,
+      "file_flags": [                # [0]
+                        string
+      ],
       "size":           integer,
-      "major_number":   integer,     # [0]
-      "minor_number":   integer,     # [0]
+      "major_number":   integer,     # [1]
+      "minor_number":   integer,     # [1]
       "date":           string,
-      "epoch":          integer,     # [1]
-      "epoch_utc":      integer,     # [2]
+      "epoch":          integer,     # [2]
+      "epoch_utc":      integer,     # [3]
 
       # below object only exists if using -qq or ignore_exceptions=True
       "_jc_meta": {
@@ -75,10 +82,13 @@ Schema:
       }
     }
 
-    [0] only exists for block (b) and character (c) device entries,
-        in place of size.
-    [1] naive timestamp if date field exists and can be converted.
-    [2] timezone aware timestamp if date field is in UTC and can
+    [0] only exists if the file flags column is printed (e.g. `ls -lO`
+        on macOS). Empty if the entry has no flags.
+    [1] only exists for block (b) and character (c) device entries,
+        in place of size. A single device number, as printed on macOS
+        (e.g. 0x3000002), is split into both numbers.
+    [2] naive timestamp if date field exists and can be converted.
+    [3] timezone aware timestamp if date field is in UTC and can
         be converted
 
 Examples:
@@ -127,4 +137,4 @@ Compatibility:  linux, darwin, cygwin, aix, freebsd
 
 Source: [`jc/parsers/ls_s.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/ls_s.py)
 
-Version 1.4 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.5 by Kelly Brazil (kellyjonbrazil@gmail.com)

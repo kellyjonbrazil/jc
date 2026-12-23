@@ -130,13 +130,11 @@ Output is compact JSON by default. Use `-p` to pretty-print it.
 | Argument          | Command or Filetype                                     | Documentation                                                              |
 |-------------------|---------------------------------------------------------|----------------------------------------------------------------------------|
 |          `--acpi` | `acpi` command parser                                   | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/acpi)           |
-|       `--airport` | `airport -I` command parser                             | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/airport)        |
-|     `--airport-s` | `airport -s` command parser                             | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/airport_s)      |
 |        `--amixer` | `amixer` command parser                                 | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/amixer)         |
 | `--ansible-list-tags` | `ansible-playbook --list-tags` command parser           | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/ansible_list_tags) |
 |     `--apachectl` | `apachectl -S` command parser                           | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/apachectl)      |
 | `--apt-cache-show` | `apt-cache show` command parser                         | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/apt_cache_show) |
-|   `--apt-get-sqq` | `apt-get -sqq` command parser                           | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/apt_get_sqq)    |
+|   `--apt-get-sqq` | `apt-get -sq` and `apt-get -sqq` command parser         | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/apt_get_sqq)    |
 |           `--arp` | `arp` command parser                                    | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/arp)            |
 |    `--asciitable` | ASCII and Unicode table parser                          | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/asciitable)     |
 |  `--asciitable-m` | multi-line ASCII and Unicode table parser               | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/asciitable_m)   |
@@ -211,10 +209,13 @@ Output is compact JSON by default. Use `-p` to pretty-print it.
 |  `--jar-manifest` | Java MANIFEST.MF file parser                            | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/jar_manifest)   |
 |          `--jobs` | `jobs` command parser                                   | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/jobs)           |
 |           `--jwt` | JWT string parser                                       | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/jwt)            |
+|       `--kconfig` | KDE KConfig file parser                                 | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/kconfig)        |
+|   `--known-hosts` | `known_hosts` file parser                               | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/known_hosts)    |
 |            `--kv` | Key/Value file and string parser                        | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/kv)             |
 |        `--kv-dup` | Key/Value with duplicate key file and string parser     | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/kv_dup)         |
 |          `--last` | `last` and `lastb` command parser                       | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/last)           |
 |           `--ldd` | `ldd` command parser                                    | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/ldd)            |
+|        `--lpstat` | `lpstat` command parser                                 | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/lpstat)         |
 |            `--ls` | `ls` command parser                                     | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/ls)             |
 |          `--ls-s` | `ls` command streaming parser                           | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/ls_s)           |
 |        `--lsattr` | `lsattr` command parser                                 | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/lsattr)         |
@@ -225,6 +226,8 @@ Output is compact JSON by default. Use `-p` to pretty-print it.
 |         `--lspci` | `lspci -mmv` command parser                             | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/lspci)          |
 |         `--lsusb` | `lsusb` command parser                                  | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/lsusb)          |
 |           `--m3u` | M3U and M3U8 file parser                                | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/m3u)            |
+|          `--mbox` | `mbox` file parser                                      | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/mbox)           |
+|        `--mbox-s` | `mbox` file streaming parser                            | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/mbox_s)         |
 |         `--mdadm` | `mdadm` command parser                                  | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/mdadm)          |
 |         `--mount` | `mount` command parser                                  | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/mount)          |
 |        `--mpstat` | `mpstat` command parser                                 | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/mpstat)         |
@@ -250,8 +253,8 @@ Output is compact JSON by default. Use `-p` to pretty-print it.
 |       `--pci-ids` | `pci.ids` file parser                                   | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/pci_ids)        |
 |        `--pgpass` | PostgreSQL password file parser                         | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/pgpass)         |
 |       `--php-fpm` | `php-fpm -tt` command parser                            | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/php_fpm)        |
-|       `--pidstat` | `pidstat -H` command parser                             | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/pidstat)        |
-|     `--pidstat-s` | `pidstat -H` command streaming parser                   | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/pidstat_s)      |
+|       `--pidstat` | `pidstat -h -H` command parser                          | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/pidstat)        |
+|     `--pidstat-s` | `pidstat -h -H` command streaming parser                | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/pidstat_s)      |
 |          `--ping` | `ping` and `ping6` command parser                       | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/ping)           |
 |        `--ping-s` | `ping` and `ping6` command streaming parser             | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/ping_s)         |
 |      `--pip-list` | `pip list` command parser                               | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/pip_list)       |
@@ -293,6 +296,7 @@ Output is compact JSON by default. Use `-p` to pretty-print it.
 |          `--time` | `/usr/bin/time` command parser                          | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/time)           |
 |   `--timedatectl` | `timedatectl status` command parser                     | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/timedatectl)    |
 |     `--timestamp` | Unix Epoch Timestamp string parser                      | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/timestamp)      |
+|      `--tnsnames` | Oracle `tnsnames.ora` file parser                       | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/tnsnames)       |
 |          `--toml` | TOML file parser                                        | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/toml)           |
 |           `--top` | `top -b` command parser                                 | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/top)            |
 |         `--top-s` | `top -b` command streaming parser                       | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/top_s)          |
@@ -327,6 +331,7 @@ Output is compact JSON by default. Use `-p` to pretty-print it.
 |      `--x509-crl` | X.509 PEM/DER certificate revocation list file parser   | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/x509_crl)       |
 |      `--x509-csr` | X.509 PEM and DER certificate request file parser       | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/x509_csr)       |
 |           `--xml` | XML file parser                                         | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/xml)            |
+|         `--xprop` | `xprop` command parser                                  | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/xprop)          |
 |        `--xrandr` | `xrandr` command parser                                 | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/xrandr)         |
 |          `--yaml` | YAML file parser                                        | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/yaml)           |
 |       `--zipinfo` | `zipinfo` command parser                                | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/zipinfo)        |
@@ -581,8 +586,11 @@ $ export LANG=C
 $ export LC_NUMERIC=C
 ```
 
-On some older systems UTF-8 output will be downgraded to ASCII with `\u`
-escape sequences if the `C` locale does not support UTF-8 encoding.
+When `STDOUT` does not use UTF-8 encoding (e.g. a `C` locale without UTF-8
+support on some older systems, a Latin-1 locale, or a pipe on Windows with
+Python 3.14 and earlier), non-ASCII characters in JSON and YAML output are
+written as escape sequences (e.g. `é`), so the output is still valid
+UTF-8. Set `PYTHONIOENCODING=utf-8` to write UTF-8 characters instead.
 
 #### Timezones
 
@@ -603,9 +611,12 @@ can appear inside a value, such as a lone CR, form feed, or Unicode line separat
 part of that line. Parsers for file formats that can use CR-only line endings (`csv`,
 `hosts`, `jar-manifest`, and `m3u`) also accept a lone CR as a line ending.
 
-Streaming parsers split `STDIN` lines the same way (LF and CRLF only). Bytes
-in `STDIN` that are not valid UTF-8 are shown as backslash escapes (e.g.
-`\xff`) instead of stopping the parser.
+Streaming parsers split `STDIN` lines the same way (LF and CRLF only). Their
+output can differ slightly from the matching standard parser (e.g. in line
+endings), and any differences are noted in the parser's documentation. Bytes
+in `STDIN` or in "magic" command output that are not valid UTF-8 are shown as
+backslash escapes (e.g. `\xff`) instead of stopping the parser. Parsers that
+read binary data (e.g. `x509-cert` and `plist`) get the bytes unchanged.
 
 ## Use In Other Shells
 `jc` works in most shells, and some modern shells can load JSON directly. For

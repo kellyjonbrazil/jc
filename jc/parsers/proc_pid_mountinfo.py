@@ -45,6 +45,11 @@ Schema:
         ],
         "super_options_fields": {
           "<key>":                  string/integer    # [2]
+        },
+        "super_options_repeated": {            # [3]
+          "<key>": [
+                                    string/integer    # [2]
+          ]
         }
       }
     ]
@@ -55,6 +60,9 @@ Schema:
         optionally followed by a size suffix (k, M, G, etc.). Other values
         are left as strings. Use --raw or raw=True for original string
         values.
+    [3] only present when a key appears more than once (e.g. overlay
+        `lowerdir+`). Lists every value of that key in order.
+        `super_options_fields` has the last value.
 
 Examples:
 
@@ -148,7 +156,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.1'
+    version = '1.2'
     description = '`/proc/<pid>/mountinfo` file parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -161,6 +169,13 @@ __version__ = info.version
 
 # matches a run of `\ooo` octal escapes
 _OCTAL_RUN = re.compile(r'(?:\\[0-7]{3})+')
+
+# The kernel puts an SELinux label that has a comma in double quotes and
+# writes a `"` inside of it as `\042`, e.g. `context="u:object_r:t:s0:c1,c2"`
+_QUOTED_LABEL = re.compile(r'(?:fs|def|root)?context="[^"]*"')
+
+# a quoted SELinux label at the start of an option, or a comma
+_SUPER_OPTION_TOKEN = re.compile(r'(?:^|(?<=,))' + _QUOTED_LABEL.pattern + '|,')
 
 
 def _unescape(field: str) -> str:
@@ -175,6 +190,24 @@ def _unescape(field: str) -> str:
         return octets.decode('utf-8', 'backslashreplace')
 
     return _OCTAL_RUN.sub(_decode, field)
+
+
+def _split_super_options(options: str) -> List[str]:
+    """
+    Split the comma-separated super options. Commas inside the quotes of an
+    SELinux label (e.g. `context="...:c12,c34"`) do not split. A quote in
+    any other option is not special: the kernel writes it as is.
+    """
+    result = []
+    start = 0
+
+    for match in _SUPER_OPTION_TOKEN.finditer(options):
+        if match.group() == ',':
+            result.append(options[start:match.start()])
+            start = match.end()
+
+    result.append(options[start:])
+    return result
 
 
 def _process(proc_data: List[Dict]) -> List[Dict]:
@@ -201,7 +234,7 @@ def _process(proc_data: List[Dict]) -> List[Dict]:
 
         if 'optional_fields' in entry:
             optional_fields = {}
-            for x in entry['optional_fields'].split():
+            for x in filter(None, entry['optional_fields'].split(' ')):
                 if x == 'unbindable':
                     optional_fields['unbindable'] = 0
                     continue
@@ -211,7 +244,7 @@ def _process(proc_data: List[Dict]) -> List[Dict]:
 
         if 'super_options' in entry:
             if entry['super_options']:
-                super_options_split = entry['super_options'].split(',')
+                super_options_split = _split_super_options(entry['super_options'])
                 s_options = [_unescape(x) for x in super_options_split if '=' not in x]
                 s_options_fields = [x for x in super_options_split if '=' in x]
 
@@ -224,13 +257,24 @@ def _process(proc_data: List[Dict]) -> List[Dict]:
                     if not 'super_options_fields' in entry:
                         entry['super_options_fields'] = {}
 
+                    values: Dict = {}
                     for field in s_options_fields:
                         key, val = field.split('=', maxsplit=1)
+
+                        # remove the quotes around an SELinux label
+                        if _QUOTED_LABEL.fullmatch(field):
+                            val = val[1:-1]
+
                         key, val = _unescape(key), _unescape(val)
                         if re.match(r'^-?[0-9]+[kKmMgGtTpPeE]?$', val):
                             val = jc.utils.convert_to_int(val)
 
                         entry['super_options_fields'][key] = val
+                        values.setdefault(key, []).append(val)
+
+                    repeated = {k: v for k, v in values.items() if len(v) > 1}
+                    if repeated:
+                        entry['super_options_repeated'] = repeated
 
             else:
                 del entry['super_options']
@@ -263,19 +307,22 @@ def parse(
 
     if jc.utils.has_data(data):
 
+        # the kernel separates the fields with a single space and escapes
+        # space, tab, newline and backslash inside a field. Other whitespace
+        # (VT, FF, CR) is written as is, so only a space ends a field.
         line_pattern = re.compile(r'''
-            ^(?P<mount_id>\d+)\s
-            (?P<parent_id>\d+)\s
+            ^(?P<mount_id>\d+)[ ]
+            (?P<parent_id>\d+)[ ]
             (?P<maj>\d+):
-            (?P<min>\d+)\s
-            (?P<root>\S+)\s
-            (?P<mount_point>\S+)\s
-            (?P<mount_options>\S+)\s
+            (?P<min>\d+)[ ]
+            (?P<root>[^ ]+)[ ]
+            (?P<mount_point>[^ ]+)[ ]
+            (?P<mount_options>[^ ]+)[ ]
             # match each optional field as a whole space-terminated token
-            (?P<optional_fields>(?:(?:[^\s:]+:\S+|unbindable)\s)*)-\s
-            (?P<fs_type>\S+)\s
-            (?P<mount_source>\S*)\s
-            (?P<super_options>\S+)?
+            (?P<optional_fields>(?:(?:[^ :]+:[^ ]+|unbindable)[ ])*)-[ ]
+            (?P<fs_type>[^ ]+)[ ]
+            (?P<mount_source>[^ ]*)[ ]
+            (?P<super_options>[^ ]+)?
             ''', re.VERBOSE | re.ASCII
         )
 

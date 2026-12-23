@@ -497,5 +497,61 @@ class MyTests(unittest.TestCase):
         )
 
 
+    def test_asciitable_m_headers_with_the_same_key(self):
+        """
+        Test 'asciitable_m' with headers that give the same key. The first
+        column keeps the key and the later ones get a numeric suffix, in raw
+        and processed output.
+        """
+        input = (
+            '+----------+------------+----------+------+------+------+------+\n'
+            '| resource | ops-team   | ops_team | Ops  | ops  |      |      |\n'
+            '+----------+------------+----------+------+------+------+------+\n'
+            '| prod-db  | read-write | none     | none | rw   | x    | y    |\n'
+            '+----------+------------+----------+------+------+------+------+\n'
+        )
+        expected = [{
+            'resource': 'prod-db', 'ops_team': 'read-write', 'ops_team_2': 'none',
+            'ops': 'none', 'ops_2': 'rw', '': 'x', '_2': 'y'
+        }]
+        self.assertEqual(jc.parsers.asciitable_m.parse(input, quiet=True), expected)
+
+        expected = [{
+            'resource': 'prod-db', 'ops_team': 'read-write', 'ops_team_2': 'none',
+            'Ops': 'none', 'ops': 'rw', '': 'x', '_2': 'y'
+        }]
+        self.assertEqual(jc.parsers.asciitable_m.parse(input, raw=True, quiet=True), expected)
+
+    def test_asciitable_m_non_ascii_letters_in_header(self):
+        """
+        Test 'asciitable_m' with letters and digits of other scripts in the
+        header: CJK, accented letters (precomposed and with a combining
+        mark), Devanagari and Arabic-Indic digits. They are kept in the keys.
+        """
+        input = (
+            '+-----------+-------+-------+-------+-------+-------+--------+----+\n'
+            '| User \u7528\u6237 | Gr\xf6\xdfe | nai\u0308ve | na\xefve | \u0663 col | \u0939\u093f\u0928\u094d\u0926\u0940 | \u89d2\u8272   | ID |\n'
+            '|           |       |       |       |       |       | \u7528\u6237   |    |\n'
+            '+-----------+-------+-------+-------+-------+-------+--------+----+\n'
+            '| alice \u7532  | 12 KB | yes   | no    | \u0663     | \u0928\u092e\u0938\u094d\u0924\u0947  | \u7ba1\u7406\u5458 | 1  |\n'
+            '+-----------+-------+-------+-------+-------+-------+--------+----+\n'
+            '| bob       |       | a b   | c     |       | x     |        | 22 |\n'
+            '+-----------+-------+-------+-------+-------+-------+--------+----+\n'
+        )
+        raw_keys = [
+            'User_\u7528\u6237', 'Gr\u00f6\u00dfe', 'nai\u0308ve', 'na\u00efve', '\u0663_col',
+            '\u0939\u093f\u0928\u094d\u0926\u0940', '\u89d2\u8272_\u7528\u6237', 'ID'
+        ]
+        keys = [
+            'user_\u7528\u6237', 'gr\u00f6\u00dfe', 'nai\u0308ve', 'na\u00efve', '\u0663_col',
+            '\u0939\u093f\u0928\u094d\u0926\u0940', '\u89d2\u8272_\u7528\u6237', 'id'
+        ]
+        values = [
+            ['alice \u7532', '12 KB', 'yes', 'no', '\u0663', '\u0928\u092e\u0938\u094d\u0924\u0947', '\u7ba1\u7406\u5458', '1'],
+            ['bob', None, 'a b', 'c', None, 'x', None, '22']
+        ]
+        self.assertEqual(jc.parsers.asciitable_m.parse(input, quiet=True), [dict(zip(keys, v)) for v in values])
+        self.assertEqual(jc.parsers.asciitable_m.parse(input, raw=True, quiet=True), [dict(zip(raw_keys, v)) for v in values])
+
 if __name__ == '__main__':
     unittest.main()
