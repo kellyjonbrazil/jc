@@ -82,7 +82,9 @@ class MyTests(unittest.TestCase):
             {'filename': 'a: b', 'type': dyld_type}
         ]
 
-        with patch('jc.utils.warning_message') as warning:
+        # file(1) is not supported on Windows, and that warning is not under test
+        with patch('jc.utils.compatibility'), \
+             patch('jc.utils.warning_message') as warning:
             self.assertEqual(jc.parsers.file.parse(data), expected)
 
         warning.assert_not_called()
