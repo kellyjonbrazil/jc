@@ -397,6 +397,30 @@ class MyTests(unittest.TestCase):
                 self.assertEqual(stderr.getvalue(), '')
                 self.assertTrue(result)
 
+    def test_lpstat_long_details_are_not_reasons(self):
+        """
+        Test 'lpstat -l -p', which prints the printer details after the reason
+        """
+        data = (
+            'printer Lab_Printer disabled since Wed Dec 23 17:09:51 2026 -\n'
+            '\tPaused\n'
+            '\tForm mounted:\n'
+            '\tContent types: any\n'
+            '\tPrinter types: unknown\n'
+            '\tDescription: Lab printer\n'
+            '\tAlerts: paused\n'
+            '\tUsers allowed:\n'
+            '\t\t(all)\n'
+            'printer Office_Printer is idle.  enabled since Wed Dec 23 17:09:51 2026\n'
+            '\tForm mounted:\n'
+            '\tContent types: any\n'
+        )
+        result = jc.parse('lpstat', data, quiet=True)
+        self.assertEqual(
+            [(x['printer'], x['reasons']) for x in result['printers']],
+            [('Lab_Printer', ['Paused']), ('Office_Printer', [])]
+        )
+
     def test_lpstat_reasons_deduplicated(self):
         """
         Test repeated reason lines are collected once, keeping their order

@@ -240,8 +240,9 @@ _DATE_SUFFIX_RE = re.compile(rf'(?:{_DATE_EN}|{_DATE_C})$')
 _JOB_RE = re.compile(r'^\S+-\d+$')
 _SIZE_RE = re.compile(r'[0-9]+')
 
-# tab-indented detail lines printed by `lpstat -l`
+# tab-indented detail lines printed by `lpstat -l` and `lpstat -D`
 _LONG_DETAIL_PREFIXES = (
+    'Form mounted:',
     'Description:',
     'Make and Model:',
     'Alerts:',
