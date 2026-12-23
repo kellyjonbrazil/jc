@@ -95,6 +95,7 @@ parsers: List[str] = [
     'jar-manifest',
     'jobs',
     'jwt',
+    'kconfig',
     'known-hosts',
     'kv',
     'kv-dup',

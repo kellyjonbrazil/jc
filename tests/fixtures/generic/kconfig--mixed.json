@@ -1,0 +1,28 @@
+{
+  "top_level": "\"hello\"",
+  "flag_only": "",
+  "App": {
+    "Window": {
+      "Size": {
+        "width": "1280",
+        "height": "720"
+      },
+      "title": "'Main Window'",
+      "Name[de]": "Hauptfenster",
+      "Exec[$e]": "/usr/bin/app",
+      "greeting": " hello\tworld\nline2\r\n ",
+      "path": "C:\\dir\\file (caf\u00e9)",
+      "maximized": "true"
+    },
+    "version": "2.1",
+    ";semicolon_entry": "kept",
+    "key:with:colons": "a=b"
+  },
+  "Colors:View": {
+    "BackgroundNormal": "255,255,255",
+    "wheel:Vertical;NoModifier": "org.kde.switchdesktop"
+  },
+  "Empty": {
+    "Subsection": {}
+  }
+}
