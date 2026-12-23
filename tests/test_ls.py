@@ -857,34 +857,37 @@ class MyTests(unittest.TestCase):
             '-rwxr-xr-x@  1 root  wheel  restricted,compressed 84032 Nov  6 10:42 true\n'
             '-rw-r--r--   1 user  staff  -                         0 Dec 23 19:14 a file\n'
         )
+        expected = [
+            ('Applications', ['sunlnk'], 1952, 'Dec 22 23:53'),
+            ('true', ['restricted', 'compressed'], 84032, 'Nov 6 10:42'),
+            ('a file', [], 0, 'Dec 23 19:14')
+        ]
         output = jc.parsers.ls.parse(data, quiet=True)
-        self.assertEqual(
-            [(e['filename'], e['file_flags'], e['size'], e['date']) for e in output],
-            [
-                ('Applications', 'sunlnk', 1952, 'Dec 22 23:53'),
-                ('true', 'restricted,compressed', 84032, 'Nov 6 10:42'),
-                ('a file', '-', 0, 'Dec 23 19:14')
-            ]
-        )
+        self.assertEqual([(e['filename'], e['file_flags'], e['size'], e['date']) for e in output], expected)
 
-    def test_ls_l_darwin_hex_device_number(self):
+        output = jc.parsers.ls.parse(data, raw=True, quiet=True)
+        self.assertEqual([e['file_flags'] for e in output], ['sunlnk', 'restricted,compressed', '-'])
+
+    def test_ls_l_darwin_single_device_number(self):
         """
-        Test device entries that macOS prints with a hexadecimal device number
+        Test device entries of 'ls -l' on macOS, which prints the device number as one hex value (or 0)
         """
         data = (
             'crw-rw-rw-  1 root  wheel  0x3000002 Dec 23 19:14 /dev/null\n'
-            'crw-rw-rw-  1 root  wheel    9,   1 Dec 23 19:14 /dev/example\n'
+            'crw--w----  1 root  tty    0 Dec 23 19:14 /dev/console\n'
             'crw-rw-rw-  1 root  wheel  -  0x3000003 Dec 23 19:14 /dev/zero\n'
+            'crw-rw-rw-  1 root  wheel    9,   1 Dec 23 19:14 /dev/example\n'
+            'brw-rw----  1 root  disk     0,   0 Dec 23 19:14 /dev/example0\n'
         )
+        expected = [
+            ('/dev/null', 3, 2, 'Dec 23 19:14'),
+            ('/dev/console', 0, 0, 'Dec 23 19:14'),
+            ('/dev/zero', 3, 3, 'Dec 23 19:14'),
+            ('/dev/example', 9, 1, 'Dec 23 19:14'),
+            ('/dev/example0', 0, 0, 'Dec 23 19:14')
+        ]
         output = jc.parsers.ls.parse(data, quiet=True)
-        self.assertEqual(
-            [(e['filename'], e['major_number'], e['minor_number'], e['date']) for e in output],
-            [
-                ('/dev/null', 3, 2, 'Dec 23 19:14'),
-                ('/dev/example', 9, 1, 'Dec 23 19:14'),
-                ('/dev/zero', 3, 3, 'Dec 23 19:14')
-            ]
-        )
+        self.assertEqual([(e['filename'], e['major_number'], e['minor_number'], e['date']) for e in output], expected)
 
 
 if __name__ == '__main__':

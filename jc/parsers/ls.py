@@ -16,12 +16,6 @@ A time that `ls` cannot convert to a date is printed as a number of seconds
 since the epoch (e.g. `9223372036854775807`). It is reported as is in `date`,
 and `epoch` and `epoch_utc` are `null`.
 
-The file flags column of `ls -lO` (macOS and FreeBSD) is reported in
-`file_flags`. It is `-` for entries without flags.
-
-A device number that macOS prints as a single hexadecimal value (e.g.
-`0x3000002`) is split into `major_number` and `minor_number`.
-
 Only symbolic link (`l`) entries have a `link_to` field. The filename is
 split at the first ` -> `, so a link whose name contains ` -> ` reports
 the rest of its name as part of `link_to`.
@@ -68,20 +62,25 @@ Schema:
         "parent":       string,
         "owner":        string,
         "group":        string,
-        "file_flags":   string,      # ls -O only
+        "file_flags": [              # [0]
+                        string
+        ],
         "size":         integer,
-        "major_number": integer,     # [0]
-        "minor_number": integer,     # [0]
+        "major_number": integer,     # [1]
+        "minor_number": integer,     # [1]
         "date":         string,
-        "epoch":        integer,     # [1]
-        "epoch_utc":    integer      # [2]
+        "epoch":        integer,     # [2]
+        "epoch_utc":    integer      # [3]
       }
     ]
 
-    [0] only exists for block (b) and character (c) device entries,
-        in place of size.
-    [1] naive timestamp if date field exists and can be converted.
-    [2] timezone aware timestamp if date field is in UTC and can
+    [0] only exists if the file flags column is printed (e.g. `ls -lO`
+        on macOS). Empty if the entry has no flags.
+    [1] only exists for block (b) and character (c) device entries,
+        in place of size. A single device number, as printed on macOS
+        (e.g. 0x3000002), is split into both numbers.
+    [2] naive timestamp if date field exists and can be converted.
+    [3] timezone aware timestamp if date field is in UTC and can
         be converted.
 
 Examples:
@@ -187,8 +186,8 @@ _FILE_FLAG = (r'(?:arch|compressed|dataless|datavault|hidden|nodump|opaque|restr
 _FILE_FLAGS_RE = re.compile(
     r'((?:[^ \t]+[ \t]+){4})(-|' + _FILE_FLAG + r'(?:,' + _FILE_FLAG + r')*)[ \t]+(?=[0-9?])'
 )
-# macOS prints a device number with a large minor number as one hex value
-_HEX_DEVICE_RE = re.compile(r'(?:[^ \t]+[ \t]+){4}0x[0-9a-fA-F]+[ \t]')
+# macOS prints a device number as one hex value, and as `0` if it is zero
+_SINGLE_DEVICE_RE = re.compile(r'([bc](?:[^ \t]+[ \t]+){4})(0(?:x[0-9a-fA-F]+)?)(?=[ \t])')
 
 
 class info():
@@ -223,6 +222,29 @@ def _detect_date_width(sample_line):
         return 2
 
     return 3
+
+
+def _normalize_entry(line):
+    """
+    Return an `ls -l` entry line with the columns that only macOS and BSD
+    print changed to the common format, and the file flags. The file flags
+    column is removed from the line (the file flags are None if there is no
+    such column), and a single device number is changed to `major, minor`.
+    """
+    file_flags = None
+    match = _FILE_FLAGS_RE.match(line)
+
+    if match:
+        file_flags = match.group(2)
+        line = match.group(1) + line[match.end():]
+
+    match = _SINGLE_DEVICE_RE.match(line)
+
+    if match:
+        number = int(match.group(2), 16)
+        line = f'{match.group(1)}{number >> 24}, {number & 0xffffff}{line[match.end():]}'
+
+    return line, file_flags
 
 
 def _split_entry(line, field_count):
@@ -378,6 +400,9 @@ def _process(proc_data):
             if key in int_list:
                 entry[key] = jc.utils.convert_to_int(entry[key])
 
+        if 'file_flags' in entry:
+            entry['file_flags'] = [] if entry['file_flags'] == '-' else entry['file_flags'].split(',')
+
         if entry.get('date') is not None:
             # to speed up processing only try to convert the date if it's not the default format
             if not re.match(r'[a-zA-Z]{3}\s{1,2}\d{1,2}\s{1,2}[0-9:]{4,5}', entry['date']):
@@ -509,14 +534,7 @@ def parse(data, raw=False, quiet=False):
                     continue
 
                 new_section = False
-
-                # remove the `ls -O` file flags column so the columns after
-                # it are where they are expected
-                file_flags = None
-                flags_match = _FILE_FLAGS_RE.match(entry)
-                if flags_match:
-                    file_flags = flags_match.group(2)
-                    entry = flags_match.group(1) + entry[flags_match.end():]
+                entry, file_flags = _normalize_entry(entry)
 
                 # entries `ls` cannot stat have a single '?' in each field
                 # and no link target
@@ -526,21 +544,16 @@ def parse(data, raw=False, quiet=False):
                 # major,minor instead of a size, which takes one extra
                 # whitespace-separated token
                 device = entry[0] in ('b', 'c') and not no_stat
-                hex_device = device and bool(_HEX_DEVICE_RE.match(entry))
-                size_width = 2 if device and not hex_device else 1
+                size_width = 2 if device else 1
 
                 # a date printed as a number of seconds is a single token,
                 # like the '?' of an entry `ls` cannot stat, and does not show
                 # the date format of the listing
-                seconds_date_re = _SECONDS_DATE_RE
-                if size_width == 2:
-                    seconds_date_re = _SECONDS_DATE_DEVICE_RE
-
+                seconds_date_re = _SECONDS_DATE_DEVICE_RE if device else _SECONDS_DATE_RE
                 single_token_date = no_stat or bool(seconds_date_re.match(entry))
 
                 if date_width is None and not single_token_date:
-                    # a hex device number takes one column, like a size
-                    date_width = _detect_date_width('-' + entry[1:] if hex_device else entry)
+                    date_width = _detect_date_width(entry)
 
                 entry_date_width = 1 if single_token_date else date_width
                 fixed_width = 4 + size_width + entry_date_width
@@ -575,11 +588,7 @@ def parse(data, raw=False, quiet=False):
                 if file_flags is not None:
                     output_line['file_flags'] = file_flags
 
-                if hex_device:
-                    number = int(parsed_line[4], 16)
-                    output_line['major_number'] = str(number >> 24)
-                    output_line['minor_number'] = str(number & 0xffffff)
-                elif device:
+                if device:
                     output_line['major_number'] = parsed_line[4].rstrip(',')
                     output_line['minor_number'] = parsed_line[5]
                 else:
