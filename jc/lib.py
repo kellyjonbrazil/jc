@@ -101,6 +101,7 @@ parsers: List[str] = [
     'kv-dup',
     'last',
     'ldd',
+    'lpstat',
     'ls',
     'ls-s',
     'lsattr',
