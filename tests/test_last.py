@@ -389,6 +389,24 @@ btmp begins Tue Nov 14 22:11:20 2023
         self.assertEqual(result[0]['tty'], 'ssh:notty')
         self.assertEqual(result[0]['hostname'], '203.0.113.5')
 
+    def test_last_darwin_reboot_and_shutdown_time(self):
+        """
+        Test the 'reboot time' and 'shutdown time' lines of 'last' on macOS
+        """
+        data = (
+            'reboot time                                Sat Dec 19 21:59\n'
+            'shutdown time                              Sat Dec 19 21:15\n'
+            '\n'
+            'wtmp begins Sun Jan 18 16:57:12 IST 2026\n'
+        )
+        self.assertEqual(
+            jc.parsers.last.parse(data, quiet=True),
+            [
+                {'user': 'reboot time', 'tty': None, 'hostname': None, 'login': 'Sat Dec 19 21:59'},
+                {'user': 'shutdown time', 'tty': None, 'hostname': None, 'login': 'Sat Dec 19 21:15'}
+            ]
+        )
+
 
 if __name__ == '__main__':
     unittest.main()
