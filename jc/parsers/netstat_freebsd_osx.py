@@ -32,12 +32,11 @@ _SOCKET_ROW_RE = re.compile(
 )
 
 # the process:pid column that netstat -v prints on macOS. The process name can
-# contain spaces, and it is empty when the process is gone, so the column is
-# found by the numeric columns around it: byte counts and buffer sizes before
-# it, and the socket state, the options and the generation count (zero-padded
-# hex) after it.
+# contain spaces, and it is empty when the process is gone, so the end of the
+# column is found by the columns after it: the socket state, the options and
+# the generation count (zero-padded hex).
 _PROCESS_PID_RE = re.compile(
-    r'(?: +[0-9]+){4,} +((?:\S.*?)?:[0-9]+) +(?=[0-9a-f]{5,} +[0-9a-f]{8} +[0-9a-f]{16} )'
+    r'(.*?:[0-9]+) +(?=[0-9a-f]{5,} +[0-9a-f]{8} +[0-9a-f]{16} )'
 )
 
 # the sections that netstat prints after the UNIX domain sockets on macOS.
@@ -113,20 +112,45 @@ def _socket_row_width(cleandata):
     return 0
 
 
-def split_columns(headers, line):
-    """Split a row at the spaces, but keep the process name in one piece."""
-    process = _PROCESS_PID_RE.search(line) if 'process:pid' in headers else None
-    if not process:
-        return line.split(maxsplit=len(headers) - 1)
+def split_columns(headers, line, blank_columns):
+    """
+    Split a row at the spaces, but keep the process name in one piece. Its
+    column is found by counting the columns before it, since the name can also
+    start with a number. `blank_columns` is how many of those are blank.
+    """
+    if 'process:pid' in headers:
+        before = headers.index('process:pid') - blank_columns
+        entry = line.split(maxsplit=before)
+        process = _PROCESS_PID_RE.match(entry[-1]) if len(entry) > before else None
 
-    entry = line[:process.start(1)].split() + [process.group(1)]
-    # only the last column can contain spaces, e.g. the path of a UNIX socket
-    return entry + line[process.end():].split(maxsplit=max(len(headers) - len(entry) - 1, 0))
+        if process:
+            # only the last column can contain spaces, e.g. the path of a UNIX socket
+            rest = entry[-1][process.end():].split(maxsplit=max(len(headers) - blank_columns - before - 2, 0))
+            return entry[:-1] + [process.group(1)] + rest
+
+    return line.split(maxsplit=len(headers) - 1)
+
+
+def count_blank_columns(headers, line, kind, has_state):
+    """Count the columns that netstat leaves blank before process:pid."""
+    # pfkey and routing sockets have no addresses
+    if kind in ('Active pfkey socket', 'Active routing socket'):
+        return 2
+
+    # udp, icmp, raw ip... rows have no state. The protocol is not the first
+    # column when -A is also used
+    if kind == 'network' and has_state and 'proto' in headers:
+        proto_index = headers.index('proto')
+        columns = line.split(maxsplit=proto_index + 1)
+        if len(columns) > proto_index and columns[proto_index].startswith(_NO_STATE_PROTOS):
+            return 1
+
+    return 0
 
 
 def parse_item(headers, entry, kind, flags):
     has_socket, has_0win, has_state = flags
-    entry = split_columns(headers, entry)
+    entry = split_columns(headers, entry, count_blank_columns(headers, entry, kind, has_state))
 
     # only the protocol column says whether this is a row with no state: other
     # columns (for example a peer host name) can contain the text `udp`
