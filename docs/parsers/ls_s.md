@@ -72,6 +72,7 @@ Schema:
                         string
       ],
       "size":           integer,
+      "size_bytes":     integer,     # [4]
       "major_number":   integer,     # [1]
       "minor_number":   integer,     # [1]
       "date":           string,
@@ -94,6 +95,10 @@ Schema:
     [2] naive timestamp if date field exists and can be converted.
     [3] timezone aware timestamp if date field is in UTC and can
         be converted
+    [4] only exists if the size is printed with a unit (e.g. `ls -lh`),
+        since `size` is then only the number before it. This is not the
+        exact size, since `ls` rounds it. M and larger units are read as
+        powers of 1024, so the value is too high if `--si` is used.
 
 Examples:
 

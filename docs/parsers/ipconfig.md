@@ -56,7 +56,7 @@ Schema:
             {
               "address":                       string,
               "status":                        string,
-              "prefix_length":                 integer,
+              "scope_id":                      string/null # [4]
             }
           ],
           "ipv4_addresses": [
@@ -109,6 +109,8 @@ Schema:
       [2] - Windows XP uses 'IP Address' instead of 'IPv4 Address'. Both
             values are parsed to the 'ipv4_address' object for consistency
       [3] - Only present if a DNS server has a DNS over HTTPS template
+      [4] - The interface number that Windows prints after the address (e.g.
+            fe80::1%5)
 
 Examples:
 
@@ -294,7 +296,7 @@ Examples:
           "link_local_ipv6_addresses": [
             {
               "address": "fe80::f47d:9c7f:69dc:591e",
-              "prefix_length": 8,
+              "scope_id": "8",
               "status": "Preferred"
             }
           ],
@@ -333,7 +335,7 @@ Examples:
           "link_local_ipv6_addresses": [
             {
               "address": "fe80::4551:bf0d:59dd:a4f0",
-              "prefix_length": 10,
+              "scope_id": "10",
               "status": "Preferred"
             }
           ],
@@ -382,7 +384,7 @@ Examples:
           "link_local_ipv6_addresses": [
             {
               "address": "fe80::4fae:1380:5a1b:8b6b",
-              "prefix_length": 11,
+              "scope_id": "11",
               "status": "Preferred"
             }
           ],
