@@ -71,6 +71,12 @@ Schema:
           "dns_servers": [
                                                string
           ],
+          "dns_over_https": [                              # [3]
+            {
+              "server":                        string,
+              "template":                      string
+            }
+          ],
           "primary_wins_server":               string,
           "lease_expires":                     string,
           "lease_expires_epoch":               integer,    # [0]
@@ -97,6 +103,7 @@ Schema:
             information from other fields
       [2] - Windows XP uses 'IP Address' instead of 'IPv4 Address'. Both
             values are parsed to the 'ipv4_address' object for consistency
+      [3] - Only present if a DNS server has a DNS over HTTPS template
 
 Examples:
 
@@ -734,6 +741,7 @@ def _parse_adapter_line(adapter, key, value, line_iter):
             adapter["dns_servers"].append(value)
         # Process additional DNS servers
         _parse_additional_entries(adapter["dns_servers"], line_iter)
+        _split_dns_over_https(adapter)
 
     elif key == "subnet_mask":
         # Subnet Mask should be associated with the last IPv4 address
@@ -790,6 +798,25 @@ def _parse_ipv4_address(value, key, line_iter):
             "autoconfigured": autoconfigured,
             "status": status
         }
+
+
+def _split_dns_over_https(adapter):
+    # Windows 11 prints the DNS over HTTPS template on its own line below the
+    # DNS server it belongs to (e.g. "DoH: https://dns.google/dns-query")
+    servers = []
+    templates = []
+    for entry in adapter["dns_servers"]:
+        if entry.startswith("DoH:"):
+            templates.append({
+                "server": servers[-1] if servers else None,
+                "template": entry[len("DoH:"):].strip()
+            })
+        else:
+            servers.append(entry)
+
+    adapter["dns_servers"] = servers
+    if templates:
+        adapter["dns_over_https"] = templates
 
 
 def _parse_additional_entries(entry_list, line_iter):
