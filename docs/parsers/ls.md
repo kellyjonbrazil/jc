@@ -18,6 +18,9 @@ minor numbers in that column rather than a byte count.
 Entries that `ls` cannot stat (e.g. `-????????? ? ? ? ?  ? name`) report
 `null` for `links`, `owner`, `group`, `size`, and `date`.
 
+Extended attribute lines (`-@`) and access control list lines (`-e`), which
+macOS prints below an entry, are skipped.
+
 A time that `ls` cannot convert to a date is printed as a number of seconds
 since the epoch (e.g. `9223372036854775807`). It is reported as is in `date`,
 and `epoch` and `epoch_utc` are `null`.

@@ -76,6 +76,12 @@ Schema:
           "dns_servers": [
                                                string
           ],
+          "dns_over_https": [                              # [3]
+            {
+              "server":                        string,
+              "template":                      string
+            }
+          ],
           "primary_wins_server":               string,
           "lease_expires":                     string,
           "lease_expires_epoch":               integer,    # [0]
@@ -102,6 +108,7 @@ Schema:
             information from other fields
       [2] - Windows XP uses 'IP Address' instead of 'IPv4 Address'. Both
             values are parsed to the 'ipv4_address' object for consistency
+      [3] - Only present if a DNS server has a DNS over HTTPS template
 
 Examples:
 
@@ -458,4 +465,4 @@ Compatibility:  win32
 
 Source: [`jc/parsers/ipconfig.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/ipconfig.py)
 
-Version 1.3 by joehacksalot (joehacksalot@gmail.com)
+Version 1.4 by joehacksalot (joehacksalot@gmail.com)

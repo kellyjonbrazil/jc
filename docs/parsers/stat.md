@@ -20,6 +20,9 @@ U+2019), and that pair is removed. With versions that print names without
 quotes, a name that starts with U+2018 and ends with U+2019 loses those two
 characters.
 
+The FreeBSD/macOS `stat -x` format has no `blocks`, `io_blocks` or `link_to`
+fields, and prints the `type` in title case (e.g. `Regular File`).
+
 > Note: `stat` prints newlines in file names as is. jc warns when it detects
 > such a name, but a name that contains whole, well-formed `stat` records
 > cannot be detected.
@@ -208,4 +211,4 @@ Compatibility:  linux, darwin, freebsd
 
 Source: [`jc/parsers/stat.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/stat.py)
 
-Version 1.15 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.16 by Kelly Brazil (kellyjonbrazil@gmail.com)
