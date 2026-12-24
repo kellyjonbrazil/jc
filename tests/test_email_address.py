@@ -165,6 +165,12 @@ class MyTests(unittest.TestCase):
              {"username": '"fred example"', "domain": "example.com", "local": '"fred example"', "local_plus_suffix": None, "display_name": None}),
             ('"a\\"@b,c"@example.com',
              {"username": '"a\\"@b,c"', "domain": "example.com", "local": '"a\\"@b,c"', "local_plus_suffix": None, "display_name": None}),
+            ('"fred+spam"@example.com',
+             {"username": '"fred+spam"', "domain": "example.com", "local": '"fred+spam"', "local_plus_suffix": None, "display_name": None}),
+            ('"fred"+spam@example.com',
+             {"username": '"fred"', "domain": "example.com", "local": '"fred"+spam', "local_plus_suffix": "spam", "display_name": None}),
+            ('"a\\"+b"@example.com',
+             {"username": '"a\\"+b"', "domain": "example.com", "local": '"a\\"+b"', "local_plus_suffix": None, "display_name": None}),
             ('fred@[IPv6:2001:db8::1]',
              {"username": "fred", "domain": "[IPv6:2001:db8::1]", "local": "fred", "local_plus_suffix": None, "display_name": None}),
         )
