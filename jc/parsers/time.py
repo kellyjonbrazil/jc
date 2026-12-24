@@ -277,7 +277,7 @@ def parse(data, raw=False, quiet=False):
                     raw_output['system_time'] = linux_brief_line[1]
                     raw_output['elapsed_time'] = linux_brief_line[2]
                     raw_output['cpu_percent'] = None if linux_brief_line[3] == '?' else linux_brief_line[3]
-                    raw_output['average_shared_text'] = linux_brief_line[4]
+                    raw_output['average_shared_text_size'] = linux_brief_line[4]
                     raw_output['average_unshared_data_size'] = linux_brief_line[5]
                     raw_output['maximum_resident_set_size'] = linux_brief_line[6]
                 else:
