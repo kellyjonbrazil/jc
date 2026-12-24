@@ -28,5 +28,30 @@ class MyTests(unittest.TestCase):
         self.assertEqual(jc.parsers.timestamp.parse(data, quiet=True), expected)
 
 
+    def test_negative_10_digit_timestamp(self):
+        """
+        Test negative 10 digit timestamp string (before 1970). The sign
+        must not count towards the 10 digits kept for the seconds value,
+        or -1000000000 would be read as -100000000.
+        """
+        result = jc.parsers.timestamp.parse(r'-1000000000', quiet=True)
+        self.assertEqual(result['utc']['iso'], '1938-04-24T22:13:20+00:00')
+        self.assertEqual(result['utc']['year'], 1938)
+
+    def test_negative_13_digit_timestamp(self):
+        """
+        Test negative 13 digit timestamp string (with milliseconds)
+        """
+        result = jc.parsers.timestamp.parse(r'-1658599410000', quiet=True)
+        self.assertEqual(result['utc']['iso'], '1917-06-11T05:56:30+00:00')
+
+    def test_timestamp_with_surrounding_whitespace(self):
+        """
+        Test that surrounding whitespace does not count towards the
+        10 digits kept for the seconds value
+        """
+        result = jc.parsers.timestamp.parse(' 1658599410\n', quiet=True)
+        self.assertEqual(result['utc']['iso'], '2022-07-23T18:03:30+00:00')
+
 if __name__ == '__main__':
     unittest.main()

@@ -91,13 +91,13 @@ Examples:
       }
     }
 """
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import jc.utils
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.1'
+    version = '1.2'
     description = 'Unix Epoch Timestamp string parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -145,9 +145,31 @@ def parse(data, raw=False, quiet=False):
 
     if jc.utils.has_data(data):
 
-        data = data[0:10]
-        dt = datetime.fromtimestamp(int(data))
-        dt_utc = datetime.fromtimestamp(int(data), tz=timezone.utc)
+        # Keep only the first 10 digits so millisecond timestamps are
+        # truncated to seconds. The sign and any surrounding whitespace
+        # must not count towards those digits: a negative timestamp
+        # such as -1000000000 would otherwise lose its last digit and
+        # be read as -100000000.
+        data = data.strip()
+        sign = ''
+        if data[:1] in ('-', '+'):
+            sign, data = data[0], data[1:]
+
+        timestamp = int(sign + data[0:10])
+
+        # fromtimestamp() rejects negative values on Windows, so build
+        # the UTC value with timedelta arithmetic, which works for
+        # dates before 1970 on every platform
+        dt_utc = datetime(1970, 1, 1, tzinfo=timezone.utc) \
+            + timedelta(seconds=timestamp)
+
+        try:
+            dt = datetime.fromtimestamp(timestamp)
+        except (OSError, OverflowError, ValueError):
+            try:
+                dt = dt_utc.astimezone().replace(tzinfo=None)
+            except (OSError, OverflowError, ValueError):
+                dt = dt_utc.replace(tzinfo=None)
 
         raw_output = {
             'naive': {
