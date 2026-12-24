@@ -889,6 +889,41 @@ class MyTests(unittest.TestCase):
         output = jc.parsers.ls.parse(data, quiet=True)
         self.assertEqual([(e['filename'], e['major_number'], e['minor_number'], e['date']) for e in output], expected)
 
+    def test_ls_l_darwin_full_time(self):
+        """
+        Test the full date of 'ls -lT' on macOS and BSD
+        """
+        data = (
+            'total 24\n'
+            '-rw-r--r--@ 1 user  staff  9000 Dec 26 05:20:00 2020 a file\n'
+            'lrwxr-xr-x  1 user  staff     6 Jan  5 15:04:05 2024 link -> a file\n'
+            '-rw-r--r--  1 user  staff     0 Jan  1 00:00:00 2000   2020\n'
+            '-rw-r--r--  1 user  staff  -  0 Feb 29 23:59:59 2024 flags\n'
+            'crw-rw-rw-  1 root  wheel  0x3000002 Dec 23 19:14:01 2026 /dev/null\n'
+        )
+        expected = [
+            ('a file', 'Dec 26 05:20:00 2020', 1608988800),
+            ('link', 'Jan 5 15:04:05 2024', 1704495845),
+            ('  2020', 'Jan 1 00:00:00 2000', 946713600),
+            ('flags', 'Feb 29 23:59:59 2024', 1709279999),
+            ('/dev/null', 'Dec 23 19:14:01 2026', 1798082041)
+        ]
+        output = jc.parsers.ls.parse(data, quiet=True)
+        self.assertEqual([(e['filename'], e['date'], e['epoch']) for e in output], expected)
+        self.assertEqual([e['epoch_utc'] for e in output], [None] * 5)
+
+    def test_ls_l_filename_like_year(self):
+        """
+        Test that a filename like a year is not read as part of the date
+        """
+        data = (
+            '-rw-r--r-- 1 user staff 0 Dec 26 05:20 2020\n'
+            '-rw-r--r-- 1 user staff 0 Dec 26  2020 2021\n'
+        )
+        output = jc.parsers.ls.parse(data, quiet=True)
+        self.assertEqual([(e['filename'], e['date']) for e in output], [('2020', 'Dec 26 05:20'), ('2021', 'Dec 26 2020')])
+        self.assertNotIn('epoch', output[0])
+
 
 if __name__ == '__main__':
     unittest.main()
