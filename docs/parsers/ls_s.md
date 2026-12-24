@@ -14,6 +14,7 @@ in the filename, then make sure to use the `-b` option on `ls`.
 Options supported:
 - `--time-style=full-iso`
 - `--time-style=long-iso`
+- `T` (macOS and BSD)
 
 Block (`b`) and character (`c`) device entries report `major_number` and
 `minor_number` instead of `size`, since `ls` prints the device's major and
@@ -137,4 +138,4 @@ Compatibility:  linux, darwin, cygwin, aix, freebsd
 
 Source: [`jc/parsers/ls_s.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/ls_s.py)
 
-Version 1.5 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.6 by Kelly Brazil (kellyjonbrazil@gmail.com)

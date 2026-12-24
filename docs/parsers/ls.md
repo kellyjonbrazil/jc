@@ -9,6 +9,7 @@ Options supported:
 - `lbaR1`
 - `--time-style=full-iso`
 - `--time-style=long-iso`
+- `T` (macOS and BSD)
 
 Block (`b`) and character (`c`) device entries report `major_number` and
 `minor_number` instead of `size`, since `ls` prints the device's major and
@@ -189,4 +190,4 @@ Compatibility:  linux, darwin, cygwin, aix, freebsd
 
 Source: [`jc/parsers/ls.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/ls.py)
 
-Version 1.15 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.16 by Kelly Brazil (kellyjonbrazil@gmail.com)
