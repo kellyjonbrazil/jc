@@ -124,6 +124,32 @@ def _process(proc_data):
     return proc_data
 
 
+def _to_seconds(data):
+    """
+    Return the whole seconds of a timestamp string. Values with more than 10
+    digits are in milliseconds, microseconds, or nanoseconds.
+    """
+    value = int(data.split()[0].split('.')[0])
+    seconds = abs(value)
+
+    while seconds > 9999999999:
+        seconds //= 1000
+
+    return -seconds if value < 0 else seconds
+
+
+def _naive_datetime(timestamp):
+    """Return the naive local datetime of a timestamp integer"""
+    try:
+        return datetime.fromtimestamp(timestamp)
+
+    except OSError:
+        # Windows rejects negative values before Python 3.15. The calendar
+        # repeats every 400 years, so convert the same date in a later year.
+        dt = datetime.fromtimestamp(timestamp + 146097 * 86400)
+        return dt.replace(year=dt.year - 400)
+
+
 def parse(data, raw=False, quiet=False):
     """
     Main text parsing function
@@ -145,31 +171,11 @@ def parse(data, raw=False, quiet=False):
 
     if jc.utils.has_data(data):
 
-        # Keep only the first 10 digits so millisecond timestamps are
-        # truncated to seconds. The sign and any surrounding whitespace
-        # must not count towards those digits: a negative timestamp
-        # such as -1000000000 would otherwise lose its last digit and
-        # be read as -100000000.
-        data = data.strip()
-        sign = ''
-        if data[:1] in ('-', '+'):
-            sign, data = data[0], data[1:]
+        timestamp = _to_seconds(data)
+        dt = _naive_datetime(timestamp)
 
-        timestamp = int(sign + data[0:10])
-
-        # fromtimestamp() rejects negative values on Windows, so build
-        # the UTC value with timedelta arithmetic, which works for
-        # dates before 1970 on every platform
-        dt_utc = datetime(1970, 1, 1, tzinfo=timezone.utc) \
-            + timedelta(seconds=timestamp)
-
-        try:
-            dt = datetime.fromtimestamp(timestamp)
-        except (OSError, OverflowError, ValueError):
-            try:
-                dt = dt_utc.astimezone().replace(tzinfo=None)
-            except (OSError, OverflowError, ValueError):
-                dt = dt_utc.replace(tzinfo=None)
+        # datetime.fromtimestamp() rejects negative values on Windows
+        dt_utc = datetime(1970, 1, 1, tzinfo=timezone.utc) + timedelta(seconds=timestamp)
 
         raw_output = {
             'naive': {
