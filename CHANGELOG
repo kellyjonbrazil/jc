@@ -9,6 +9,8 @@ jc changelog
   `filename`
 - Enhance `ls` and `ls-s` parsers to add a `size_bytes` field when the size is
   printed with a unit (e.g. `ls -lh`)
+- Enhance `netstat` parser to support the `RT_IFA` column of `netstat -rnl` on
+  macOS with an `rt_ifa` field
 - Enhance `stat` and `stat-s` parsers to support `stat -x` on macOS and FreeBSD
 - Fix `git-log` and `git-log-s` parsers to support the abbreviated hashes of
   `git log --oneline`
@@ -24,6 +26,10 @@ jc changelog
   line (e.g. when `ls` was killed). The incomplete entry is skipped
 - Fix `os-release` parser to remove the backslash from escaped characters (e.g.
   `\$`), following the shell rules for quotes
+- Fix `pip-list` parser for the `Editable project location` column, paths with
+  spaces, and packages without an installer. Note: the path of an editable
+  package is now in `editable_project_location`; previously it was in
+  `editable`
 - Fix `pip-show` parser to not crash on `pip show -f` output when `pip` cannot
   locate the list of files. `files` is `null` for these packages
 - Fix `time` parser to use the documented `average_shared_text_size` integer
@@ -31,6 +37,8 @@ jc changelog
   string `average_shared_text`
 - Fix `time` parser to not crash on GNU `time` output of a command that failed,
   and add a `terminated_by_signal` field
+- Fix `url` parser to report port 0 as `0`. Note: it was previously `null`,
+  like a URL without a port
 
 20261223 v1.27.0
 - Note: this release changes some existing output. Entries that can affect
