@@ -23,7 +23,7 @@
       "link_local_ipv6_addresses": [
         {
           "address": "fe80::40c:2f5f:6658:9ec3",
-          "prefix_length": 2,
+          "scope_id": "2",
           "status": "Preferred"
         }
       ],
