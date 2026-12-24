@@ -61,11 +61,15 @@ https://man7.org/linux/man-pages/man1/time.1.html
       "average_resident_set_size":          integer,
       "signals_delivered":                  integer,
       "page_size":                          integer,
-      "exit_status":                        integer
+      "exit_status":                        integer,   # [2]
+      "terminated_by_signal":               integer    # [3]
     }
 
     [0] aka File system inputs
     [1] aka File system outputs
+    [2] With GNU `time`, only exists in the default style if it is not 0
+    [3] Signal number. Only exists if GNU `time` reports that a signal
+        terminated the command. `exit_status` is 0 with `--verbose` then
 
 Examples:
 
@@ -133,10 +137,13 @@ Examples:
 import re
 import jc.utils
 
+# GNU `time` prints this line first if the command fails
+_FAILED_RE = re.compile(r'Command (exited with non-zero status|terminated by signal) (\d+)\Z')
+
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.7'
+    version = '1.8'
     description = '`/usr/bin/time` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -167,7 +174,7 @@ def _process(proc_data):
         'signals_received', 'voluntary_context_switches', 'involuntary_context_switches',
         'average_stack_size', 'average_total_size', 'average_resident_set_size',
         'signals_delivered', 'page_size', 'exit_status', 'instructions_retired', 'cycles_elapsed',
-        'peak_memory_footprint'
+        'peak_memory_footprint', 'terminated_by_signal'
     }
 
     float_list = {'real_time', 'user_time', 'system_time'}
@@ -228,8 +235,15 @@ def parse(data, raw=False, quiet=False):
 
     if jc.utils.has_data(data):
         time_type = None     # linux_brief, linux_long, bsd_brief, bsd_long, posix
+        failure = {}
 
         for line in filter(None, jc.utils.splitlines(data)):
+            failed = _FAILED_RE.match(line)
+            if failed:
+                key = 'exit_status' if failed.group(1).startswith('exited') else 'terminated_by_signal'
+                failure[key] = failed.group(2)
+                continue
+
             # linux default style:
             # 0.00user 0.00system 0:03.00elapsed 0%CPU (0avgtext+0avgdata 2148maxresident)k
             # 0inputs+0outputs (0major+71minor)pagefaults 0swaps
@@ -277,7 +291,7 @@ def parse(data, raw=False, quiet=False):
                     raw_output['system_time'] = linux_brief_line[1]
                     raw_output['elapsed_time'] = linux_brief_line[2]
                     raw_output['cpu_percent'] = None if linux_brief_line[3] == '?' else linux_brief_line[3]
-                    raw_output['average_shared_text'] = linux_brief_line[4]
+                    raw_output['average_shared_text_size'] = linux_brief_line[4]
                     raw_output['average_unshared_data_size'] = linux_brief_line[5]
                     raw_output['maximum_resident_set_size'] = linux_brief_line[6]
                 else:
@@ -342,6 +356,8 @@ def parse(data, raw=False, quiet=False):
 
                 value = linux_long_line[1].replace('%', '')
                 raw_output[key] = value
+
+        raw_output.update(failure)
 
     if raw:
         return raw_output

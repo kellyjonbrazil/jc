@@ -1,0 +1,14 @@
+total 2.9 MB
+-rw-r--r--  1 root root  1.5K Dec 24 20:47 a.txt
+-rw-r--r--  1 root root  2.9M Dec 24 20:47 big file
+drwxr-xr-x  2 root root    6B Dec 24 20:47 empty
+lrwxrwxrwx  1 root root    5B Dec 24 20:47 lnk -> a.txt
+drwxr-xr-x  2 root root   15B Dec 24 20:47 sub
+-rw-r--r--  1 root root    0B Dec 24 20:47 total 5 KB
+
+./empty:
+total 0 B
+
+./sub:
+total 52 KB
+-rw-r--r--  1 root root   49K Dec 24 20:47 x
