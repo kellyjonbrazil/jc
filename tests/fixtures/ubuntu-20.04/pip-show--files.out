@@ -1,0 +1,25 @@
+Name: six
+Version: 1.14.0
+Summary: Python 2 and 3 compatibility utilities
+Home-page: https://github.com/benjaminp/six
+Author: Benjamin Peterson
+Author-email: benjamin@python.org
+License: MIT
+Location: /usr/lib/python3/dist-packages
+Requires: 
+Required-by: 
+Files:
+Cannot locate installed-files.txt
+---
+Name: PyYAML
+Version: 5.3.1
+Summary: YAML parser and emitter for Python
+Home-page: https://github.com/yaml/pyyaml
+Author: Kirill Simonov
+Author-email: xi@resolvent.net
+License: MIT
+Location: /usr/lib/python3/dist-packages
+Requires: 
+Required-by: 
+Files:
+Cannot locate installed-files.txt
