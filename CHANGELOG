@@ -7,12 +7,19 @@ jc changelog
 - Enhance `ls` and `ls-s` parsers to support `ls -lT` on macOS and BSD,
   including the epoch timestamp fields. Note: the year was previously part of
   `filename`
+- Enhance `ls` and `ls-s` parsers to add a `size_bytes` field when the size is
+  printed with a unit (e.g. `ls -lh`)
 - Enhance `stat` and `stat-s` parsers to support `stat -x` on macOS and FreeBSD
 - Fix `git-log` and `git-log-s` parsers to support the abbreviated hashes of
   `git log --oneline`
+- Fix `ipconfig` parser to report the interface number of link-local IPv6
+  addresses (e.g. `%5`) as the string `scope_id`. Note: this field was
+  previously the integer `prefix_length`
 - Fix `ls` and `ls-s` parsers to skip the extended attribute and access control
   list lines of `ls -l@` and `ls -le` on macOS. Note: these lines were
   previously part of `filename`
+- Fix `ls` and `ls-s` parsers to support the `total` line of `ls -lh` on
+  FreeBSD (e.g. `total 2.9 MB`)
 - Fix `os-release` parser to remove the backslash from escaped characters (e.g.
   `\$`), following the shell rules for quotes
 - Fix `pip-show` parser to not crash on `pip show -f` output when `pip` cannot
@@ -20,6 +27,8 @@ jc changelog
 - Fix `time` parser to use the documented `average_shared_text_size` integer
   field for the default GNU `time` output. Note: this field was previously the
   string `average_shared_text`
+- Fix `time` parser to not crash on GNU `time` output of a command that failed,
+  and add a `terminated_by_signal` field
 
 20261223 v1.27.0
 - Note: this release changes some existing output. Entries that can affect

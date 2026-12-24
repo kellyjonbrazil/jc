@@ -33,7 +33,7 @@
       "link_local_ipv6_addresses": [
         {
           "address": "fe80::1111:2222:3333:4444",
-          "prefix_length": 5,
+          "scope_id": "5",
           "status": "Preferred"
         }
       ],

@@ -67,6 +67,7 @@ Schema:
                         string
       ],
       "size":           integer,
+      "size_bytes":     integer,     # [4]
       "major_number":   integer,     # [1]
       "minor_number":   integer,     # [1]
       "date":           string,
@@ -89,6 +90,10 @@ Schema:
     [2] naive timestamp if date field exists and can be converted.
     [3] timezone aware timestamp if date field is in UTC and can
         be converted
+    [4] only exists if the size is printed with a unit (e.g. `ls -lh`),
+        since `size` is then only the number before it. This is not the
+        exact size, since `ls` rounds it. M and larger units are read as
+        powers of 1024, so the value is too high if `--si` is used.
 
 Examples:
 
@@ -114,15 +119,16 @@ from jc.streaming import (
     add_jc_meta, streaming_input_type_check, streaming_line_input_type_check, raise_or_yield
 )
 from jc.exceptions import ParseError
-from jc.parsers.ls import _is_attribute_line, _normalize_entry
+from jc.parsers.ls import _is_attribute_line, _normalize_entry, _size_to_bytes
 
 _PERM_RE = re.compile(r'[-dclpsbDCMnP?](([-r][-w][-xsS]){2}([-r][-w][-xtT])|\?{9})[+]?')
 # entries `ls` cannot stat print '?' for the permissions and every field
 _NO_STAT_RE = re.compile(r'[-dclpsbDCMnP?]\?{9}')
 # the block count can have a decimal point, digit grouping, and a unit
-# (e.g. 'total 4.0K' with -h or 'total 12MiB' with --block-size=MiB). The
-# line may still have its line ending
-_TOTAL_RE = re.compile(r"total [0-9]+([.,'\u2019\u00a0\u202f][0-9]+)*[kKMGTPEZYRQ]?(iB|B)?\r?\n?\Z")
+# (e.g. 'total 4.0K' with -h or 'total 12MiB' with --block-size=MiB).
+# FreeBSD prints a space before the unit (e.g. 'total 2.9 MB'). The line
+# may still have its line ending
+_TOTAL_RE = re.compile(r"total [0-9]+([.,'\u2019\u00a0\u202f][0-9]+)*(?: ?[kKMGTPEZYRQ]?(?:iB|B)|[kKMGTPEZYRQ])?\r?\n?\Z")
 _LONG_ISO_DATE_RE = re.compile(r'^-?\d{3,}-\d{2}-\d{2}$')
 _LONG_ISO_TIME_RE = re.compile(r'^\d{2}:\d{2}$')
 # the time and year that `ls -lT` prints on macOS and BSD (e.g. the end of
@@ -285,9 +291,14 @@ def _process(proc_data):
     """
     int_list = {'links', 'size', 'major_number', 'minor_number'}
 
+    size_bytes = _size_to_bytes(proc_data.get('size'))
+
     for key in proc_data:
         if key in int_list:
             proc_data[key] = jc.utils.convert_to_int(proc_data[key])
+
+    if size_bytes is not None:
+        proc_data['size_bytes'] = size_bytes
 
     if 'file_flags' in proc_data:
         proc_data['file_flags'] = [] if proc_data['file_flags'] == '-' else proc_data['file_flags'].split(',')
