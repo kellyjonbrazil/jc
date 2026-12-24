@@ -17,9 +17,14 @@ Schema:
 
     [
       {
-        "package":     string,
-        "version":     string,
-        "location":    string
+        "package":                    string,
+        "version":                    string,
+        "latest":                     string,
+        "type":                       string,
+        "build":                      string,
+        "location":                   string,
+        "installer":                  string,
+        "editable_project_location":  string
       }
     ]
 
@@ -42,13 +47,17 @@ Examples:
       ...
     ]
 """
+import re
 import jc.utils
 import jc.parsers.universal
 
 
+_SEP_LINE_RE = re.compile(r'^\s*-+(?:\s+-+)*\s*$')
+
+
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.6'
+    version = '1.7'
     description = '`pip list` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -74,6 +83,39 @@ def _process(proc_data):
     """
     # no further processing
     return proc_data
+
+
+def _parse_columns(lines):
+    """
+    Parse fixed-width `pip list` table output using the dash separator line
+    to determine column boundaries. This preserves multi-word column headers
+    (such as `Editable project location`), paths containing spaces, and
+    empty cells in intermediate columns.
+    """
+    header_line = lines[0]
+    sep_line = lines[1]
+    spans = [(m.start(), m.end()) for m in re.finditer(r'-+', sep_line)]
+    last_idx = len(spans) - 1
+
+    headers = [
+        (header_line[start:] if i == last_idx else header_line[start:end])
+        .strip()
+        .lower()
+        .replace(' ', '_')
+        for i, (start, end) in enumerate(spans)
+    ]
+
+    output = []
+    for row in lines[2:]:
+        item = {}
+        for i, (start, end) in enumerate(spans):
+            val = (row[start:] if i == last_idx else row[start:end]).strip()
+            if val:
+                item[headers[i]] = val
+        if item:
+            output.append(item)
+
+    return output
 
 
 def parse(data, raw=False, quiet=False):
@@ -106,12 +148,17 @@ def parse(data, raw=False, quiet=False):
                 raw_output.append({'package': row.split(' (')[0],
                                    'version': row.split(' (')[1].rstrip(')')})
 
-        # otherwise normal table output
-        else:
-            # clear separator line
-            cleandata = [line for line in cleandata if not line.strip().startswith('---')]
+        # standard pip list column output with dash separator line
+        elif len(cleandata) >= 2 and _SEP_LINE_RE.match(cleandata[1]):
+            raw_output = _parse_columns(cleandata)
 
-            cleandata[0] = cleandata[0].lower()
+        # otherwise normal table output without separator line
+        else:
+            cleandata[0] = (
+                cleandata[0]
+                .lower()
+                .replace('editable project location', 'editable_project_location')
+            )
 
             if cleandata:
                 raw_output = jc.parsers.universal.simple_table_parse(cleandata)

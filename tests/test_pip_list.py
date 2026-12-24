@@ -8,6 +8,12 @@ THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 
 class MyTests(unittest.TestCase):
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/pip-list-v-editable.out'), 'r', encoding='utf-8') as f:
+        generic_pip_list_v_editable = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/pip-list-v-editable.json'), 'r', encoding='utf-8') as f:
+        generic_pip_list_v_editable_json = json.loads(f.read())
+
     # input
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/centos-7.7/pip-list.out'), 'r', encoding='utf-8') as f:
         centos_7_7_pip_list = f.read()
@@ -94,6 +100,66 @@ class MyTests(unittest.TestCase):
             jc.parsers.pip_list.parse(data, quiet=True),
             [{'package': 'my---pkg', 'version': '1.0'}, {'package': 'other', 'version': '2.0'}]
         )
+
+    def test_pip_list_editable_project_location(self):
+        """
+        Test 'pip list' with Editable project location column and paths with spaces
+        """
+        data = (
+            'Package    Version Editable project location\n'
+            '---------- ------- -------------------------\n'
+            'my-pkg     1.0.0   /home/user/my project\n'
+            'requests   2.31.0\n'
+        )
+        self.assertEqual(
+            jc.parsers.pip_list.parse(data, quiet=True),
+            [
+                {
+                    'package': 'my-pkg',
+                    'version': '1.0.0',
+                    'editable_project_location': '/home/user/my project',
+                },
+                {
+                    'package': 'requests',
+                    'version': '2.31.0',
+                },
+            ]
+        )
+
+    def test_pip_list_verbose_spaces_and_empty_installer(self):
+        """
+        Test 'pip list -v' with spaces in Location, empty Installer, and Editable project location
+        """
+        data = (
+            'Package    Version Location                      Installer Editable project location\n'
+            '---------- ------- ----------------------------- --------- -------------------------\n'
+            'my-pkg     1.0.0   /Users/Jane Doe/site-packages           /Users/Jane Doe/my pkg\n'
+            'requests   2.31.0  /Users/Jane Doe/site-packages pip\n'
+        )
+        self.assertEqual(
+            jc.parsers.pip_list.parse(data, quiet=True),
+            [
+                {
+                    'package': 'my-pkg',
+                    'version': '1.0.0',
+                    'location': '/Users/Jane Doe/site-packages',
+                    'editable_project_location': '/Users/Jane Doe/my pkg',
+                },
+                {
+                    'package': 'requests',
+                    'version': '2.31.0',
+                    'location': '/Users/Jane Doe/site-packages',
+                    'installer': 'pip',
+                },
+            ]
+        )
+
+    def test_pip_list_v_editable(self):
+        """
+        Test 'pip list -v' of pip 26.0.1 with editable packages, paths with
+        spaces and wide characters, and a package without an installer
+        """
+        self.assertEqual(jc.parsers.pip_list.parse(self.generic_pip_list_v_editable, quiet=True), self.generic_pip_list_v_editable_json)
 
 
 if __name__ == '__main__':
