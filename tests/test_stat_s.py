@@ -336,6 +336,30 @@ class MyTests(unittest.TestCase):
         data = self.osx_26_6_stat_x.replace('"/etc/hosts"', '""a"\nb"')
         self.assertEqual(list(jc.parsers.stat_s.parse(data.splitlines(True), quiet=True))[0]['file'], '"a"\nb')
 
+    def test_stat_s_x_character_device(self):
+        """
+        Test 'stat -x /dev/null' on macOS, which has a birth time of 0. The raw
+        output is used since Windows cannot convert that time to a timestamp
+        """
+        data = (
+            '  File: "/dev/null"\n'
+            '  Size: 0            FileType: Character Device\n'
+            '  Mode: (0666/crw-rw-rw-)         Uid: (    0/    root)  Gid: (    0/   wheel)\n'
+            'Device: 184,14242869   Inode: 342    Links: 1\n'
+            'Access: Wed Dec 23 10:22:13 2026\n'
+            'Modify: Wed Dec 23 10:22:22 2026\n'
+            'Change: Wed Dec 23 10:22:22 2026\n'
+            ' Birth: Wed Dec 31 16:00:00 1969\n'
+        )
+        expected = [{
+            'file': '/dev/null', 'size': '0', 'type': 'Character Device', 'access': '0666',
+            'flags': 'crw-rw-rw-', 'uid': '0', 'user': 'root', 'gid': '0', 'group': 'wheel',
+            'device': '184,14242869', 'inode': '342', 'links': '1',
+            'access_time': 'Wed Dec 23 10:22:13 2026', 'modify_time': 'Wed Dec 23 10:22:22 2026',
+            'change_time': 'Wed Dec 23 10:22:22 2026', 'birth_time': 'Wed Dec 31 16:00:00 1969'
+        }]
+        self.assertEqual(list(jc.parsers.stat_s.parse(data.splitlines(True), raw=True, quiet=True)), expected)
+
 
 if __name__ == '__main__':
     unittest.main()

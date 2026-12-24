@@ -14,14 +14,6 @@ Access: Wed Jul 22 14:57:28 2026
 Modify: Wed Jul 22 14:57:28 2026
 Change: Wed Jul 22 14:57:28 2026
  Birth: Wed Jul 22 14:57:28 2026
-  File: "/dev/null"
-  Size: 0            FileType: Character Device
-  Mode: (0666/crw-rw-rw-)         Uid: (    0/    root)  Gid: (    0/   wheel)
-Device: 184,14242869   Inode: 342    Links: 1
-Access: Wed Dec 23 10:22:13 2026
-Modify: Wed Dec 23 10:22:22 2026
-Change: Wed Dec 23 10:22:22 2026
- Birth: Wed Dec 31 16:00:00 1969
   File: "/"
   Size: 736          FileType: Directory
   Mode: (0755/drwxr-xr-x)         Uid: (    0/    root)  Gid: (    0/   wheel)
