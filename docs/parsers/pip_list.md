@@ -22,9 +22,14 @@ Schema:
 
     [
       {
-        "package":     string,
-        "version":     string,
-        "location":    string
+        "package":                    string,
+        "version":                    string,
+        "latest":                     string,
+        "type":                       string,
+        "build":                      string,
+        "location":                   string,
+        "installer":                  string,
+        "editable_project_location":  string
       }
     ]
 
@@ -72,4 +77,4 @@ Compatibility:  linux, darwin, cygwin, win32, aix, freebsd
 
 Source: [`jc/parsers/pip_list.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/pip_list.py)
 
-Version 1.6 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.7 by Kelly Brazil (kellyjonbrazil@gmail.com)
