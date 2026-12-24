@@ -1,0 +1,36 @@
+
+Windows IP Configuration
+
+   Host Name . . . . . . . . . . . . : DESKTOP
+   Primary Dns Suffix  . . . . . . . : 
+   Node Type . . . . . . . . . . . . : Hybrid
+   IP Routing Enabled. . . . . . . . : No
+   WINS Proxy Enabled. . . . . . . . : No
+
+Ethernet adapter Ethernet:
+
+   Connection-specific DNS Suffix  . : example.net
+   Description . . . . . . . . . . . : Red Hat VirtIO Ethernet Adapter
+   Physical Address. . . . . . . . . : 00-11-22-33-44-55
+   DHCP Enabled. . . . . . . . . . . : Yes
+   Autoconfiguration Enabled . . . . : Yes
+   IPv6 Address. . . . . . . . . . . : fd00:1111:2222:3333:4444:5555:6666:7777(Preferred) 
+   Temporary IPv6 Address. . . . . . : fd00:1111:2222:3333:8888:9999:aaaa:bbb(Preferred) 
+   Link-local IPv6 Address . . . . . : fe80::1111:2222:3333:4444%5(Preferred) 
+   IPv4 Address. . . . . . . . . . . : 192.168.64.7(Preferred) 
+   Subnet Mask . . . . . . . . . . . : 255.255.255.0
+   Lease Obtained. . . . . . . . . . : Thursday, December 24, 2026 11:27:43 AM
+   Lease Expires . . . . . . . . . . : Thursday, December 24, 2026 12:27:43 PM
+   Default Gateway . . . . . . . . . : fe80::aaaa:bbb:cccc:dddd%5
+                                       192.168.64.1
+   DHCP Server . . . . . . . . . . . : 192.168.64.1
+   DHCPv6 IAID . . . . . . . . . . . : 123456789
+   DHCPv6 Client DUID. . . . . . . . : 00-01-00-01-11-22-33-44-00-11-22-33-44-55
+   DNS Servers . . . . . . . . . . . : fe80::aaaa:bbb:cccc:dddd%5
+                                       8.8.8.8
+                                         DoH: https://dns.google/dns-query
+                                       9.9.9.9
+                                       fe80::aaaa:bbb:cccc:dddd%5
+   NetBIOS over Tcpip. . . . . . . . : Enabled
+   Connection-specific DNS Suffix Search List :
+                                       example.net

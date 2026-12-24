@@ -1,0 +1,59 @@
+{
+  "host_name": "DESKTOP",
+  "primary_dns_suffix": null,
+  "node_type": "Hybrid",
+  "ip_routing_enabled": false,
+  "wins_proxy_enabled": false,
+  "dns_suffix_search_list": [],
+  "adapters": [
+    {
+      "name_long": "Wireless LAN adapter Wi-Fi",
+      "name": "Wi-Fi",
+      "type": "Wireless LAN",
+      "connection_specific_dns_suffix": null,
+      "connection_specific_dns_suffix_search_list": [],
+      "description": "MediaTek Wi-Fi 6 MT7921 Wireless LAN Card",
+      "physical_address": "00-11-22-33-44-55",
+      "dhcp_enabled": true,
+      "autoconfiguration_enabled": true,
+      "ipv6_addresses": [],
+      "temporary_ipv6_addresses": [],
+      "link_local_ipv6_addresses": [],
+      "ipv4_addresses": [
+        {
+          "address": "192.168.1.10",
+          "subnet_mask": "255.255.255.0",
+          "status": "Preferred",
+          "autoconfigured": false
+        }
+      ],
+      "default_gateways": [
+        "192.168.1.1"
+      ],
+      "dhcp_server": "192.168.1.1",
+      "dhcpv6_iaid": null,
+      "dhcpv6_client_duid": null,
+      "dns_servers": [
+        "8.8.8.8",
+        "9.9.9.9"
+      ],
+      "dns_over_https": [
+        {
+          "server": "8.8.8.8",
+          "template": "https://dns.google/dns-query"
+        },
+        {
+          "server": "9.9.9.9",
+          "template": "https://dns.quad9.net/dns-query"
+        }
+      ],
+      "primary_wins_server": null,
+      "lease_expires": null,
+      "lease_obtained": null,
+      "netbios_over_tcpip": true,
+      "media_state": null,
+      "extras": []
+    }
+  ],
+  "extras": []
+}

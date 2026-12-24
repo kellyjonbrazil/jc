@@ -1,0 +1,80 @@
+{
+  "host_name": "DESKTOP",
+  "primary_dns_suffix": null,
+  "node_type": "Hybrid",
+  "ip_routing_enabled": false,
+  "wins_proxy_enabled": false,
+  "dns_suffix_search_list": [],
+  "adapters": [
+    {
+      "name_long": "Ethernet adapter Ethernet",
+      "name": "Ethernet",
+      "type": "Ethernet",
+      "connection_specific_dns_suffix": "example.net",
+      "connection_specific_dns_suffix_search_list": [
+        "example.net"
+      ],
+      "description": "Red Hat VirtIO Ethernet Adapter",
+      "physical_address": "00-11-22-33-44-55",
+      "dhcp_enabled": true,
+      "autoconfiguration_enabled": true,
+      "ipv6_addresses": [
+        {
+          "address": "fd00:1111:2222:3333:4444:5555:6666:7777",
+          "status": "Preferred"
+        }
+      ],
+      "temporary_ipv6_addresses": [
+        {
+          "address": "fd00:1111:2222:3333:8888:9999:aaaa:bbb",
+          "status": "Preferred"
+        }
+      ],
+      "link_local_ipv6_addresses": [
+        {
+          "address": "fe80::1111:2222:3333:4444",
+          "prefix_length": 5,
+          "status": "Preferred"
+        }
+      ],
+      "ipv4_addresses": [
+        {
+          "address": "192.168.64.7",
+          "subnet_mask": "255.255.255.0",
+          "status": "Preferred",
+          "autoconfigured": false
+        }
+      ],
+      "default_gateways": [
+        "fe80::aaaa:bbb:cccc:dddd%5",
+        "192.168.64.1"
+      ],
+      "dhcp_server": "192.168.64.1",
+      "dhcpv6_iaid": "123456789",
+      "dhcpv6_client_duid": "00-01-00-01-11-22-33-44-00-11-22-33-44-55",
+      "dns_servers": [
+        "fe80::aaaa:bbb:cccc:dddd%5",
+        "8.8.8.8",
+        "9.9.9.9",
+        "fe80::aaaa:bbb:cccc:dddd%5"
+      ],
+      "primary_wins_server": null,
+      "lease_expires": "Thursday, December 24, 2026 12:27:43 PM",
+      "lease_obtained": "Thursday, December 24, 2026 11:27:43 AM",
+      "netbios_over_tcpip": true,
+      "media_state": null,
+      "extras": [],
+      "dns_over_https": [
+        {
+          "server": "8.8.8.8",
+          "template": "https://dns.google/dns-query"
+        }
+      ],
+      "lease_expires_epoch": 1798144063,
+      "lease_expires_iso": "2026-12-24T12:27:43",
+      "lease_obtained_epoch": 1798140463,
+      "lease_obtained_iso": "2026-12-24T11:27:43"
+    }
+  ],
+  "extras": []
+}
