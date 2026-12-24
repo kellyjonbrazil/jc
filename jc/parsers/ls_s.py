@@ -9,6 +9,7 @@ in the filename, then make sure to use the `-b` option on `ls`.
 Options supported:
 - `--time-style=full-iso`
 - `--time-style=long-iso`
+- `T` (macOS and BSD)
 
 Block (`b`) and character (`c`) device entries report `major_number` and
 `minor_number` instead of `size`, since `ls` prints the device's major and
@@ -121,6 +122,10 @@ _NO_STAT_RE = re.compile(r'[-dclpsbDCMnP?]\?{9}')
 _TOTAL_RE = re.compile(r"total [0-9]+([.,'\u2019\u00a0\u202f][0-9]+)*[kKMGTPEZYRQ]?(iB|B)?\r?\n?\Z")
 _LONG_ISO_DATE_RE = re.compile(r'^-?\d{3,}-\d{2}-\d{2}$')
 _LONG_ISO_TIME_RE = re.compile(r'^\d{2}:\d{2}$')
+# the time and year that `ls -lT` prints on macOS and BSD (e.g. the end of
+# 'Dec 26 05:20:00 2020')
+_FULL_TIME_RE = re.compile(r'^\d{2}:\d{2}:\d{2}$')
+_YEAR_RE = re.compile(r'^-?\d{4,}$')
 # a time `ls` cannot convert to a date (the year does not fit in an int) is
 # printed as a number of seconds, which then has at least 17 digits. It
 # follows the size, or the major and minor numbers of a device entry
@@ -145,10 +150,11 @@ __version__ = info.version
 def _detect_date_width(sample_line):
     """
     Return the number of whitespace-separated tokens that make up the
-    date field: 2 for --time-style=long-iso ("2024-08-15 10:53"), 3 for
-    the default and --time-style=full-iso formats. `sample_line` must be
-    a data line that matches _PERM_RE and not _NO_STAT_RE, and its date
-    must not be a number of seconds (see _SECONDS_DATE_RE).
+    date field: 2 for --time-style=long-iso ("2024-08-15 10:53"), 4 for
+    -T on macOS and BSD ("Aug 15 10:53:00 2024"), and 3 for the default
+    and --time-style=full-iso formats. `sample_line` must be a data line
+    that matches _PERM_RE and not _NO_STAT_RE, and its date must not be a
+    number of seconds (see _SECONDS_DATE_RE).
     """
     device = sample_line[0] in ('b', 'c')
     tokens = sample_line.split()
@@ -158,6 +164,11 @@ def _detect_date_width(sample_line):
        and _LONG_ISO_DATE_RE.match(tokens[start]) \
        and _LONG_ISO_TIME_RE.match(tokens[start + 1]):
         return 2
+
+    if len(tokens) > start + 3 \
+       and _FULL_TIME_RE.match(tokens[start + 2]) \
+       and _YEAR_RE.match(tokens[start + 3]):
+        return 4
 
     return 3
 
@@ -280,8 +291,8 @@ def _process(proc_data):
 
     if proc_data.get('date') is not None:
         # to speed up processing only try to convert the date if it's not the default format
-        if not re.match(r'[a-zA-Z]{3}\s{1,2}\d{1,2}\s{1,2}[0-9:]{4,5}', proc_data['date']):
-            ts = jc.utils.timestamp(proc_data['date'], format_hint=(7200,))
+        if not re.match(r'[a-zA-Z]{3}\s{1,2}\d{1,2}\s{1,2}[0-9:]{4,5}(?!\d?:)', proc_data['date']):
+            ts = jc.utils.timestamp(proc_data['date'], format_hint=(7200, 7100))
             proc_data['epoch'] = ts.naive
             proc_data['epoch_utc'] = ts.utc
 
