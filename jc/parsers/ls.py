@@ -170,8 +170,9 @@ _PERM_RE = re.compile(r'[-dclpsbDCMnP?](([-r][-w][-xsS]){2}([-r][-w][-xtT])|\?{9
 # entries `ls` cannot stat print '?' for the permissions and every field
 _NO_STAT_RE = re.compile(r'[-dclpsbDCMnP?]\?{9}')
 # the block count can have a decimal point, digit grouping, and a unit
-# (e.g. 'total 4.0K' with -h or 'total 12MiB' with --block-size=MiB)
-_TOTAL_RE = re.compile(r"total [0-9]+([.,'\u2019\u00a0\u202f][0-9]+)*[kKMGTPEZYRQ]?(iB|B)?\Z")
+# (e.g. 'total 4.0K' with -h or 'total 12MiB' with --block-size=MiB).
+# FreeBSD prints a space before the unit (e.g. 'total 2.9 MB')
+_TOTAL_RE = re.compile(r"total [0-9]+([.,'\u2019\u00a0\u202f][0-9]+)*(?: ?[kKMGTPEZYRQ]?(?:iB|B)|[kKMGTPEZYRQ])?\Z")
 # an entry that starts with a block count (-s) or an inode number (-i)
 _COUNT_FIRST_RE = re.compile(r"[ ]*[0-9]+([.,'\u2019\u00a0\u202f][0-9]+)*[kKMGTPEZYRQ]?(iB|B)? ")
 _LONG_ISO_DATE_RE = re.compile(r'^-?\d{3,}-\d{2}-\d{2}$')

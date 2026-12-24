@@ -9,6 +9,12 @@ THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 class MyTests(unittest.TestCase):
 
     # input
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-freebsd-lhR.out'), 'r', encoding='utf-8') as f:
+        ls_freebsd_lhR = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-freebsd-lhR.json'), 'r', encoding='utf-8') as f:
+        ls_freebsd_lhR_json = json.loads(f.read())
+
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/centos-7.7/ls.out'), 'r', encoding='utf-8') as f:
         centos_7_7_ls = f.read()
 
@@ -963,6 +969,13 @@ class MyTests(unittest.TestCase):
         output = jc.parsers.ls.parse(data, quiet=True)
         self.assertEqual([(e['filename'], e['date']) for e in output], [('2020', 'Dec 26 05:20'), ('2021', 'Dec 26 2020')])
         self.assertNotIn('epoch', output[0])
+
+    def test_ls_lhR_freebsd(self):
+        """
+        Test 'ls -lhR' on FreeBSD, which prints a space before the unit of
+        the 'total' lines
+        """
+        self.assertEqual(jc.parsers.ls.parse(self.ls_freebsd_lhR, quiet=True), self.ls_freebsd_lhR_json)
 
 
 if __name__ == '__main__':
