@@ -95,6 +95,58 @@ class MyTests(unittest.TestCase):
             [{'package': 'my---pkg', 'version': '1.0'}, {'package': 'other', 'version': '2.0'}]
         )
 
+    def test_pip_list_editable_project_location(self):
+        """
+        Test 'pip list' with Editable project location column and paths with spaces
+        """
+        data = (
+            'Package    Version Editable project location\n'
+            '---------- ------- -------------------------\n'
+            'my-pkg     1.0.0   /home/user/my project\n'
+            'requests   2.31.0\n'
+        )
+        self.assertEqual(
+            jc.parsers.pip_list.parse(data, quiet=True),
+            [
+                {
+                    'package': 'my-pkg',
+                    'version': '1.0.0',
+                    'editable_project_location': '/home/user/my project',
+                },
+                {
+                    'package': 'requests',
+                    'version': '2.31.0',
+                },
+            ]
+        )
+
+    def test_pip_list_verbose_spaces_and_empty_installer(self):
+        """
+        Test 'pip list -v' with spaces in Location, empty Installer, and Editable project location
+        """
+        data = (
+            'Package    Version Location                      Installer Editable project location\n'
+            '---------- ------- ----------------------------- --------- -------------------------\n'
+            'my-pkg     1.0.0   /Users/Jane Doe/site-packages           /Users/Jane Doe/my pkg\n'
+            'requests   2.31.0  /Users/Jane Doe/site-packages pip\n'
+        )
+        self.assertEqual(
+            jc.parsers.pip_list.parse(data, quiet=True),
+            [
+                {
+                    'package': 'my-pkg',
+                    'version': '1.0.0',
+                    'location': '/Users/Jane Doe/site-packages',
+                    'editable_project_location': '/Users/Jane Doe/my pkg',
+                },
+                {
+                    'package': 'requests',
+                    'version': '2.31.0',
+                    'location': '/Users/Jane Doe/site-packages',
+                    'installer': 'pip',
+                },
+            ]
+        )
 
 if __name__ == '__main__':
     unittest.main()
