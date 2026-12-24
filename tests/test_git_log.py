@@ -540,6 +540,24 @@ class MyTests(unittest.TestCase):
         """
         self.assertEqual(jc.parsers.git_log.parse(self.git_log_stat_leading_space, quiet=True), self.git_log_stat_leading_space_json)
 
+    def test_git_log_oneline_abbreviated_hash(self):
+        """
+        Test 'git log --oneline' with abbreviated commit hashes (#1034).
+        The parser must recognise short (4-39 hex digit) hashes, not only full
+        40- or 64-character ones.
+        """
+        oneline_output = (
+            "8fcebe9 Add 1200 lines of data\n"
+            "7125db3 Add README\n"
+            "0ab1234 Initial commit\n"
+        )
+        result = jc.parsers.git_log.parse(oneline_output, quiet=True)
+        self.assertEqual(len(result), 3)
+        self.assertEqual(result[0]['commit'], '8fcebe9')
+        self.assertEqual(result[0]['message'], 'Add 1200 lines of data')
+        self.assertEqual(result[2]['commit'], '0ab1234')
+        self.assertEqual(result[2]['message'], 'Initial commit')
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -247,6 +247,8 @@ from typing import List, Dict, Any, Optional
 import jc.utils
 
 hash_pattern = re.compile(r'(?:[0-9a-f]{40}|[0-9a-f]{64})')
+# Abbreviated hashes from --oneline are 4-40 hex digits (git guarantees ≥4).
+abbrev_hash_pattern = re.compile(r'[0-9a-f]{4,40}')
 changes_pattern = re.compile(r'^\s*(?P<files>\d+) files? changed(?:, (?P<insertions>\d+) insertions?\(\+\))?(?:, (?P<deletions>\d+) deletions?\(-\))?\s*$')
 numstat_pattern = re.compile(r'^(?P<insertions>\d+|-)\t(?P<deletions>\d+|-)\t(?P<name>.+)$')
 patch_start_pattern = re.compile(r'^diff --(?:git|cc|combined) ')
@@ -302,12 +304,14 @@ def _process(proc_data: List[Dict]) -> List[Dict]:
 
 
 def _is_commit_hash(hash_string: str) -> bool:
-    # SHA-1:   0c55240e9da30ac4293dc324f1094de2abd3da91
+    # SHA-1:   0c55240e9da30ac4293dc324f1094de2abd3da91 (40 hex digits)
     # SHA-256: 64 hex digits (repos created with --object-format=sha256)
-    if len(hash_string) not in (40, 64):
-        return False
+    # Abbreviated (--oneline): git prints ≥4 hex digits (up to 40)
+    if len(hash_string) in (40, 64) and hash_pattern.fullmatch(hash_string):
+        return True
 
-    if hash_pattern.fullmatch(hash_string):
+    # Accept abbreviated hashes from --oneline (4–39 hex digits).
+    if 4 <= len(hash_string) < 40 and abbrev_hash_pattern.fullmatch(hash_string):
         return True
 
     return False
