@@ -4,7 +4,10 @@ import re
 # complete header lines of the routing and interface tables. Matching the
 # whole header keeps a row whose first word is `Name` or `Destination` (for
 # example a route to a host with that name) from being read as a header.
-_ROUTE_HEADER_RE = re.compile(r'Destination\s+Gateway\s+Flags\s')
+# `netstat -rl` on current versions of macOS adds the RT_IFA column. Only its
+# plain header is read, not the one with the metric columns of `-rll`, since
+# those rows can have an empty Expire column in front of the metrics.
+_ROUTE_HEADER_RE = re.compile(r'Destination\s+Gateway\s+(?:Flags\s|RT_IFA\s+Flags\s.*\sExpire\s*$)')
 _INTERFACE_HEADER_RE = re.compile(r'Name\s+Mtu\s+Network\s+Address\s')
 _TRANSPORT_SUFFIX_RE = re.compile(r'(tcp|udp|sctp)(46|4|6)')
 
