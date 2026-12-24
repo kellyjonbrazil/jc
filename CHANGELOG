@@ -7,6 +7,8 @@ jc changelog
 - Enhance `ls` and `ls-s` parsers to support `ls -lT` on macOS and BSD,
   including the epoch timestamp fields. Note: the year was previously part of
   `filename`
+- Enhance `ls` and `ls-s` parsers to add a `size_bytes` field when the size is
+  printed with a unit (e.g. `ls -lh`)
 - Enhance `stat` and `stat-s` parsers to support `stat -x` on macOS and FreeBSD
 - Fix `git-log` and `git-log-s` parsers to support the abbreviated hashes of
   `git log --oneline`

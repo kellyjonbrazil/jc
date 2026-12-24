@@ -70,6 +70,7 @@ Schema:
                         string
         ],
         "size":         integer,
+        "size_bytes":   integer,     # [4]
         "major_number": integer,     # [1]
         "minor_number": integer,     # [1]
         "date":         string,
@@ -86,6 +87,10 @@ Schema:
     [2] naive timestamp if date field exists and can be converted.
     [3] timezone aware timestamp if date field is in UTC and can
         be converted.
+    [4] only exists if the size is printed with a unit (e.g. `ls -lh`),
+        since `size` is then only the number before it. This is not the
+        exact size, since `ls` rounds it. M and larger units are read as
+        powers of 1024, so the value is too high if `--si` is used.
 
 Examples:
 
@@ -202,6 +207,9 @@ _SINGLE_DEVICE_RE = re.compile(r'([bc](?:[^ \t]+[ \t]+){4})(0(?:x[0-9a-fA-F]+)?)
 _XATTR_LINE_RE = re.compile(r'\t.*\t *[0-9][^ \t]* ?\Z')
 _ACL_LINE_RE = re.compile(r' [0-9]+: .+ (?:allow|deny)(?: .*)?\Z')
 
+# a size with a unit, as printed with -h, --si or --block-size
+_SIZE_UNIT_RE = re.compile(r'([0-9]+)(?:[.,]([0-9]))?([kKMGTPEZY](?:i?B)?|B)\Z')
+
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
@@ -241,6 +249,21 @@ def _detect_date_width(sample_line):
         return 4
 
     return 3
+
+
+def _size_to_bytes(size):
+    """
+    Return the number of bytes for a size that is printed with a unit
+    (e.g. '1.5K'), or None if there is no unit. A single letter is a power
+    of 1024, except for the lowercase 'k', which only --si prints.
+    """
+    match = _SIZE_UNIT_RE.match(size or '')
+
+    if not match:
+        return None
+
+    whole, tenths, unit = match.groups()
+    return jc.utils.convert_size_to_int(f'{whole}.{tenths or 0}{unit}', posix_mode=unit != 'k')
 
 
 def _normalize_entry(line):
@@ -438,9 +461,14 @@ def _process(proc_data):
     int_list = {'links', 'size', 'major_number', 'minor_number'}
 
     for entry in proc_data:
+        size_bytes = _size_to_bytes(entry.get('size'))
+
         for key in entry:
             if key in int_list:
                 entry[key] = jc.utils.convert_to_int(entry[key])
+
+        if size_bytes is not None:
+            entry['size_bytes'] = size_bytes
 
         if 'file_flags' in entry:
             entry['file_flags'] = [] if entry['file_flags'] == '-' else entry['file_flags'].split(',')

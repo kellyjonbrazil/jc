@@ -67,6 +67,7 @@ Schema:
                         string
       ],
       "size":           integer,
+      "size_bytes":     integer,     # [4]
       "major_number":   integer,     # [1]
       "minor_number":   integer,     # [1]
       "date":           string,
@@ -89,6 +90,10 @@ Schema:
     [2] naive timestamp if date field exists and can be converted.
     [3] timezone aware timestamp if date field is in UTC and can
         be converted
+    [4] only exists if the size is printed with a unit (e.g. `ls -lh`),
+        since `size` is then only the number before it. This is not the
+        exact size, since `ls` rounds it. M and larger units are read as
+        powers of 1024, so the value is too high if `--si` is used.
 
 Examples:
 
@@ -114,7 +119,7 @@ from jc.streaming import (
     add_jc_meta, streaming_input_type_check, streaming_line_input_type_check, raise_or_yield
 )
 from jc.exceptions import ParseError
-from jc.parsers.ls import _is_attribute_line, _normalize_entry
+from jc.parsers.ls import _is_attribute_line, _normalize_entry, _size_to_bytes
 
 _PERM_RE = re.compile(r'[-dclpsbDCMnP?](([-r][-w][-xsS]){2}([-r][-w][-xtT])|\?{9})[+]?')
 # entries `ls` cannot stat print '?' for the permissions and every field
@@ -286,9 +291,14 @@ def _process(proc_data):
     """
     int_list = {'links', 'size', 'major_number', 'minor_number'}
 
+    size_bytes = _size_to_bytes(proc_data.get('size'))
+
     for key in proc_data:
         if key in int_list:
             proc_data[key] = jc.utils.convert_to_int(proc_data[key])
+
+    if size_bytes is not None:
+        proc_data['size_bytes'] = size_bytes
 
     if 'file_flags' in proc_data:
         proc_data['file_flags'] = [] if proc_data['file_flags'] == '-' else proc_data['file_flags'].split(',')

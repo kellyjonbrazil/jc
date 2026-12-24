@@ -604,6 +604,20 @@ class MyTests(unittest.TestCase):
         """
         self.assertEqual(list(jc.parsers.ls_s.parse(self.ls_freebsd_lhR.splitlines(), quiet=True)), self.ls_freebsd_lhR_json)
 
+    def test_ls_s_l_size_bytes(self):
+        """
+        Test sizes with a unit, as printed with -h, --si and --block-size.
+        There is no 'size_bytes' field for a size without a unit
+        """
+        sizes = [
+            ('1.5K', 1, 1536), ('2.9M', 2, 3040870), ('5.0G', 5, 5368709120), ('1,5K', 15, 1536),
+            ('0B', 0, 0), ('88B', 88, 88), ('1.6k', 1, 1600), ('3MiB', 3, 3145728), ('3000kB', 3000, 3000000),
+            ('88', 88, None), ('3,010,560', 3010560, None)
+        ]
+        data = 'total 12\n' + ''.join(f'-rw-r--r-- 1 joe joe {size} Dec 24 12:00 a\n' for size, _, _ in sizes)
+        output = list(jc.parsers.ls_s.parse(data.splitlines(), quiet=True))
+        self.assertEqual([(e['size'], e.get('size_bytes')) for e in output], [(size, size_bytes) for _, size, size_bytes in sizes])
+
 
 if __name__ == '__main__':
     unittest.main()
