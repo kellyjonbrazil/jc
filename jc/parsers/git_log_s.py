@@ -109,7 +109,9 @@ Examples:
 import re
 from typing import List, Dict, Any, Iterable, Union
 import jc.utils
-from jc.parsers.git_log import _parse_name_email, _notes_header, _notes_output
+from jc.parsers.git_log import (
+    _is_short_oneline, _parse_name_email, _notes_header, _notes_output
+)
 from jc.streaming import (
     add_jc_meta, streaming_input_type_check, streaming_line_input_type_check, raise_or_yield
 )
@@ -124,7 +126,7 @@ patch_start_pattern = re.compile(r'^diff --(?:git|cc|combined) ')
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.9'
+    version = '1.10'
     description = '`git log` command streaming parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -251,7 +253,8 @@ def parse(
             line_list = line.rstrip().split(maxsplit=1)
 
             # oneline style
-            if not line.startswith(' ') and line_list and _is_commit_hash(line_list[0]):
+            if (not line.startswith(' ') and line_list and _is_commit_hash(line_list[0])) \
+               or _is_short_oneline(line, output_line):
                 # reset the per-record state before processing so a failed
                 # record does not carry into the next one. This is also done
                 # when no record is open: lines collected after a commit
