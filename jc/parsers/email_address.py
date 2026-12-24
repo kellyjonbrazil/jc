@@ -107,6 +107,29 @@ def _unquoted_problem(text: str, specials: str, whitespace: bool = False) -> str
     return ''
 
 
+def _plus_index(local: str) -> int:
+    """
+    Return the index of the first unquoted '+' in the local part, or -1.
+    A '+' inside a quoted string is part of the username itself, not a
+    plus-addressing separator: `"fred+spam"@example.com` has no suffix.
+    """
+    in_quotes = False
+    escaped = False
+    for index, char in enumerate(local):
+        if in_quotes:
+            if escaped:
+                escaped = False
+            elif char == '\\':
+                escaped = True
+            elif char == '"':
+                in_quotes = False
+        elif char == '"':
+            in_quotes = True
+        elif char == '+':
+            return index
+    return -1
+
+
 def _process(proc_data: Dict) -> Dict:
     """
     Final processing to conform to the schema.
@@ -186,11 +209,10 @@ def parse(
 
             local_plus_prefix = None
             local_plus_suffix = None
-            try:
-                local_plus_suffix = local.split('+', maxsplit=1)[1]
-                local_plus_prefix = local.split('+', maxsplit=1)[0]
-            except IndexError:
-                pass
+            plus_index = _plus_index(local)
+            if plus_index >= 0:
+                local_plus_prefix = local[:plus_index]
+                local_plus_suffix = local[plus_index + 1:]
 
             raw_output = {
                 'username': local_plus_prefix or local,
