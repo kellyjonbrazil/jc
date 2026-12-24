@@ -135,4 +135,4 @@ Compatibility:  linux, darwin, cygwin, win32, aix, freebsd
 
 Source: [`jc/parsers/kconfig.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/kconfig.py)
 
-Version 1.0 by mayoka0 (207376648+mayoka0@users.noreply.github.com)
+Version 1.0 by mayoka0 (john@mayoka.dev)
