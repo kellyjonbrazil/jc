@@ -521,7 +521,7 @@ def parse(
 
         # handle port differently since an encoded port can cause a ValueError if it's not an integer
         try:
-            if normalized.port:
+            if normalized.port is not None:
                 normalized_port = normalized.port
                 encoded_port = int(quote(str(normalized.port), safe=NETLOC_SAFE))
                 decoded_port = int(unquote(str(normalized.port)))
@@ -566,7 +566,7 @@ def parse(
             'username': normalized.username or None,
             'password': normalized.password or None,
             'hostname': normalized.hostname or None,
-            'port': normalized_port or None,
+            'port': normalized_port,
             'encoded': {
                 'url': quoted or None,
                 'scheme': quoted_parts.scheme or None,
@@ -582,7 +582,7 @@ def parse(
                 'username': encoded_username or None,
                 'password': encoded_password or None,
                 'hostname': encoded_hostname or None,
-                'port': encoded_port or None,
+                'port': encoded_port,
             },
             'decoded': {
                 'url': unquoted or None,
@@ -599,7 +599,7 @@ def parse(
                 'username': decoded_username or None,
                 'password': decoded_password or None,
                 'hostname': decoded_hostname or None,
-                'port': decoded_port or None,
+                'port': decoded_port,
             }
         }
 
