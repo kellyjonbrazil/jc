@@ -14,7 +14,8 @@ Entries that `ls` cannot stat (e.g. `-????????? ? ? ? ?  ? name`) report
 `null` for `links`, `owner`, `group`, `size`, and `date`.
 
 Extended attribute lines (`-@`) and access control list lines (`-e`), which
-macOS prints below an entry, are skipped.
+macOS prints below an entry, are reported in the `extended_attributes` and
+`acl` fields of that entry.
 
 A time that `ls` cannot convert to a date is printed as a number of seconds
 since the epoch (e.g. `9223372036854775807`). It is reported as is in `date`,
@@ -75,7 +76,17 @@ Schema:
         "minor_number": integer,     # [1]
         "date":         string,
         "epoch":        integer,     # [2]
-        "epoch_utc":    integer      # [3]
+        "epoch_utc":    integer,     # [3]
+        "extended_attributes": [     # [5]
+          {
+            "name":       string,
+            "size":       integer,
+            "size_bytes": integer    # [4]
+          }
+        ],
+        "acl": [                     # [6]
+                        string
+        ]
       }
     ]
 
@@ -91,6 +102,10 @@ Schema:
         since `size` is then only the number before it. This is not the
         exact size, since `ls` rounds it. M and larger units are read as
         powers of 1024, so the value is too high if `--si` is used.
+    [5] only exists if extended attributes are printed below the entry
+        (`ls -l@` on macOS). size_bytes only exists as described in [4].
+    [6] only exists if an access control list is printed below the entry
+        (`ls -le` on macOS)
 
 Examples:
 
@@ -204,8 +219,8 @@ _FILE_FLAGS_RE = re.compile(
 _SINGLE_DEVICE_RE = re.compile(r'([bc](?:[^ \t]+[ \t]+){4})(0(?:x[0-9a-fA-F]+)?)(?=[ \t])')
 # extended attribute (`ls -l@`) and access control list (`ls -le`) lines that
 # macOS prints below an entry
-_XATTR_LINE_RE = re.compile(r'\t.*\t *[0-9][^ \t]* ?\Z')
-_ACL_LINE_RE = re.compile(r' [0-9]+: .+ (?:allow|deny)(?: .*)?\Z')
+_XATTR_LINE_RE = re.compile(r'\t(.*)\t *([0-9][^ \t]*) ?\Z')
+_ACL_LINE_RE = re.compile(r' [0-9]+: (.+ (?:allow|deny)(?: .*)?)\Z')
 
 # a size with a unit, as printed with -h, --si or --block-size
 _SIZE_UNIT_RE = re.compile(r'([0-9]+)(?:[.,]([0-9]))?([kKMGTPEZY](?:i?B)?|B)\Z')
@@ -375,6 +390,34 @@ def _is_attribute_line(line, entry):
     return mark in ('@', '+') and bool(_ACL_LINE_RE.match(line))
 
 
+def _add_attribute_line(line, output_line):
+    """
+    Add the data of an extended attribute or access control list line (see
+    _is_attribute_line) to `output_line`, the raw output of its entry.
+    """
+    match = _XATTR_LINE_RE.match(line)
+
+    if match:
+        attribute = {'name': match.group(1), 'size': match.group(2)}
+        output_line.setdefault('extended_attributes', []).append(attribute)
+    else:
+        output_line.setdefault('acl', []).append(_ACL_LINE_RE.match(line).group(1))
+
+
+def _process_sizes(entry):
+    """
+    Convert the `size` of an entry or extended attribute to an integer, and
+    add `size_bytes` if it is printed with a unit.
+    """
+    size_bytes = _size_to_bytes(entry.get('size'))
+
+    if 'size' in entry:
+        entry['size'] = jc.utils.convert_to_int(entry['size'])
+
+    if size_bytes is not None:
+        entry['size_bytes'] = size_bytes
+
+
 def _is_cut_line(line, prev_line, last_entry):
     """
     Return True if `line`, the last line of output that does not end with
@@ -477,17 +520,17 @@ def _process(proc_data):
 
         List of Dictionaries. Structured data to conform to the schema.
     """
-    int_list = {'links', 'size', 'major_number', 'minor_number'}
+    int_list = {'links', 'major_number', 'minor_number'}
 
     for entry in proc_data:
-        size_bytes = _size_to_bytes(entry.get('size'))
-
         for key in entry:
             if key in int_list:
                 entry[key] = jc.utils.convert_to_int(entry[key])
 
-        if size_bytes is not None:
-            entry['size_bytes'] = size_bytes
+        _process_sizes(entry)
+
+        for attribute in entry.get('extended_attributes', []):
+            _process_sizes(attribute)
 
         if 'file_flags' in entry:
             entry['file_flags'] = [] if entry['file_flags'] == '-' else entry['file_flags'].split(',')
@@ -618,6 +661,7 @@ def parse(data, raw=False, quiet=False):
                     continue
 
                 if _is_attribute_line(entry, last_entry):
+                    _add_attribute_line(entry, raw_output[-1])
                     continue
 
                 # fixup for filenames with newlines

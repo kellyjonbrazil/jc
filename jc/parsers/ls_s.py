@@ -19,7 +19,8 @@ Entries that `ls` cannot stat (e.g. `-????????? ? ? ? ?  ? name`) report
 `null` for `links`, `owner`, `group`, `size`, and `date`.
 
 Extended attribute lines (`-@`) and access control list lines (`-e`), which
-macOS prints below an entry, are skipped.
+macOS prints below an entry, are reported in the `extended_attributes` and
+`acl` fields of that entry.
 
 A time that `ls` cannot convert to a date is printed as a number of seconds
 since the epoch (e.g. `9223372036854775807`). It is reported as is in `date`,
@@ -73,6 +74,16 @@ Schema:
       "date":           string,
       "epoch":          integer,     # [2]
       "epoch_utc":      integer,     # [3]
+      "extended_attributes": [       # [5]
+        {
+          "name":       string,
+          "size":       integer,
+          "size_bytes": integer      # [4]
+        }
+      ],
+      "acl": [                       # [6]
+                        string
+      ],
 
       # below object only exists if using -qq or ignore_exceptions=True
       "_jc_meta": {
@@ -94,6 +105,10 @@ Schema:
         since `size` is then only the number before it. This is not the
         exact size, since `ls` rounds it. M and larger units are read as
         powers of 1024, so the value is too high if `--si` is used.
+    [5] only exists if extended attributes are printed below the entry
+        (`ls -l@` on macOS). size_bytes only exists as described in [4].
+    [6] only exists if an access control list is printed below the entry
+        (`ls -le` on macOS)
 
 Examples:
 
@@ -119,7 +134,7 @@ from jc.streaming import (
     add_jc_meta, streaming_input_type_check, streaming_line_input_type_check, raise_or_yield
 )
 from jc.exceptions import ParseError
-from jc.parsers.ls import _is_attribute_line, _normalize_entry, _size_to_bytes
+from jc.parsers.ls import _add_attribute_line, _is_attribute_line, _normalize_entry, _process_sizes
 
 _PERM_RE = re.compile(r'[-dclpsbDCMnP?](([-r][-w][-xsS]){2}([-r][-w][-xtT])|\?{9})[+]?')
 # entries `ls` cannot stat print '?' for the permissions and every field
@@ -289,16 +304,16 @@ def _process(proc_data):
 
         Dictionary. Structured data to conform to the schema.
     """
-    int_list = {'links', 'size', 'major_number', 'minor_number'}
-
-    size_bytes = _size_to_bytes(proc_data.get('size'))
+    int_list = {'links', 'major_number', 'minor_number'}
 
     for key in proc_data:
         if key in int_list:
             proc_data[key] = jc.utils.convert_to_int(proc_data[key])
 
-    if size_bytes is not None:
-        proc_data['size_bytes'] = size_bytes
+    _process_sizes(proc_data)
+
+    for attribute in proc_data.get('extended_attributes', []):
+        _process_sizes(attribute)
 
     if 'file_flags' in proc_data:
         proc_data['file_flags'] = [] if proc_data['file_flags'] == '-' else proc_data['file_flags'].split(',')
@@ -311,6 +326,26 @@ def _process(proc_data):
             proc_data['epoch_utc'] = ts.utc
 
     return proc_data
+
+
+def _strip_line_ending(line):
+    """
+    Remove only the line ending: filenames can start or end with whitespace
+    """
+    if line.endswith('\n'):
+        line = line[:-1]
+    if line.endswith('\r'):
+        line = line[:-1]
+
+    return line
+
+
+def _is_next_attribute_line(next_line, entry):
+    """
+    Return True if `next_line`, which still has its line ending, is an
+    attribute line of `entry`. It is None at the end of the input.
+    """
+    return isinstance(next_line, str) and _is_attribute_line(_strip_line_ending(next_line), entry)
 
 
 @add_jc_meta
@@ -341,16 +376,14 @@ def parse(data, raw=False, quiet=False, ignore_exceptions=False):
     # last entry line, to recognize the attribute lines below it
     last_entry = None
 
+    # output of that entry, held back while attribute lines follow it
+    last_output = None
+
     for prev_line, line, next_line in _with_neighbors(data):
         try:
             streaming_line_input_type_check(line)
 
-            # remove only the line ending: filenames can start or end
-            # with whitespace
-            if line.endswith('\n'):
-                line = line[:-1]
-            if line.endswith('\r'):
-                line = line[:-1]
+            line = _strip_line_ending(line)
 
             # skip blank lines
             if not line.strip():
@@ -372,12 +405,20 @@ def parse(data, raw=False, quiet=False, ignore_exceptions=False):
             new_section = False
 
             if _is_attribute_line(line, last_entry):
+                # there is no output if the entry could not be parsed
+                if last_output is not None:
+                    _add_attribute_line(line, last_output)
+
+                    if not _is_next_attribute_line(next_line, last_entry):
+                        yield last_output if raw else _process(last_output)
+
                 continue
 
             if not _PERM_RE.match(line):
                 raise ParseError('Not ls -l data')
 
             last_entry = line
+            last_output = None
             entry, file_flags = _normalize_entry(line)
 
             # entries `ls` cannot stat have a single '?' in each field
@@ -447,7 +488,10 @@ def parse(data, raw=False, quiet=False, ignore_exceptions=False):
                 for key in ('links', 'owner', 'group', 'size', 'date'):
                     output_line[key] = None
 
-            yield output_line if raw else _process(output_line)
+            last_output = output_line
+
+            if not _is_next_attribute_line(next_line, last_entry):
+                yield output_line if raw else _process(output_line)
 
         except Exception as e:
             yield raise_or_yield(ignore_exceptions, e, line)
