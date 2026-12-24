@@ -375,6 +375,25 @@ def _is_attribute_line(line, entry):
     return mark in ('@', '+') and bool(_ACL_LINE_RE.match(line))
 
 
+def _is_cut_line(line, prev_line, last_entry):
+    """
+    Return True if `line`, the last line of output that does not end with
+    a newline, looks like the start of a line that `ls` was stopped in: a
+    directory header (after a blank line), the permissions of an entry, or
+    an attribute line. Any other text is the rest of a filename with
+    newlines, since a program that runs `ls` can remove the newline at the
+    end of complete output.
+    """
+    if prev_line == '':
+        return True
+
+    if len(line) < 10 and _PERM_RE.match(line.ljust(10, '-')):
+        return True
+
+    mark = last_entry[10:11] if last_entry else ''
+    return mark in ('@', '+') and line[0] in '\t '
+
+
 def _all_entries_long(linedata, start):
     """
     Return True if every entry line from `start` on matches the `ls -l`
@@ -604,6 +623,14 @@ def parse(data, raw=False, quiet=False):
                 # fixup for filenames with newlines
                 if not new_section \
                    and not _PERM_RE.match(entry):
+                    # a killed ls can stop anywhere in the final line,
+                    # including inside the permissions or a directory
+                    # header. That line is not part of the previous filename
+                    if next_line is None and not data.endswith('\n') \
+                       and _is_cut_line(entry, prev_line, last_entry):
+                        if filename_extra and filename_extra[-1] == '' and prev_line == '':
+                            filename_extra.pop()
+                        continue
                     if not raw_output:
                         raise IndexError('list index out of range')
                     filename_extra.append(entry)
@@ -636,6 +663,22 @@ def parse(data, raw=False, quiet=False):
                 fixed_width = 4 + size_width + entry_date_width
 
                 parsed_line, filename = _split_entry(entry, fixed_width)
+
+                # a line that has too few fields, or no filename on the last
+                # line, is either a truncated last line or the continuation of
+                # a filename containing a newline. A killed ls stops mid-line
+                # without a trailing newline, while complete output always
+                # ends with one: only skip such a line at the end of input
+                # that does not end with a newline. Otherwise it belongs to
+                # the previous filename, as other non-entry lines do.
+                if len(parsed_line) < fixed_width \
+                   or (not filename and next_line is None):
+                    if next_line is None and not data.endswith('\n'):
+                        continue
+                    if not raw_output:
+                        raise IndexError('list index out of range')
+                    filename_extra.append(entry)
+                    continue
 
                 # split filenames and links
                 if filename is None:
