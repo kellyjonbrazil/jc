@@ -541,14 +541,14 @@ class MyTests(unittest.TestCase):
             'total 24\n'
             '-rw-r--r--@ 1 user  staff  9000 Dec 26 05:20:00 2020 a file\n'
             'lrwxr-xr-x  1 user  staff     6 Jan  5 15:04:05 2024 link -> a file\n'
-            '-rw-r--r--  1 user  staff     0 Jan  1 00:00:00 1970   2020\n'
+            '-rw-r--r--  1 user  staff     0 Jan  1 00:00:00 2000   2020\n'
             '-rw-r--r--  1 user  staff  -  0 Feb 29 23:59:59 2024 flags\n'
             'crw-rw-rw-  1 root  wheel  0x3000002 Dec 23 19:14:01 2026 /dev/null\n'
         )
         expected = [
             ('a file', 'Dec 26 05:20:00 2020', 1608988800),
             ('link', 'Jan 5 15:04:05 2024', 1704495845),
-            ('  2020', 'Jan 1 00:00:00 1970', 28800),
+            ('  2020', 'Jan 1 00:00:00 2000', 946713600),
             ('flags', 'Feb 29 23:59:59 2024', 1709279999),
             ('/dev/null', 'Dec 23 19:14:01 2026', 1798082041)
         ]
