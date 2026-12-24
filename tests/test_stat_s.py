@@ -360,6 +360,23 @@ class MyTests(unittest.TestCase):
         }]
         self.assertEqual(list(jc.parsers.stat_s.parse(data.splitlines(True), raw=True, quiet=True)), expected)
 
+    def test_stat_s_x_special_mode(self):
+        """
+        Test 'stat -x' on macOS with setuid and sticky bits, which are printed twice
+        """
+        data = (
+            '  File: "tool"\n'
+            '  Size: 0            FileType: Regular File\n'
+            '  Mode: (44755/-rwsr-xr-x)         Uid: (  501/     joe)  Gid: (   20/   staff)\n'
+            'Device: 1,15   Inode: 342    Links: 1\n'
+            '  File: "tmp"\n'
+            '  Size: 64           FileType: Directory\n'
+            '  Mode: (11777/drwxrwxrwt)         Uid: (    0/    root)  Gid: (    0/   wheel)\n'
+            'Device: 1,15   Inode: 343    Links: 2\n'
+        )
+        output = list(jc.parsers.stat_s.parse(data.splitlines(True), raw=True, quiet=True))
+        self.assertEqual([e['access'] for e in output], ['4755', '1777'])
+
 
 if __name__ == '__main__':
     unittest.main()

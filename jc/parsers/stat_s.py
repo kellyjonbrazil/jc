@@ -122,9 +122,10 @@ _BSD_STAT_RAW_RE = re.compile(
 # The user and group names are printed as is and can contain any character,
 # so they are delimited by the text around them and not by whitespace. The
 # group name is the rest of the line up to its closing parenthesis. The line
-# starts with `  Mode:` in the FreeBSD/macOS `stat -x` format.
+# starts with `  Mode:` in the FreeBSD/macOS `stat -x` format, which prints
+# the setuid, setgid and sticky digit twice (e.g. `44755`).
 _LINUX_ACCESS_RE = re.compile(
-    r'(?:Access|  Mode): \((\d+)/(\S+)\)[ \t]+Uid: \([ \t]*(\d+)/(.*?)'
+    r'(?:Access|  Mode): \(\d*?(\d{1,4})/(\S+)\)[ \t]+Uid: \([ \t]*(\d+)/(.*?)'
     r'\)[ \t]+Gid: \([ \t]*(\d+)/'
 )
 
