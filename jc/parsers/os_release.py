@@ -55,9 +55,15 @@ Examples:
       "REDHAT_SUPPORT_PRODUCT_VERSION": "\\"7\\""
     }
 """
+import re
 from jc.jc_types import JSONDictType
 import jc.utils
 import jc.parsers.ini as ini
+
+# The os-release specification requires shell special characters
+# ($, quotes, backslash, backtick) to be escaped with backslashes.
+# These are the five characters that can be escaped this way.
+_UNESCAPE_RE = re.compile(r'\\([\\$"\'`])')
 
 
 class info():
@@ -94,4 +100,15 @@ def parse(
     """
     # This parser is an alias of ini.py
     jc.utils.compatibility(__name__, info.compatible, quiet)
-    return ini.parse(data, raw, quiet=True)
+    result = ini.parse(data, raw, quiet=True)
+
+    if not raw:
+        # The ini parser removes the surrounding quotes, but the
+        # backslash escapes inside the value are specific to the
+        # os-release format, so resolve them here. Raw output keeps
+        # the value exactly as written.
+        for key, value in result.items():
+            if isinstance(value, str):
+                result[key] = _UNESCAPE_RE.sub(r'\1', value)
+
+    return result

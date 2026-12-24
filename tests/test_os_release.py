@@ -45,6 +45,36 @@ class MyTests(unittest.TestCase):
             self.f_json['os_release_centos']
         )
 
+    def test_os_release_escaped_characters(self):
+        """
+        Test 'os_release' unescapes shell special characters in values
+
+        The os-release specification requires shell special characters
+        ($, quotes, backslash, backtick) to be escaped with backslashes,
+        so the processed output should contain the characters themselves.
+        """
+        data = (
+            'NAME="Foo \\"Bar\\" Linux"\n'
+            'PRETTY_NAME="Cost \\$5 \\\\ path \\`cmd\\`"\n'
+            'ID=foo\\$bar\n'
+        )
+        expected = {
+            'NAME': 'Foo "Bar" Linux',
+            'PRETTY_NAME': 'Cost $5 \\ path `cmd`',
+            'ID': 'foo$bar'
+        }
+        self.assertEqual(parse(data, quiet=True), expected)
+
+    def test_os_release_escaped_characters_raw(self):
+        """
+        Test 'os_release' raw output keeps quotes and escapes as written
+        """
+        data = 'NAME="Foo \\"Bar\\" Linux"\n'
+        self.assertEqual(
+            parse(data, raw=True, quiet=True),
+            {'NAME': '"Foo \\"Bar\\" Linux"'}
+        )
+
     def test_os_release_ubuntu(self):
         """
         Test 'os_release' on ubuntu
