@@ -60,15 +60,16 @@ from jc.jc_types import JSONDictType
 import jc.utils
 import jc.parsers.ini as ini
 
-# The os-release specification requires shell special characters
-# ($, quotes, backslash, backtick) to be escaped with backslashes.
-# These are the five characters that can be escaped this way.
-_UNESCAPE_RE = re.compile(r'\\([\\$"\'`])')
+# Backslash escapes follow the shell rules: inside double quotes only these
+# four characters can be escaped, and without quotes any character can.
+# Nothing is escaped inside single quotes.
+_DOUBLE_QUOTE_ESCAPE_RE = re.compile(r'\\([\\$"`])')
+_UNQUOTED_ESCAPE_RE = re.compile(r'\\(.)')
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.2'
+    version = '1.3'
     description = '`/etc/os-release` file parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -78,6 +79,33 @@ class info():
 
 
 __version__ = info.version
+
+
+def _process(proc_data: JSONDictType) -> JSONDictType:
+    """
+    Final processing to conform to the schema.
+
+    Parameters:
+
+        proc_data:   (Dictionary) raw structured data to process
+
+    Returns:
+
+        Dictionary. Structured data to conform to the schema.
+    """
+    escaped = {
+        key: value for key, value in proc_data.items()
+        if isinstance(value, str) and '\\' in value and not value.startswith("'")
+    }
+
+    # the ini parser removes the surrounding quotes
+    processed = ini._process(proc_data)
+
+    for key, value in escaped.items():
+        escape_re = _DOUBLE_QUOTE_ESCAPE_RE if value.startswith('"') else _UNQUOTED_ESCAPE_RE
+        processed[key] = escape_re.sub(r'\1', processed[key])
+
+    return processed
 
 
 def parse(
@@ -100,15 +128,6 @@ def parse(
     """
     # This parser is an alias of ini.py
     jc.utils.compatibility(__name__, info.compatible, quiet)
-    result = ini.parse(data, raw, quiet=True)
+    raw_output = ini.parse(data, raw=True, quiet=True)
 
-    if not raw:
-        # The ini parser removes the surrounding quotes, but the
-        # backslash escapes inside the value are specific to the
-        # os-release format, so resolve them here. Raw output keeps
-        # the value exactly as written.
-        for key, value in result.items():
-            if isinstance(value, str):
-                result[key] = _UNESCAPE_RE.sub(r'\1', value)
-
-    return result
+    return raw_output if raw else _process(raw_output)
