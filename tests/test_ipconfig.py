@@ -12,6 +12,7 @@ class MyTests(unittest.TestCase):
         "tests/fixtures/windows/windows-7/ipconfig",
         "tests/fixtures/windows/windows-10/ipconfig",
         "tests/fixtures/windows/windows-11/ipconfig",
+        "tests/fixtures/windows/windows-11/ipconfig-doh",
         "tests/fixtures/windows/windows-2008/ipconfig",
         "tests/fixtures/windows/windows-2016/ipconfig",
     ]
