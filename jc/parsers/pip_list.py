@@ -19,6 +19,9 @@ Schema:
       {
         "package":                    string,
         "version":                    string,
+        "latest":                     string,
+        "type":                       string,
+        "build":                      string,
         "location":                   string,
         "installer":                  string,
         "editable_project_location":  string
@@ -54,7 +57,7 @@ _SEP_LINE_RE = re.compile(r'^\s*-+(?:\s+-+)*\s*$')
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.6'
+    version = '1.7'
     description = '`pip list` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'

@@ -8,6 +8,12 @@ THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 
 class MyTests(unittest.TestCase):
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/pip-list-v-editable.out'), 'r', encoding='utf-8') as f:
+        generic_pip_list_v_editable = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/pip-list-v-editable.json'), 'r', encoding='utf-8') as f:
+        generic_pip_list_v_editable_json = json.loads(f.read())
+
     # input
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/centos-7.7/pip-list.out'), 'r', encoding='utf-8') as f:
         centos_7_7_pip_list = f.read()
@@ -147,6 +153,14 @@ class MyTests(unittest.TestCase):
                 },
             ]
         )
+
+    def test_pip_list_v_editable(self):
+        """
+        Test 'pip list -v' of pip 26.0.1 with editable packages, paths with
+        spaces and wide characters, and a package without an installer
+        """
+        self.assertEqual(jc.parsers.pip_list.parse(self.generic_pip_list_v_editable, quiet=True), self.generic_pip_list_v_editable_json)
+
 
 if __name__ == '__main__':
     unittest.main()
