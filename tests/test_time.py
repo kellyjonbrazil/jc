@@ -177,6 +177,20 @@ class MyTests(unittest.TestCase):
         expected = dict(self.ubuntu_18_4_time_verbose_json, command_being_timed='./elapsed 2.5')
         self.assertEqual(jc.parsers.time.parse(data, quiet=True), expected)
 
+    def test_time_failed_command_debian_12(self):
+        """
+        Test GNU 'time' output of a command that failed, which starts with a
+        line for the exit status or signal
+        """
+        for name in ('time-exit-status', 'time-verbose-exit-status', 'time-signal', 'time-verbose-signal'):
+            with self.subTest(name):
+                path = os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/debian-12/' + name)
+                with open(path + '.out', 'r', encoding='utf-8') as f:
+                    data = f.read()
+                with open(path + '.json', 'r', encoding='utf-8') as f:
+                    expected = json.loads(f.read())
+                self.assertEqual(jc.parsers.time.parse(data, quiet=True), expected)
+
 
 if __name__ == '__main__':
     unittest.main()
