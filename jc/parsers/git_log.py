@@ -255,7 +255,7 @@ notes_header_pattern = re.compile(r'Notes(?: \((?P<ref>.+)\))?:')
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.9'
+    version = '1.10'
     description = '`git log` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
