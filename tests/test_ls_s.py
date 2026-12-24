@@ -491,6 +491,29 @@ class MyTests(unittest.TestCase):
         result = list(jc.parsers.ls_s.parse(data.splitlines(), raw=True, quiet=True))
         self.assertEqual([(r['date'], r['filename']) for r in result], [('11476-08-14 10:00', 'a b'), ('-002-12-31 10:00', 'c d'), ('2024-01-01 10:00', 'e f')])
 
+    def test_ls_s_macos_attribute_lines(self):
+        """
+        Test that the lines `ls -lRhe@` prints below an entry on macOS are skipped
+        """
+        data = (
+            'total 0\n'
+            '-rw-r--r--@ 1 joe  wheel     0B Dec 24 01:10 acl file\n'
+            '\tcom.example.color\t   4B \n'
+            '\tcom.example.longer\t 1.2K \n'
+            ' 0: group:everyone deny delete\n'
+            ' 1: group:everyone allow read\n'
+            '-rw-r--r--+ 1 joe  wheel     0B Dec 24 01:10 attr\n'
+            ' 0: group:everyone deny delete\n'
+            'drwxr-xr-x  3 joe  wheel    96B Dec 24 01:10 d\n'
+            '\n'
+            './d:\n'
+            'total 0\n'
+            '-rw-r--r--@ 1 joe  wheel     0B Dec 24 01:10 in\n'
+            '\tcom.b\t   2B \n'
+        )
+        result = list(jc.parsers.ls_s.parse(data.splitlines(True), quiet=True))
+        self.assertEqual([(r['filename'], r.get('parent')) for r in result], [('acl file', None), ('attr', None), ('d', None), ('in', './d')])
+
     def test_ls_s_l_darwin_file_flags(self):
         """
         Test the file flags column of 'ls -lO' on macOS

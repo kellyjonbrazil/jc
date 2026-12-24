@@ -18,6 +18,9 @@ minor numbers in that column rather than a byte count.
 Entries that `ls` cannot stat (e.g. `-????????? ? ? ? ?  ? name`) report
 `null` for `links`, `owner`, `group`, `size`, and `date`.
 
+Extended attribute lines (`-@`) and access control list lines (`-e`), which
+macOS prints below an entry, are skipped.
+
 A time that `ls` cannot convert to a date is printed as a number of seconds
 since the epoch (e.g. `9223372036854775807`). It is reported as is in `date`,
 and `epoch` and `epoch_utc` are `null`.
@@ -111,7 +114,7 @@ from jc.streaming import (
     add_jc_meta, streaming_input_type_check, streaming_line_input_type_check, raise_or_yield
 )
 from jc.exceptions import ParseError
-from jc.parsers.ls import _normalize_entry
+from jc.parsers.ls import _is_attribute_line, _normalize_entry
 
 _PERM_RE = re.compile(r'[-dclpsbDCMnP?](([-r][-w][-xsS]){2}([-r][-w][-xtT])|\?{9})[+]?')
 # entries `ls` cannot stat print '?' for the permissions and every field
@@ -324,6 +327,9 @@ def parse(data, raw=False, quiet=False, ignore_exceptions=False):
     date_width = None
     new_section = True
 
+    # last entry line, to recognize the attribute lines below it
+    last_entry = None
+
     for prev_line, line, next_line in _with_neighbors(data):
         try:
             streaming_line_input_type_check(line)
@@ -354,9 +360,13 @@ def parse(data, raw=False, quiet=False, ignore_exceptions=False):
 
             new_section = False
 
+            if _is_attribute_line(line, last_entry):
+                continue
+
             if not _PERM_RE.match(line):
                 raise ParseError('Not ls -l data')
 
+            last_entry = line
             entry, file_flags = _normalize_entry(line)
 
             # entries `ls` cannot stat have a single '?' in each field

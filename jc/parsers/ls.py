@@ -13,6 +13,9 @@ minor numbers in that column rather than a byte count.
 Entries that `ls` cannot stat (e.g. `-????????? ? ? ? ?  ? name`) report
 `null` for `links`, `owner`, `group`, `size`, and `date`.
 
+Extended attribute lines (`-@`) and access control list lines (`-e`), which
+macOS prints below an entry, are skipped.
+
 A time that `ls` cannot convert to a date is printed as a number of seconds
 since the epoch (e.g. `9223372036854775807`). It is reported as is in `date`,
 and `epoch` and `epoch_utc` are `null`.
@@ -193,6 +196,10 @@ _FILE_FLAGS_RE = re.compile(
 )
 # macOS prints a device number as one hex value, and as `0` if it is zero
 _SINGLE_DEVICE_RE = re.compile(r'([bc](?:[^ \t]+[ \t]+){4})(0(?:x[0-9a-fA-F]+)?)(?=[ \t])')
+# extended attribute (`ls -l@`) and access control list (`ls -le`) lines that
+# macOS prints below an entry
+_XATTR_LINE_RE = re.compile(r'\t.*\t *[0-9][^ \t]* ?\Z')
+_ACL_LINE_RE = re.compile(r' [0-9]+: .+ (?:allow|deny)(?: .*)?\Z')
 
 
 class info():
@@ -328,13 +335,31 @@ def _is_section_header(line, prev_line, next_line):
     return not _PERM_RE.match(line)
 
 
+def _is_attribute_line(line, entry):
+    """
+    Return True if `line` is an extended attribute or access control list
+    line that belongs to `entry`, the last entry line before it (or None).
+    `ls` marks an entry that has extended attributes with '@' after the
+    permissions, and one that only has an access control list with '+'.
+    Without the mark, the line is part of a filename with newlines.
+    """
+    mark = entry[10:11] if entry else ''
+
+    if mark == '@' and _XATTR_LINE_RE.match(line):
+        return True
+
+    return mark in ('@', '+') and bool(_ACL_LINE_RE.match(line))
+
+
 def _all_entries_long(linedata, start):
     """
     Return True if every entry line from `start` on matches the `ls -l`
     permissions pattern. Blank lines, directory headers, and 'total 1234'
-    lines directly after a header are not entry lines.
+    lines directly after a header are not entry lines, and neither are the
+    attribute lines below an entry.
     """
     after_header = False
+    last_entry = None
     line_count = len(linedata)
 
     for i in range(start, line_count):
@@ -356,8 +381,13 @@ def _all_entries_long(linedata, start):
 
         after_header = False
 
+        if _is_attribute_line(line, last_entry):
+            continue
+
         if not _PERM_RE.match(line):
             return False
+
+        last_entry = line
 
     return True
 
@@ -503,6 +533,9 @@ def parse(data, raw=False, quiet=False):
             # joined onto the last entry once, when the entry is complete
             filename_extra = []
 
+            # last entry line, to recognize the attribute lines below it
+            last_entry = None
+
             for i in range(start, line_count):
                 entry = linedata[i]
                 prev_line = linedata[i - 1] if i > 0 else None
@@ -536,6 +569,9 @@ def parse(data, raw=False, quiet=False):
                     new_section = False
                     continue
 
+                if _is_attribute_line(entry, last_entry):
+                    continue
+
                 # fixup for filenames with newlines
                 if not new_section \
                    and not _PERM_RE.match(entry):
@@ -545,6 +581,7 @@ def parse(data, raw=False, quiet=False):
                     continue
 
                 new_section = False
+                last_entry = entry
                 entry, file_flags = _normalize_entry(entry)
 
                 # entries `ls` cannot stat have a single '?' in each field
