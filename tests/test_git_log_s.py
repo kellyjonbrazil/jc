@@ -517,6 +517,54 @@ class MyTests(unittest.TestCase):
         result = list(jc.parsers.git_log_s.parse(data.splitlines(), quiet=True))
         self.assertEqual([(r['commit'], r['message']) for r in result], [(h1, 'first'), (h2, ''), ('b' * 40, 'last')])
 
+    def test_git_log_s_oneline_abbreviated_hash(self):
+        """
+        Test 'git log --oneline --stat', which abbreviates the hashes
+        """
+        data = (
+            '614849d Add logo | update README\n'
+            ' README.md |   1 +\n'
+            ' logo.bin  | Bin 0 -> 3 bytes\n'
+            ' 2 files changed, 1 insertion(+)\n'
+            '6a635da \n'
+            ' app.py | 1 +\n'
+            ' 1 file changed, 1 insertion(+)\n'
+        )
+        result = list(jc.parsers.git_log_s.parse(data.splitlines(), quiet=True))
+        self.assertEqual(
+            [(r['commit'], r['message'], r['stats']['files']) for r in result],
+            [('614849d', 'Add logo | update README', ['README.md', 'logo.bin']), ('6a635da', '', ['app.py'])]
+        )
+
+    def test_git_log_s_oneline_abbreviated_hash_numstat(self):
+        """
+        Test 'git log --oneline --numstat' with a line count that looks like
+        an abbreviated hash
+        """
+        data = (
+            '8fcebe9 Add 1200 lines of data\n'
+            '1200\t0\tdata.txt\n'
+            '7125db3 Add README\n'
+            '1\t0\tREADME.md\n'
+        )
+        result = list(jc.parsers.git_log_s.parse(data.splitlines(), quiet=True))
+        self.assertEqual(
+            [(r['commit'], r['message'], r['stats']['file_stats']) for r in result],
+            [
+                ('8fcebe9', 'Add 1200 lines of data', [{'name': 'data.txt', 'insertions': 1200, 'deletions': 0}]),
+                ('7125db3', 'Add README', [{'name': 'README.md', 'insertions': 1, 'deletions': 0}])
+            ]
+        )
+
+    def test_git_log_s_name_only_file_name_is_not_a_commit(self):
+        """
+        Test 'git log --format=oneline --name-only' with a file name that
+        starts like an abbreviated hash. --name-only is not supported
+        """
+        data = ['a' * 40 + ' Add report', '2026 report.txt']
+        with self.assertRaises(ParseError):
+            list(jc.parsers.git_log_s.parse(data, quiet=True))
+
     def test_git_log_s_author_email_forms(self):
         """
         Test names and emails that are not in the plain 'name <email>' form
