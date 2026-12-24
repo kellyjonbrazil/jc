@@ -1038,6 +1038,29 @@ class MyTests(unittest.TestCase):
         self.assertEqual([(r.get('parent'), r['filename']) for r in result],
                          [('.', 'a'), ('sub', 'b')])
 
+    def test_ls_l_truncated_inside_attribute_line(self):
+        """
+        Test 'ls -l@' output on macOS cut inside an extended attribute line
+        """
+        data = 'total 0\n-rw-r--r--@ 1 joe  staff  5 Dec 20 10:00 one.txt\n\tcom.apple.quar'
+        result = jc.parsers.ls.parse(data, quiet=True)
+        self.assertEqual([r['filename'] for r in result], ['one.txt'])
+
+    def test_ls_l_newline_removed_from_end(self):
+        """
+        Test complete 'ls -l' output without the newline at the end, as
+        returned by programs that strip the output of a command. The last
+        filename contains a newline and must be kept whole.
+        """
+        data = (
+            'total 0\n'
+            '-rw-r--r--. 1 user user 0 Dec 21 16:11 a\n'
+            '-rw-r--r--. 1 user user 0 Dec 21 16:11 zz\n'
+            'last'
+        )
+        result = jc.parsers.ls.parse(data, quiet=True)
+        self.assertEqual([r['filename'] for r in result], ['a', 'zz\nlast'])
+
     def test_ls_l_short_line_is_part_of_previous_filename(self):
         """
         Test 'ls -l' for a filename containing a newline followed by text

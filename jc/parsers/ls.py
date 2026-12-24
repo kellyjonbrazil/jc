@@ -375,6 +375,25 @@ def _is_attribute_line(line, entry):
     return mark in ('@', '+') and bool(_ACL_LINE_RE.match(line))
 
 
+def _is_cut_line(line, prev_line, last_entry):
+    """
+    Return True if `line`, the last line of output that does not end with
+    a newline, looks like the start of a line that `ls` was stopped in: a
+    directory header (after a blank line), the permissions of an entry, or
+    an attribute line. Any other text is the rest of a filename with
+    newlines, since a program that runs `ls` can remove the newline at the
+    end of complete output.
+    """
+    if prev_line == '':
+        return True
+
+    if len(line) < 10 and _PERM_RE.match(line.ljust(10, '-')):
+        return True
+
+    mark = last_entry[10:11] if last_entry else ''
+    return mark in ('@', '+') and line[0] in '\t '
+
+
 def _all_entries_long(linedata, start):
     """
     Return True if every entry line from `start` on matches the `ls -l`
@@ -606,10 +625,9 @@ def parse(data, raw=False, quiet=False):
                    and not _PERM_RE.match(entry):
                     # a killed ls can stop anywhere in the final line,
                     # including inside the permissions or a directory
-                    # header; complete output always ends with a newline,
-                    # so a last line without one is a truncated entry
-                    # and not part of the previous filename.
-                    if next_line is None and not data.endswith('\n'):
+                    # header. That line is not part of the previous filename
+                    if next_line is None and not data.endswith('\n') \
+                       and _is_cut_line(entry, prev_line, last_entry):
                         if filename_extra and filename_extra[-1] == '' and prev_line == '':
                             filename_extra.pop()
                         continue
