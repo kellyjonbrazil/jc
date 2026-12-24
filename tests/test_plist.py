@@ -543,6 +543,32 @@ class MyTests(unittest.TestCase):
                 data = self._bin_plist([b'\xa1\x01', b'\xd1\x02\x03', key, b'\x51c'])
                 self.assertRaisesRegex(ParseError, message, jc.parsers.plist.parse, data, quiet=True)
 
+    def test_plist_xml_deep_nesting(self):
+        """
+        Test deeply nested XML 'plist' arrays parse without hitting
+        Python's recursion limit
+        """
+        depth = 2000
+        data = ('<?xml version="1.0"?><plist version="1.0">'
+                + '<array>' * depth + '<string>a</string>'
+                + '</array>' * depth + '</plist>')
+
+        result = jc.parsers.plist.parse(data, quiet=True)
+        for _ in range(depth):
+            result = result[0]
+        self.assertEqual(result, 'a')
+
+    def test_plist_nextstep_deep_nesting(self):
+        """
+        Test deeply nested old-style 'plist' arrays raise ParseError
+        instead of RecursionError
+        """
+        depth = 2000
+        data = '(' * depth + 'a' + ')' * depth
+
+        self.assertRaisesRegex(ParseError, '^Plist is nested too deeply',
+                               jc.parsers.plist.parse, data, quiet=True)
+
     def test_plist_import_keeps_sys_path(self):
         """
         Test that loading the plist parser does not replace sys.path or

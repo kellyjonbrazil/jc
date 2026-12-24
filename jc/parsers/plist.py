@@ -198,68 +198,81 @@ def _fix_value(value, _memo):
     return value
 
 
-def _fix_objects(obj, _memo=None):
+def _fix_objects(obj):
     """
-    Recursively traverse the nested dictionary or list and convert objects
-    into JSON serializable types.
+    Convert the nested dictionary or list into JSON serializable types.
 
     Objects referenced more than once (binary plist object references) are
     only converted once and stay shared, so the work and memory used here
-    follow the size of the input.
+    follow the size of the input. The walk uses an explicit stack so a
+    deeply nested plist cannot hit Python's recursion limit.
     """
-    if _memo is None:
-        _memo = {}
-
-    if not isinstance(obj, (dict, list)):
-        return _fix_value(obj, _memo)
-
     # converted objects keyed by id(): [original, converted, finished]
     # The original is kept so its id cannot be reused during the walk.
-    obj_id = id(obj)
-    if obj_id in _memo:
-        if not _memo[obj_id][2]:
-            raise ParseError('Plist contains a circular reference.')
-        return _memo[obj_id][1]
+    # _fix_value() shares this memo for binary data.
+    memo = {}
+    holder = [None]
 
-    if isinstance(obj, dict):
-        entry = [obj, obj, False]
-        _memo[obj_id] = entry
+    def assign(parent, key, value):
+        if parent is holder:
+            holder[0] = value
+        elif isinstance(parent, dict):
+            parent.update({key: value})
+        else:
+            parent[key] = value
 
-        for k, v in obj.copy().items():
+    # tasks are ('enter', value, parent, key), ('dict_value', dict, key,
+    # value) and ('exit', container); children are pushed in reverse so
+    # they are handled in document order, as the recursive walk did
+    stack = [('enter', obj, holder, 0)]
+    while stack:
+        task = stack.pop()
 
-            if isinstance(v, datetime):
-                iso = v.isoformat()
-                v = int(round(v.timestamp()))
-                obj.update({k: v})
+        if task[0] == 'exit':
+            memo[id(task[1])][2] = True
+            continue
+
+        if task[0] == 'dict_value':
+            _, parent, key, value = task
+            if isinstance(value, datetime):
+                iso = value.isoformat()
+                parent.update({key: int(round(value.timestamp()))})
                 # do not replace a key of the same name from the document
-                if f'{k}_iso' not in obj:
-                    obj.update({f'{k}_iso': iso})
-                continue
+                if f'{key}_iso' not in parent:
+                    parent.update({f'{key}_iso': iso})
+            elif isinstance(value, (bytes, bytearray, _UID)):
+                parent.update({key: _fix_value(value, memo)})
+            elif isinstance(value, (dict, list)):
+                stack.append(('enter', value, parent, key))
+            elif isinstance(value, float) and not math.isfinite(value):
+                parent.update({key: None})
+            continue
 
-            if isinstance(v, (bytes, bytearray, _UID)):
-                obj.update({k: _fix_value(v, _memo)})
-                continue
+        _, value, parent, key = task
+        if not isinstance(value, (dict, list)):
+            assign(parent, key, _fix_value(value, memo))
+            continue
 
-            if isinstance(v, (dict, list)):
-                obj.update({k: _fix_objects(v, _memo)})
-                continue
+        entry = memo.get(id(value))
+        if entry is not None:
+            if not entry[2]:
+                raise ParseError('Plist contains a circular reference.')
+            assign(parent, key, entry[1])
+            continue
 
-            if isinstance(v, float) and not math.isfinite(v):
-                obj.update({k: None})
-                continue
+        converted = value if isinstance(value, dict) else [None] * len(value)
+        memo[id(value)] = [value, converted, False]
+        assign(parent, key, converted)
+        stack.append(('exit', value))
 
-        entry[2] = True
-        return obj
+        if isinstance(value, dict):
+            for child_key, child_value in reversed(list(value.items())):
+                stack.append(('dict_value', value, child_key, child_value))
+        else:
+            for index in range(len(value) - 1, -1, -1):
+                stack.append(('enter', value[index], converted, index))
 
-    new_list = []
-    entry = [obj, new_list, False]
-    _memo[obj_id] = entry
-
-    for i in obj:
-        new_list.append(_fix_objects(i, _memo))
-
-    entry[2] = True
-    return new_list
+    return holder[0]
 
 
 def _binary_size_check(data: bytes) -> None:
@@ -372,6 +385,9 @@ def parse(
         except ParseError:
             raise
 
+        except RecursionError:
+            raise ParseError('Plist is nested too deeply.')
+
         except Exception:
             # Try parsing as an old-style NeXTSTEP Plist format
             # pbPlist library only works on file paths, not strings :(
@@ -390,6 +406,9 @@ def parse(
                     plist_file.seek(0)
                     parsed_plist = PBPlist(plist_file_name)
                     raw_output = parsed_plist.root.nativeType()
+
+            except RecursionError:
+                raise ParseError('Plist is nested too deeply.')
 
             finally:
                 if os.path.exists(plist_file_name):
