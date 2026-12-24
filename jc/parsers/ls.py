@@ -575,6 +575,15 @@ def parse(data, raw=False, quiet=False):
                 # fixup for filenames with newlines
                 if not new_section \
                    and not _PERM_RE.match(entry):
+                    # a killed ls can stop anywhere in the final line,
+                    # including inside the permissions or a directory
+                    # header; complete output always ends with a newline,
+                    # so a last line without one is a truncated entry
+                    # and not part of the previous filename.
+                    if next_line is None and not data.endswith('\n'):
+                        if filename_extra and filename_extra[-1] == '' and prev_line == '':
+                            filename_extra.pop()
+                        continue
                     if not raw_output:
                         raise IndexError('list index out of range')
                     filename_extra.append(entry)

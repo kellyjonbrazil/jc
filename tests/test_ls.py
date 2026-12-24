@@ -982,6 +982,35 @@ class MyTests(unittest.TestCase):
         result = jc.parsers.ls.parse(data, quiet=True)
         self.assertEqual([r['filename'] for r in result], ['.'])
 
+    def test_ls_l_truncated_inside_permissions_and_header(self):
+        """
+        Test 'ls -l' and 'ls -lR' outputs cut inside the permissions or a
+        following directory header without a trailing newline. The partial
+        final line must be skipped, not appended to the previous filename.
+        """
+        data = (
+            'total 0\n'
+            '-rw-r--r--  1 alex  staff  5 Dec 20 10:00 one.txt\n'
+            '-r'
+        )
+        result = jc.parsers.ls.parse(data, quiet=True)
+        self.assertEqual([r['filename'] for r in result], ['one.txt'])
+
+        data = (
+            '.:\n'
+            'total 0\n'
+            '-rw-r--r-- 1 user user 0 Dec 21 16:11 a\n'
+            '\n'
+            'sub:\n'
+            'total 0\n'
+            '-rw-r--r-- 1 user user 0 Dec 21 16:11 b\n'
+            '\n'
+            'su'
+        )
+        result = jc.parsers.ls.parse(data, quiet=True)
+        self.assertEqual([(r.get('parent'), r['filename']) for r in result],
+                         [('.', 'a'), ('sub', 'b')])
+
     def test_ls_l_short_line_is_part_of_previous_filename(self):
         """
         Test 'ls -l' for a filename containing a newline followed by text
