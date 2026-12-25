@@ -1,0 +1,37 @@
+[
+  {
+    "cpu": 0,
+    "vendor_id": "AuthenticAMD",
+    "sections": [
+      {
+        "name": "version information",
+        "leaf": "1/eax",
+        "values": {
+          "processor_type": "primary processor (0)",
+          "family": "Intel Pentium 4/Pentium D/Pentium Extreme Edition/Celeron/Xeon/Xeon MP/Itanium2, AMD Athlon 64/Athlon XP-M/Opteron/Sempron/Turion (15)",
+          "model": 1,
+          "stepping_id": 1,
+          "extended_family": 8,
+          "extended_model": 0,
+          "simple_synth": "AMD Ryzen (Summit Ridge B1) [Zen], 14nm"
+        }
+      }
+    ],
+    "multi_processing_synth": "multi-core (c=16)",
+    "multi_processing_method": "AMD",
+    "apic_widths_synth": {
+      "core_width": 4,
+      "smt_width": 0
+    },
+    "apic_synth": {
+      "pkg_id": 0,
+      "core_id": 15,
+      "smt_id": 0
+    },
+    "synth": "AMD Ryzen (Summit Ridge B1) [Zen], 14nm",
+    "codename": "Summit Ridge B1",
+    "uarch": "Zen",
+    "uarch_family": null,
+    "process": "14nm"
+  }
+]
