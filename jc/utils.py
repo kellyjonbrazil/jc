@@ -1429,7 +1429,8 @@ class timestamp:
         data = data.replace('Coordinated Universal Time', 'UTC')
 
         # UTC can also be indicated with 'Z' for Zulu time (ISO-8601). Convert to 'UTC'
-        data = data.replace('Z', 'UTC')
+        # but keep the 'Z' in timezones like NZDT
+        data = re.sub(r'(?<![A-Za-z])Z(?![A-Za-z])', 'UTC', data)
 
         # GMT and UTC are practically equivalent. Convert to 'UTC'
         data = data.replace('GMT', 'UTC')
