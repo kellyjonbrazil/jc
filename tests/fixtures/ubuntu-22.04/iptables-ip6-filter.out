@@ -1,0 +1,23 @@
+Chain INPUT (policy ACCEPT)
+target     prot opt source               destination         
+ACCEPT     tcp      2001:db8::/32        anywhere             tcp dpt:ssh
+DROP       ipv6-icmp    anywhere             anywhere            
+DROP       all      anywhere             anywhere             frag  first
+           all     !2001:db8::1          fe80::/64           
+           udp      anywhere             anywhere            
+ACCEPT    !udp      anywhere             anywhere            
+LOGDROP    tcp      anywhere             anywhere            [goto] 
+REJECT     all      2001:db8:1111:2222:3333:4444:5555:6666  anywhere             reject-with icmp6-port-unreachable
+ACCEPT     all      anywhere             anywhere            
+LOGDROP    all      anywhere             anywhere            
+           all      anywhere             ip6-mcastprefix/8   
+
+Chain FORWARD (policy ACCEPT)
+target     prot opt source               destination         
+
+Chain OUTPUT (policy ACCEPT)
+target     prot opt source               destination         
+
+Chain LOGDROP (2 references)
+target     prot opt source               destination         
+DROP       all      anywhere             anywhere            
