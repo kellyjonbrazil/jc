@@ -37,6 +37,9 @@ jc changelog
   string `average_shared_text`
 - Fix `time` parser to not crash on GNU `time` output of a command that failed,
   and add a `terminated_by_signal` field
+- Fix `timestamp` parser for negative timestamps, surrounding whitespace, and
+  millisecond, microsecond, and nanosecond values with fewer digits than
+  current ones (e.g. `946684800000`)
 - Fix `url` parser to report port 0 as `0`. Note: it was previously `null`,
   like a URL without a port
 
