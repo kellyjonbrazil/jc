@@ -137,6 +137,7 @@ Examples:
 """
 
 from typing import List, Dict, Optional, Union
+from jc.exceptions import ParseError
 from jc.jc_types import JSONDictType
 import jc.utils
 import re
@@ -148,13 +149,13 @@ DeviceData = Dict[str, Union[Optional[str], Optional[int], Dict[str, PeerData]]]
 class info:
     """Provides parser metadata (version, author, etc.)"""
 
-    version = "1.2"
+    version = "1.3"
     description = "`wg show` command parser"
     author = "Hamza Saht"
     author_email = "hamzasaht01@gmail.com"
     compatible = ["linux", "darwin", "cygwin", "win32", "aix", "freebsd"]
     tags = ["command"]
-    magic_commands = ["wg show"]
+    magic_commands = ["wg show all dump"]
 
 
 __version__ = info.version
@@ -224,48 +225,74 @@ def parse(data: str, raw: bool = False, quiet: bool = False) -> List[JSONDictTyp
     if jc.utils.has_data(data):
         for line in filter(None, jc.utils.splitlines(data)):
             fields = re.split(r"\s+", line.strip())
-            if len(fields) == 5:
-                device, private_key, public_key, listen_port, fwmark = fields
-                if current_device:
-                    raw_output.append({"device": current_device, **device_data})
-                current_device = device
-                device_data = {
-                    "private_key": private_key if private_key != "(none)" else None,
-                    "public_key": public_key if public_key != "(none)" else None,
-                    "listen_port": int(listen_port) if listen_port != "0" else None,
-                    "fwmark": int(fwmark, 0) if fwmark != "off" else None,
-                    "peers": {},
-                }
-            elif len(fields) == 9:
-                (
-                    interface,
-                    public_key,
-                    preshared_key,
-                    endpoint,
-                    allowed_ips,
-                    latest_handshake,
-                    transfer_rx,
-                    transfer_tx,
-                    persistent_keepalive,
-                ) = fields
-                peer_data: PeerData = {
-                    "preshared_key": preshared_key
-                    if preshared_key != "(none)"
-                    else None,
-                    "endpoint": endpoint if endpoint != "(none)" else None,
-                    "latest_handshake": int(latest_handshake),
-                    "transfer_rx": int(transfer_rx),
-                    "transfer_sx": int(transfer_tx),
-                    "persistent_keepalive": int(persistent_keepalive)
-                    if persistent_keepalive != "off"
-                    else -1,
-                    "allowed_ips": allowed_ips.split(",")
-                    if allowed_ips != "(none)"
-                    else [],
-                }
-                device_data["peers"][public_key] = {
-                    k: v for k, v in peer_data.items() if v is not None
-                }
+            try:
+                if len(fields) == 5:
+                    device, private_key, public_key, listen_port, fwmark = fields
+                    parsed_device_data: DeviceData = {
+                        "private_key": private_key
+                        if private_key != "(none)"
+                        else None,
+                        "public_key": public_key
+                        if public_key != "(none)"
+                        else None,
+                        "listen_port": int(listen_port)
+                        if listen_port != "0"
+                        else None,
+                        "fwmark": int(fwmark, 0) if fwmark != "off" else None,
+                        "peers": {},
+                    }
+                    if current_device:
+                        raw_output.append(
+                            {"device": current_device, **device_data}
+                        )
+                    current_device = device
+                    device_data = parsed_device_data
+                elif len(fields) == 9:
+                    (
+                        interface,
+                        public_key,
+                        preshared_key,
+                        endpoint,
+                        allowed_ips,
+                        latest_handshake,
+                        transfer_rx,
+                        transfer_tx,
+                        persistent_keepalive,
+                    ) = fields
+                    if interface != current_device:
+                        raise ParseError(
+                            "wg peer line does not follow its device line: "
+                            f"{line.strip()!r}. "
+                            "Only 'wg show all dump' output is supported."
+                        )
+                    peer_data: PeerData = {
+                        "preshared_key": preshared_key
+                        if preshared_key != "(none)"
+                        else None,
+                        "endpoint": endpoint if endpoint != "(none)" else None,
+                        "latest_handshake": int(latest_handshake),
+                        "transfer_rx": int(transfer_rx),
+                        "transfer_sx": int(transfer_tx),
+                        "persistent_keepalive": int(persistent_keepalive)
+                        if persistent_keepalive != "off"
+                        else -1,
+                        "allowed_ips": allowed_ips.split(",")
+                        if allowed_ips != "(none)"
+                        else [],
+                    }
+                    device_data["peers"][public_key] = {
+                        k: v for k, v in peer_data.items() if v is not None
+                    }
+                else:
+                    raise ParseError(
+                        f"Unrecognized wg line: {line.strip()!r}. "
+                        "Only 'wg show all dump' output is supported."
+                    )
+            except ValueError:
+                raise ParseError(
+                    f"Unrecognized wg line: {line.strip()!r}. "
+                    "Only 'wg show all dump' output is supported."
+                ) from None
 
         if current_device:
             raw_output.append({"device": current_device, **device_data})
