@@ -96,6 +96,32 @@ class MyTests(unittest.TestCase):
         expected = {'kernel.hostname': 'nan', 'kernel.domainname': 'inf', 'vm.x': 1.5, 'vm.y': 12}
         self.assertEqual(jc.parsers.sysctl.parse(data, quiet=True), expected)
 
+    def test_sysctl_bsd_equals_in_first_value(self):
+        """
+        Test 'sysctl' on macOS and BSD with ' = ' in the value of the first line
+        """
+        boottime = '{ sec = 1700000000, usec = 123456 } Tue Nov 14 14:13:20 2023'
+        clockrate = '{ hz = 250, tick = 4000, tickadj = 0, profhz = 250, stathz = 250 }'
+        swapusage = 'total = 1024.00M  used = 256.25M  free = 767.75M  (encrypted)'
+
+        for key, value in (
+            ('kern.boottime', boottime),
+            ('kern.clockrate', clockrate),
+            ('vm.swapusage', swapusage)
+        ):
+            with self.subTest(key=key):
+                data = f'{key}: {value}\nkern.maxproc: 4000\n'
+                expected = {key: value, 'kern.maxproc': 4000}
+                self.assertEqual(jc.parsers.sysctl.parse(data, quiet=True), expected)
+
+    def test_sysctl_linux_colon_in_first_value(self):
+        """
+        Test 'sysctl' on Linux with ': ' in the value of the first line
+        """
+        data = 'kernel.core_pattern = |/bin/handler: %p = %e\nkernel.pid_max = 32768\n'
+        expected = {'kernel.core_pattern': '|/bin/handler: %p = %e', 'kernel.pid_max': 32768}
+        self.assertEqual(jc.parsers.sysctl.parse(data, quiet=True), expected)
+
 
 if __name__ == '__main__':
     unittest.main()
