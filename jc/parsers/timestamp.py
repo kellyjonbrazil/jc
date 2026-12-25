@@ -91,13 +91,13 @@ Examples:
       }
     }
 """
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import jc.utils
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.1'
+    version = '1.2'
     description = 'Unix Epoch Timestamp string parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -124,6 +124,32 @@ def _process(proc_data):
     return proc_data
 
 
+def _to_seconds(data):
+    """
+    Return the whole seconds of a timestamp string. Values with more than 10
+    digits are in milliseconds, microseconds, or nanoseconds.
+    """
+    value = int(data.split()[0].split('.')[0])
+    seconds = abs(value)
+
+    while seconds > 9999999999:
+        seconds //= 1000
+
+    return -seconds if value < 0 else seconds
+
+
+def _naive_datetime(timestamp):
+    """Return the naive local datetime of a timestamp integer"""
+    try:
+        return datetime.fromtimestamp(timestamp)
+
+    except OSError:
+        # Windows rejects negative values before Python 3.15. The calendar
+        # repeats every 400 years, so convert the same date in a later year.
+        dt = datetime.fromtimestamp(timestamp + 146097 * 86400)
+        return dt.replace(year=dt.year - 400)
+
+
 def parse(data, raw=False, quiet=False):
     """
     Main text parsing function
@@ -145,9 +171,11 @@ def parse(data, raw=False, quiet=False):
 
     if jc.utils.has_data(data):
 
-        data = data[0:10]
-        dt = datetime.fromtimestamp(int(data))
-        dt_utc = datetime.fromtimestamp(int(data), tz=timezone.utc)
+        timestamp = _to_seconds(data)
+        dt = _naive_datetime(timestamp)
+
+        # datetime.fromtimestamp() rejects negative values on Windows
+        dt_utc = datetime(1970, 1, 1, tzinfo=timezone.utc) + timedelta(seconds=timestamp)
 
         raw_output = {
             'naive': {
