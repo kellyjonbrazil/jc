@@ -105,6 +105,22 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result['iso'], local_epoch.isoformat())
         self.assertFalse(result['timezone_aware'])
 
+    def test_date_rfc_email(self):
+        """
+        Test 'date -R' and 'date -R -u'
+        """
+        result = jc.parsers.date.parse('Fri, 25 Dec 2026 18:17:30 +0530\n', quiet=True)
+        self.assertEqual(result['iso'], '2026-12-25T18:17:30')
+        self.assertEqual(result['epoch'], 1798251450)
+        self.assertIsNone(result['epoch_utc'])
+        self.assertFalse(result['timezone_aware'])
+
+        result = jc.parsers.date.parse('Fri, 25 Dec 2026 12:47:30 +0000\n', quiet=True)
+        self.assertEqual(result['iso'], '2026-12-25T12:47:30+00:00')
+        self.assertEqual(result['epoch'], 1798231650)
+        self.assertEqual(result['epoch_utc'], 1798202850)
+        self.assertEqual(result['utc_offset'], '+0000')
+        self.assertTrue(result['timezone_aware'])
 
     def test_date_unparsable_raises_parseerror(self):
         """
