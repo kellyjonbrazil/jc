@@ -94,6 +94,9 @@ class MyTests(unittest.TestCase):
             'Tue 23 Mar 2021 04:12:11 PM IST': {'string': 'Tue 23 Mar 2021 04:12:11 PM IST', 'format': 3000, 'naive': 1616541131, 'utc': None},
             # HTTP header time format (always GMT so assume UTC)
             'Wed, 31 Jan 2024 00:39:28 GMT': {'string': 'Wed, 31 Jan 2024 00:39:28 GMT', 'format': 3500, 'naive': 1706690368, 'utc': 1706661568},
+            # RFC 5322 format (found in date -R and git log --date=rfc cli output)
+            'Fri, 25 Dec 2026 18:17:30 +0530': {'string': 'Fri, 25 Dec 2026 18:17:30 +0530', 'format': 3510, 'naive': 1798251450, 'utc': None},
+            'Fri, 25 Dec 2026 12:47:30 +0000': {'string': 'Fri, 25 Dec 2026 12:47:30 +0000', 'format': 3510, 'naive': 1798231650, 'utc': 1798202850},
             # European local format (found in upower cli output)
             'Tuesday 01 October 2019 12:50:41 PM UTC': {'string': 'Tuesday 01 October 2019 12:50:41 PM UTC', 'format': 4000, 'naive': 1569959441, 'utc': 1569934241},
             # European local format with non-UTC tz (found in upower cli output)
@@ -112,6 +115,9 @@ class MyTests(unittest.TestCase):
             '2021-09-16 20:32:28 PDT': {'string': '2021-09-16 20:32:28 PDT', 'format': 7250, 'naive': 1631849548, 'utc': None},
             # C locale format (found in modified vmstat cli output)
             '2021-09-16 20:32:28 UTC': {'string': '2021-09-16 20:32:28 UTC', 'format': 7255, 'naive': 1631849548, 'utc': 1631824348},
+            # git log --date=iso format
+            '2026-12-24 16:05:14 -0800': {'string': '2026-12-24 16:05:14 -0800', 'format': 7260, 'naive': 1798157114, 'utc': None},
+            '2026-12-25 00:05:14 +0000': {'string': '2026-12-25 00:05:14 +0000', 'format': 7260, 'naive': 1798185914, 'utc': 1798157114},
             # C locale format (found in timedatectl cli output)
             'Wed 2020-03-11 00:53:21 UTC': {'string': 'Wed 2020-03-11 00:53:21 UTC', 'format': 7300, 'naive': 1583913201, 'utc': 1583888001},
             # test with None input

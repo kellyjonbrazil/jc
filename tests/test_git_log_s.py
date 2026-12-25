@@ -657,6 +657,29 @@ class MyTests(unittest.TestCase):
         """
         self.assertEqual(list(jc.parsers.git_log_s.parse(self.generic_git_log_stat_leading_space.splitlines(), quiet=True)), self.generic_git_log_stat_leading_space_json)
 
+    def test_git_log_date_formats_s(self):
+        """
+        Test 'git log --date=rfc' and 'git log --date=iso'
+        """
+        for date, epoch, epoch_utc in (
+            ('Thu, 24 Dec 2026 16:05:14 -0800', 1798157114, None),
+            ('Fri, 25 Dec 2026 00:05:14 +0000', 1798185914, 1798157114),
+            ('2026-12-24 16:05:14 -0800', 1798157114, None),
+            ('2026-12-25 00:05:14 +0000', 1798185914, 1798157114)
+        ):
+            with self.subTest(date=date):
+                data = [
+                    'commit 5fae8c354dd07725f594d4ce62b8a75910fb1c6d',
+                    'Author: Kelly Brazil <kellyjonbrazil@gmail.com>',
+                    f'Date:   {date}',
+                    '',
+                    '    doc update'
+                ]
+                result = list(jc.parsers.git_log_s.parse(data, quiet=True))
+                self.assertEqual(result[0]['date'], date)
+                self.assertEqual(result[0]['epoch'], epoch)
+                self.assertEqual(result[0]['epoch_utc'], epoch_utc)
+
 
 if __name__ == '__main__':
     unittest.main()
