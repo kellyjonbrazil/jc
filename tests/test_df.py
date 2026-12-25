@@ -285,5 +285,64 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result[1]['mounted_on'], '/x')
 
 
+    def test_df_wrapped_long_filesystem(self):
+        """
+        Test GNU df without -P, which prints a filesystem name that does
+        not fit its column on its own line and the values on the next,
+        indented line. The two lines are one record, not two.
+        """
+        data = (
+            'Filesystem      1K-blocks       Used  Available  Use% Mounted on\n'
+            '/dev/mapper/ubuntu--vg-ubuntu--lv\n'
+            '                 20511356   12345678    7145678   64% /\n'
+            'tmpfs             1930668          0    1930668    0% /dev/shm\n'
+        )
+        result = jc.parsers.df.parse(data, quiet=True)
+        self.assertEqual(len(result), 2)
+        self.assertEqual(result[0]['filesystem'], '/dev/mapper/ubuntu--vg-ubuntu--lv')
+        self.assertEqual(result[0]['1k_blocks'], 20511356)
+        self.assertEqual(result[0]['used'], 12345678)
+        self.assertEqual(result[0]['available'], 7145678)
+        self.assertEqual(result[0]['use_percent'], 64)
+        self.assertEqual(result[0]['mounted_on'], '/')
+        self.assertEqual(result[1]['filesystem'], 'tmpfs')
+
+    def test_df_wrapped_long_filesystem_h_and_type(self):
+        """
+        Test wrapped filesystem names with 'df -h' and 'df -T' headers,
+        and a wrapped name containing blanks with a mount point
+        containing blanks.
+        """
+        result = jc.parsers.df.parse(
+            'Filesystem       Size   Used  Avail  Use% Mounted on\n'
+            '/dev/mapper/ubuntu--vg-root\n'
+            '                  98G    60G    33G   65% /\n',
+            quiet=True)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]['filesystem'], '/dev/mapper/ubuntu--vg-root')
+        self.assertEqual(result[0]['use_percent'], 65)
+        self.assertEqual(result[0]['mounted_on'], '/')
+
+        result = jc.parsers.df.parse(
+            'Filesystem     Type   1K-blocks       Used  Available  Use% Mounted on\n'
+            '/dev/mapper/ubuntu--vg-ubuntu--lv\n'
+            '               ext4    20511356   12345678    7145678   64% /\n',
+            quiet=True)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]['type'], 'ext4')
+        self.assertEqual(result[0]['1k_blocks'], 20511356)
+        self.assertEqual(result[0]['mounted_on'], '/')
+
+        result = jc.parsers.df.parse(
+            'Filesystem      1K-blocks       Used  Available  Use% Mounted on\n'
+            '//nas/Team Photos 2024\n'
+            '                  1000000     500000     500000   50% /mnt/My Share\n',
+            quiet=True)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]['filesystem'], '//nas/Team Photos 2024')
+        self.assertEqual(result[0]['1k_blocks'], 1000000)
+        self.assertEqual(result[0]['mounted_on'], '/mnt/My Share')
+
+
 if __name__ == '__main__':
     unittest.main()
