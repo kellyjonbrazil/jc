@@ -17,6 +17,9 @@ jc changelog
 - Fix `ipconfig` parser to report the interface number of link-local IPv6
   addresses (e.g. `%5`) as the string `scope_id`. Note: this field was
   previously the integer `prefix_length`
+- Fix `iptables` parser to support the blank `opt` column of `ip6tables`
+  before 1.8.9. Note: the source was previously reported in `opt`, which
+  shifted the later fields
 - Fix `ls` and `ls-s` parsers to skip the extended attribute and access control
   list lines of `ls -l@` and `ls -le` on macOS. Note: these lines were
   previously part of `filename`

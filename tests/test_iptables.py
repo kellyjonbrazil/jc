@@ -113,6 +113,24 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/iptables-target-looks-like-header-line-numbers.json'), 'r', encoding='utf-8') as f:
         generic_iptables_target_looks_like_header_line_numbers_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/ubuntu-22.04/iptables-ip6-filter.out'), 'r', encoding='utf-8') as f:
+        ubuntu_22_4_iptables_ip6_filter = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/ubuntu-22.04/iptables-ip6-filter.json'), 'r', encoding='utf-8') as f:
+        ubuntu_22_4_iptables_ip6_filter_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/ubuntu-22.04/iptables-ip6-filter-v.out'), 'r', encoding='utf-8') as f:
+        ubuntu_22_4_iptables_ip6_filter_v = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/ubuntu-22.04/iptables-ip6-filter-v.json'), 'r', encoding='utf-8') as f:
+        ubuntu_22_4_iptables_ip6_filter_v_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/ubuntu-22.04/iptables-ip6-filter-vnx-line-numbers.out'), 'r', encoding='utf-8') as f:
+        ubuntu_22_4_iptables_ip6_filter_vnx_line_numbers = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/ubuntu-22.04/iptables-ip6-filter-vnx-line-numbers.json'), 'r', encoding='utf-8') as f:
+        ubuntu_22_4_iptables_ip6_filter_vnx_line_numbers_json = json.loads(f.read())
+
     def test_iptables_nodata(self):
         """
         Test 'sudo iptables' with no data
@@ -383,6 +401,24 @@ Chain DOCKER (2 references)'''
         rules = jc.parsers.iptables.parse(data, quiet=True)[0]['rules']
         self.assertEqual(rules[0]['target'], '\u2063')
         self.assertEqual(rules[0]['source'], '0.0.0.0/0')
+
+    def test_iptables_ip6_filter_ubuntu_22_4(self):
+        """
+        Test 'sudo ip6tables -L' (ip6tables 1.8.7, blank "opt" column) on Ubuntu 22.04
+        """
+        self.assertEqual(jc.parsers.iptables.parse(self.ubuntu_22_4_iptables_ip6_filter, quiet=True), self.ubuntu_22_4_iptables_ip6_filter_json)
+
+    def test_iptables_ip6_filter_v_ubuntu_22_4(self):
+        """
+        Test 'sudo ip6tables -v -L' (ip6tables 1.8.7, blank "opt" column) on Ubuntu 22.04
+        """
+        self.assertEqual(jc.parsers.iptables.parse(self.ubuntu_22_4_iptables_ip6_filter_v, quiet=True), self.ubuntu_22_4_iptables_ip6_filter_v_json)
+
+    def test_iptables_ip6_filter_vnx_line_numbers_ubuntu_22_4(self):
+        """
+        Test 'sudo ip6tables -vnx -L --line-numbers' (ip6tables 1.8.7, blank "opt" column) on Ubuntu 22.04
+        """
+        self.assertEqual(jc.parsers.iptables.parse(self.ubuntu_22_4_iptables_ip6_filter_vnx_line_numbers, quiet=True), self.ubuntu_22_4_iptables_ip6_filter_vnx_line_numbers_json)
 
 
 if __name__ == '__main__':
