@@ -37,6 +37,7 @@ Schema:
         "rss":           integer,
         "stat":          string,
         "start":         string,
+        "started":       string,    # e.g. "Thu Dec 24 20:36:57 2026" for lstart
         "command":       string
       }
     ]
@@ -209,7 +210,7 @@ import jc.parsers.universal
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.9'
+    version = '1.10'
     description = '`ps` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -223,6 +224,9 @@ __version__ = info.version
 # `USER  PID` or `UID  PID` as the first two (padded) header columns
 _USER_PID_HEADER = re.compile(r' *(?:user|uid) {2,}pid(?= |$)')
 _DIGITS = '0123456789'
+
+# full start time of the `lstart` column: `Thu Dec 24 20:36:57 2026`
+_LSTART = re.compile(r'[^\W\d]+ (?:[^\W\d]+ {1,2}\d{1,2}|\d{1,2} [^\W\d]+) \d\d:\d\d:\d\d \d{4}(?= |$)')
 
 
 def _process(proc_data):
@@ -269,7 +273,30 @@ def _process(proc_data):
     return proc_data
 
 
-def _user_pid_row(row, pid_end, header_count):
+def _split_fields(text, headers):
+    """
+    Split text at whitespace into one field per header. The last field keeps
+    its spaces, and so does the full start time of a STARTED column (lstart).
+    """
+    fields = []
+    text = text.strip()
+
+    if 'started' in headers:
+        before = headers.index('started')
+        parts = text.split(None, before)
+        lstart = _LSTART.match(parts[-1]) if len(parts) > before else None
+        if lstart:
+            fields = parts[:before] + [lstart.group()]
+            text = parts[-1][lstart.end():].strip()
+            headers = headers[before + 1:]
+
+    if text and headers:
+        fields.extend(text.split(None, len(headers) - 1))
+
+    return fields
+
+
+def _user_pid_row(row, pid_end, headers):
     """
     Split a row whose first two columns are the user and the pid. The user
     name can contain spaces: the pid is the number that ends at the right
@@ -301,7 +328,7 @@ def _user_pid_row(row, pid_end, header_count):
     fields = [user, row[start:end]]
     rest = row[end:].strip()
     if rest:
-        fields.extend(rest.split(None, max(header_count - 3, 0)))
+        fields.extend(_split_fields(rest, headers[2:]))
 
     return fields
 
@@ -331,11 +358,14 @@ def parse(data, raw=False, quiet=False):
         cleandata[0] = cleandata[0].lower()
         raw_output = jc.parsers.universal.simple_table_parse(cleandata)
 
+        headers = cleandata[0].split()
+        if 'started' in headers:
+            raw_output = [dict(zip(headers, _split_fields(row, headers))) for row in cleandata[1:]]
+
         header_match = _USER_PID_HEADER.match(cleandata[0])
         if header_match:
-            headers = cleandata[0].split()
             for i, row in enumerate(cleandata[1:]):
-                fields = _user_pid_row(row, header_match.end(), len(headers))
+                fields = _user_pid_row(row, header_match.end(), headers)
                 if fields:
                     raw_output[i] = dict(zip(headers, fields))
 
