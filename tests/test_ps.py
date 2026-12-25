@@ -196,6 +196,61 @@ class MyTests(unittest.TestCase):
             [('app', 7, 1, 'sleep 600'), ('a', 12, 345, 'sleep 600')]
         )
 
+    def test_ps_lstart(self):
+        """
+        Test 'ps -o lstart': the full start time contains spaces
+        """
+        linux = (
+            '    PID                  STARTED     ELAPSED CMD\n'
+            '      1 Thu Dec 24 20:36:57 2026    14:11:56 /sbin/init splash\n'
+            '    402 Fri Jan  1 00:00:05 2027       00:09 [kworker/0:0H]\n'
+        )
+        self.assertEqual(
+            jc.parsers.ps.parse(linux, quiet=True),
+            [
+                {'pid': 1, 'started': 'Thu Dec 24 20:36:57 2026', 'elapsed': '14:11:56', 'cmd': '/sbin/init splash'},
+                {'pid': 402, 'started': 'Fri Jan  1 00:00:05 2027', 'elapsed': '00:09', 'cmd': '[kworker/0:0H]'}
+            ]
+        )
+
+        darwin = (
+            'STARTED                        PID USER\n'
+            'Thu Dec 24 20:36:57 2026         1 root            \n'
+        )
+        self.assertEqual(
+            jc.parsers.ps.parse(darwin, quiet=True),
+            [{'started': 'Thu Dec 24 20:36:57 2026', 'pid': 1, 'user': 'root'}]
+        )
+
+        last_column = (
+            '  PID STARTED\n'
+            '    1 Thu Dec 24 20:36:57 2026    \n'
+        )
+        self.assertEqual(
+            jc.parsers.ps.parse(last_column, quiet=True),
+            [{'pid': 1, 'started': 'Thu Dec 24 20:36:57 2026'}]
+        )
+
+    def test_ps_lstart_user_space(self):
+        """
+        Test 'ps -o user,pid,lstart,cmd' with a user name that contains a space
+        """
+        data = (
+            'USER         PID                  STARTED CMD\n'
+            'root           1 Thu Dec 24 20:36:57 2026 /sbin/init splash\n'
+            'jane doe     186 24 Dec 20:37:11 2026 is not a start time\n'
+            'jane doe     187 Thu 24 Dec 20:37:11 2026 sleep 600\n'
+        )
+        result = jc.parsers.ps.parse(data, quiet=True)
+        self.assertEqual(
+            [(x['user'], x['pid'], x['started'], x['cmd']) for x in result],
+            [
+                ('root', 1, 'Thu Dec 24 20:36:57 2026', '/sbin/init splash'),
+                ('jane doe', 186, '24', 'Dec 20:37:11 2026 is not a start time'),
+                ('jane doe', 187, 'Thu 24 Dec 20:37:11 2026', 'sleep 600')
+            ]
+        )
+
 
 if __name__ == '__main__':
     unittest.main()
