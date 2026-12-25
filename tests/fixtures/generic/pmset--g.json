@@ -1,0 +1,29 @@
+[
+  {
+    "section": "System-wide power settings"
+  },
+  {
+    "section": "Currently in use",
+    "standby": 1,
+    "sleep_on_power_button": 1,
+    "hibernatefile": "/var/vm/sleepimage",
+    "powernap": 1,
+    "networkoversleep": 0,
+    "disksleep": 10,
+    "sleep": 1,
+    "sleep_prevented_by": [
+      "caffeinate",
+      "powerd"
+    ],
+    "hibernatemode": 3,
+    "ttyskeepawake": 1,
+    "displaysleep": 2,
+    "displaysleep_prevented_by": [
+      "caffeinate"
+    ],
+    "displaysleep_graphics_dim_captured": false,
+    "tcpkeepalive": 1,
+    "powermode": 0,
+    "womp": 0
+  }
+]
