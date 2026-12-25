@@ -9,6 +9,9 @@ jc changelog
   `filename`
 - Enhance `ls` and `ls-s` parsers to add a `size_bytes` field when the size is
   printed with a unit (e.g. `ls -lh`)
+- Enhance `ls` and `ls-s` parsers to add `extended_attributes` and `acl` fields
+  for the extended attribute and access control list lines of `ls -l@` and
+  `ls -le` on macOS
 - Enhance `netstat` parser to support the `RT_IFA` column of `netstat -rnl` on
   macOS with an `rt_ifa` field
 - Enhance `stat` and `stat-s` parsers to support `stat -x` on macOS and FreeBSD
