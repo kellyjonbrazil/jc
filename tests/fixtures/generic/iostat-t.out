@@ -1,0 +1,20 @@
+Linux 7.0.14-linuxkit (0683e643991a) 	12/25/26 	_aarch64_	(10 CPU)
+
+12/25/26 13:39:45
+avg-cpu:  %user   %nice %system %iowait  %steal   %idle
+           0.75    0.00    0.17    0.10    0.00   98.98
+
+Device             tps    kB_read/s    kB_wrtn/s    kB_dscd/s    kB_read    kB_wrtn    kB_dscd
+vda              23.58        93.60       481.38      4073.49   17790035   91488626  774188964
+vdb               0.03         2.94         0.00         0.00     558856          0          0
+
+
+12/25/26 13:39:46
+avg-cpu:  %user   %nice %system %iowait  %steal   %idle
+          35.11    0.00   13.17    4.91    0.00   46.81
+
+Device             tps    kB_read/s    kB_wrtn/s    kB_dscd/s    kB_read    kB_wrtn    kB_dscd
+vda             840.00      5136.00      3880.00    274844.00       5136       3880     274844
+vdb               0.00         0.00         0.00         0.00          0          0          0
+
+
