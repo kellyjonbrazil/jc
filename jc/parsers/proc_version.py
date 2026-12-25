@@ -55,7 +55,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.1'
+    version = '1.2'
     description = '`/proc/version` file parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -71,11 +71,13 @@ __version__ = info.version
 version_pattern = re.compile(r'''
     Linux\ version\ (?P<version>\S+)\s
     \((?P<email>\S+?)\)\s
-    \((?P<gcc>gcc.+)\)\s
+    # compiler and linker: "x86_64-linux-gnu-gcc-13 (...)", "clang version ..."
+    \((?P<gcc>.+)\)\s
     (?P<build>\#\d\S*)\s
     (?P<flags>[^#\n]*)
-    # Debian prints the date as (YYYY-MM-DD)
-    (?P<date>(Sun|Mon|Tue|Wed|Thu|Fri|Sat).+|\(\d{4}-\d{2}-\d{2}\)\s*$)
+    # Debian prints the date as (YYYY-MM-DD), Alpine as YYYY-MM-DD HH:MM:SS
+    (?P<date>(Sun|Mon|Tue|Wed|Thu|Fri|Sat).+|\(\d{4}-\d{2}-\d{2}\)\s*$
+        |\d{4}-\d{2}-\d{2}\ \d{2}:\d{2}:\d{2}\s*$)
     ''', re.VERBOSE
 )
 
