@@ -245,7 +245,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.5'
+    version = '1.6'
     description = 'URL string parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -507,11 +507,11 @@ def parse(
             # keep parameters with no value (`key` or `key=`) as ''
             query_obj = parse_qs(normalized.query, keep_blank_values=True)
 
-        if normalized.username:
+        if normalized.username is not None:
             encoded_username = _quote_keep_escapes(normalized.username, NETLOC_SAFE)
             decoded_username = unquote(normalized.username)
 
-        if normalized.password:
+        if normalized.password is not None:
             encoded_password = _quote_keep_escapes(normalized.password, NETLOC_SAFE)
             decoded_password = unquote(normalized.password)
 
@@ -563,8 +563,8 @@ def parse(
             'query': normalized.query or None,
             'query_obj': query_obj or None,
             'fragment': normalized.fragment or None,
-            'username': normalized.username or None,
-            'password': normalized.password or None,
+            'username': normalized.username,
+            'password': normalized.password,
             'hostname': normalized.hostname or None,
             'port': normalized_port,
             'encoded': {
@@ -579,8 +579,8 @@ def parse(
                 'path_list': encoded_path_list or None,
                 'query': quoted_parts.query or None,
                 'fragment': quoted_parts.fragment or None,
-                'username': encoded_username or None,
-                'password': encoded_password or None,
+                'username': encoded_username,
+                'password': encoded_password,
                 'hostname': encoded_hostname or None,
                 'port': encoded_port,
             },
@@ -596,8 +596,8 @@ def parse(
                 'path_list': decoded_path_list or None,
                 'query': unquoted_parts.query or None,
                 'fragment': unquoted_parts.fragment or None,
-                'username': decoded_username or None,
-                'password': decoded_password or None,
+                'username': decoded_username,
+                'password': decoded_password,
                 'hostname': decoded_hostname or None,
                 'port': decoded_port,
             }
