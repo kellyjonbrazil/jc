@@ -407,6 +407,26 @@ btmp begins Tue Nov 14 22:11:20 2023
             ]
         )
 
+    def test_last_wtmpdb(self):
+        """
+        Test the output of wtmpdb's 'last' (e.g. Debian 13)
+        """
+        data = (
+            'omar     pts/1        192.168.1.5      Tue Aug 12 10:20 - still logged in\n'
+            'omar     pts/0        192.168.1.5      Tue Aug 12 10:00 - 10:15  (00:15)\n'
+            'reboot   system boot  6.12.38+deb13-am Tue Aug 12 09:59 - still running\n'
+            '\n'
+            'wtmpdb begins Tue Aug 12 09:59:00 2025\n'
+        )
+        self.assertEqual(
+            jc.parsers.last.parse(data, quiet=True),
+            [
+                {'user': 'omar', 'tty': 'pts/1', 'hostname': '192.168.1.5', 'login': 'Tue Aug 12 10:20', 'logout': 'still logged in'},
+                {'user': 'omar', 'tty': 'pts/0', 'hostname': '192.168.1.5', 'login': 'Tue Aug 12 10:00', 'logout': '10:15', 'duration': '00:15'},
+                {'user': 'reboot', 'tty': 'system boot', 'hostname': '6.12.38+deb13-am', 'login': 'Tue Aug 12 09:59', 'logout': 'running'}
+            ]
+        )
+
 
 if __name__ == '__main__':
     unittest.main()

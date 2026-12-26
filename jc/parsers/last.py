@@ -109,6 +109,9 @@ LAST_F_DATE_RE = re.compile(r'\d\d:\d\d:\d\d \d\d\d\d')
 CONSOLE_HOST_RE = re.compile(r':(?!:)')
 LOGIN_LOGOUT_EPOCH_RE = re.compile(r'.*\d\d:\d\d:\d\d \d\d\d\d.*')
 LOGOUT_IGNORED_EVENTS = ['down', 'crash']
+# wtmpdb's `last` (e.g. Debian 13) prints `- still logged in` where
+# util-linux pads the same text with spaces only
+WTMPDB_STILL_RE = re.compile(r' - still (?=(?:logged in|running)\r?$)', re.MULTILINE)
 
 # util-linux login row: "%-8s %-12.12s %-16s " followed by the login time,
 # the logout time and the duration. The user and hostname columns are free
@@ -127,7 +130,7 @@ _UT_USER_LEN = 32  # bytes of a user name in utmp, wtmp and btmp
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.11'
+    version = '1.12'
     description = '`last` and `lastb` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -401,7 +404,7 @@ def parse(data, raw=False, quiet=False):
 
     raw_output = []
 
-    cleandata = _rows(data)
+    cleandata = _rows(WTMPDB_STILL_RE.sub('   still ', data))
 
     if not jc.utils.has_data(data):
         return []
@@ -421,7 +424,7 @@ def parse(data, raw=False, quiet=False):
         else:
             if any(
                 entry.startswith(f'{prefix} begins ')
-                for prefix in ['wtmp', 'btmp', 'utx.log']
+                for prefix in ['wtmp', 'btmp', 'utx.log', 'wtmpdb']
             ):
                 continue
 
