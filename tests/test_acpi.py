@@ -30,6 +30,9 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/acpi-not-charging.out'), 'r', encoding='utf-8') as f:
         acpi_not_charging = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/acpi-trailing-text.out'), 'r', encoding='utf-8') as f:
+        acpi_trailing_text = f.read()
+
     # output
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/acpi-V.json'), 'r', encoding='utf-8') as f:
         generic_acpi_V_json = json.loads(f.read())
@@ -51,6 +54,9 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/acpi-not-charging.json'), 'r', encoding='utf-8') as f:
         acpi_not_charging_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/acpi-trailing-text.json'), 'r', encoding='utf-8') as f:
+        acpi_trailing_text_json = json.loads(f.read())
 
     def test_acpi_nodata(self):
         """
@@ -99,6 +105,13 @@ class MyTests(unittest.TestCase):
         Test 'acpi' with "Not charging" message
         """
         self.assertEqual(jc.parsers.acpi.parse(self.acpi_not_charging, quiet=True), self.acpi_not_charging_json)
+
+    def test_acpi_zero_rate_and_unknown_state(self):
+        """
+        Test 'acpi' with zero charging rate, "Not charging" with a trailing
+        message, and "Unknown" state
+        """
+        self.assertEqual(jc.parsers.acpi.parse(self.acpi_trailing_text, quiet=True), self.acpi_trailing_text_json)
 
 
 if __name__ == '__main__':

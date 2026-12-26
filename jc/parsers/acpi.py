@@ -335,12 +335,12 @@ def parse(data, raw=False, quiet=False):
                 output_line['id'] = obj_id
                 if 'Not charging' in line:
                     output_line['state'] = 'Not charging'
-                    output_line['charge_percent'] = line.split()[-1].rstrip('%,')
+                    output_line['charge_percent'] = line.split()[4].rstrip('%,')
 
-                if any(word in line for word in ('Charging', 'Discharging', 'Full')):
+                if any(word in line for word in ('Charging', 'Discharging', 'Full', 'Unknown')):
                     output_line['state'] = line.split()[2][:-1]
                     output_line['charge_percent'] = line.split()[3].rstrip('%,')
-                    if 'will never fully discharge' in line or 'rate information unavailable' in line:
+                    if 'will never fully' in line or 'rate information unavailable' in line:
                         pass
                     elif 'Charging' in line:
                         output_line['until_charged'] = line.split()[4]
