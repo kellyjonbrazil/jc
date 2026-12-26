@@ -57,6 +57,18 @@ class MyTests(unittest.TestCase):
             parse(self.f_in['certificates-cert-name'], quiet=True),
             self.f_json['certificates-cert-name']
         )
+
+    def test_certbot_certificates_identifiers(self):
+        """
+        Test 'certbot certificates' with certbot 5.2.0 and later, which
+        prints 'Identifiers' instead of 'Domains'
+        """
+        data = self.f_in['certificates'].replace('    Domains: ', '    Identifiers: ')
+        self.assertEqual(
+            parse(data, quiet=True),
+            self.f_json['certificates']
+        )
+
     def test_certbot_account(self):
         """
         Test 'certbot account'
