@@ -409,21 +409,21 @@ btmp begins Tue Nov 14 22:11:20 2023
 
     def test_last_wtmpdb(self):
         """
-        Test the output of wtmpdb's 'last' (e.g. Debian 13)
+        Test the output of wtmpdb's 'last', captured on Debian 13
         """
         data = (
-            'omar     pts/1        192.168.1.5      Tue Aug 12 10:20 - still logged in\n'
-            'omar     pts/0        192.168.1.5      Tue Aug 12 10:00 - 10:15  (00:15)\n'
-            'reboot   system boot  6.12.38+deb13-am Tue Aug 12 09:59 - still running\n'
+            'alice    pts/0                         Sat Dec 26 22:20 - still logged in\n'
+            'alice    pts/0                         Sat Dec 26 22:19 - 22:20  (00:01)\n'
+            's-reboot system boot  6.18.60-railway  Sat Dec 26 22:19 - still running\n'
             '\n'
-            'wtmpdb begins Tue Aug 12 09:59:00 2025\n'
+            'wtmpdb begins Sat Dec 26 22:19:47 2026\n'
         )
         self.assertEqual(
             jc.parsers.last.parse(data, quiet=True),
             [
-                {'user': 'omar', 'tty': 'pts/1', 'hostname': '192.168.1.5', 'login': 'Tue Aug 12 10:20', 'logout': 'still logged in'},
-                {'user': 'omar', 'tty': 'pts/0', 'hostname': '192.168.1.5', 'login': 'Tue Aug 12 10:00', 'logout': '10:15', 'duration': '00:15'},
-                {'user': 'reboot', 'tty': 'system boot', 'hostname': '6.12.38+deb13-am', 'login': 'Tue Aug 12 09:59', 'logout': 'running'}
+                {'user': 'alice', 'tty': 'pts/0', 'hostname': None, 'login': 'Sat Dec 26 22:20', 'logout': 'still logged in'},
+                {'user': 'alice', 'tty': 'pts/0', 'hostname': None, 'login': 'Sat Dec 26 22:19', 'logout': '22:20', 'duration': '00:01'},
+                {'user': 's-reboot', 'tty': 'system boot', 'hostname': '6.18.60-railway', 'login': 'Sat Dec 26 22:19', 'logout': 'running'}
             ]
         )
 
