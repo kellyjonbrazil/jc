@@ -343,6 +343,20 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result[0]['1k_blocks'], 1000000)
         self.assertEqual(result[0]['mounted_on'], '/mnt/My Share')
 
+    def test_df_busybox_long_filesystem(self):
+        """
+        Test 'df', 'df -h', and 'df -P' of BusyBox 1.38 on Alpine with long
+        filesystem names. Only 'df -P' prints these rows on one line.
+        """
+        for name in ('df-linux-busybox', 'df-linux-busybox-h', 'df-linux-busybox-P'):
+            with self.subTest(name=name):
+                path = os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic', name)
+                with open(f'{path}.out', 'r', encoding='utf-8') as f:
+                    data = f.read()
+                with open(f'{path}.json', 'r', encoding='utf-8') as f:
+                    expected = json.loads(f.read())
+                self.assertEqual(jc.parsers.df.parse(data, quiet=True), expected)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -201,6 +201,7 @@ def _filesystem_col_len(header):
 
 
 _PERCENT_CELL = re.compile(r'[0-9]+%|-')
+_VALUE_CELL = re.compile(r'-?[0-9][0-9.,]*[A-Za-z]{0,2}%?|-')
 
 
 def _display_width(text):
@@ -246,79 +247,52 @@ def _long_filesystem_hash(filesystem_col_len, columns, line):
     return None, None
 
 
-def _has_percent_and_mount(line):
-    """Returns True if the line holds a percent value and a mount point."""
-    # fields are separated by spaces and tabs
-    words = re.findall(r'[^ \t]+', line)
-    for idx in range(len(words) - 1):
-        if _PERCENT_CELL.fullmatch(words[idx]) and words[idx + 1].startswith('/'):
-            return True
-    return False
-
-
-def _wrapped_filesystem_row(header, columns, filesystem_col_len, line, next_line):
+def _split_row(columns, line):
     """
-    Returns (row, filesystem) if the two lines are one wrapped record,
-    else None.
-
-    GNU df without -P prints a filesystem name that does not fit its
-    column on its own line, with the remaining values on the next,
-    indented line. The two lines are joined into one row with a
-    placeholder in the filesystem column, keeping the alignment of
-    the values line so sparse_table_parse() reads the values from
-    the right columns. The mount point is the last field and may
-    contain blanks.
+    Returns the fields of a row, or None if it can't be split without the
+    column positions. The filesystem and the mount point can contain blanks,
+    so the fields are found from the percent value that is followed by the
+    mount point: each column between them has one word.
     """
     if columns[0] != 'filesystem' or columns[-1] != 'mounted_on':
         return None
-    if len(columns) < 3 or line[:1] in (' ', '\t') or next_line[:1] not in (' ', '\t'):
-        return None
 
-    filesystem = line.rstrip(' \t')
-    if _display_width(filesystem) < filesystem_col_len:
-        return None
-    if _has_percent_and_mount(line):
-        return None
+    # number of columns between the filesystem and the mount point
+    num_values = len(columns) - 2
+    words = list(re.finditer(r'[^ \t]+', line))
 
-    # the values line holds one word per remaining column, except the
-    # mount point, which may contain blanks
-    fields = next_line.strip(' \t').split(None, len(columns) - 2)
-    if len(fields) != len(columns) - 1:
-        return None
-    if not _PERCENT_CELL.fullmatch(fields[-2]):
-        return None
+    for idx in range(num_values, len(words) - 1):
+        if _PERCENT_CELL.fullmatch(words[idx].group()) and words[idx + 1].group().startswith('/'):
+            values = [word.group() for word in words[idx - num_values + 1:idx + 1]]
 
-    # header column start positions, found in order like sparse_table_parse
-    starts = []
-    pos = 0
-    for column in columns:
-        pos = header.find(column, pos)
-        starts.append(pos)
-        pos += len(column)
+            # a blank column would move a word of the filesystem here
+            if not all(_VALUE_CELL.fullmatch(value) for column, value in zip(columns[1:], values)
+                       if column != 'type'):
+                return None
 
-    placeholder = hashlib.sha256(filesystem.encode('utf-8')).hexdigest()[:filesystem_col_len]
+            filesystem = line[words[0].start():words[idx - num_values].end()]
+            return [filesystem] + values + [line[words[idx + 1].start():].rstrip(' \t')]
 
-    # The values line is already aligned under the header columns, so
-    # keep its alignment and only fill the filesystem column.
-    first_value = re.search(r'[^ \t]', next_line)
-    if first_value.start() >= filesystem_col_len:
-        return placeholder.ljust(filesystem_col_len) + next_line[filesystem_col_len:], filesystem
+    return None
 
-    # A value wider than its column starts inside the filesystem
-    # column. Rebuild the row with each value right-aligned at the
-    # end of its header name, as df prints it, except the type and
-    # mount point, which are left-aligned.
-    row = list(placeholder.ljust(filesystem_col_len))
-    for idx, field in enumerate(fields, start=1):
-        if idx == len(columns) - 1 or columns[idx] == 'type':
-            start = starts[idx]
-        else:
-            start = starts[idx] + len(columns[idx]) - _display_width(field)
-        if len(row) < start:
-            row.extend(' ' * (start - len(row)))
-        row[start:start + len(field)] = list(field)
 
-    return ''.join(row), filesystem
+def _join_wrapped_rows(columns, lines):
+    """
+    Join the rows that BusyBox and older versions of GNU df print on two
+    lines: a long filesystem, and the values on the next, indented line.
+    """
+    rows = []
+    for line in lines:
+        if rows and line[0] in ' \t' and rows[-1][0] not in ' \t' \
+                and not _split_row(columns, rows[-1]):
+            joined = f'{rows[-1]} {line}'
+            if _split_row(columns, joined):
+                rows[-1] = joined
+                continue
+
+        rows.append(line)
+
+    return rows
 
 
 def parse(data, raw=False, quiet=False):
@@ -357,20 +331,15 @@ def parse(data, raw=False, quiet=False):
         fix_data.append(header)
         filesystem_col_len = _filesystem_col_len(header)
         columns = header.split()
-        lines = cleandata[1:]
-        idx = 0
-        while idx < len(lines):
-            line = lines[idx]
-            if idx + 1 < len(lines):
-                wrapped = _wrapped_filesystem_row(
-                    header, columns, filesystem_col_len, line, lines[idx + 1])
-                if wrapped is not None:
-                    newline, field_value = wrapped
-                    fix_data.append(newline)
-                    filesystem_values.append(field_value)
-                    idx += 2
-                    continue
-            idx += 1
+        rows = _join_wrapped_rows(columns, cleandata[1:])
+        split_rows = [_split_row(columns, row) for row in rows]
+
+        # rows that can't be split (e.g. with blank columns) are cut at the
+        # positions of the header
+        for line, fields in zip(rows, split_rows):
+            if fields:
+                continue
+
             field_hash, field_value = _long_filesystem_hash(filesystem_col_len, columns, line)
             if field_hash:
                 # the placeholder fills the column so the rest of the row stays in place
@@ -382,13 +351,19 @@ def parse(data, raw=False, quiet=False):
                 filesystem_values.append(None)
 
         # parse the data
-        raw_output = jc.parsers.universal.sparse_table_parse(fix_data)
+        sparse_output = jc.parsers.universal.sparse_table_parse(fix_data)
 
         # replace placeholders with the real values to fix long filesystem
         # data in some older versions of df. Each value goes back only into
         # the row it came from.
-        for item, field_value in zip(raw_output, filesystem_values):
+        for item, field_value in zip(sparse_output, filesystem_values):
             if field_value is not None and 'filesystem' in item:
                 item['filesystem'] = field_value
+
+        sparse_rows = iter(sparse_output)
+        raw_output = [
+            dict(zip(columns, fields)) if fields else next(sparse_rows)
+            for fields in split_rows
+        ]
 
     return raw_output if raw else _process(raw_output)
