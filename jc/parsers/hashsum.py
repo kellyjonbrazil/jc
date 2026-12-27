@@ -9,6 +9,7 @@ This parser works with the following hash calculation utilities:
 - `sha256sum`
 - `sha384sum`
 - `sha512sum`
+- `openssl dgst`
 
 Usage (cli):
 
@@ -73,7 +74,11 @@ Examples:
 import re
 import jc.utils
 
-_BSD_LINE_RE = re.compile(r'(?![0-9a-fA-F]+ )([\w-]+) \((.*)\) = ([0-9a-fA-F]+)[ \t]*\Z')
+_BSD_LINE_RE = re.compile(r'(?![0-9a-fA-F]+ )([\w/-]+) \((.*)\) = ([0-9a-fA-F]+)[ \t]*\Z')
+
+# `openssl dgst` prints `SHA2-256(file name)= hash`. OpenSSL 1.1 has no
+# algorithm for standard input: `(stdin)= hash`
+_OPENSSL_LINE_RE = re.compile(r'([\w/-]*)\((.*)\)= ([0-9a-fA-F]+)\Z')
 
 _PLAIN_LINE_RE = re.compile(r'([0-9a-f]+) (.+)$')
 
@@ -87,7 +92,7 @@ _FILENAME_ESCAPES = {'\\': '\\', 'n': '\n', 'r': '\r'}
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.5'
+    version = '1.6'
     description = 'hashsum command parser (`md5sum`, `shasum`, etc.)'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -157,7 +162,7 @@ def parse(data, raw=False, quiet=False):
         no_modes = False
         for line in lines:
             body = line[1:] if line.startswith('\\') else line
-            if _BSD_LINE_RE.match(body) or body.startswith('MD5 ('):
+            if _BSD_LINE_RE.match(body) or _OPENSSL_LINE_RE.match(body) or body.startswith('MD5 ('):
                 continue
 
             plain = _PLAIN_LINE_RE.match(body)
@@ -173,7 +178,7 @@ def parse(data, raw=False, quiet=False):
 
             # BSD style output: `MD5 (file name) = hash`. The file name is
             # everything between the first ` (` and the last `) = `
-            bsd = _BSD_LINE_RE.match(line)
+            bsd = _BSD_LINE_RE.match(line) or _OPENSSL_LINE_RE.match(line)
             if bsd:
                 file_name, file_hash = bsd.group(2), bsd.group(3)
                 # filler, BSD style output does not show a mode

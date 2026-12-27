@@ -240,6 +240,30 @@ class MyTests(unittest.TestCase):
         """
         self.assertEqual(jc.parsers.hashsum.parse(self.generic_hashsum_bsd_style, quiet=True), self.generic_hashsum_bsd_style_json)
 
+    def test_openssl_dgst(self):
+        """
+        Test 'openssl dgst' with a space and parentheses in file names, and standard input
+        """
+        data = ('SHA2-256(a b.txt)= 2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881\n'
+                'HMAC-SHA2-256(c (1).txt)= c37d838fcf6818329d212276870f46930ca432dade53737dcab19efa3c6eb431\n'
+                '(stdin)= a1fce4363854ff888cff4b8e7875d600c2682390412a8cf79b37d0b11148b0fa\n')
+        expected = [
+            {'filename': 'a b.txt', 'mode': None, 'hash': '2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881'},
+            {'filename': 'c (1).txt', 'mode': None, 'hash': 'c37d838fcf6818329d212276870f46930ca432dade53737dcab19efa3c6eb431'},
+            {'filename': 'stdin', 'mode': None, 'hash': 'a1fce4363854ff888cff4b8e7875d600c2682390412a8cf79b37d0b11148b0fa'}
+        ]
+        self.assertEqual(jc.parsers.hashsum.parse(data, raw=True, quiet=True), expected)
+
+    def test_shasum_tag_truncated_sha512(self):
+        """
+        Test 'shasum -a 512256 --tag', which has a slash in the algorithm name
+        """
+        data = 'SHA512/256 (a b.txt) = 6a1db6c1dd481f7aab2adb9c262b210edcca35624ec64c29ffca6857b1e30253\n'
+        expected = [
+            {'filename': 'a b.txt', 'mode': None, 'hash': '6a1db6c1dd481f7aab2adb9c262b210edcca35624ec64c29ffca6857b1e30253'}
+        ]
+        self.assertEqual(jc.parsers.hashsum.parse(data, raw=True, quiet=True), expected)
+
     def test_sha256sum_escaped_filenames(self):
         """
         Test 'sha256sum' with backslash, newline and carriage return in file names
