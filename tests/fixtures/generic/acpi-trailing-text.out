@@ -1,3 +1,12 @@
-Battery 0: Charging, 80%, charging at zero rate - will never fully charge.
-Battery 1: Not charging, 80%, rate information unavailable
-Battery 2: Unknown, 99%
+Battery 0: Charging, 80%, 00:40:00 until charged
+Battery 0: design capacity 5200 mAh, last full capacity 5000 mAh = 96%
+Battery 1: Discharging, 0%,  remaining
+Battery 1: design capacity 5200 mAh, last full capacity 5000 mAh = 96%
+Battery 2: Charging, 100%,  until charged
+Battery 2: design capacity 5200 mAh, last full capacity 5000 mAh = 96%
+Battery 3: Unknown, 99%
+Battery 3: design capacity 5200 mAh, last full capacity 5000 mAh = 96%
+Battery 4: Not charging, 80%, rate information unavailable
+Battery 4: design capacity 5200 mAh, last full capacity 5000 mAh = 96%
+Battery 5: Charging, 80%, charging at zero rate - will never fully charge.
+Battery 5: design capacity 5200 mAh, last full capacity 5000 mAh = 96%

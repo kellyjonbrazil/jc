@@ -222,12 +222,13 @@ Examples:
       }
     ]
 """
+import re
 import jc.utils
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.8'
+    version = '1.9'
     description = '`acpi` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -237,6 +238,8 @@ class info():
 
 
 __version__ = info.version
+
+_TIME = re.compile(r'(\d+:\d\d:\d\d) (?:until charged|remaining)')
 
 
 def _process(proc_data):
@@ -340,12 +343,13 @@ def parse(data, raw=False, quiet=False):
                 if any(word in line for word in ('Charging', 'Discharging', 'Full', 'Unknown')):
                     output_line['state'] = line.split()[2][:-1]
                     output_line['charge_percent'] = line.split()[3].rstrip('%,')
-                    if 'will never fully' in line or 'rate information unavailable' in line:
-                        pass
-                    elif 'Charging' in line:
-                        output_line['until_charged'] = line.split()[4]
-                    elif 'Discharging' in line:
-                        output_line['charge_remaining'] = line.split()[4]
+
+                    # the time can be blank or replaced by a message
+                    time_match = _TIME.search(line)
+                    if time_match and 'Charging' in line:
+                        output_line['until_charged'] = time_match.group(1)
+                    elif time_match:
+                        output_line['charge_remaining'] = time_match.group(1)
 
                 if 'design capacity' in line:
                     output_line['design_capacity_mah'] = line.split()[4]

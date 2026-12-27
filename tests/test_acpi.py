@@ -108,8 +108,8 @@ class MyTests(unittest.TestCase):
 
     def test_acpi_zero_rate_and_unknown_state(self):
         """
-        Test 'acpi' with zero charging rate, "Not charging" with a trailing
-        message, and "Unknown" state
+        Test 'acpi -b -i' (1.8) with a zero charging rate, "Not charging" with
+        a trailing message, "Unknown" state, and a blank time
         """
         self.assertEqual(jc.parsers.acpi.parse(self.acpi_trailing_text, quiet=True), self.acpi_trailing_text_json)
 
