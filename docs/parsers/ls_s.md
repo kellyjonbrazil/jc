@@ -24,7 +24,8 @@ Entries that `ls` cannot stat (e.g. `-????????? ? ? ? ?  ? name`) report
 `null` for `links`, `owner`, `group`, `size`, and `date`.
 
 Extended attribute lines (`-@`) and access control list lines (`-e`), which
-macOS prints below an entry, are skipped.
+macOS prints below an entry, are reported in the `extended_attributes` and
+`acl` fields of that entry.
 
 A time that `ls` cannot convert to a date is printed as a number of seconds
 since the epoch (e.g. `9223372036854775807`). It is reported as is in `date`,
@@ -78,6 +79,16 @@ Schema:
       "date":           string,
       "epoch":          integer,     # [2]
       "epoch_utc":      integer,     # [3]
+      "extended_attributes": [       # [5]
+        {
+          "name":       string,
+          "size":       integer,
+          "size_bytes": integer      # [4]
+        }
+      ],
+      "acl": [                       # [6]
+                        string
+      ],
 
       # below object only exists if using -qq or ignore_exceptions=True
       "_jc_meta": {
@@ -99,6 +110,10 @@ Schema:
         since `size` is then only the number before it. This is not the
         exact size, since `ls` rounds it. M and larger units are read as
         powers of 1024, so the value is too high if `--si` is used.
+    [5] only exists if extended attributes are printed below the entry
+        (`ls -l@` on macOS). size_bytes only exists as described in [4].
+    [6] only exists if an access control list is printed below the entry
+        (`ls -le` on macOS)
 
 Examples:
 
