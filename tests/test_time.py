@@ -191,6 +191,28 @@ class MyTests(unittest.TestCase):
                     expected = json.loads(f.read())
                 self.assertEqual(jc.parsers.time.parse(data, quiet=True), expected)
 
+    def test_time_bash_builtin(self):
+        """
+        Test the output of the Bash 'time' builtin
+        """
+        data = '\nreal\t1m2.500s\nuser\t0m0.015s\nsys\t0m0.004s\n'
+        expected = {'real_time': 62.5, 'user_time': 0.015, 'system_time': 0.004}
+        self.assertEqual(jc.parsers.time.parse(data, quiet=True), expected)
+
+    def test_time_zsh_builtin(self):
+        """
+        Test the output of the Zsh 'time' builtin
+        """
+        data = 'make -j 4  1.23s user 0.10s system 99% cpu 1:02.30 total\n'
+        expected = {
+            'command_being_timed': 'make -j 4',
+            'real_time': 62.3,
+            'user_time': 1.23,
+            'system_time': 0.1,
+            'cpu_percent': 99
+        }
+        self.assertEqual(jc.parsers.time.parse(data, quiet=True), expected)
+
 
 if __name__ == '__main__':
     unittest.main()
