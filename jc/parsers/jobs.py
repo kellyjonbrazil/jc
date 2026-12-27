@@ -1,6 +1,7 @@
 r"""jc - JSON Convert `jobs` command output parser
 
-Also supports the `-l` option.
+Also supports the `-l` option. The output of bash, zsh, ksh, and dash is
+supported.
 
 The "Magic" syntax is not supported since the `jobs` command is a shell
 builtin.
@@ -25,6 +26,12 @@ Schema:
         "command":      string
       }
     ]
+
+    `status` includes the exit code or the detail the shell prints with it
+    (e.g. `Exit 1` or `Stopped (tty input)`)
+
+    Pipelines printed with one line per process have one object per process,
+    with the `job_number` and `history` of the job.
 
 Example:
 
@@ -88,12 +95,14 @@ Example:
       }
     ]
 """
+import re
 import jc.utils
+from jc.exceptions import ParseError
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.7'
+    version = '1.8'
     description = '`jobs` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -127,6 +136,76 @@ def _process(proc_data):
     return proc_data
 
 
+# [1]   Running      sleep 11 &       bash
+# [1]-   123 Running      sleep 11 &  bash -l
+# [1]  + 123 running    sleep 11      zsh -l
+_JOB_ROW = re.compile(r'\[(?P<job>\d+)\][ \t]*(?P<history>[+-]?)[ \t]*(?:(?P<pid>\d+)[ \t]+)?(?P<rest>.*)', re.DOTALL)
+
+# the other processes of a pipeline with -l. The status is left blank by bash
+# and dash if it is the same as the status of the process before it.
+_PROCESS_ROW = re.compile(r'[ \t]+(?P<pid>\d+)(?P<gap>[ \t]+)(?P<rest>.*)', re.DOTALL)
+
+# A status that is longer than the padding has one space or none before the
+# command, so the names with several words are matched. They are the strsignal()
+# texts of Linux, macOS, and BSD (used by bash and dash) and the names in ksh.
+_SIGNAL_STATUS = re.compile(r"""
+    (?P<signal>
+        (?:
+            Abort[ ]trap |
+            Alarm[ ](?:call|clock) |
+            Bad[ ]system[ ]call |
+            Broken[ ][Pp]ipe |
+            Bus[ ]error |
+            (?:CPU[ ]time|Cputime|File[ ]size|Filesize)[ ]limit[ ]exceeded |
+            EMT[ ]trap |
+            Exceeded[ ](?:CPU[ ]time|file[ ]size)[ ]limit |
+            Floating[ ](?:point[ ])?exception |
+            (?:Highest|Lowest)[ ]priority[ ]realtime[ ]signal |
+            I/O[ ]possible |
+            IO[ ]signal |
+            Illegal[ ]instruction |
+            Memory[ ]fault |
+            Polling[ ]alarm |
+            Power[ ]fail(?:ure)? |
+            (?:Profiling|Virtual)[ ](?:timer[ ]expired|time[ ]alarm) |
+            (?:Real-time[ ]signal|Signal|Unknown[ ]signal)[ ]\#?\d+ |
+            Segmentation[ ]fault |
+            Stack[ ][Ff]ault |
+            Trace/(?:breakpoint|BPT)[ ]trap |
+            User[ ](?:defined[ ])?signal[ ]\d
+        )
+        # macOS and BSD add the signal number
+        (?: :[ ]\d+ )?
+        |
+        # Quit, Aborted, etc. only need this if a core file was written
+        [^\s(]+ (?=[ ]*\(core[ ]?dump)
+    )
+    (?:[ ]*(?P<core>\(core[ ]dumped\)|\(coredump\)))?
+""", re.VERBOSE)
+
+
+def _split_status(text):
+    """
+    Split the status from the command. The status can have several words, so
+    it ends after the name of a signal or at the padding that lines up the
+    commands.
+    """
+    signal = _SIGNAL_STATUS.match(text)
+
+    if signal:
+        status, command = signal.group('signal'), text[signal.end():]
+
+        if signal.group('core'):
+            status = f'{status} {signal.group("core")}'
+
+    elif '  ' in text:
+        status, command = text.split('  ', maxsplit=1)
+    else:
+        status, _, command = text.partition(' ')
+
+    return status, command.strip(' ')
+
+
 def parse(data, raw=False, quiet=False):
     """
     Main text parsing function
@@ -151,50 +230,45 @@ def parse(data, raw=False, quiet=False):
 
     if jc.utils.has_data(data):
 
-        for entry in cleandata:
-            output_line = {}
-            remainder = []
-            job_number = ''
-            pid = ''
-            job_history = ''
+        history = {'+': 'current', '-': 'previous'}
 
-            parsed_line = entry.split(maxsplit=2)
+        for line in cleandata:
+            last = raw_output[-1] if raw_output else {}
+            job = _JOB_ROW.match(line)
+            process = _PROCESS_ROW.match(line) if 'pid' in last else None
 
-            # check if -l was used
-            if parsed_line[1][0].isdecimal():
-                pid = parsed_line.pop(1)
-                remainder = parsed_line.pop(1)
-                job_number = parsed_line.pop(0)
-                remainder = remainder.split(maxsplit=1)
+            if job:
+                output_line = {'job_number': job.group('job')}
 
-                # rebuild parsed_line
-                parsed_line = []
+                if job.group('pid'):
+                    output_line['pid'] = job.group('pid')
 
-                for r in remainder:
-                    parsed_line.append(r)
+                if job.group('history'):
+                    output_line['history'] = history[job.group('history')]
 
-                parsed_line.insert(0, job_number)
+                rest = job.group('rest').lstrip()
+                output_line['status'], output_line['command'] = _split_status(rest)
 
-            # check for + or - in first field
-            if '+' in parsed_line[0]:
-                job_history = 'current'
-                parsed_line[0] = parsed_line[0].rstrip('+')
+            elif process:
+                output_line = dict(last, pid=process.group('pid'))
 
-            if '-' in parsed_line[0]:
-                job_history = 'previous'
-                parsed_line[0] = parsed_line[0].rstrip('-')
+                if len(process.group('gap')) > 1:
+                    output_line['command'] = process.group('rest').strip(' ')
+                else:
+                    output_line['status'], output_line['command'] = _split_status(process.group('rest'))
 
-            # clean up first field
-            parsed_line[0] = parsed_line[0].lstrip('[').rstrip(']')
+            # zsh prints one line per process without -l if their status differs
+            elif last.get('command', '').endswith('|') and line.startswith(' '):
+                output_line = dict(last)
+                output_line['status'], output_line['command'] = _split_status(line.lstrip())
 
-            # create list of dictionaries
-            output_line['job_number'] = parsed_line[0]
-            if pid:
-                output_line['pid'] = pid
-            if job_history:
-                output_line['history'] = job_history
-            output_line['status'] = parsed_line[1]
-            output_line['command'] = parsed_line[2]
+            # the command has a line break
+            elif last:
+                last['command'] += '\n' + line
+                continue
+
+            else:
+                raise ParseError('Not jobs data')
 
             raw_output.append(output_line)
 

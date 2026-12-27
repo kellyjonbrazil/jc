@@ -1,0 +1,1 @@
+[{"_type": "response", "_response_version": "HTTP/1.1", "_response_status": 403, "_response_reason": "Forbidden", "content-security-policy": ["default-src 'self'; script-src https://example.com"], "x-note": "a HTTP/1.1 200 OK", "accept-ranges": ["bytes", "none"], "set-cookie": ["id=1; Path=/; Secure"], "content-length": 0}]

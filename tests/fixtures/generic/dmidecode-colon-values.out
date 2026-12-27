@@ -1,0 +1,46 @@
+# dmidecode 3.2
+Getting SMBIOS data from sysfs.
+SMBIOS 2.7 present.
+
+Handle 0x0000, DMI type 0, 24 bytes
+BIOS Information
+	Vendor: Phoenix Technologies LTD
+	Version: 6.00
+	Release Date: 04/13/2018
+	ROM Size: 64 kB
+	Characteristics:
+		ISA is supported
+		PCI is supported
+		Boot from CD is supported
+	BIOS Revision: 4.6
+
+Handle 0x0001, DMI type 1, 27 bytes
+System Information
+	Manufacturer: VMware, Inc.
+	Product Name: VMware Virtual Platform
+	Version: 
+	Serial Number: VM-0042:
+	UUID: 4d566e56-5b2f-4f2f-9d3c-6a1d1f7f0a11
+	Wake-up Type: Power Switch
+	SKU Number:    
+	Family: Not Specified
+
+Handle 0x0003, DMI type 3, 21 bytes
+Chassis Information
+	Manufacturer: No Enclosure
+	Type: Other
+	Asset Tag: rack 12: slot 3:
+	Contained Elements: 0
+
+Handle 0x0086, DMI type 11, 5 bytes
+OEM Strings
+	String 1: [MS_VM_CERT/SHA1/27d66596a61c48dd3dc7216fd715126e33f59ae7]
+	String 2: Welcome to the Virtual Machine:
+
+Handle 0x0087, DMI type 12, 5 bytes
+System Configuration Options
+	Option 1: :
+
+Handle 0x0088, DMI type 127, 4 bytes
+End Of Table
+

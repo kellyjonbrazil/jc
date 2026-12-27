@@ -173,7 +173,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.14'
+    version = '1.15'
     description = '`iptables` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -195,12 +195,15 @@ _HEADER_WORDS = {
 chain_pkt_byte_pattern = re.compile(
     r'''
         \s\(policy\s
-        (?P<policy_name>\S+)
-        \s
-        (?P<packets>\S+)
-        \spackets,\s
-        (?P<bytes>\S+)
-        \sbytes\)
+        (?P<policy_name>[^\s)]+)
+        (?:
+            \s
+            (?P<packets>\S+)
+            \spackets,\s
+            (?P<bytes>\S+)
+            \sbytes
+        )?
+        \)
     ''', re.VERBOSE
 )
 
@@ -299,8 +302,11 @@ def parse(data, raw=False, quiet=False):
                 if stats_match:
                     stats = stats_match.groupdict()
                     chain['default_policy'] = stats['policy_name']
-                    chain['default_packets'] = stats['packets']
-                    chain['default_bytes'] = stats['bytes']
+
+                    # the counters are only printed with -v
+                    if stats['packets'] is not None:
+                        chain['default_packets'] = stats['packets']
+                        chain['default_bytes'] = stats['bytes']
 
                 chain['rules'] = []
 

@@ -7,6 +7,10 @@ jc - JSON Convert `airport -s` command output parser
 
 The `airport` program can be found at `/System/Library/PrivateFrameworks/Apple80211.framework/Versions/Current/Resources/airport`.
 
+> Note: This parser is deprecated and will be removed in a future version.
+> Apple deprecated the `airport` command in macOS 14.4. For Wi-Fi details
+> in JSON use `system_profiler SPAirPortDataType -json`.
+
 Usage (cli):
 
     $ airport -s | jc --airport-s
@@ -133,4 +137,4 @@ Compatibility:  darwin
 
 Source: [`jc/parsers/airport_s.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/airport_s.py)
 
-Version 1.7 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.8 by Kelly Brazil (kellyjonbrazil@gmail.com)

@@ -1,0 +1,117 @@
+[
+  {
+    "type": "header",
+    "destination_ip": "2001:db8:0:3::",
+    "destination_name": "2001:db8:0:3::",
+    "max_hops": 30,
+    "data_bytes": 80
+  },
+  {
+    "type": "hop",
+    "hop": 1,
+    "probes": [
+      {
+        "annotation": null,
+        "asn": null,
+        "ip": "2001:db8:0:1::1",
+        "name": null,
+        "rtt": 1.024
+      },
+      {
+        "annotation": null,
+        "asn": null,
+        "ip": "2001:db8:0:1::1",
+        "name": null,
+        "rtt": 1.101
+      },
+      {
+        "annotation": null,
+        "asn": null,
+        "ip": "2001:db8:0:1::1",
+        "name": null,
+        "rtt": 1.188
+      }
+    ]
+  },
+  {
+    "type": "hop",
+    "hop": 2,
+    "probes": [
+      {
+        "annotation": null,
+        "asn": null,
+        "ip": "2001:db8:0:2::",
+        "name": null,
+        "rtt": 2.048
+      },
+      {
+        "annotation": null,
+        "asn": null,
+        "ip": "2001:db8:0:2::",
+        "name": null,
+        "rtt": 2.117
+      },
+      {
+        "annotation": null,
+        "asn": null,
+        "ip": "2001:db8:0:2::",
+        "name": null,
+        "rtt": 2.203
+      }
+    ]
+  },
+  {
+    "type": "hop",
+    "hop": 3,
+    "probes": [
+      {
+        "annotation": null,
+        "asn": null,
+        "ip": "2001:db8:0:2:8000::",
+        "name": null,
+        "rtt": 2.548
+      },
+      {
+        "annotation": null,
+        "asn": null,
+        "ip": "fd00::",
+        "name": null,
+        "rtt": 2.617
+      },
+      {
+        "annotation": null,
+        "asn": null,
+        "ip": "fd00::",
+        "name": null,
+        "rtt": 2.703
+      }
+    ]
+  },
+  {
+    "type": "hop",
+    "hop": 4,
+    "probes": [
+      {
+        "annotation": null,
+        "asn": null,
+        "ip": "2001:db8:0:3::",
+        "name": null,
+        "rtt": 3.072
+      },
+      {
+        "annotation": null,
+        "asn": null,
+        "ip": "2001:db8:0:3::",
+        "name": null,
+        "rtt": 3.11
+      },
+      {
+        "annotation": null,
+        "asn": null,
+        "ip": "2001:db8:0:3::",
+        "name": null,
+        "rtt": 3.154
+      }
+    ]
+  }
+]

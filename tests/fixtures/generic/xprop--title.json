@@ -1,0 +1,29 @@
+[
+  {
+    "name": "WM_NAME",
+    "type": "STRING",
+    "value": [
+      "a\", \"b"
+    ],
+    "properties": {},
+    "message": ""
+  },
+  {
+    "name": "WM_ICON_NAME",
+    "type": "STRING",
+    "value": [
+      "a\\\\b"
+    ],
+    "properties": {},
+    "message": ""
+  },
+  {
+    "name": "WM_NAME",
+    "type": "STRING",
+    "value": [
+      "a\\123"
+    ],
+    "properties": {},
+    "message": ""
+  }
+]

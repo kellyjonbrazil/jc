@@ -81,6 +81,30 @@ class MyTests(unittest.TestCase):
         expected = {"time":"12:44:19","uptime":"1 day, 23:12","users":0,"load_1m":3.94,"load_5m":4.43,"load_15m":2.75,"time_hour":12,"time_minute":44,"time_second":19,"uptime_days":1,"uptime_hours":23,"uptime_minutes":12,"uptime_total_seconds":169920}
         self.assertEqual(jc.parsers.uptime.parse(data, quiet=True), expected)
 
+    def test_uptime_bsd_hrs(self):
+        """
+        Test BSD/macOS 'uptime' showing whole hours as 'hrs' (minutes are zero)
+        """
+        data = '10:25  up 14 days, 3 hrs, 3 users, load averages: 1.81 2.04 2.11'
+        expected = {"time":"10:25","uptime":"14 days, 3 hrs","users":3,"load_1m":1.81,"load_5m":2.04,"load_15m":2.11,"time_hour":10,"time_minute":25,"time_second":None,"uptime_days":14,"uptime_hours":3,"uptime_minutes":0,"uptime_total_seconds":1220400}
+        self.assertEqual(jc.parsers.uptime.parse(data, quiet=True), expected)
+
+    def test_uptime_bsd_hr(self):
+        """
+        Test BSD/macOS 'uptime' showing a single hour as 'hr'
+        """
+        data = '10:25  up 1 hr, 1 user, load averages: 1.81 2.04 2.11'
+        expected = {"time":"10:25","uptime":"1 hr","users":1,"load_1m":1.81,"load_5m":2.04,"load_15m":2.11,"time_hour":10,"time_minute":25,"time_second":None,"uptime_days":0,"uptime_hours":1,"uptime_minutes":0,"uptime_total_seconds":3600}
+        self.assertEqual(jc.parsers.uptime.parse(data, quiet=True), expected)
+
+    def test_uptime_bsd_secs(self):
+        """
+        Test BSD/macOS 'uptime' in the first minute, shown in 'secs'
+        """
+        data = '10:25  up 45 secs, 2 users, load averages: 1.81 2.04 2.11'
+        expected = {"time":"10:25","uptime":"45 secs","users":2,"load_1m":1.81,"load_5m":2.04,"load_15m":2.11,"time_hour":10,"time_minute":25,"time_second":None,"uptime_days":0,"uptime_hours":0,"uptime_minutes":0,"uptime_total_seconds":45}
+        self.assertEqual(jc.parsers.uptime.parse(data, quiet=True), expected)
+
 
 if __name__ == '__main__':
     unittest.main()

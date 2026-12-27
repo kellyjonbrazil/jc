@@ -1,0 +1,4 @@
+IFS=
+allowed_hosts=
+db_host=db1
+empty_array=()

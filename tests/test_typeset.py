@@ -35,6 +35,24 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/typeset--long-array-like-value.json'), 'r', encoding='utf-8') as f:
         generic_long_array_like_value_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/typeset--plain-empty-value.out'), 'r', encoding='utf-8') as f:
+        generic_plain_empty_value = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/typeset--plain-empty-value.json'), 'r', encoding='utf-8') as f:
+        generic_plain_empty_value_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/typeset--posix-multiline-values.out'), 'r', encoding='utf-8') as f:
+        generic_posix_multiline_values = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/typeset--posix-multiline-values.json'), 'r', encoding='utf-8') as f:
+        generic_posix_multiline_values_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/typeset--functions.out'), 'r', encoding='utf-8') as f:
+        generic_functions = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/typeset--functions.json'), 'r', encoding='utf-8') as f:
+        generic_functions_json = json.loads(f.read())
+
     def test_typeset_nodata(self):
         """
         Test 'typeset' with no data
@@ -190,6 +208,134 @@ class MyTests(unittest.TestCase):
         result = jc.parsers.typeset.parse(data, quiet=True)
         self.assertEqual(result[0]['value'], {'s]=p': '3', 'q"x': '2', 'a=b': 'c', 'k': 'v=w', 't\tu': '4', 's]p': '1'})
         self.assertEqual(result[0]['type'], 'associative')
+
+    def test_typeset_plain_empty_value(self):
+        """
+        Test 'typeset' output without '-p', where bash prints a variable that
+        is set to the empty string as 'name='
+        """
+        self.assertEqual(jc.parsers.typeset.parse(self.generic_plain_empty_value, quiet=True), self.generic_plain_empty_value_json)
+
+    def test_typeset_empty_value_forms(self):
+        """
+        Test that a set but empty variable, an unset variable and an empty
+        array are told apart
+        """
+        data = 'allowed_hosts=\ndeclare -- empty=""\ndeclare -x unset_var\narr=()\n'
+        result = jc.parsers.typeset.parse(data, quiet=True)
+        self.assertEqual([x['name'] for x in result], ['allowed_hosts', 'empty', 'unset_var', 'arr'])
+        self.assertEqual([x['value'] for x in result], ['', '', None, []])
+        self.assertEqual([x['type'] for x in result], ['variable', 'variable', 'variable', 'array'])
+
+    def test_typeset_posix_multiline_values(self):
+        """
+        Test 'typeset' output of bash in POSIX mode, which prints a value with
+        line breaks in single quotes over several lines
+        """
+        result = jc.parsers.typeset.parse(self.generic_posix_multiline_values, quiet=True)
+        self.assertEqual(result, self.generic_posix_multiline_values_json)
+        values = {x['name']: x['value'] for x in result}
+        self.assertEqual([x['name'] for x in result].count('PATH'), 1)
+        self.assertEqual([x['name'] for x in result].count('HOME'), 1)
+        self.assertEqual(values['PATH'], '/usr/bin:/bin')
+        self.assertEqual(values['HOME'], '/home/user')
+        self.assertEqual(values['IFS'], ' \t\n')
+        self.assertEqual(values['NOTES'], 'Release notes\nPATH=/opt/tools:/usr/bin\ndeclare -rx HOME=/srv/other\n\nit\'s "done" \\ $HOME')
+
+    def test_typeset_multiline_values(self):
+        """
+        Test 'typeset' quoted values and array elements that span lines and
+        contain text in the form of other definitions
+        """
+        data = (
+            'PATH=/usr/bin\n'
+            "msg='line 1\nPATH=/opt/tools\ndeclare -rx HOME=/srv/other\n\nit'\\''s\nexport A=1'\n"
+            'declare -x old="x\ndeclare -r PATH=/opt/tools\n\\"y"\n'
+            'declare -a arr=([0]="x\nPATH=/opt/tools" [1]="y")\n'
+            "typeset -A map=( [k]='v\nPATH=/opt/tools' )\n"
+            'PWD=/src\n'
+        )
+        result = jc.parsers.typeset.parse(data, quiet=True)
+        self.assertEqual([x['name'] for x in result], ['PATH', 'msg', 'old', 'arr', 'map', 'PWD'])
+        self.assertEqual([x['value'] for x in result], [
+            '/usr/bin',
+            "line 1\nPATH=/opt/tools\ndeclare -rx HOME=/srv/other\n\nit's\nexport A=1",
+            'x\ndeclare -r PATH=/opt/tools\n"y',
+            ['x\nPATH=/opt/tools', 'y'],
+            {'k': 'v\nPATH=/opt/tools'},
+            '/src'
+        ])
+        self.assertEqual([x['readonly'] for x in result], [None, None, False, False, False, None])
+        self.assertEqual([x['exported'] for x in result], [None, None, True, False, False, None])
+
+    def test_typeset_quotes_that_do_not_span_lines(self):
+        """
+        Test 'typeset' lines with escaped quotes and quotes outside of a
+        value, which do not continue on the next line
+        """
+        data = "a=it\\'s\nb=\\\"\ndeclare -- c=$'x\\'y'\ndeclare -- d=\"x\\\"y\"\nit's not a definition\ne=1\n"
+        result = jc.parsers.typeset.parse(data, quiet=True)
+        self.assertEqual([x['name'] for x in result], ['a', 'b', 'c', 'd', 'e'])
+        self.assertEqual([x['value'] for x in result], ["it's", '"', "x'y", 'x"y', '1'])
+
+    def test_typeset_unclosed_quote(self):
+        """
+        Test 'typeset' output that ends inside of a quoted value: the
+        remaining lines are part of that value
+        """
+        data = 'PATH=/usr/bin\ndeclare -x msg="line 1\nPATH=/opt/tools\ndeclare -r OTHER\n'
+        result = jc.parsers.typeset.parse(data, quiet=True)
+        self.assertEqual([x['name'] for x in result], ['PATH', 'msg'])
+        self.assertEqual(result[1]['value'], '"line 1\nPATH=/opt/tools\ndeclare -r OTHER')
+
+        data = 'declare -x msg="line 1\nOTHER\n'
+        result = jc.parsers.typeset.parse(data, quiet=True)
+        self.assertEqual([x['name'] for x in result], ['msg'])
+        self.assertEqual(result[0]['value'], '"line 1\nOTHER')
+
+    def test_typeset_functions(self):
+        """
+        Test 'typeset' with no options in bash, which prints the functions
+        after the variables. Text in a function is not a variable.
+        """
+        result = jc.parsers.typeset.parse(self.generic_functions, quiet=True)
+        self.assertEqual(result, self.generic_functions_json)
+        self.assertEqual([x['value'] for x in result if x['name'] == 'PATH'], ['/usr/bin:/bin'])
+        self.assertEqual([x['value'] for x in result if x['name'] == 'HOME'], ['/home/user'])
+        self.assertNotIn('APP_USER', [x['name'] for x in result])
+        self.assertNotIn('dirs', [x['name'] for x in result])
+        self.assertEqual(result[-1]['name'], '_')
+
+    def test_typeset_function_names(self):
+        """
+        Test 'typeset' with a function name that contains '=', CRLF line
+        endings, trailing spaces removed, and 'declare -f' output
+        """
+        data = 'A=1\na=b () \n{ \n    B=2\n}\nc () \n{ \n    D=3\n}\n'
+        for sample in (data, data.replace('\n', '\r\n'), data.replace(' \n', '\n')):
+            with self.subTest(sample=sample):
+                result = jc.parsers.typeset.parse(sample, quiet=True)
+                self.assertEqual([(x['name'], x['value']) for x in result], [('A', '1')])
+
+        data = 'function if () \n{ \n    B=2\n}\nc () \n{ \n    D=3\n}\n'
+        self.assertEqual(jc.parsers.typeset.parse(data, quiet=True), [])
+
+    def test_typeset_function_like_value(self):
+        """
+        Test 'typeset' with a quoted value that spans lines and has the text
+        of a function start. The variables after it are still found.
+        """
+        samples = [
+            "X='a\nx () \n{ \nit'\\''s\n}'\nY=1\n",
+            'declare -- X="a\nx () \n{ \n\\"b\\" it\'s\n}"\ndeclare -- Y="1"\n',
+            "X='x () \n{ \nPATH=/opt/tools'\nY=1\n"
+        ]
+        expected = ["a\nx () \n{ \nit's\n}", 'a\nx () \n{ \n"b" it\'s\n}', 'x () \n{ \nPATH=/opt/tools']
+        for sample, value in zip(samples, expected):
+            with self.subTest(sample=sample):
+                result = jc.parsers.typeset.parse(sample, quiet=True)
+                self.assertEqual([x['name'] for x in result], ['X', 'Y'])
+                self.assertEqual([x['value'] for x in result], [value, '1'])
 
 
 if __name__ == '__main__':

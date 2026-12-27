@@ -1,0 +1,18 @@
+ Volume in drive C is Windows
+ Volume Serial Number is 246B-3B5A
+
+ Directory of C:\Users\jane
+
+12/21/2026  10:00 AM    <DIR>          .
+12/21/2026  10:00 AM    <DIR>          ..
+12/21/2026  10:00 AM    <JUNCTION>     Application Data [C:\Users\jane\AppData\Roaming]
+12/21/2026  10:00 AM    <DIR>          Documents
+12/21/2026  10:00 AM    <JUNCTION>     Local Settings [C:\Users\jane\AppData\Local]
+12/21/2026  10:01 AM    <JUNCTION>     Backup [\??\Volume{3f2a6c1e-8b4d-4e2f-9a1c-5d7e8f9a0b1c}\]
+12/21/2026  10:02 AM    <SYMLINKD>     Projects [\\fileserver\share\projects]
+12/21/2026  10:02 AM    <SYMLINKD>     current [..\releases\v2]
+12/21/2026  10:03 AM    <SYMLINK>      notes.txt [C:\Users\jane\Documents\notes.txt]
+12/21/2026  10:04 AM             1,088 report [x].txt
+12/21/2026  10:05 AM            54,784 ExtExport.exe
+               3 File(s)         55,872 bytes
+               8 Dir(s)  36,207,603,712 bytes free

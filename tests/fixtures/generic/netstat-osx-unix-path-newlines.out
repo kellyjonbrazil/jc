@@ -1,0 +1,32 @@
+Active Internet connections
+Proto Recv-Q Send-Q  Local Address          Foreign Address        (state)    
+tcp4       0      0  kbrazil-mac.attl.62979 40.77.18.167.https     ESTABLISHED
+tcp6       0      0  kbrazil-mac.attl.62978 2620:1ec:42::132.https ESTABLISHED
+Active Multipath Internet connections
+Proto/ID  Flags      Local Address          Foreign Address        (state)    
+Active LOCAL (UNIX) domain sockets
+Address          Type   Recv-Q Send-Q            Inode             Conn             Refs          Nextref Addr
+7fb03cb94a63a7cd stream      1      0                0 7fb03cb94a63cedd                0                0
+7fb03cb94a63cedd stream      0      0                0 7fb03cb94a63a7cd                0                0
+7fb03cb94a63b065 stream      0      0                0 7fb03cb94a63b2bd                0                0 x
+Routing tables
+Destination Gateway Flags Netif
+default 10.0.0.1 UGS en0
+7fb03cb94a63b2bd stream      0      0                0 7fb03cb94a63b065                0                0
+7fb03cb93501c0cd dgram       0      0                0 7fb03cb93501c195                0                0
+7fb03cb93501c195 dgram       0      0 7fb03cb934ff43e5                0 7fb03cb94a63c89d                0 y
+Active kernel event sockets
+Proto Local Address
+kevt *.3389
+Registered kernel control modules
+id       flags    pcbcount rcvbuf   sndbuf   name 
+       1        9        0   131072   131072 com.apple.flow-divert 
+       2        1        1    16384     2048 com.apple.nke.sockwall 
+Active kernel event sockets
+Proto Recv-Q Send-Q vendor  class subcla
+kevt       0      0      1      1      0
+kevt       0      0      1      4      0
+Active kernel control sockets
+Proto Recv-Q Send-Q   unit     id name
+kctl       0      0      1      2 com.apple.nke.sockwall
+kctl       0      0      1      5 com.apple.net.netagent

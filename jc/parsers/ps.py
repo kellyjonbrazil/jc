@@ -201,13 +201,15 @@ Examples:
       ...
     ]
 """
+import re
+import unicodedata
 import jc.utils
 import jc.parsers.universal
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.8'
+    version = '1.9'
     description = '`ps` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -217,6 +219,10 @@ class info():
 
 
 __version__ = info.version
+
+# `USER  PID` or `UID  PID` as the first two (padded) header columns
+_USER_PID_HEADER = re.compile(r' *(?:user|uid) {2,}pid(?= |$)')
+_DIGITS = '0123456789'
 
 
 def _process(proc_data):
@@ -263,6 +269,43 @@ def _process(proc_data):
     return proc_data
 
 
+def _user_pid_row(row, pid_end, header_count):
+    """
+    Split a row whose first two columns are the user and the pid. The user
+    name can contain spaces: the pid is the number that ends at the right
+    edge of the PID header (ps right-aligns it). Returns None if there is no
+    such number or no user before it.
+    """
+    if len(row) < pid_end or row[pid_end - 1] not in _DIGITS:
+        return None
+
+    # wide characters in the name move the pid away from the header edge
+    if any(unicodedata.east_asian_width(c) in 'WF' for c in row[:pid_end]):
+        return None
+
+    start = pid_end - 1
+    while start > 0 and row[start - 1] in _DIGITS:
+        start -= 1
+
+    end = pid_end
+    while end < len(row) and row[end] in _DIGITS:
+        end += 1
+
+    if start == 0 or row[start - 1] != ' ' or (end < len(row) and row[end] != ' '):
+        return None
+
+    user = row[:start].strip()
+    if not user:
+        return None
+
+    fields = [user, row[start:end]]
+    rest = row[end:].strip()
+    if rest:
+        fields.extend(rest.split(None, max(header_count - 3, 0)))
+
+    return fields
+
+
 def parse(data, raw=False, quiet=False):
     """
     Main text parsing function
@@ -287,6 +330,14 @@ def parse(data, raw=False, quiet=False):
 
         cleandata[0] = cleandata[0].lower()
         raw_output = jc.parsers.universal.simple_table_parse(cleandata)
+
+        header_match = _USER_PID_HEADER.match(cleandata[0])
+        if header_match:
+            headers = cleandata[0].split()
+            for i, row in enumerate(cleandata[1:]):
+                fields = _user_pid_row(row, header_match.end(), len(headers))
+                if fields:
+                    raw_output[i] = dict(zip(headers, fields))
 
     if raw:
         return raw_output

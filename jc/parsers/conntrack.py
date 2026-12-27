@@ -141,7 +141,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.1'
+    version = '1.2'
     description = '`conntrack` command parser'
     author = 'Tung Lam'
     author_email = '53996158+tunglambk@users.noreply.github.com'
@@ -186,8 +186,14 @@ _token_re = re.compile(r'\[[^\[\]]*\]|\S+')
 
 # conntrack writes a trailing `N flow entries have been shown.` summary to
 # stderr, which lands in the data with `2>&1` or in saved output. It is not a
-# tuple, so skip it rather than warning about it
-_summary_re = re.compile(r'flow (entries|events) have been shown')
+# tuple, so remove it rather than warning about it. stdout is block buffered
+# in a pipe or file and stderr is not, so the summary is not always on a line
+# of its own: it can land in the middle of a tuple's line. Removing only the
+# summary and its own newline gives back the text conntrack wrote to stdout.
+_summary_re = re.compile(
+    r'conntrack v\S+ \(conntrack-tools\): '
+    r'[0-9]+ flow (?:entries|events) have been shown\.(?:\r?\n|$)'
+)
 
 
 def _convert_hex(value: str) -> Optional[int]:
@@ -437,10 +443,7 @@ def parse(
     raw_output: List[Dict] = []
 
     if jc.utils.has_data(data):
-        for line in jc.utils.splitlines(data):
-            if _summary_re.search(line):
-                continue
-
+        for line in jc.utils.splitlines(_summary_re.sub('', data)):
             entry = _parse_line(line)
 
             if entry is not None:

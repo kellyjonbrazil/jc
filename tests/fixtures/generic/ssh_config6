@@ -1,0 +1,17 @@
+# CanonicalizePermittedCNAMEs rules and LogVerbose overrides are separated
+# by whitespace. Commas separate the patterns inside one rule or override.
+Host one-rule
+     CanonicalizePermittedCNAMEs *.a.example.com:*.b.example.com
+     LogVerbose kex.c:*:1000
+
+Host one-rule-two-targets
+     CanonicalizePermittedCNAMEs *.corp.example.com:*.cdn.example.com,*
+     LogVerbose kex.c:*:1000,*:kex_exchange_identification():*,packet.c:*
+
+Host two-rules
+     CanonicalizePermittedCNAMEs *.a.example.com:*.b.example.com,* *.c.example.com,*.d.example.com:*.e.example.com
+     LogVerbose kex.c:*:1000,packet.c:*	*:kex_exchange_identification():*
+
+Host defaults
+     CanonicalizePermittedCNAMEs none
+     LogVerbose none

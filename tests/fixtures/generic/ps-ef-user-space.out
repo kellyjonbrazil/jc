@@ -1,0 +1,8 @@
+UID          PID    PPID  C STIME TTY          TIME CMD
+root           1       0  0 23:36 ?        00:00:00 sh /w/ps-cap-fixtures.sh
+jane doe     186       1  0 23:36 ?        00:00:00 sleep 30
+ab cd        187       1  0 23:36 ?        00:00:00 sleep 30
+maryann+     188       1  0 23:36 ?        00:00:00 sleep 30
+alice        189       1  0 23:36 ?        00:00:00 sleep 30
+jo ??        190       1  0 23:36 ?        00:00:00 sleep 30
+root         193       1  0 23:36 ?        00:00:00 ps -ef

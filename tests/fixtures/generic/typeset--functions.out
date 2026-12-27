@@ -1,0 +1,52 @@
+BASH=/usr/bin/bash
+BASHOPTS=checkwinsize:cmdhist:complete_fullquote:extquote:force_fignore:globasciiranges:globskipdots:hostcomplete:interactive_comments:patsub_replacement:progcomp:promptvars:sourcepath
+BASH_ALIASES=()
+BASH_ARGC=([0]="0")
+BASH_ARGV=()
+BASH_CMDS=()
+BASH_EXECUTION_STRING='. ./tools.sh; typeset'
+BASH_LINENO=()
+BASH_LOADABLES_PATH=/usr/local/lib/bash:/usr/lib/bash:/opt/local/lib/bash:/usr/pkg/lib/bash:/opt/pkg/lib/bash:.
+BASH_SOURCE=()
+BASH_VERSINFO=([0]="5" [1]="3" [2]="9" [3]="1" [4]="release" [5]="x86_64-redhat-linux-gnu")
+BASH_VERSION='5.3.9(1)-release'
+DIRSTACK=()
+EUID=1000
+GROUPS=()
+HOME=/home/user
+HOSTNAME=localhost
+HOSTTYPE=x86_64
+IFS=$' \t\n'
+MACHTYPE=x86_64-redhat-linux-gnu
+OPTERR=1
+OPTIND=1
+OSTYPE=linux-gnu
+PATH=/usr/bin:/bin
+PIPESTATUS=([0]="0")
+PPID=1000
+PS4='+ '
+PWD=/
+SHELL=/bin/bash
+SHELLOPTS=braceexpand:hashall:interactive-comments
+SHLVL=1
+TERM=dumb
+UID=1000
+_=./tools.sh
+add_tools () 
+{ 
+    PATH=/opt/tools:$PATH;
+    local dirs=([0]=/opt/a /opt/b)
+}
+if_x () 
+{ 
+    echo hi
+}
+show_usage () 
+{ 
+    cat <<EOF2
+PATH=/opt/tools:/usr/bin
+APP_USER=builder
+declare -rx HOME="/srv/other"
+EOF2
+
+}

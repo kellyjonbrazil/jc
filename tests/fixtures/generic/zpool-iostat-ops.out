@@ -1,0 +1,7 @@
+              capacity     operations     bandwidth
+pool        alloc   free   read  write   read  write
+----------  -----  -----  -----  -----  -----  -----
+tank        1.21T  2.41T  1.21K  12.5K  37.9M   391M
+backup       230G  24.0G      0    230   112K   318K
+scratch     11.5G   916G     3M      2  12.0G  74.4K
+----------  -----  -----  -----  -----  -----  -----

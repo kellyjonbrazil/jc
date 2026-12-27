@@ -1,0 +1,18 @@
+COMMAND  PID  TID TASKCMD         USER   FD   TYPE  DEVICE SIZE/OFF     NODE NAME
+python3 3073                  jane doe    3u  IPv4 2808643      0t0      TCP *:5301 (LISTEN)
+python3 3074                mary jones    3u  IPv4 2813049      0t0      TCP *:5306 (LISTEN)
+python3 3074 3077 worker    mary jones  cwd    DIR    0,74       70 16945058 /
+python3 3074 3077 worker    mary jones  rtd    DIR    0,74       70 16945058 /
+python3 3074 3077 worker    mary jones  txt    REG    0,74  6809944   957575 /usr/bin/python3.11
+python3 3074 3077 worker    mary jones  mem    REG    0,74    27028 12387701 /usr/lib/x86_64-linux-gnu/gconv/gconv-modules.cache
+python3 3074 3077 worker    mary jones  mem    REG    0,74   353616 10849809 /usr/lib/locale/C.utf8/LC_CTYPE
+python3 3074 3077 worker    mary jones  mem    REG    0,74  1926232 25518124 /usr/lib/x86_64-linux-gnu/libc.so.6
+python3 3074 3077 worker    mary jones  mem    REG    0,74   190568   957581 /usr/lib/x86_64-linux-gnu/libexpat.so.1.8.10
+python3 3074 3077 worker    mary jones  mem    REG    0,74   121280 29960225 /usr/lib/x86_64-linux-gnu/libz.so.1.2.13
+python3 3074 3077 worker    mary jones  mem    REG    0,74   911904 26630330 /usr/lib/x86_64-linux-gnu/libm.so.6
+python3 3074 3077 worker    mary jones  mem    REG    0,74   215000 25512822 /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2
+python3 3074 3077 worker    mary jones    0r   CHR     1,3      0t0        4 /dev/null
+python3 3074 3077 worker    mary jones    1w  FIFO    0,16      0t0  2806549 pipe
+python3 3074 3077 worker    mary jones    2w  FIFO    0,16      0t0  2806550 pipe
+python3 3074 3077 worker    mary jones    3u  IPv4 2813049      0t0      TCP *:5306 (LISTEN)
+python3 3075                       kim    3u  IPv4 2809844      0t0      TCP *:5305 (LISTEN)

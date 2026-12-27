@@ -156,7 +156,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.1'
+    version = '1.2'
     description = 'openvpn-status.log file parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -303,11 +303,17 @@ def parse(
                 _, updated = line.split(',', maxsplit=1)
                 continue
 
-            if section == 'clients' and line.startswith('Common Name,Real Address,'):
+            # the column header is a whole line too, so a common name that
+            # starts with the header text is treated as a normal row
+            if section == 'clients' and line.rstrip() == 'Common Name,Real Address,Bytes Received,Bytes Sent,Connected Since':
                 continue
 
             if section == 'clients':
-                c_name, real_addr, r_bytes, s_bytes, connected = line.split(',', maxsplit=4)
+                # Common Name,Real Address,Bytes Received,Bytes Sent,Connected Since
+                # foo@example.com,10.10.10.10:49502,334948,1973012,Thu Jun 18 04:23:03 2015
+                # only the common name can contain commas, so the other fields
+                # are split off from the right
+                c_name, real_addr, r_bytes, s_bytes, connected = line.rsplit(',', maxsplit=4)
                 clients.append(
                     {
                         'common_name': c_name,
@@ -326,7 +332,10 @@ def parse(
             if section == 'routing':
                 # Virtual Address,Common Name,Real Address,Last Ref
                 # 192.168.255.118,baz@example.com,10.10.10.10:63414,Thu Jun 18 08:12:09 2015
-                virt_addr, c_name, real_addr, last_ref = line.split(',', maxsplit=3)
+                # the common name is the text between the first comma and the
+                # last two
+                virt_addr, rest = line.split(',', maxsplit=1)
+                c_name, real_addr, last_ref = rest.rsplit(',', maxsplit=2)
                 route = {
                     'virtual_address': virt_addr,
                     'common_name': c_name,

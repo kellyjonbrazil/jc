@@ -1,0 +1,5 @@
+PATH=/usr/bin:/bin
+SHELL=/bin/sh
+PATH=/opt/backup/bin:/usr/bin:/bin
+0 3 * * * backup
+@daily cleanup

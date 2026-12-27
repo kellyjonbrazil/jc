@@ -13,6 +13,12 @@ THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 class MyTests(unittest.TestCase):
 
     # input
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-freebsd-lhR.out'), 'r', encoding='utf-8') as f:
+        ls_freebsd_lhR = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-freebsd-lhR.json'), 'r', encoding='utf-8') as f:
+        ls_freebsd_lhR_json = json.loads(f.read())
+
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/centos-7.7/ls.out'), 'r', encoding='utf-8') as f:
         centos_7_7_ls = f.read()
 
@@ -141,6 +147,30 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-linux-l-arrows-streaming.json'), 'r', encoding='utf-8') as f:
         ls_l_arrows_streaming_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-linux-l-empty-first-dirs.out'), 'r', encoding='utf-8') as f:
+        ls_l_empty_first_dirs = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-linux-l-empty-first-dirs-streaming.json'), 'r', encoding='utf-8') as f:
+        ls_l_empty_first_dirs_streaming_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-osx-l-entry-like-empty-dirnames.out'), 'r', encoding='utf-8') as f:
+        ls_l_entry_like_empty_dirnames = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-osx-l-entry-like-empty-dirnames-streaming.json'), 'r', encoding='utf-8') as f:
+        ls_l_entry_like_empty_dirnames_streaming_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-linux-l-seconds-date.out'), 'r', encoding='utf-8') as f:
+        ls_l_seconds_date = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-linux-l-seconds-date-long-iso.out'), 'r', encoding='utf-8') as f:
+        ls_l_seconds_date_long_iso = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-linux-l-seconds-date-streaming.json'), 'r', encoding='utf-8') as f:
+        ls_l_seconds_date_streaming_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-linux-l-seconds-date-long-iso-streaming.json'), 'r', encoding='utf-8') as f:
+        ls_l_seconds_date_long_iso_streaming_json = json.loads(f.read())
+
     def test_ls_s_empty_dir(self):
         """
         Test plain 'ls' on an empty directory
@@ -266,6 +296,36 @@ class MyTests(unittest.TestCase):
         with self.assertRaises(ParseError):
             list(g)
 
+    def test_ls_s_l_total_units(self):
+        """
+        Test 'ls -l' 'total' lines with a unit, decimal point, or digit
+        grouping (e.g. -h, --si, --block-size=MiB), with and without line
+        endings
+        """
+        for total in ('total 4.0K', 'total 13k', 'total 12MiB', 'total 1,234,567'):
+            for ending in ('', '\n', '\r\n'):
+                data = ['d:' + ending, total + ending, '-rw-r--r-- 1 u g 0 Jan  1 10:00 a' + ending]
+                result = list(jc.parsers.ls_s.parse(data, raw=True, quiet=True))
+                self.assertEqual([(r['filename'], r['parent']) for r in result], [('a', 'd')])
+
+    def test_ls_s_total_like_name(self):
+        """
+        Test that a line that only starts like a 'total' line is not
+        skipped as one (raises ParseError)
+        """
+        for data in (['total 1.php'], ['total 1.php\n', '-rw-r--r-- 1 u g 0 Jan  1 10:00 a\n']):
+            with self.assertRaises(ParseError):
+                list(jc.parsers.ls_s.parse(data, quiet=True))
+
+    def test_ls_s_l_entry_like_dirname_crlf(self):
+        """
+        Test a directory header that looks like an entry line and is
+        followed by a 'total' line, with CRLF line endings
+        """
+        data = ['-rw-r--r-- 1 u g 0 Jan  1 10:00 d:\r\n', 'total 4.0K\r\n', '-rw-r--r-- 1 u g 0 Jan  1 10:00 a\r\n']
+        result = list(jc.parsers.ls_s.parse(data, raw=True, quiet=True))
+        self.assertEqual([(r['filename'], r['parent']) for r in result], [('a', '-rw-r--r-- 1 u g 0 Jan  1 10:00 d')])
+
     def test_ls_s_lazy(self):
         """
         Test that records are yielded while input is still being read
@@ -372,6 +432,191 @@ class MyTests(unittest.TestCase):
         result = list(jc.parsers.ls_s.parse(self.ls_l_arrows.splitlines(), raw=True, quiet=True))
         self.assertEqual([(r['filename'], r.get('link_to')) for r in result], [('arrowtarget', 'a -> b'), ('deploy.key', None), ('deploy.key -> old', None), ('dir -> y', None), ('lnk', 'x -> target'), ('normallnk', 'tgt')])
         self.assertEqual(result[2]['flags'], '-rw-r--r--.')
+
+    def test_ls_s_l_empty_first_dirs(self):
+        """
+        Test 'ls -l dir1 dir2 ...' where the first directories are empty
+        """
+        self.assertEqual(list(jc.parsers.ls_s.parse(self.ls_l_empty_first_dirs.splitlines(), quiet=True)), self.ls_l_empty_first_dirs_streaming_json)
+
+    def test_ls_s_l_entry_like_empty_dirnames(self):
+        """
+        Test 'ls -l -- *' in the macOS layout (no 'total' line for an
+        empty directory) where the names of empty directories look like
+        'ls -l' entry lines. Their headers are not entries of the
+        directory listed before them.
+        """
+        self.assertEqual(list(jc.parsers.ls_s.parse(self.ls_l_entry_like_empty_dirnames.splitlines(), quiet=True)), self.ls_l_entry_like_empty_dirnames_streaming_json)
+
+    def test_ls_s_l_entry_like_empty_dirnames_line_endings(self):
+        """
+        Test the same listing with the line endings kept, as read from STDIN
+        """
+        self.assertEqual(list(jc.parsers.ls_s.parse(self.ls_l_entry_like_empty_dirnames.splitlines(True), quiet=True)), self.ls_l_entry_like_empty_dirnames_streaming_json)
+
+    def test_ls_s_l_entry_like_filename_first_line(self):
+        """
+        Test 'ls -l' on a file whose name ends in ':' followed by a
+        directory. The first line is an entry, not a directory header.
+        """
+        data = '-rw-r--r--  1 root  wheel  0 Oct 21 07:24 notes:\n\nalpha:\n\nzeta:\ntotal 0\n-rw-r--r--  1 root  wheel  0 Oct 21 07:24 notes.txt\n'
+        result = list(jc.parsers.ls_s.parse(data.splitlines(), raw=True, quiet=True))
+        self.assertEqual([(r.get('parent'), r['filename']) for r in result], [(None, 'notes:'), ('zeta', 'notes.txt')])
+
+    def test_ls_s_l_seconds_date(self):
+        """
+        Test 'ls -l' with times that ls cannot convert to a date and prints as a number of seconds
+        """
+        self.assertEqual(list(jc.parsers.ls_s.parse(self.ls_l_seconds_date.splitlines(), quiet=True)), self.ls_l_seconds_date_streaming_json)
+
+    def test_ls_s_l_seconds_date_names(self):
+        """
+        Test that a date printed as a number of seconds does not take words from the filename
+        """
+        result = list(jc.parsers.ls_s.parse(self.ls_l_seconds_date.splitlines(), raw=True, quiet=True))
+        self.assertEqual([(r['filename'], r.get('link_to'), r['date']) for r in result], [('a b report.txt', None, '9223372036854775807'), ('k', '/etc/passwd', '9223372036854775807'), ('null', None, '9223372036854775807'), ('old notes', None, '-9223372036854775808'), ('report.txt', None, 'Oct 1 12:00'), ('run.sh', None, '9223372036854775807')])
+
+    def test_ls_s_l_seconds_date_long_iso(self):
+        """
+        Test 'ls -l --time-style=long-iso' where the date of the first entry is a number of seconds
+        """
+        self.assertEqual(list(jc.parsers.ls_s.parse(self.ls_l_seconds_date_long_iso.splitlines(), quiet=True)), self.ls_l_seconds_date_long_iso_streaming_json)
+
+    def test_ls_s_l_seconds_date_full_iso_device(self):
+        """
+        Test a character device entry of 'ls -l --time-style=full-iso' with a date printed as a number of seconds
+        """
+        result = list(jc.parsers.ls_s.parse(['crw-r--r-- 1 root root 1, 3                -9223372036854775808 two  sp'], quiet=True))
+        self.assertEqual(result, [{'filename': 'two  sp', 'flags': 'crw-r--r--', 'links': 1, 'owner': 'root', 'group': 'root', 'major_number': 1, 'minor_number': 3, 'date': '-9223372036854775808', 'epoch': None, 'epoch_utc': None}])
+
+    def test_ls_s_l_long_iso_year_not_four_digits(self):
+        """
+        Test 'ls -l --time-style=long-iso' where the first entry's year is not four digits
+        """
+        data = 'total 0\n-rw-r--r-- 1 u g 0 11476-08-14 10:00 a b\n-rw-r--r-- 1 u g 0 -002-12-31 10:00 c d\n-rw-r--r-- 1 u g 0 2024-01-01 10:00 e f\n'
+        result = list(jc.parsers.ls_s.parse(data.splitlines(), raw=True, quiet=True))
+        self.assertEqual([(r['date'], r['filename']) for r in result], [('11476-08-14 10:00', 'a b'), ('-002-12-31 10:00', 'c d'), ('2024-01-01 10:00', 'e f')])
+
+    def test_ls_s_macos_attribute_lines(self):
+        """
+        Test that the lines `ls -lRhe@` prints below an entry on macOS are skipped
+        """
+        data = (
+            'total 0\n'
+            '-rw-r--r--@ 1 joe  wheel     0B Dec 24 01:10 acl file\n'
+            '\tcom.example.color\t   4B \n'
+            '\tcom.example.longer\t 1.2K \n'
+            ' 0: group:everyone deny delete\n'
+            ' 1: group:everyone allow read\n'
+            '-rw-r--r--+ 1 joe  wheel     0B Dec 24 01:10 attr\n'
+            ' 0: group:everyone deny delete\n'
+            'drwxr-xr-x  3 joe  wheel    96B Dec 24 01:10 d\n'
+            '\n'
+            './d:\n'
+            'total 0\n'
+            '-rw-r--r--@ 1 joe  wheel     0B Dec 24 01:10 in\n'
+            '\tcom.b\t   2B \n'
+        )
+        result = list(jc.parsers.ls_s.parse(data.splitlines(True), quiet=True))
+        self.assertEqual([(r['filename'], r.get('parent')) for r in result], [('acl file', None), ('attr', None), ('d', None), ('in', './d')])
+
+    def test_ls_s_l_darwin_file_flags(self):
+        """
+        Test the file flags column of 'ls -lO' on macOS
+        """
+        data = (
+            'total 10\n'
+            'drwxrwxr-x  61 root  admin  sunlnk                 1952 Dec 22 23:53 Applications\n'
+            '-rwxr-xr-x@  1 root  wheel  restricted,compressed 84032 Nov  6 10:42 true\n'
+            '-rw-r--r--   1 user  staff  -                         0 Dec 23 19:14 a file\n'
+        )
+        expected = [
+            ('Applications', ['sunlnk'], 1952, 'Dec 22 23:53'),
+            ('true', ['restricted', 'compressed'], 84032, 'Nov 6 10:42'),
+            ('a file', [], 0, 'Dec 23 19:14')
+        ]
+        output = list(jc.parsers.ls_s.parse(data.splitlines(), quiet=True))
+        self.assertEqual([(e['filename'], e['file_flags'], e['size'], e['date']) for e in output], expected)
+
+        output = list(jc.parsers.ls_s.parse(data.splitlines(), raw=True, quiet=True))
+        self.assertEqual([e['file_flags'] for e in output], ['sunlnk', 'restricted,compressed', '-'])
+
+    def test_ls_s_l_darwin_single_device_number(self):
+        """
+        Test device entries of 'ls -l' on macOS, which prints the device number as one hex value (or 0)
+        """
+        data = (
+            'crw-rw-rw-  1 root  wheel  0x3000002 Dec 23 19:14 /dev/null\n'
+            'crw--w----  1 root  tty    0 Dec 23 19:14 /dev/console\n'
+            'crw-rw-rw-  1 root  wheel  -  0x3000003 Dec 23 19:14 /dev/zero\n'
+            'crw-rw-rw-  1 root  wheel    9,   1 Dec 23 19:14 /dev/example\n'
+            'brw-rw----  1 root  disk     0,   0 Dec 23 19:14 /dev/example0\n'
+        )
+        expected = [
+            ('/dev/null', 3, 2, 'Dec 23 19:14'),
+            ('/dev/console', 0, 0, 'Dec 23 19:14'),
+            ('/dev/zero', 3, 3, 'Dec 23 19:14'),
+            ('/dev/example', 9, 1, 'Dec 23 19:14'),
+            ('/dev/example0', 0, 0, 'Dec 23 19:14')
+        ]
+        output = list(jc.parsers.ls_s.parse(data.splitlines(), quiet=True))
+        self.assertEqual([(e['filename'], e['major_number'], e['minor_number'], e['date']) for e in output], expected)
+
+    def test_ls_s_l_darwin_full_time(self):
+        """
+        Test the full date of 'ls -lT' on macOS and BSD
+        """
+        data = (
+            'total 24\n'
+            '-rw-r--r--@ 1 user  staff  9000 Dec 26 05:20:00 2020 a file\n'
+            'lrwxr-xr-x  1 user  staff     6 Jan  5 15:04:05 2024 link -> a file\n'
+            '-rw-r--r--  1 user  staff     0 Jan  1 00:00:00 2000   2020\n'
+            '-rw-r--r--  1 user  staff  -  0 Feb 29 23:59:59 2024 flags\n'
+            'crw-rw-rw-  1 root  wheel  0x3000002 Dec 23 19:14:01 2026 /dev/null\n'
+        )
+        expected = [
+            ('a file', 'Dec 26 05:20:00 2020', 1608988800),
+            ('link', 'Jan 5 15:04:05 2024', 1704495845),
+            ('  2020', 'Jan 1 00:00:00 2000', 946713600),
+            ('flags', 'Feb 29 23:59:59 2024', 1709279999),
+            ('/dev/null', 'Dec 23 19:14:01 2026', 1798082041)
+        ]
+        output = list(jc.parsers.ls_s.parse(data.splitlines(), quiet=True))
+        self.assertEqual([(e['filename'], e['date'], e['epoch']) for e in output], expected)
+        self.assertEqual([e['epoch_utc'] for e in output], [None] * 5)
+
+    def test_ls_s_l_filename_like_year(self):
+        """
+        Test that a filename like a year is not read as part of the date
+        """
+        data = (
+            '-rw-r--r-- 1 user staff 0 Dec 26 05:20 2020\n'
+            '-rw-r--r-- 1 user staff 0 Dec 26  2020 2021\n'
+        )
+        output = list(jc.parsers.ls_s.parse(data.splitlines(), quiet=True))
+        self.assertEqual([(e['filename'], e['date']) for e in output], [('2020', 'Dec 26 05:20'), ('2021', 'Dec 26 2020')])
+        self.assertNotIn('epoch', output[0])
+
+    def test_ls_s_lhR_freebsd(self):
+        """
+        Test 'ls -lhR' on FreeBSD, which prints a space before the unit of
+        the 'total' lines
+        """
+        self.assertEqual(list(jc.parsers.ls_s.parse(self.ls_freebsd_lhR.splitlines(), quiet=True)), self.ls_freebsd_lhR_json)
+
+    def test_ls_s_l_size_bytes(self):
+        """
+        Test sizes with a unit, as printed with -h, --si and --block-size.
+        There is no 'size_bytes' field for a size without a unit
+        """
+        sizes = [
+            ('1.5K', 1, 1536), ('2.9M', 2, 3040870), ('5.0G', 5, 5368709120), ('1,5K', 15, 1536),
+            ('0B', 0, 0), ('88B', 88, 88), ('1.6k', 1, 1600), ('3MiB', 3, 3145728), ('3000kB', 3000, 3000000),
+            ('88', 88, None), ('3,010,560', 3010560, None)
+        ]
+        data = 'total 12\n' + ''.join(f'-rw-r--r-- 1 joe joe {size} Dec 24 12:00 a\n' for size, _, _ in sizes)
+        output = list(jc.parsers.ls_s.parse(data.splitlines(), quiet=True))
+        self.assertEqual([(e['size'], e.get('size_bytes')) for e in output], [(size, size_bytes) for _, size, size_bytes in sizes])
 
 
 if __name__ == '__main__':

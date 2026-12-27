@@ -105,13 +105,14 @@ import re
 from functools import lru_cache
 from typing import Iterable, Tuple, List, Dict, Optional
 import jc.utils
-from jc.parsers.universal import _char_width
+from jc.utils import char_width
 from jc.exceptions import ParseError
+from jc.parsers.asciitable import _replace_special, _unique_keys
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.3'
+    version = '1.4'
     description = 'multi-line ASCII and Unicode table parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -135,15 +136,12 @@ def _process(proc_data: List[Dict]) -> List[Dict]:
         List of Dictionaries. Structured to conform to the schema.
     """
     # normalize keys: convert to lowercase. Each distinct key is converted
-    # once and the result is shared by all rows.
-    lower_keys: Dict[str, str] = {}
-    for item in proc_data:
-        for key in item.copy():
-            if key not in lower_keys:
-                lower_keys[key] = key.lower()
-            item[lower_keys[key]] = item.pop(key)
+    # once and the result is shared by all rows. Keys that become the same
+    # get a numeric suffix.
+    keys = list(dict.fromkeys(key for item in proc_data for key in item))
+    lower_keys = dict(zip(keys, _unique_keys([key.lower() for key in keys])))
 
-    return proc_data
+    return [{lower_keys[key]: value for key, value in item.items()} for item in proc_data]
 
 
 # a complete CSI sequence (e.g. an SGR color code): parameter bytes and a
@@ -173,14 +171,14 @@ def _lstrip(string: str) -> str:
 
 def _display_width(string: str) -> int:
     """number of terminal cells a string fills"""
-    return sum(1 if c < '\x80' else _char_width(c) for c in string)
+    return sum(1 if c < '\x80' else char_width(c) for c in string)
 
 
 def _cut_cells(string: str, cells: int) -> str:
     """return the leading characters of a string that fit in the given cells"""
     used = 0
     for i, char in enumerate(string):
-        used += 1 if char < '\x80' else _char_width(char)
+        used += 1 if char < '\x80' else char_width(char)
         if used > cells:
             return string[:i]
 
@@ -302,10 +300,12 @@ def _is_separator(line: str) -> bool:
 def _snake_case(line: str) -> str:
     """
     replace spaces between words and special characters with an underscore.
+    Letters and digits of any script, and combining marks after them, are
+    kept.
     """
-    # must include all column separator characters in regex
-    line = re.sub(r'[^a-zA-Z0-9 |│┃┆┇┊┋╎╏║]', '_', line)
-    return re.sub(r'\b \b', '_', line)
+    # must include all column separator characters
+    line = _replace_special(line, lambda c: '_', ' |│┃┆┇┊┋╎╏║')
+    return re.sub(r'(?<=[^ |│┃┆┇┊┋╎╏║]) (?=[^ |│┃┆┇┊┋╎╏║])', '_', line)
 
 
 def _fixup_separators(line: str) -> str:
@@ -502,6 +502,7 @@ def _create_table_dict(header: List[str], data: List[List[str]]) -> List[Dict[st
     zip the headers and data to create a list of dictionaries. Also convert
     empty strings to None.
     """
+    header = _unique_keys(header)
     table_list_dict: List[Dict[str, Optional[str]]] = [dict(zip(header, r)) for r in data]
     for row in table_list_dict:
         for k, v in row.items():

@@ -37,8 +37,18 @@ Schema:
         ],
         "kv_options": {
           "<key_name>":             string
+        },
+        "kv_options_repeated": {               # [0]
+          "<key_name>": [
+                                    string
+          ]
         }
+      }
     ]
+
+    [0] only present when a key appears more than once (e.g. overlay
+        `lowerdir+`). Lists every value of that key in order. `kv_options`
+        has the last value.
 
 Examples:
 
@@ -119,4 +129,4 @@ Compatibility:  linux
 
 Source: [`jc/parsers/findmnt.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/findmnt.py)
 
-Version 1.2 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.3 by Kelly Brazil (kellyjonbrazil@gmail.com)

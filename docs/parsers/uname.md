@@ -74,4 +74,4 @@ Source: [`jc/parsers/uname.py`](https://github.com/kellyjonbrazil/jc/blob/master
 
 This parser can be used with the `--slurp` command-line option.
 
-Version 1.8 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.9 by Kelly Brazil (kellyjonbrazil@gmail.com)

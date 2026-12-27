@@ -1,0 +1,4 @@
+807 639 0:64 / /mnt rw,relatime - tmpfs tmpfs rw,seclabel,uid=1000,gid=1000,inode64
+811 807 0:74 / /mnt/app rw,relatime - overlay overlay ro,seclabel,lowerdir+=/mnt/layers/top,lowerdir+=/mnt/layers/mid,lowerdir+=/mnt/layers/base,redirect_dir=on
+815 807 0:77 / /mnt/rw rw,relatime - overlay overlay rw,seclabel,lowerdir+=/mnt/layers/mid,lowerdir+=/mnt/layers/base,upperdir=/mnt/upper,workdir=/mnt/work,redirect_dir=nofollow,uuid=null
+819 807 0:79 / /mnt/old rw,relatime - overlay overlay rw,seclabel,lowerdir=/mnt/layers/mid:/mnt/layers/base,upperdir=/mnt/oldup,workdir=/mnt/oldwk,redirect_dir=nofollow,uuid=null

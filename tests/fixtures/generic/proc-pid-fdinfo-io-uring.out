@@ -1,0 +1,29 @@
+pos:	0
+flags:	02000002
+mnt_id:	19
+ino:	2641601
+SqMask:	0x3
+SqHead:	1
+SqTail:	2
+CachedSqHead:	1
+CqMask:	0x7
+CqHead:	0
+CqTail:	1
+CachedCqTail:	1
+SQEs:	1
+    1: opcode:NOP, fd:-1, flags:0, off:0, addr:0x0, rw_flags:0x0, buf_index:0 user_data:8
+CQEs:	1
+    0: user_data:7, res:0, flags:0
+SqThread:	-1
+SqThreadCpu:	-1
+SqTotalTime:	0
+SqWorkTime:	0
+UserFiles:	3
+    0: /home/user/ring/data.db
+    1: /home/user/ring/my\040notes
+UserBufs:	2
+    0: 0x56037edcd300/4096
+    1: 0x56037edce310/4096
+PollList:
+CqOverflowList:
+NAPI:	disabled

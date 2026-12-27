@@ -9,6 +9,7 @@ Options supported:
 - `lbaR1`
 - `--time-style=full-iso`
 - `--time-style=long-iso`
+- `T` (macOS and BSD)
 
 Block (`b`) and character (`c`) device entries report `major_number` and
 `minor_number` instead of `size`, since `ls` prints the device's major and
@@ -16,6 +17,13 @@ minor numbers in that column rather than a byte count.
 
 Entries that `ls` cannot stat (e.g. `-????????? ? ? ? ?  ? name`) report
 `null` for `links`, `owner`, `group`, `size`, and `date`.
+
+Extended attribute lines (`-@`) and access control list lines (`-e`), which
+macOS prints below an entry, are skipped.
+
+A time that `ls` cannot convert to a date is printed as a number of seconds
+since the epoch (e.g. `9223372036854775807`). It is reported as is in `date`,
+and `epoch` and `epoch_utc` are `null`.
 
 Only symbolic link (`l`) entries have a `link_to` field. The filename is
 split at the first ` -> `, so a link whose name contains ` -> ` reports
@@ -63,20 +71,31 @@ Schema:
         "parent":       string,
         "owner":        string,
         "group":        string,
+        "file_flags": [              # [0]
+                        string
+        ],
         "size":         integer,
-        "major_number": integer,     # [0]
-        "minor_number": integer,     # [0]
+        "size_bytes":   integer,     # [4]
+        "major_number": integer,     # [1]
+        "minor_number": integer,     # [1]
         "date":         string,
-        "epoch":        integer,     # [1]
-        "epoch_utc":    integer      # [2]
+        "epoch":        integer,     # [2]
+        "epoch_utc":    integer      # [3]
       }
     ]
 
-    [0] only exists for block (b) and character (c) device entries,
-        in place of size.
-    [1] naive timestamp if date field exists and can be converted.
-    [2] timezone aware timestamp if date field is in UTC and can
+    [0] only exists if the file flags column is printed (e.g. `ls -lO`
+        on macOS). Empty if the entry has no flags.
+    [1] only exists for block (b) and character (c) device entries,
+        in place of size. A single device number, as printed on macOS
+        (e.g. 0x3000002), is split into both numbers.
+    [2] naive timestamp if date field exists and can be converted.
+    [3] timezone aware timestamp if date field is in UTC and can
         be converted.
+    [4] only exists if the size is printed with a unit (e.g. `ls -lh`),
+        since `size` is then only the number before it. This is not the
+        exact size, since `ls` rounds it. M and larger units are read as
+        powers of 1024, so the value is too high if `--si` is used.
 
 Examples:
 
@@ -179,4 +198,4 @@ Compatibility:  linux, darwin, cygwin, aix, freebsd
 
 Source: [`jc/parsers/ls.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/ls.py)
 
-Version 1.14 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.16 by Kelly Brazil (kellyjonbrazil@gmail.com)

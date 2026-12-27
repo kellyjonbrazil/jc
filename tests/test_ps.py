@@ -33,6 +33,15 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/osx-10.14.6/ps-axu.out'), 'r', encoding='utf-8') as f:
         osx_10_14_6_ps_axu = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ps-axu-user-space.out'), 'r', encoding='utf-8') as f:
+        generic_ps_axu_user_space = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ps-ef-user-space.out'), 'r', encoding='utf-8') as f:
+        generic_ps_ef_user_space = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ps-eo-user-pid-comm.out'), 'r', encoding='utf-8') as f:
+        generic_ps_eo_user_pid_comm = f.read()
+
     # output
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/centos-7.7/ps-ef.json'), 'r', encoding='utf-8') as f:
         centos_7_7_ps_ef_json = json.loads(f.read())
@@ -57,6 +66,15 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/osx-10.14.6/ps-axu.json'), 'r', encoding='utf-8') as f:
         osx_10_14_6_ps_axu_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ps-axu-user-space.json'), 'r', encoding='utf-8') as f:
+        generic_ps_axu_user_space_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ps-ef-user-space.json'), 'r', encoding='utf-8') as f:
+        generic_ps_ef_user_space_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ps-eo-user-pid-comm.json'), 'r', encoding='utf-8') as f:
+        generic_ps_eo_user_pid_comm_json = json.loads(f.read())
 
 
     def test_ps_line_separators(self):
@@ -121,6 +139,62 @@ class MyTests(unittest.TestCase):
         Test 'ps axu' on OSX 10.14.6
         """
         self.assertEqual(jc.parsers.ps.parse(self.osx_10_14_6_ps_axu, quiet=True), self.osx_10_14_6_ps_axu_json)
+
+    def test_ps_axu_user_space(self):
+        """
+        Test 'ps axu' (procps-ng 4.0.2) with user names that contain spaces
+        """
+        self.assertEqual(jc.parsers.ps.parse(self.generic_ps_axu_user_space, quiet=True), self.generic_ps_axu_user_space_json)
+
+    def test_ps_ef_user_space(self):
+        """
+        Test 'ps -ef' (procps-ng 4.0.2) with user names that contain spaces
+        """
+        self.assertEqual(jc.parsers.ps.parse(self.generic_ps_ef_user_space, quiet=True), self.generic_ps_ef_user_space_json)
+
+    def test_ps_eo_user_pid_comm(self):
+        """
+        Test 'ps -eo user,pid,comm' (procps-ng 4.0.2) with user names that contain spaces
+        """
+        self.assertEqual(jc.parsers.ps.parse(self.generic_ps_eo_user_pid_comm, quiet=True), self.generic_ps_eo_user_pid_comm_json)
+
+    def test_ps_user_space_pid_past_header(self):
+        """
+        Test 'ps -ef' with a user name that contains a space and a pid wider than the PID header
+        """
+        data = (
+            'UID          PID    PPID  C STIME TTY          TIME CMD\n'
+            'jane doe  1234567       1  0 00:22 ?        00:00:00 sleep 600\n'
+        )
+        result = jc.parsers.ps.parse(data, quiet=True)
+        self.assertEqual(result[0]['uid'], 'jane doe')
+        self.assertEqual(result[0]['pid'], 1234567)
+        self.assertEqual(result[0]['ppid'], 1)
+        self.assertEqual(result[0]['cmd'], 'sleep 600')
+
+    def test_ps_not_aligned(self):
+        """
+        Test 'ps -ef' rows and tables that are not aligned: they are split at whitespace
+        """
+        ef = (
+            'UID          PID    PPID  C STIME TTY          TIME CMD\n'
+            'averyverylongname 579     566  0 00:22 ?        00:00:00 sleep 600\n'
+            'user12345678 579     566  0 00:22 ?        00:00:00 sleep 600\n'
+        )
+        self.assertEqual(
+            [(x['uid'], x['pid'], x['ppid'], x['cmd']) for x in jc.parsers.ps.parse(ef, quiet=True)],
+            [('averyverylongname', 579, 566, 'sleep 600'), ('user12345678', 579, 566, 'sleep 600')]
+        )
+
+        squeezed = (
+            'UID PID PPID C STIME TTY TIME CMD\n'
+            'app 7 1 0 00:22 ? 00:00:00 sleep 600\n'
+            'a 12 345 0 00:22 ? 00:00:00 sleep 600\n'
+        )
+        self.assertEqual(
+            [(x['uid'], x['pid'], x['ppid'], x['cmd']) for x in jc.parsers.ps.parse(squeezed, quiet=True)],
+            [('app', 7, 1, 'sleep 600'), ('a', 12, 345, 'sleep 600')]
+        )
 
 
 if __name__ == '__main__':

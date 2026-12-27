@@ -1,0 +1,8 @@
+HTTP/1.1 200 OK
+Link: <https://a.example/1>; rel=prev; title="x, <https://b.example/>; rel=next, y", </items?ids=1,2>; rel=next
+Alt-Svc: h3=":443"; ma=86400, h2="alt.example:443"; persist=1
+WWW-Authenticate: Basic realm="a, \"b\", c", Bearer
+If-None-Match: "a\", "b,c", W/"d"
+Via: 1.1 p (a, b), 1.1 "q
+Forwarded: for=10.0.0.1;by=", for=203.0.113.9
+

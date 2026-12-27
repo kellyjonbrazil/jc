@@ -1,0 +1,7 @@
+total 0
+-rw-r--r-- 1 nobody nogroup    0 9223372036854775807 a b report.txt
+lrwxrwxrwx 1 nobody nogroup   11 9223372036854775807 k -> /etc/passwd
+crw-r--r-- 1 root   root    1, 3 9223372036854775807 null
+-rw-r--r-- 1 nobody nogroup    0 -9223372036854775808 old notes
+-rw-r--r-- 1 root   root       0 Oct  1 12:00 report.txt
+-rw-r--r-- 1 nobody nogroup    0 9223372036854775807 run.sh

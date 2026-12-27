@@ -29,8 +29,12 @@ Usage (module):
 Schema:
 
     {
-      "<key>":            string/integer/float/boolean/object/array/null
+      "<key>":            string/integer/float/boolean/object/array/null  # [0]
     }
+
+    [0] number and boolean keys (binary PLIST files) are strings: their
+        names in JSON. Two keys with the same name in one dictionary
+        (e.g. 501 and "501") are an error.
 
 Examples:
 
@@ -78,4 +82,4 @@ Compatibility:  linux, darwin, cygwin, win32, aix, freebsd
 
 Source: [`jc/parsers/plist.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/plist.py)
 
-Version 1.3 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.4 by Kelly Brazil (kellyjonbrazil@gmail.com)

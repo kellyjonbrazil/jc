@@ -25,6 +25,9 @@ Schema:
         "command":    string,
         "pid":        integer,
         "tid":        integer,
+        "taskcmd":    string,
+        "ppid":       integer,
+        "pgid":       integer,
         "user":       string,
         "fd":         string,
         "type":       string,
@@ -144,4 +147,4 @@ Compatibility:  linux, darwin, aix, freebsd
 
 Source: [`jc/parsers/lsof.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/lsof.py)
 
-Version 1.7 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.8 by Kelly Brazil (kellyjonbrazil@gmail.com)

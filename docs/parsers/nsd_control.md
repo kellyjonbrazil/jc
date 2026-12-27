@@ -35,10 +35,10 @@ Schema:
           "state":              string,
           "pattern":            string,  # Additional
           "catalog-member-id":  string,  # Additional
-          "served-serial":      string,
-          "commit-serial":      string,
+          "served-serial":      string,  # Conditional
+          "commit-serial":      string,  # Conditional
           "notified-serial":    string,  # Conditional
-          "wait":               string,
+          "wait":               string,  # Conditional
           "transfer":           string	 # Conditional
         }
       }
@@ -93,4 +93,4 @@ Compatibility:  linux, darwin, cygwin, win32, aix, freebsd
 
 Source: [`jc/parsers/nsd_control.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/nsd_control.py)
 
-Version 1.3 by Pettai (pettai@sunet.se)
+Version 1.4 by Pettai (pettai@sunet.se)

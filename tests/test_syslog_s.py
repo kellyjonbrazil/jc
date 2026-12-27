@@ -69,6 +69,15 @@ class MyTests(unittest.TestCase):
         self.assertEqual(list(jc.parsers.syslog_s.parse(self.syslog_5424_escaped_backslash.splitlines(), quiet=True)), self.syslog_5424_escaped_backslash_streaming_json)
 
 
+    def test_syslog_s_5424_message_backslashes_kept(self):
+        """
+        Test 'syslog_s' keeps backslashes in the message, which has no escaping
+        """
+        data = '<134>1 2026-11-19T10:00:00.000Z web1 app 4242 - - {"user": "a\\",\\"b", "path": "C:\\\\Temp\\\\"} open \\\\srv\\share a\\] b'
+        result = list(jc.parsers.syslog_s.parse([data], quiet=True))[0]
+        self.assertEqual(result['message'], '{"user": "a\\",\\"b", "path": "C:\\\\Temp\\\\"} open \\\\srv\\share a\\] b')
+
+
     def test_syslog_s_unparsable_ignore_exceptions(self):
         """
         Test 'syslog_s' with an unparsable line: an unparsable record without ignore_exceptions, an error record with it
@@ -84,6 +93,80 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result[1]['hostname'], 'mymachine')
         self.assertEqual(result[1]['message'], 'message')
         self.assertEqual(result[1]['_jc_meta'], {'success': True})
+
+
+    def test_syslog_s_indented_line_unparsable(self):
+        """
+        Test 'syslog_s' with an indented line
+        """
+        data = [' <34>1 2003-10-11T22:14:15Z h a 1 ID - msg']
+        result = list(jc.parsers.syslog_s.parse(data, quiet=True))
+        self.assertEqual(result, [{'unparsable': data[0].strip()}])
+
+    def test_syslog_s_priority_100_to_109(self):
+        """
+        Test 'syslog_s' with a priority between 100 and 109
+        """
+        data = ['<104>1 2003-10-11T22:14:15Z h a 1 ID - msg']
+        result = list(jc.parsers.syslog_s.parse(data, quiet=True))
+        self.assertEqual(result[0]['priority'], 104)
+        self.assertEqual(result[0]['message'], 'msg')
+
+    def test_syslog_s_text_after_structured_data_unparsable(self):
+        """
+        Test 'syslog_s' with text the pattern cannot take after the structured data
+        """
+        data = ['<34>1 2003-10-11T22:14:15Z h a 1 ID [app]@32473 a="1"] some text',
+                '<34>1 2003-10-11T22:14:15Z h a 1 ID [app a="1"]  ']
+        result = list(jc.parsers.syslog_s.parse(data, quiet=True))
+        self.assertEqual(result[0], {'unparsable': data[0]})
+        self.assertEqual(result[1]['structured_data'], [{'identity': 'app', 'parameters': {'a': '1'}}])
+        self.assertEqual(result[1]['message'], '')
+
+    def test_syslog_s_sd_names_with_dash_and_no_params(self):
+        """
+        Test 'syslog_s' with SD-NAMEs containing '-' and an element without parameters
+        """
+        data = ['<34>1 2003-10-11T22:14:15Z h a 1 ID [x@1 user="alice" requested-user="bob"][session@32473] hi']
+        result = list(jc.parsers.syslog_s.parse(data, quiet=True))
+        self.assertEqual(result[0]['structured_data'], [
+            {'identity': 'x@1', 'parameters': {'user': 'alice', 'requested-user': 'bob'}},
+            {'identity': 'session@32473', 'parameters': {}}
+        ])
+        self.assertEqual(result[0]['message'], 'hi')
+
+    def test_syslog_s_5424_repeated_param(self):
+        """
+        Test 'syslog_s' with a parameter name used more than once in a structured data element
+        """
+        data = ['<13>1 2026-01-01T00:00:00.0Z host app 42 - [origin ip="192.0.2.1"] one',
+                '<13>1 2026-01-01T00:00:00.0Z host app 42 - [origin ip="192.0.2.1" ip="192.0.2.129" software="x"][meta sequenceId="1"] two',
+                '<13>1 2026-01-01T00:00:00.0Z host app 42 - [origin ip="192.0.2.1" software="x" ip="192.0.2.129" ip="192.0.2.1"][ex@32473 ip="198.51.100.7" tag="a\\"b" tag="c\\]d"] three']
+        result = list(jc.parsers.syslog_s.parse(data, quiet=True))
+        self.assertEqual(result[0]['structured_data'], [
+            {'identity': 'origin', 'parameters': {'ip': '192.0.2.1'}}
+        ])
+        self.assertEqual(result[1]['structured_data'], [
+            {'identity': 'origin', 'parameters': {'ip': '192.0.2.129', 'software': 'x'}, 'repeated_parameters': {'ip': ['192.0.2.1', '192.0.2.129']}},
+            {'identity': 'meta', 'parameters': {'sequenceId': '1'}}
+        ])
+        self.assertEqual(result[2]['structured_data'], [
+            {'identity': 'origin', 'parameters': {'ip': '192.0.2.1', 'software': 'x'}, 'repeated_parameters': {'ip': ['192.0.2.1', '192.0.2.129', '192.0.2.1']}},
+            {'identity': 'ex@32473', 'parameters': {'ip': '198.51.100.7', 'tag': 'c]d'}, 'repeated_parameters': {'tag': ['a"b', 'c]d']}}
+        ])
+
+    def test_syslog_s_5424_procid(self):
+        """
+        Test 'syslog_s' proc_id is an integer only when the PROCID is a number
+        """
+        data = ['<14>1 2003-10-11T22:14:15.003Z myhost myapp 4242 - - started',
+                '<14>1 2003-10-11T22:14:15.003Z myhost myapp - - - started',
+                '<14>1 2003-10-11T22:14:15.003Z myhost myapp [APP/TASK/job-12/0] - - started',
+                '<14>1 2003-10-11T22:14:15.003Z myhost myapp web.1 - - started']
+        result = list(jc.parsers.syslog_s.parse(data, quiet=True))
+        self.assertEqual([x['proc_id'] for x in result], [4242, None, None, None])
+        result = list(jc.parsers.syslog_s.parse(data, raw=True, quiet=True))
+        self.assertEqual([x['proc_id'] for x in result], ['4242', None, '[APP/TASK/job-12/0]', 'web.1'])
 
 
 if __name__ == '__main__':

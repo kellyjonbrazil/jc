@@ -185,7 +185,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.10'
+    version = '1.11'
     description = '`rpm -qi` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -237,6 +237,15 @@ def _process(proc_data):
     return proc_data
 
 
+
+# the characters dpkg and apt accept as the indentation of a continuation line.
+# Other Unicode whitespace is part of the value.
+_DEB_BLANKS = ' \t\v\f\r'
+
+
+def _is_indented(line: str) -> bool:
+    return line != '' and line[0] in _DEB_BLANKS
+
 def parse(data, raw=False, quiet=False):
     """
     Main text parsing function
@@ -256,13 +265,22 @@ def parse(data, raw=False, quiet=False):
 
     raw_output = []
     entry_obj = {}
+    last_key = None
     desc_entry = False
     desc_en_entry = False
     description = []
 
     if jc.utils.has_data(data):
 
-        for line in filter(None, jc.utils.splitlines(data)):
+        for line in jc.utils.splitlines(data):
+            # only indented lines continue the field of the line before them
+            # and a blank line ends it
+            if not _is_indented(line):
+                last_key = None
+
+            if not line:
+                continue
+
             split_line = line.split(': ', maxsplit=1)
 
             # new entries start with the exact header line that rpm
@@ -301,8 +319,15 @@ def parse(data, raw=False, quiet=False):
             # the description ends at the next field
             desc_en_entry = False
 
-            # other indented lines continue the previous field and are not keys
-            if line.startswith((' ', '\t')):
+            # other indented lines continue the previous field and are not keys.
+            # dpkg and apt also take VT, FF and CR as the indentation
+            if _is_indented(line):
+                if last_key:
+                    # kept as a list of lines that is joined once at the end
+                    value = entry_obj.setdefault(last_key, [])
+                    if isinstance(value, str):
+                        value = entry_obj[last_key] = [value]
+                    value.append(line.strip(_DEB_BLANKS))
                 continue
 
             if len(split_line) == 2:
@@ -313,9 +338,26 @@ def parse(data, raw=False, quiet=False):
                 if keyname not in entry_obj:
                     entry_obj[keyname] = split_line[1].strip()
 
+                    # the indented text after 'Description: ' is not added
+                    if keyname != 'description':
+                        last_key = keyname
+
+            # the value of a field can also start on the line after its name
+            elif line.endswith(':'):
+                keyname = jc.utils.normalize_key(line[:-1])
+
+                if keyname not in entry_obj and keyname != 'description':
+                    last_key = keyname
+
         if entry_obj:
             if description:
                 entry_obj['description'] = ' '.join(description)
             raw_output.append(entry_obj)
+
+    # join the lines of the fields that were continued on indented lines
+    for entry in raw_output:
+        for key, value in entry.items():
+            if isinstance(value, list):
+                entry[key] = ' '.join(filter(None, value))
 
     return raw_output if raw else _process(raw_output)

@@ -1,0 +1,28 @@
+User name                    jsmith
+Full Name                    John Smith
+Comment                      Operator
+User's comment
+Country/region code          000 (System Default)
+Account active               Yes
+Account expires              Never
+
+Password last set            3/14/2024 9:12:05 AM
+Password expires             Never
+Password changeable          3/15/2024 9:12:05 AM
+Password required            Yes
+User may change password     Yes
+
+Workstations allowed         All
+Logon script
+User profile
+Home directory
+Last logon                   Never
+
+Logon hours allowed          Monday 8:00:00 AM - 5:00:00 PM
+                             Tuesday 8:00:00 AM - 5:00:00 PM
+                             Wednesday 8:00:00 AM - 5:00:00 PM
+                             Saturday 10:00:00 PM - 11:00:00 PM
+
+Local Group Memberships      *Users
+Global Group memberships     *None
+The command completed successfully.

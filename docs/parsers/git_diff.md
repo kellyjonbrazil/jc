@@ -10,6 +10,9 @@ Only the `--name-status` output format is currently supported.
 > Note: File names that git quotes (e.g. non-ASCII characters) are
 > decoded to the actual name.
 
+> Note: File name bytes that are not valid UTF-8 are shown as `\xNN`
+> escapes, so the name can look the same as one containing that text.
+
 Usage (cli):
 
     $ git diff --name-status | jc --git-diff

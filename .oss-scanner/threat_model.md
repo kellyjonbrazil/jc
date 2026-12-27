@@ -7,7 +7,9 @@ jc converts the text output of CLI tools, file formats and strings into JSON, YA
 - **CLI:** `some-command | jc --parser`. Output often goes to `jq`, scripts, or config management tools such as Ansible's `community.general.jc` filter.
 - **Python library:** `jc.parse('parser_name', data)`, `jc.get_parser()`, or calling `jc.parsers.<name>.parse()` directly.
 
-**All data passed to a parser is untrusted.** In practice, input can come from attacker-influenced sources: logs, `/proc` files in containers, certificates, HTTP headers, file names in `ls`/`find` output, DNS answers in `dig`, `/etc/hosts`, CSV/INI/XML/YAML/plist files, and the like. Treat any byte sequence as possible input. That includes non-UTF-8 data, very long lines, deep nesting, and data that is valid for one parser but is passed to a different one.
+**Input is untrusted when someone with less control than the person running jc can set it.** That includes file, directory, socket and mount names; process and thread names; GECOS fields that users can change with `chfn`; DNS answers and PTR names; Wi-Fi SSIDs and Bluetooth or USB device names; HTTP headers and bodies sent by servers; URLs; certificates and CSRs; `/proc` files in containers; log lines written by other users or services; and YAML, XML, plist, JSON, CSV and INI documents from untrusted sources. Such input can be any byte sequence: non-UTF-8 data, very long lines, deep nesting, or data that is valid for one parser but is passed to a different one.
+
+**Input that only root or its owner can write is not attacker input.** That covers `/etc/fstab`, `passwd`, `group`, `shadow`, `os-release`, `sshd_config`, Apache configuration, nftables rulesets (which need CAP_NET_ADMIN), package repository indexes and the kernel command line, and also the user's own crontab, ssh config, `.netrc`, shell history and environment. Wrong output for such input is an ordinary bug, not a security issue. Process names are not unique, so a process name that makes jc misreport only itself adds nothing an attacker can't already do.
 
 ## Components that matter most / least
 
@@ -58,6 +60,11 @@ Do not report these unless they lead to something above:
 - Large pretty-printed output (`-p`) from deeply nested input. The indentation grows with the nesting depth; the data itself is not duplicated.
 - Limitations documented in a parser's docstring, for example `mount` points containing ` on `, file names with newlines in `ls` output without `-b`, `find` output lines that start with `find: `, or `xml` raw output (`-r`) where an attribute and a child element named `_<attr>` share a key.
 - `finger` rows with multibyte characters in the name column: `finger` pads its columns in bytes, so such a row can shift.
+- Crashes or wrong output on truncated or hand-made input that no real version of the tool prints. Include a real capture (tool, version and options) when reporting that a tool prints something.
+- Slowdowns caused by input an attacker can't control, or that need tens of thousands of lines. The size and expansion limits of `yaml`, `xml` and `plist` stay in scope.
+- Input formats the tool itself never produces, such as DER certificates concatenated end to end or a dpkg architecture containing a space.
+- Library-only edge cases, such as a Python `str` argument that declares a different encoding.
+- Deprecated parsers (`airport`, `airport-s`), unless the issue is High or Critical.
 
 ## Parsing rules jc follows
 
@@ -68,6 +75,10 @@ These describe intended behavior. A parser that breaks one of them is in scope.
 - Values are decoded the way the tool encodes them: `\ooo` octal escapes in `fstab`, `/proc/<pid>/mountinfo` and `/proc/swaps` (as libmount and the kernel write them), the escapes `getfacl` and `md5sum`/`sha*sum` write in names, and git's C-quoted paths. Text that only looks like an escape in other parsers is left as is.
 - Each value stays in its own record and field. A value that looks like a header, separator, keyword or `key=value` pair does not start a new record or set another field.
 - Where a tool uses the first of several repeated keywords (`ssh_config`, `sshd_config`), jc does too. Where it uses every occurrence, jc outputs a list.
+- No value is silently dropped when a key repeats. Where the tool has no rule of its own, jc keeps every value: in a `<field>_list` next to the field (`needrestart` `container_list`), as numbered keys (`<key>_2` in `dmidecode`), or in a `*_repeated` object (`proc_pid_mountinfo`, `syslog`).
+- YAML and plist mapping keys that are not strings get their names in JSON (`501` becomes `"501"`). Two keys of one mapping with the same name in JSON raise `ParseError`.
+- Table columns are measured in display cells, except for tools that pad their columns in bytes (`lsof`). A column the tool right-aligns and whose values can contain blanks, such as the user name in `lsof` and `ps`, is read up to the column's right edge.
+- In `url`, an encoded `/` (`%2F`) is data inside its path segment: the decoded fields are decoded segment by segment and never split at it. The encoded fields keep characters that are already percent-encoded.
 - A field keeps its type for every input. A field that is a string is never turned into a number for some inputs; converted numbers go in separate fields such as `<field>_bytes`, `<field>_seconds` or `<field>_epoch`. A value that can't be converted is `null`.
 - JSON output never contains `NaN` or `Infinity`: non-finite numbers are written as `null`. Parsers that guess types from free text keep strings like `inf` as strings.
 - `-y` YAML output quotes strings that a YAML 1.1 reader would load as booleans or sexagesimal numbers (`yes`, `no`, `on`, `off`, `1:30`).

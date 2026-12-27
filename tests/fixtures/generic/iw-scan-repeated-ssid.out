@@ -1,0 +1,40 @@
+BSS 02:00:00:00:00:01(on wlan0)
+	last seen: 4206.107s [boottime]
+	TSF: 212106552475 usec (2d, 10:55:06)
+	freq: 2412
+	beacon interval: 100 TUs
+	capability: ESS Privacy ShortSlotTime (0x0411)
+	signal: -57.00 dBm
+	last seen: 420 ms ago
+	SSID: corp-wifi
+	SSID: coffee-shop
+	Supported rates: 1.0* 2.0* 5.5* 11.0* 9.0 18.0 36.0 54.0 
+	DS Parameter set: channel 1
+	RSN:	 * Version: 1
+		 * Group cipher: CCMP
+		 * Pairwise ciphers: CCMP
+		 * Authentication suites: PSK
+		 * Capabilities: 1-PTKSA-RC 1-GTKSA-RC (0x0000)
+BSS 02:00:00:00:00:02(on wlan0)
+	TSF: 212106597311 usec (2d, 10:55:06)
+	freq: 2462
+	beacon interval: 100 TUs
+	capability: ESS Privacy ShortSlotTime (0x0411)
+	signal: -70.00 dBm
+	last seen: 420 ms ago
+	SSID: 
+	SSID: coffee-shop
+	Supported rates: 1.0* 2.0* 5.5* 11.0* 9.0 18.0 36.0 54.0 
+	DS Parameter set: channel 11
+BSS 02:00:00:00:00:03(on wlan0)
+	TSF: 212106601207 usec (2d, 10:55:06)
+	freq: 2437
+	beacon interval: 100 TUs
+	capability: ESS Privacy ShortSlotTime (0x0411)
+	signal: -60.00 dBm
+	last seen: 420 ms ago
+	Information elements from Probe Response frame:
+	SSID: corp-wifi
+	SSID: coffee-shop
+	Supported rates: 1.0* 2.0* 5.5* 11.0* 9.0 18.0 36.0 54.0 
+	DS Parameter set: channel 6

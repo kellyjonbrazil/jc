@@ -24,8 +24,8 @@ Schema:
     [
       {
         "user":             string,
-        "tty":              string,
-        "hostname":         string,
+        "tty":              string/null,
+        "hostname":         string/null,
         "login":            string,
         "logout":           string,
         "duration":         string,
@@ -122,11 +122,12 @@ _YEAR_RE = re.compile(r'\d{4}\Z')
 _DURATION_RE = re.compile(r'\([^()\s]+\)\Z')
 _LOGOUT_WORDS = (['still', 'logged', 'in'], ['gone', '-', 'no', 'logout'], ['still', 'running'])
 _MAX_TAIL_WORDS = 12  # full login time, '-', full logout time, duration
+_UT_USER_LEN = 32  # bytes of a user name in utmp, wtmp and btmp
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.10'
+    version = '1.11'
     description = '`last` and `lastb` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -140,7 +141,15 @@ __version__ = info.version
 
 
 class _BootTimeRow(dict):
-    """A row read from the FreeBSD/macOS `boot time` line."""
+    """A row read from a FreeBSD/macOS `boot time`, `reboot time`, or
+    `shutdown time` line."""
+
+
+_BSD_TIME_USERS = {
+    'boot_time': 'boot time',
+    'reboot_time': 'reboot time',
+    'shutdown_time': 'shutdown time'
+}
 
 
 def _process(proc_data):
@@ -156,10 +165,10 @@ def _process(proc_data):
         List of Dictionaries. Structured data to conform to the schema.
     """
     for entry in proc_data:
-        if isinstance(entry, _BootTimeRow) and entry.get('user') == 'boot_time':
-            entry['user'] = 'boot time'
+        if isinstance(entry, _BootTimeRow):
+            entry['user'] = _BSD_TIME_USERS[entry['user']]
 
-        if 'tty' in entry and entry['tty'] == '~':
+        if 'tty' in entry and entry['tty'] in ('~', ''):
             entry['tty'] = None
 
         if 'hostname' in entry and entry['hostname'] == '-':
@@ -266,6 +275,13 @@ def _linux_columns(entry):
     tail = entry[login_start:]
     length = len(prefix)
 
+    # 8 + 1 + 12 + 1 + 16 characters: the user name has up to 8 and the
+    # hostname up to 16 characters, so the columns are at fixed positions
+    # whatever they contain (e.g. a blank tty or a hostname that starts with
+    # a space).
+    if length == 38 and prefix[8] == ' ' and prefix[21] == ' ':
+        return (prefix[:8].rstrip(' '), prefix[9:21].rstrip(' '), prefix[22:].rstrip(' '), tail)
+
     # The hostname column is 16 wide, or wider with -w for a longer name.
     # Try that first so that spaces in the user name do not move it.
     last_word = prefix[prefix.rfind(' ') + 1:]
@@ -275,25 +291,95 @@ def _linux_columns(entry):
     # a tty name has no run of spaces inside of it
     tty = prefix[tty_start:host_start - 1].rstrip(' ') if tty_start >= 9 else ''
 
+    right = None
     if tty and prefix[tty_start - 1] == ' ' and prefix[tty_start] != ' ' and '  ' not in tty \
             and prefix[host_start - 1] == ' ' \
             and (prefix[host_start] != ' ' or not prefix[host_start:].strip(' ')):
-        return (prefix[:tty_start - 1].rstrip(' '), tty, prefix[host_start:].rstrip(' '), tail)
+        right = (prefix[:tty_start - 1].rstrip(' '), tty, prefix[host_start:].rstrip(' '), tail)
 
-    # otherwise a user name without spaces and a long hostname with spaces
+    # Read from the left: a user name without spaces and a long hostname with
+    # spaces (also one that starts with a space), or a blank tty. Such a row
+    # can also pass the checks above when the cut falls inside of the
+    # hostname and the 12 characters in front of it fill the tty column (e.g.
+    # `192.168.1.20 via mosh [12345]`). This reading wins unless its hostname
+    # has a run of spaces or ends with a space: that is the padding of the
+    # tty or hostname column, so the cut above is the right one.
     user_end = prefix.find(' ')
     if user_end == -1:
         return None
     user_end = max(user_end, 8)
     tty_start = user_end + 1
     host_start = tty_start + 13
+    blank_tty = not prefix[tty_start:host_start].strip(' ')
 
-    if length - host_start >= 16 and prefix[user_end] == ' ' and prefix[tty_start] != ' ' \
-            and prefix[host_start - 1] == ' ' and prefix[host_start] != ' ':
-        return (prefix[:user_end].rstrip(' '), prefix[tty_start:host_start - 1].rstrip(' '),
-                prefix[host_start:].rstrip(' '), tail)
+    if length - host_start >= 16 and prefix[user_end] == ' ' \
+            and (prefix[tty_start] != ' ' or blank_tty) and prefix[host_start - 1] == ' ' \
+            and (prefix[host_start:].strip(' ') or blank_tty):
+        host = prefix[host_start:]
+        if right is None or ('  ' not in host and not host.endswith(' ')):
+            return (prefix[:user_end].rstrip(' '), prefix[tty_start:host_start - 1].rstrip(' '),
+                    host.rstrip(' '), tail)
 
-    return None
+    return right
+
+
+def _fits_user(lines):
+    """True if lines, with a line feed after each, fit in a user name"""
+    # util-linux prints a byte as it is, as 2 characters (e.g. `*A`) or as
+    # 4 characters (e.g. `\377`)
+    text = '\n'.join(lines)
+    size = len(text) + 1
+    return size <= 4 * _UT_USER_LEN \
+        and size - text.count('*') - 3 * text.count('\\') <= _UT_USER_LEN
+
+
+def _rows(data):
+    """
+    Split data into rows. Returns a list of (row, columns) tuples, where
+    columns is the result of `_linux_columns()`.
+
+    util-linux prints a line feed in a user name (e.g. the user name of a
+    failed login in lastb output) as it is, so such a row is spread over
+    several lines. The lines before the one with the login time are the
+    start of the user name, whatever their text looks like, and are joined
+    to that line again.
+    """
+    rows = []
+    held = []   # lines after the last row that can be the start of a user name
+    start = ''  # the same lines with their line endings
+    lines = jc.utils.splitlines(data)
+
+    for line, raw_line in zip(lines, jc.utils.splitlines(data, keepends=True)):
+        columns = _linux_columns(line) if line else None
+
+        # empty lines before a complete row are not part of its user name.
+        # An empty line does not complete a row.
+        if line and held and (any(held) or not columns):
+            row_columns = _linux_columns(start + line)
+
+            if row_columns and '\n' not in row_columns[1] + row_columns[2]:
+                rows.append((start + line, row_columns))
+                held, start = [], ''
+                continue
+
+        if not columns:
+            held.append(line)
+            start += raw_line
+
+            if _fits_user(held):
+                continue
+
+        # otherwise the held lines are rows of their own. Clear any blank
+        # lines
+        rows.extend((entry, None) for entry in held if entry)
+        held, start = [], ''
+
+        if columns:
+            rows.append((line, columns))
+
+    rows.extend((entry, None) for entry in held if entry)
+
+    return rows
 
 
 def parse(data, raw=False, quiet=False):
@@ -315,20 +401,17 @@ def parse(data, raw=False, quiet=False):
 
     raw_output = []
 
-    # Clear any blank lines
-    cleandata = list(filter(None, jc.utils.splitlines(data)))
+    cleandata = _rows(data)
 
     if not jc.utils.has_data(data):
         return []
 
-    for entry in cleandata:
+    for entry, linux_columns in cleandata:
         output_line = {}
         bsd_boot_time = False
 
         # util-linux rows: the user and hostname columns can contain spaces
         # (e.g. the user name of a failed login in lastb output)
-        linux_columns = _linux_columns(entry)
-
         if linux_columns:
             user, tty, hostname, entry = linux_columns
             entry = entry.replace('  still logged in', '- still_logged_in')
@@ -343,17 +426,26 @@ def parse(data, raw=False, quiet=False):
                 continue
 
             entry = entry.replace('boot time', 'boot_time')
+            if entry.startswith('shutdown time '):
+                entry = entry.replace('shutdown time', 'shutdown_time', 1)
             entry = entry.replace('  still logged in', '- still_logged_in')
             entry = entry.replace('  gone - no logout', '- gone_-_no_logout')
 
             linedata = entry.split()
+
+            # e.g. the start of a user name with a line feed whose row
+            # could not be read
+            if len(linedata) < 3:
+                if not quiet:
+                    jc.utils.warning_message([f'Skipping line that is not a last row: {entry}'])
+                continue
 
             # Adding "-" before the date part.
             if DATE_RE.match(' '.join(linedata[2:4])):
                 linedata.insert(2, '-')
 
             # freebsd fix
-            if linedata[0] == 'boot_time':
+            if linedata[0] in _BSD_TIME_USERS:
                 linedata.insert(1, '-')
                 linedata.insert(1, '~')
                 bsd_boot_time = True

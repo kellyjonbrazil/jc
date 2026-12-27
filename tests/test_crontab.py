@@ -82,6 +82,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/crontab-cut-short-shortcut.json'), 'r', encoding='utf-8') as f:
         generic_crontab_cut_short_shortcut_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/crontab-repeated-variable.out'), 'r', encoding='utf-8') as f:
+        generic_crontab_repeated_variable = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/crontab-repeated-variable.json'), 'r', encoding='utf-8') as f:
+        generic_crontab_repeated_variable_json = json.loads(f.read())
+
     def test_crontab_nodata(self):
         """
         Test 'crontab' with no data
@@ -190,8 +196,8 @@ class MyTests(unittest.TestCase):
         """
         data = '# c1\nA=1\n* * * * * cmd1\n@daily x\nB=2\n# c2\n@reboot y z\n0 1 * * * cmd2\n'
         result = jc.parsers.crontab.parse(data, raw=True, quiet=True)
-        self.assertEqual(result['variables'], [{'name': 'B', 'value': '2'}, {'name': 'A', 'value': '1'}])
-        self.assertEqual([x['command'] for x in result['schedule']], ['cmd1', 'cmd2', 'y z', 'x'])
+        self.assertEqual(result['variables'], [{'name': 'A', 'value': '1'}, {'name': 'B', 'value': '2'}])
+        self.assertEqual([x['command'] for x in result['schedule']], ['cmd1', 'cmd2', 'x', 'y z'])
 
     def test_crontab_job_with_equals(self):
         """
@@ -220,14 +226,14 @@ class MyTests(unittest.TestCase):
                 '"NAME"=value\n'
                 '0 3 * * * backup\n')
         expected = [
-            {'name': '"NAME"', 'value': 'value'},
-            {'name': 'D', 'value': '"e"'},
-            {'name': 'C', 'value': '"'},
-            {'name': 'B', 'value': 'c "d"'},
-            {'name': 'A', 'value': '"b\''},
-            {'name': 'MAILTO', 'value': ''},
+            {'name': 'PATH', 'value': '/usr/local/bin:/usr/bin'},
             {'name': 'SHELL', 'value': '/bin/bash'},
-            {'name': 'PATH', 'value': '/usr/local/bin:/usr/bin'}
+            {'name': 'MAILTO', 'value': ''},
+            {'name': 'A', 'value': '"b\''},
+            {'name': 'B', 'value': 'c "d"'},
+            {'name': 'C', 'value': '"'},
+            {'name': 'D', 'value': '"e"'},
+            {'name': '"NAME"', 'value': 'value'}
         ]
         result = jc.parsers.crontab.parse(data, quiet=True)
         self.assertEqual(result['variables'], expected)
@@ -239,11 +245,18 @@ class MyTests(unittest.TestCase):
         """
         data = 'PATH="/usr/local/bin:/usr/bin"\nSHELL=\'/bin/bash\'\n0 3 * * * backup\n'
         expected = [
-            {'name': 'SHELL', 'value': "'/bin/bash'"},
-            {'name': 'PATH', 'value': '"/usr/local/bin:/usr/bin"'}
+            {'name': 'PATH', 'value': '"/usr/local/bin:/usr/bin"'},
+            {'name': 'SHELL', 'value': "'/bin/bash'"}
         ]
         result = jc.parsers.crontab.parse(data, raw=True, quiet=True)
         self.assertEqual(result['variables'], expected)
+
+    def test_crontab_repeated_variable(self):
+        """
+        Test 'crontab' with a variable that is set more than once.
+        Variables are listed in file order, so the last value set is last
+        """
+        self.assertEqual(jc.parsers.crontab.parse(self.generic_crontab_repeated_variable, quiet=True), self.generic_crontab_repeated_variable_json)
 
 
 if __name__ == '__main__':

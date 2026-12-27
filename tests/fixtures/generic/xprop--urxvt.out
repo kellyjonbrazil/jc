@@ -1,0 +1,25 @@
+_NET_WM_DESKTOP(CARDINAL) = 6
+_NET_WM_STATE(ATOM) = 
+WM_STATE(WM_STATE):
+		window state: Normal
+		icon window: 0x0
+_NET_STARTUP_ID(UTF8_STRING) = "i3/terminal/809-278-daniel-hpenvy14notebookpc_TIME974344783"
+_NET_WM_PID(CARDINAL) = 1089
+WM_PROTOCOLS(ATOM): protocols  WM_DELETE_WINDOW, _NET_WM_PING
+WM_LOCALE_NAME(STRING) = "en_US.UTF-8"
+WM_CLASS(STRING) = "urxvt", "URxvt"
+WM_HINTS(WM_HINTS):
+		Client accepts input or input focus: True
+		Initial state is Normal State.
+		window id # of group leader: 0x1e17e9f
+WM_NORMAL_HINTS(WM_SIZE_HINTS):
+		program specified minimum size: 14 by 24
+		program specified resize increment: 10 by 20
+		program specified base size: 4 by 4
+		window gravity: NorthWest
+WM_CLIENT_MACHINE(STRING) = "daniel-hpenvy14notebookpc"
+WM_COMMAND(STRING) = { "urxvt", "-cd", "/home/daniel", "-e", "fish" }
+_NET_WM_ICON_NAME(UTF8_STRING) = "~/proj"
+WM_ICON_NAME(STRING) = "~/proj"
+_NET_WM_NAME(UTF8_STRING) = "~/proj"
+WM_NAME(STRING) = "~/proj"

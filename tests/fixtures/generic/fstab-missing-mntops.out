@@ -1,0 +1,5 @@
+# fs_mntops is optional; the line may stop after fs_vfstype
+/dev/sdb1 /mnt xfs
+UUID=cc1f4d3a-1a34-4e29-b4b1-0d8a0aa4ba97 /home ext4 defaults
+/dev/sdc1 /data ext4 rw,noatime 0
+tmpfs /tmp tmpfs rw,noexec 0 0

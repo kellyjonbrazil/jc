@@ -1,0 +1,5 @@
+Inst openssl [3.0.11-1~deb12u2] (3.0.15-1~deb12u1 Debian:12.8/stable, Debian-Security:12/stable-security, Acme:1/stable [amd64])
+Conf openssl (3.0.15-1~deb12u1 Debian:12.8/stable, Debian-Security:12/stable-security, Acme:1/stable [amd64])
+Inst acme-tool [1.0] (2.0,3 Acme:12/stable-updates [amd64])
+Inst acme-lib [1.0] (2.0 Acme,Inc:12/stable, Debian-Security:12/stable-security [amd64])
+Inst libacme1:i386 (2.0 localhost [i386])

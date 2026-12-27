@@ -41,6 +41,29 @@ class MyTests(unittest.TestCase):
         """
         self.assertEqual(jc.parsers.systemctl_ls.parse(self.ubuntu_18_4_systemctl_ls, quiet=True), self.ubuntu_18_4_systemctl_ls_json)
 
+    def test_systemctl_ls_footer_text_and_non_ascii_in_row(self):
+        """
+        Test 'systemctl list-sockets' with a LISTEN path that contains the
+        footer text or non-ASCII characters
+        """
+        data = (
+            'LISTEN                              UNIT                     ACTIVATES\n'
+            '/run/dbus/system_bus_socket         dbus.socket              dbus.service\n'
+            '/run/report/2 sockets listed.sock   report.socket            report.service\n'
+            '/run/app/caf\u00e9.sock              app.socket               app.service\n'
+            '/run/app/a\u00a0b.sock               nb.socket                nb.service\n'
+            '\n'
+            '4 sockets listed.\n'
+            'Pass --all to see loaded but inactive sockets, too.\n'
+        )
+        expected = [
+            {'listen': '/run/dbus/system_bus_socket', 'unit': 'dbus.socket', 'activates': 'dbus.service'},
+            {'listen': '/run/report/2 sockets listed.sock', 'unit': 'report.socket', 'activates': 'report.service'},
+            {'listen': '/run/app/caf\u00e9.sock', 'unit': 'app.socket', 'activates': 'app.service'},
+            {'listen': '/run/app/a\u00a0b.sock', 'unit': 'nb.socket', 'activates': 'nb.service'}
+        ]
+        self.assertEqual(jc.parsers.systemctl_ls.parse(data, quiet=True), expected)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -1,0 +1,16 @@
+root     ssh:notty    203.0.113.9      Tue Nov 14 22:20 - 22:20  (00:00)
+a
+bbbbbbbb ssh:notty    198.51.100.71    Tue Nov 14 22:19 - 22:19  (00:00)
+btmp begins x
+y ssh:notty    198.51.100.70    Tue Nov 14 22:18 - 22:18  (00:00)
+a b c Tue Nov 1 00:00 - 00:00
+ ssh:notty    198.51.100.69    Tue Nov 14 22:17 - 22:17  (00:00)
+
+        ssh:notty    198.51.100.68    Tue Nov 14 22:16 - 22:16  (00:00)
+x
+y      ssh:notty    198.51.100.67    Tue Nov 14 22:15 - 22:15  (00:00)
+root tty1 192.0.2.1
+ ssh:notty    198.51.100.66    Tue Nov 14 22:14 - 22:14  (00:00)
+admin    ssh:notty    203.0.113.7      Tue Nov 14 22:13 - 22:13  (00:00)
+
+btmp begins Tue Nov 14 22:13:20 2023

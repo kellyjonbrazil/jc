@@ -34,6 +34,7 @@ Schema:
         "foreign_port":           string,
         "foreign_port_num":       integer,
         "state":                  string,
+        "so_state":               string,
         "program_name":           string,
         "pid":                    integer,
         "user":                   string,
@@ -62,6 +63,7 @@ Schema:
         "txbytes":                integer,
         "destination":            string,
         "gateway":                string,
+        "rt_ifa":                 string,
         "route_flags":            string,
         "route_flags_pretty": [
                                   string,
@@ -356,7 +358,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.18'
+    version = '1.20'
     description = '`netstat` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'

@@ -3,17 +3,20 @@
 
 # jc.parsers.pidstat_s
 
-jc - JSON Convert `pidstat -H` command output streaming parser
+jc - JSON Convert `pidstat -h -H` command output streaming parser
 
 > This streaming parser outputs JSON Lines (cli) or returns an Iterable of
 > Dictionaries (module)
 
-Must use the `-H` (or `-h`, if `-H` is not available) option in `pidstat`.
-All other `pidstat` options are supported in combination with this option.
+Must use the `-h -H` options in `pidstat` (only `-h` on older versions of
+`sysstat` that don't have `-H`). All other `pidstat` options are supported
+in combination with these options.
+
+> Note: Process names and command lines with newlines are not supported.
 
 Usage (cli):
 
-    $ pidstat -H | jc --pidstat-s
+    $ pidstat -h -H | jc --pidstat-s
 
 > Note: When piping `jc` converted `pidstat` output to other processes it
 > may appear the output is hanging due to the OS pipe buffers. This is
@@ -69,13 +72,13 @@ Schema:
 
 Examples:
 
-    $ pidstat -Hl | jc --pidstat-s
+    $ pidstat -hHl | jc --pidstat-s
     {"time":1646859134,"uid":0,"pid":1,"percent_usr":0.0,"percent_syste...}
     {"time":1646859134,"uid":0,"pid":6,"percent_usr":0.0,"percent_syste...}
     {"time":1646859134,"uid":0,"pid":9,"percent_usr":0.0,"percent_syste...}
     ...
 
-    $ pidstat -Hl | jc --pidstat-s -r
+    $ pidstat -hHl | jc --pidstat-s -r
     {"time":"1646859134","uid":"0","pid":"1","percent_usr":"0.00","perc...}
     {"time":"1646859134","uid":"0","pid":"6","percent_usr":"0.00","perc...}
     {"time":"1646859134","uid":"0","pid":"9","percent_usr":"0.00","perc...}
@@ -112,4 +115,4 @@ Compatibility:  linux
 
 Source: [`jc/parsers/pidstat_s.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/pidstat_s.py)
 
-Version 1.3 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.4 by Kelly Brazil (kellyjonbrazil@gmail.com)

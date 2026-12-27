@@ -1,0 +1,1 @@
+[{"_type": "response", "_response_version": "HTTP/1.1", "_response_status": 200, "_response_reason": "OK", "set-cookie": ["theme=dark"], "set-coo\u212aie": "session=second", "link": ["<https://example.com/2>; rel=\"next\""], "lin\u212a": "<https://other.example/>; rel=\"next\"", "x-auth-token": "real", "x-auth-to\u212aen": "second", "x-\u00c4": "1", "content-length": 0}]

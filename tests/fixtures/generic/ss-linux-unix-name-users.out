@@ -1,0 +1,7 @@
+Netid State  Recv-Q Send-Q                                             Local Address:Port  Peer Address:PortProcess
+u_str LISTEN 0      4096                                           /tmp/.X11-unix/X0 23817            * 0    users:(("Xorg",pid=977,fd=5))
+u_str LISTEN 0      128                          /tmp/.X11-unix/X0 23817 * 0 users:( 41233            * 0    users:(("nc",pid=4241,fd=3))
+u_str LISTEN 0      128    /tmp/.X11-unix/X0 23817 * 0 users:(("Xorg",pid=977,fd=5), 41234            * 0    users:(("nc",pid=4242,fd=3))
+u_str LISTEN 0      128                                     /tmp/users:((/agent.sock 41235            * 0    users:(("nc",pid=4243,fd=3))
+u_str LISTEN 0      128                                                @/run/x users:(( 41236            * 0    users:(("nc",pid=4244,fd=3))
+u_str LISTEN 0      128                                             /tmp/users:((b c)) 41237            * 0    users:(("my proc",pid=4245,fd=3))

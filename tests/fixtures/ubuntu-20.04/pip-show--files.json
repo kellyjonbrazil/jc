@@ -1,0 +1,28 @@
+[
+  {
+    "name": "six",
+    "version": "1.14.0",
+    "summary": "Python 2 and 3 compatibility utilities",
+    "home_page": "https://github.com/benjaminp/six",
+    "author": "Benjamin Peterson",
+    "author_email": "benjamin@python.org",
+    "license": "MIT",
+    "location": "/usr/lib/python3/dist-packages",
+    "requires": null,
+    "required_by": null,
+    "files": null
+  },
+  {
+    "name": "PyYAML",
+    "version": "5.3.1",
+    "summary": "YAML parser and emitter for Python",
+    "home_page": "https://github.com/yaml/pyyaml",
+    "author": "Kirill Simonov",
+    "author_email": "xi@resolvent.net",
+    "license": "MIT",
+    "location": "/usr/lib/python3/dist-packages",
+    "requires": null,
+    "required_by": null,
+    "files": null
+  }
+]

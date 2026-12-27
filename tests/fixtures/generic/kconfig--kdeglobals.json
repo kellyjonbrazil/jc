@@ -1,0 +1,24 @@
+{
+  "Colors:View": {
+    "BackgroundAlternate": "239,240,241",
+    "BackgroundNormal": "252,252,252",
+    "ForegroundNormal": "35,38,41"
+  },
+  "General": {
+    "ColorScheme": "BreezeLight",
+    "Name": "Breeze Light",
+    "Name[fr]": "Brise clair",
+    "font": "Noto Sans,10,-1,5,50,0,0,0,0,0"
+  },
+  "Icons": {
+    "Theme": "breeze"
+  },
+  "KDE": {
+    "SingleClick": "false",
+    "widgetStyle": "Breeze"
+  },
+  "KDE Action Restrictions": {
+    "action/shell_access": "false",
+    "logout": "false"
+  }
+}

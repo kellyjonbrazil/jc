@@ -1,0 +1,4 @@
+413 325 0:47 / /tmp/t/plain rw,relatime - tmpfs tmpfs rw,uid=65534,gid=65534,inode64
+414 325 0:48 / /tmp/t/backupro,nosuid,nodev,noexec-ext4/dev/sda1ro rw,relatime - tmpfs tmpfs rw,uid=65534,gid=65534,inode64
+415 325 0:49 / /tmp/t/scratchx rw,relatime - tmpfs tmpfs rw,uid=65534,gid=65534,inode64
+416 325 0:47 /x/homero,nosuid,nodev,noexec-ext4/dev/sda1ro /tmp/t/bind rw,relatime - tmpfs tmpfs rw,uid=65534,gid=65534,inode64

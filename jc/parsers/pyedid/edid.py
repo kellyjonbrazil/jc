@@ -112,7 +112,7 @@ class Edid:
 
     def _parse_edid(self, edid: bytes):
         """Convert edid byte string to edid object"""
-        if struct.calcsize(self._STRUCT_FORMAT) != 128:
+        if len(edid) != struct.calcsize(self._STRUCT_FORMAT):
             raise ValueError("Wrong edid size.")
 
         if sum(map(int, edid)) % 256 != 0:

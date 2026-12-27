@@ -3,13 +3,14 @@ r"""jc - JSON Convert `curl --head` command output parser
 This parser converts standard and verbose `curl --head` output.
 
 When converting verbose output from `curl` (to gather request headers, for
-example) you will need to redirect STDERR to STDOUT with `2>&1`. The magic
-syntax will not work in this case.
+example) you will need to redirect STDERR to STDOUT with `2>&1` and discard
+the copy of the headers `curl` writes to STDOUT with `-o /dev/null`. The
+magic syntax will not work in this case.
 
 Usage (cli):
 
     $ curl --head www.example.com | jc --curl-head
-    $ curl -Ivs www.example.com 2>&1 | jc --curl-head
+    $ curl -Ivs -o /dev/null www.example.com 2>&1 | jc --curl-head
 
 or
 
@@ -31,14 +32,20 @@ Schema:
         "_response_version":                    string,
         "_response_status":                     integer,
         "_response_reason":                     string/null,
-        "<header>":                             string,
+        "<header>":                             string,  # [0]
 
         # well-known headers:
 
+        "a-im": [
+                                                string
+        ],
         "accept": [
                                                 string
         ],
         "accept-ch": [
+                                                string
+        ],
+        "accept-charset": [
                                                 string
         ],
         "accept-ch-lifetime":                   integer,
@@ -163,11 +170,15 @@ Schema:
         ],
         "retry-after":                          string,
         "retry-after_epoch_utc":                integer,
+        "retry-after_seconds":                  integer,
         "rtt":                                  integer,
         "sec-ch-ua": [
                                                 string
         ],
         "sec-ch-ua-full-version-list": [
+                                                string
+        ],
+        "sec-websocket-protocol": [
                                                 string
         ],
         "server": [
@@ -177,6 +188,9 @@ Schema:
                                                 string
         ],
         "set-cookie": [
+                                                string
+        ],
+        "te": [
                                                 string
         ],
         "timing-allow-origin": [
@@ -207,9 +221,15 @@ Schema:
         "x-cache-hits": [
                                                 integer
         ],
-        "x-content-duration":                   float
+        "x-content-duration":                   float,
+        "x-forwarded-for": [
+                                                string
+        ]
       }
     ]
+
+    [0] if repeated with different values, the last value is kept (the
+        first for location and content-disposition) with a warning
 
 Examples:
 
@@ -291,15 +311,24 @@ class info():
 __version__ = info.version
 
 
-def _remove_extra_chars(data: str, verbose: bool) -> str:
-    if data.startswith('> ') or data.startswith('< '):
-        return data[2:]
-    elif data.startswith('* '):
-        return ''
-    elif verbose:
-        return ''
-    else:
-        return data
+def _is_prefixed(line: str) -> bool:
+    """A line that curl prefixed in verbose output (request or response)"""
+    return line[:2] in ('> ', '< ') or line in ('>', '<')
+
+
+def _is_verbose_block(data_list: List[str], start: int) -> bool:
+    """
+    A block of lines (from the start or after an empty line) is verbose
+    output if a prefixed line comes before its first unprefixed status line
+    or empty line
+    """
+    for i in range(start, len(data_list)):
+        line = data_list[i]
+        if _is_prefixed(line):
+            return True
+        if not line or jc.utils.ascii_lower(line[:5]) == 'http/':
+            return False
+    return False
 
 
 def parse(
@@ -324,16 +353,55 @@ def parse(
     jc.utils.input_type_check(data)
 
     raw_output: List[Dict] = []
-    curl_verbose = False
 
     if jc.utils.has_data(data):
         data_list = jc.utils.splitlines(data)
 
-        if data_list[0].startswith('* '):
-            curl_verbose = True
+        cleaned: List[str] = []
+        seen_verbose = False
+        block_verbose = False
+        block_start = True
+        previous = ''
 
-        data_list = [_remove_extra_chars(x, verbose=curl_verbose) for x in data_list]
-        data_str = '\n'.join(data_list)
+        for i, line in enumerate(data_list):
+            if block_start:
+                block_verbose = _is_verbose_block(data_list, i)
+                seen_verbose = seen_verbose or block_verbose
+                block_start = False
+
+            # removed, not blanked: an empty line ends a message
+            if line.startswith('* '):
+                continue
+
+            if block_verbose:
+                # curl's other lines and the unprefixed copy of the response
+                # headers it writes to STDOUT
+                if not _is_prefixed(line):
+                    continue
+
+                # a request after response lines starts a new message, even
+                # if the server closed the connection in the middle of its
+                # headers
+                if line[0] == '>' and previous == '<':
+                    cleaned.append('')
+
+                previous = line[0]
+                line = line[2:]
+                if not line:
+                    block_start = True
+                cleaned.append(line)
+                continue
+
+            # standard output: a '> ' or '< ' is part of the header
+            if not line:
+                block_start = True
+            elif seen_verbose:
+                # the copy of the response headers curl writes to STDOUT
+                continue
+
+            cleaned.append(line)
+
+        data_str = '\n'.join(cleaned)
 
         # quiet is passed on for the warnings about header names
         raw_output = headers_parser.parse(data_str, raw, quiet)

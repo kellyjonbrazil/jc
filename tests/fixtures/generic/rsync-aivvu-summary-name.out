@@ -1,0 +1,13 @@
+sending incremental file list
+delta-transmission disabled for local transfer or --whole-file
+.d          ./
+>f+++++++++ a.txt
+>f+++++++++ big.bin
+>f+++++++++ zz.txt
+2026/10/28 18:42:53 [7] sent 0 bytes  received 0 bytes  total size 0 is newer
+.d          2026/
+.d          2026/10/
+total: matches=0  hash_hits=0  false_alarms=0 data=5010
+
+sent 5,397 bytes  received 237 bytes  11,268.00 bytes/sec
+total size is 5,014  speedup is 0.89

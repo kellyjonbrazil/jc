@@ -1,0 +1,5 @@
+/dev/sda1: LABEL='my disk' TYPE='ext4'
+/dev/sda2: LABEL='' TYPE=ext4
+/dev/sda3: LABEL='
+/dev/sda4: A=b' LABEL='my disk' C=d
+/dev/sda5: A=b' C=d'

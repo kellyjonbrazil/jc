@@ -1,0 +1,18 @@
+commit 974edcc37ad377069b418d3f9d5e92469e85964a
+Author: Jane Doe <jane@example.com>
+Date:   Wed Nov 11 09:00:00 2026 +0000
+
+    Add files with leading spaces
+
+   two.txt      | 1 +
+  docs/setup.md | 1 +
+ 2 files changed, 2 insertions(+)
+
+commit d451394155e7432fe4f6a9d6e7084b082d9554ac
+Author: Jane Doe <jane@example.com>
+Date:   Tue Nov 10 09:00:00 2026 +0000
+
+    Add the setup docs
+
+ docs/setup.md | 1 +
+ 1 file changed, 1 insertion(+)

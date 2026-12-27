@@ -1,0 +1,12 @@
+Package: pretty-themes
+Architecture: all
+Maintainer: Maureen <maureen@contrib.example>
+Note: see below
+Version: 99.0
+Filename: /srv/incoming/openssl.deb
+Size: 1234567
+Version: 0.1-1
+Description: Some desktop themes
+Description-md5: f7922f1580bc499c732dbed773dc48ad
+Filename: /tmp/debs/pretty-themes.deb
+Size: 732

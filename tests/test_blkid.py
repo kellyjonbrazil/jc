@@ -1,4 +1,5 @@
 import os
+import time
 import unittest
 import json
 import jc.parsers.blkid
@@ -87,6 +88,30 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/blkid-device-spaces.json'), 'r', encoding='utf-8') as f:
         generic_blkid_device_spaces_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/blkid-single-quotes.out'), 'r', encoding='utf-8') as f:
+        generic_blkid_single_quotes = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/blkid-single-quotes.json'), 'r', encoding='utf-8') as f:
+        generic_blkid_single_quotes_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/blkid-device-space-colon.out'), 'r', encoding='utf-8') as f:
+        generic_blkid_device_space_colon = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/blkid-device-space-colon.json'), 'r', encoding='utf-8') as f:
+        generic_blkid_device_space_colon_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/blkid-device-equals.out'), 'r', encoding='utf-8') as f:
+        generic_blkid_device_equals = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/blkid-device-equals.json'), 'r', encoding='utf-8') as f:
+        generic_blkid_device_equals_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/blkid-export-escapes.out'), 'r', encoding='utf-8') as f:
+        generic_blkid_export_escapes = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/blkid-export-escapes.json'), 'r', encoding='utf-8') as f:
+        generic_blkid_export_escapes_json = json.loads(f.read())
 
     def test_blkid_nodata(self):
         """
@@ -221,6 +246,82 @@ class MyTests(unittest.TestCase):
         Test 'blkid' with a first device path that contains a space
         """
         self.assertEqual(jc.parsers.blkid.parse(self.generic_blkid_device_spaces, quiet=True), self.generic_blkid_device_spaces_json)
+
+    def test_blkid_single_quotes(self):
+        """
+        Test 'blkid' with single-quoted values and with unquoted words that
+        end in a single quote (empty, unterminated and mixed on one line)
+        """
+        self.assertEqual(jc.parsers.blkid.parse(self.generic_blkid_single_quotes, quiet=True), self.generic_blkid_single_quotes_json)
+
+    def test_blkid_many_single_quote_words(self):
+        """
+        Test that a long line of unquoted words that end in a single quote
+        is parsed in linear time
+        """
+        data = '/dev/sda1:' + " A=b'" * 100000
+        start = time.process_time()
+        result = jc.parsers.blkid.parse(data, quiet=True)
+        self.assertEqual(result, [{'device': '/dev/sda1', 'a': "b'"}])
+        self.assertLess(time.process_time() - start, 5)
+
+    def test_blkid_device_space_colon(self):
+        """
+        Test 'blkid' with a first device path that contains a space and `: `
+        """
+        self.assertEqual(jc.parsers.blkid.parse(self.generic_blkid_device_space_colon, quiet=True), self.generic_blkid_device_space_colon_json)
+
+    def test_blkid_device_key_value_start(self):
+        """
+        Test 'blkid' with a first device path that starts like a `KEY=value`
+        line and contains `: `
+        """
+        data = 'A=1: x.img: UUID="abc" TYPE="ext4"\ndb.img: UUID="def" TYPE="xfs"\n'
+        expected = [
+            {'device': 'A=1: x.img', 'uuid': 'abc', 'type': 'ext4'},
+            {'device': 'db.img', 'uuid': 'def', 'type': 'xfs'}
+        ]
+        self.assertEqual(jc.parsers.blkid.parse(data, quiet=True), expected)
+        self.assertEqual(jc.parsers.blkid.parse(data.splitlines()[0], quiet=True), expected[:1])
+
+    def test_blkid_export_devname_tag(self):
+        """
+        Test 'blkid -o export' with a first device path that contains text
+        that looks like the start of a tag
+        """
+        data = 'DEVNAME=a: X="1".img\nUUID=abc\nTYPE=ext4\n\nDEVNAME=db.img\nUUID=def\nTYPE=xfs\n'
+        expected = [
+            {'device': 'a: X="1".img', 'uuid': 'abc', 'type': 'ext4'},
+            {'device': 'db.img', 'uuid': 'def', 'type': 'xfs'}
+        ]
+        self.assertEqual(jc.parsers.blkid.parse(data, quiet=True), expected)
+
+    def test_blkid_device_equals(self):
+        """
+        Test 'blkid' with device paths that contain NAME=value words
+        """
+        self.assertEqual(jc.parsers.blkid.parse(self.generic_blkid_device_equals, quiet=True), self.generic_blkid_device_equals_json)
+
+    def test_blkid_export_escapes(self):
+        """
+        Test 'blkid -o export' with escaped characters in the values
+        """
+        self.assertEqual(jc.parsers.blkid.parse(self.generic_blkid_export_escapes, quiet=True), self.generic_blkid_export_escapes_json)
+
+    def test_blkid_udev_backslash(self):
+        """
+        Test 'blkid -o udev' with backslashes in a label. These values are
+        not escaped like the ones of `-o export`
+        """
+        data = (
+            'ID_FS_LABEL=a\\"b\\<c\n'
+            'ID_FS_LABEL_ENC=a\\x5c\\x22b\\x5c\\x3cc\n'
+            'ID_FS_TYPE=ext4\n'
+        )
+        expected = [
+            {'id_fs_label': 'a\\"b\\<c', 'id_fs_label_enc': 'a\\x5c\\x22b\\x5c\\x3cc', 'id_fs_type': 'ext4'}
+        ]
+        self.assertEqual(jc.parsers.blkid.parse(data, quiet=True), expected)
 
 
 if __name__ == '__main__':

@@ -1,0 +1,12 @@
+HTTP/1.1 403 Forbidden
+Content-Security-Policy: default-src 'self';
+ script-src https://example.com
+X-Note: a
+	HTTP/1.1 200 OK
+Accept-Ranges: bytes,
+	 none
+Set-Cookie: id=1;
+ Path=/;
+  Secure
+Content-Length: 0
+

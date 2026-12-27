@@ -70,6 +70,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/nmcli-device-wifi-list.out'), 'r', encoding='utf-8') as f:
         generic_nmcli_device_wifi_list = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/nmcli-connection-show-multiple.out'), 'r', encoding='utf-8') as f:
+        generic_nmcli_connection_show_multiple = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/nmcli-device-wifi-list-ssid-text.out'), 'r', encoding='utf-8') as f:
+        generic_nmcli_device_wifi_list_ssid_text = f.read()
+
 
     # output
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/centos-7.7/nmcli-connection-all.json'), 'r', encoding='utf-8') as f:
@@ -128,6 +134,12 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/nmcli-device-wifi-list.json'), 'r', encoding='utf-8') as f:
         generic_nmcli_device_wifi_list_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/nmcli-connection-show-multiple.json'), 'r', encoding='utf-8') as f:
+        generic_nmcli_connection_show_multiple_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/nmcli-device-wifi-list-ssid-text.json'), 'r', encoding='utf-8') as f:
+        generic_nmcli_device_wifi_list_ssid_text_json = json.loads(f.read())
 
 
 
@@ -257,6 +269,32 @@ class MyTests(unittest.TestCase):
         """
         self.assertEqual(jc.parsers.nmcli.parse(self.generic_nmcli_device_wifi_list, quiet=True), self.generic_nmcli_device_wifi_list_json)
 
+    def test_nmcli_device_wifi_list_ssid_text(self):
+        """
+        Test 'nmcli -t device wifi list' with SSIDs that look like numbers or have blanks or quotes
+        """
+        self.assertEqual(jc.parsers.nmcli.parse(self.generic_nmcli_device_wifi_list_ssid_text, quiet=True), self.generic_nmcli_device_wifi_list_ssid_text_json)
+
+        expected = ['CorpNet', 'CorpNet ', ' CorpNet', '007', '7', '7.0', '""', '']
+        result = jc.parsers.nmcli.parse(self.generic_nmcli_device_wifi_list_ssid_text, quiet=True)
+        self.assertEqual([x['ssid'] for x in result], expected)
+        result = jc.parsers.nmcli.parse(self.generic_nmcli_device_wifi_list_ssid_text, raw=True, quiet=True)
+        self.assertEqual([x['ssid'] for x in result], expected)
+
+    def test_nmcli_device_wifi_list_field_types(self):
+        """
+        Test 'nmcli -t device wifi list' field types: only chan and signal are integers
+        """
+        data = (
+            ' :02\\:00\\:00\\:00\\:00\\:00:1:2:3:4:5:6:7\n'
+            ' :02\\:00\\:00\\:00\\:00\\:01:--:Infra:x:54 Mbit/s:--:****:--\n'
+        )
+        expected = [
+            {'in_use': '', 'bssid': '02:00:00:00:00:00', 'ssid': '1', 'mode': '2', 'chan': 3, 'rate': '4', 'signal': 5, 'bars': '6', 'security': '7'},
+            {'in_use': '', 'bssid': '02:00:00:00:00:01', 'ssid': None, 'mode': 'Infra', 'chan': None, 'rate': '54 Mbit/s', 'signal': None, 'bars': '****', 'security': None}
+        ]
+        self.assertEqual(jc.parsers.nmcli.parse(data, quiet=True), expected)
+
 
     def test_nmcli_line_separator(self):
         """
@@ -325,6 +363,70 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result[0]['dhcp4_option_2'], {'name': 'ip_address', 'value': '192.168.71.180'})
         self.assertEqual(result[0]['ip4_route_1'], {'dst': '192.168.71.0/24', 'nh': '0.0.0.0', 'mt': 100})
         self.assertEqual(jc.parsers.nmcli._split_routes('dst = 1.2.3.0/24, nh = a=b, mt = 100'), {'dst': '1.2.3.0/24', 'nh': 'a=b', 'mt': '100'})
+
+    def test_nmcli_connection_show_multiple(self):
+        """
+        Test 'nmcli connection show ens33' with two profiles named ens33: each profile is its own record
+        """
+        self.assertEqual(jc.parsers.nmcli.parse(self.generic_nmcli_connection_show_multiple, quiet=True), self.generic_nmcli_connection_show_multiple_json)
+
+    def test_nmcli_connection_show_multiple_order(self):
+        """
+        Test 'nmcli connection show' with more than one profile: the records are the same as for each profile alone
+        """
+        profiles = (
+            (self.centos_7_7_nmcli_connection_show_ens33, self.centos_7_7_nmcli_connection_show_ens33_json),
+            (self.fedora32_nmcli_connection_show_ens33, self.fedora32_nmcli_connection_show_ens33_json),
+            (self.generic_nmcli_team_port_config, self.generic_nmcli_team_port_config_json),
+            (self.generic_nmcli_team_and_team_port_config, self.generic_nmcli_team_and_team_port_config_json)
+        )
+        for first, first_json in profiles:
+            for second, second_json in profiles:
+                self.assertEqual(jc.parsers.nmcli.parse(first + '\n' + second, quiet=True), first_json + second_json)
+
+    def test_nmcli_connection_show_multiple_team_config(self):
+        """
+        Test 'nmcli connection show' with profiles that end with a team.config JSON value
+        """
+        data = (
+            'connection.id:                          office\n'
+            'connection.uuid:                        11111111-1111-1111-1111-111111111111\n'
+            'team.config:                            {\n'
+            '    "runner": {\n'
+            '        "name": "roundrobin"\n'
+            '    }\n'
+            '}\n'
+            '\n'
+            'connection.id:                          office\n'
+            'connection.uuid:                        22222222-2222-2222-2222-222222222222\n'
+            'connection.zone:                        public\n'
+            '\n'
+            'connection.id:                          office\n'
+            'connection.uuid:                        33333333-3333-3333-3333-333333333333\n'
+            'team.config:                            {\n'
+            '    "runner": {\n'
+            '        "name": "activebackup"\n'
+            '    }\n'
+            '}\n'
+        )
+        expected = [
+            {
+                'connection_id': 'office',
+                'connection_uuid': '11111111-1111-1111-1111-111111111111',
+                'team_config': {'runner': {'name': 'roundrobin'}}
+            },
+            {
+                'connection_id': 'office',
+                'connection_uuid': '22222222-2222-2222-2222-222222222222',
+                'connection_zone': 'public'
+            },
+            {
+                'connection_id': 'office',
+                'connection_uuid': '33333333-3333-3333-3333-333333333333',
+                'team_config': {'runner': {'name': 'activebackup'}}
+            }
+        ]
+        self.assertEqual(jc.parsers.nmcli.parse(data, quiet=True), expected)
 
 
 if __name__ == '__main__':

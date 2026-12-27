@@ -1,0 +1,4 @@
+total 0
+-rw-r--r-- 1 nobody nogroup 0 9223372036854775807 000
+-rw-r--r-- 1 root   root    0 2026-10-01 12:00 id_rsa
+-rw-r--r-- 1 root   root    0 2026-10-01 12:00 shadow backup

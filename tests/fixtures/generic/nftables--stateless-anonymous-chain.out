@@ -1,0 +1,24 @@
+table inet filter {
+	counter https {
+		packets 0 bytes 0
+	}
+
+	chain input {
+		type filter hook input priority filter; policy drop;
+		iifname "lo" accept
+		tcp dport 22 counter accept
+		counter jump {
+			tcp dport 23 accept
+			ip saddr 203.0.113.0/24 accept
+		}
+		counter goto {
+			tcp dport 443 counter name "https" accept
+			udp dport 53 accept
+		} comment "web and dns"
+		tcp dport 8443 counter accept
+	}
+
+	chain forward {
+		type filter hook forward priority filter; policy drop;
+	}
+}

@@ -1,0 +1,17 @@
+# sequences and mappings used as keys, and a set, with aliases in them
+name: &name web
+env: &env prod
+
+? [*name , *env ]
+: 10.0.0.1
+
+? {host: *name , env: *env }
+: 10.0.0.2
+
+? - *name
+  - dev
+: 10.0.0.3
+
+tags: !!set
+  ? *name
+  ? [*name , *env ]

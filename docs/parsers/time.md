@@ -56,18 +56,25 @@ https://man7.org/linux/man-pages/man1/time.1.html
       "messages_received":                  integer,
       "signals_received":                   integer,
       "voluntary_context_switches":         integer,
-      "involuntary_context_switches":       integer
+      "involuntary_context_switches":       integer,
+      "instructions_retired":               integer,
+      "cycles_elapsed":                     integer,
+      "peak_memory_footprint":              integer,
       "command_being_timed":                string,
       "average_stack_size":                 integer,
       "average_total_size":                 integer,
       "average_resident_set_size":          integer,
       "signals_delivered":                  integer,
       "page_size":                          integer,
-      "exit_status":                        integer
+      "exit_status":                        integer,   # [2]
+      "terminated_by_signal":               integer    # [3]
     }
 
     [0] aka File system inputs
     [1] aka File system outputs
+    [2] With GNU `time`, only exists in the default style if it is not 0
+    [3] Signal number. Only exists if GNU `time` reports that a signal
+        terminated the command. `exit_status` is 0 with `--verbose` then
 
 Examples:
 
@@ -157,4 +164,4 @@ Compatibility:  linux, darwin, cygwin, aix, freebsd
 
 Source: [`jc/parsers/time.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/time.py)
 
-Version 1.6 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.8 by Kelly Brazil (kellyjonbrazil@gmail.com)

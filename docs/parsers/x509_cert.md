@@ -5,7 +5,8 @@
 
 jc - JSON Convert X.509 Certificate format file parser
 
-This parser will convert DER and PEM encoded X.509 certificate files.
+This parser will convert DER and PEM encoded X.509 certificate files,
+including DER-encoded certificate chains (`SEQUENCE OF Certificate`).
 
 You can convert other certificate formats (e.g. PKCS #7, PKCS #12, etc.) by
 processing them through a program like `openssl` and sending the output to
@@ -37,12 +38,12 @@ Schema:
             "algorithm":                  string,
             "parameters":                 string/null,
           },
-          "issuer": {
+          "issuer": {  # [5]
             "country_name":               string,
             "state_or_province_name"      string,
             "locality_name":              string,
-            "organization_name":          array/string,
-            "organizational_unit_name":   array/string,
+            "organization_name":          string,
+            "organizational_unit_name":   string,
             "common_name":                string,
             "email_address":              string,
             "serial_number":              string,   # [0]
@@ -54,12 +55,12 @@ Schema:
             "not_before_iso":             string,
             "not_after_iso":              string
           },
-          "subject": {
+          "subject": {  # [5]
             "country_name":               string,
             "state_or_province_name":     string,
             "locality_name":              string,
-            "organization_name":          array/string,
-            "organizational_unit_name":   array/string,
+            "organization_name":          string,
+            "organizational_unit_name":   string,
             "common_name":                string,
             "email_address":              string,
             "serial_number":              string,   # [0]
@@ -306,6 +307,8 @@ Schema:
     [4] GeneralName type: dns_name, rfc822_name, uniform_resource_identifier,
         ip_address, directory_name, registered_id, other_name, x400_address
         or edi_party_name
+    [5] a name attribute that appears more than once is an array of its
+        values (e.g. two organizational_unit_name values)
 
 Examples:
 
@@ -575,4 +578,4 @@ Compatibility:  linux, darwin, cygwin, win32, aix, freebsd
 
 Source: [`jc/parsers/x509_cert.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/x509_cert.py)
 
-Version 1.5 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.6 by Kelly Brazil (kellyjonbrazil@gmail.com)

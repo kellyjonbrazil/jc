@@ -60,12 +60,13 @@ Example:
       "load_15m": "1.94"
     }
 """
+import re
 import jc.utils
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.10'
+    version = '1.11'
     description = '`uptime` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -108,14 +109,26 @@ def _process(proc_data):
     # 2 days, 19:32
     # 1 day, 29 min
     # 16:59
+    # 2 days, 3 hrs   (BSD/macOS when the minutes are zero)
+    # 1 hr
+    # 45 secs         (BSD/macOS in the first minute)
     if 'uptime' in proc_data:
         uptime_days = 0
         uptime_hours = 0
         uptime_minutes = 0
+        uptime_seconds = 0
         uptime_total_seconds = 0
 
         if 'min' in proc_data['uptime']:
             uptime_minutes = jc.utils.convert_to_int(proc_data['uptime'].split()[-2])
+
+        hours_match = re.search(r'(\d+) hrs?\b', proc_data['uptime'])
+        if hours_match:
+            uptime_hours = int(hours_match.group(1))
+
+        seconds_match = re.search(r'(\d+) secs?\b', proc_data['uptime'])
+        if seconds_match:
+            uptime_seconds = int(seconds_match.group(1))
 
         if ':' in proc_data['uptime']:
             uptime_hours = jc.utils.convert_to_int(proc_data['uptime'].split()[-1].split(':')[-2])
@@ -128,7 +141,7 @@ def _process(proc_data):
         proc_data['uptime_hours'] = uptime_hours
         proc_data['uptime_minutes'] = uptime_minutes
 
-        uptime_total_seconds = (uptime_days * 86400) + (uptime_hours * 3600) + (uptime_minutes * 60)
+        uptime_total_seconds = (uptime_days * 86400) + (uptime_hours * 3600) + (uptime_minutes * 60) + uptime_seconds
         proc_data['uptime_total_seconds'] = uptime_total_seconds
 
     # integer and float conversions

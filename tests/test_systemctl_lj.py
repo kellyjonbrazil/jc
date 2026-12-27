@@ -29,6 +29,19 @@ class MyTests(unittest.TestCase):
         """
         self.assertEqual(jc.parsers.systemctl_lj.parse(self.ubuntu_18_4_systemctl_lj, quiet=True), self.ubuntu_18_4_systemctl_lj_json)
 
+    def test_systemctl_lj_non_ascii(self):
+        """
+        Test 'systemctl list-jobs' with non-ASCII characters in a unit name
+        """
+        data = (
+            'JOB UNIT           TYPE  STATE\n'
+            '  1 caf\u00e9.service start running\n'
+            '\n'
+            '1 jobs listed.\n'
+        )
+        expected = [{'job': 1, 'unit': 'caf\u00e9.service', 'type': 'start', 'state': 'running'}]
+        self.assertEqual(jc.parsers.systemctl_lj.parse(data, quiet=True), expected)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -42,13 +42,14 @@ Example:
       "kernel_version": "#74-Ubuntu SMP Tue Sep 17 17:06:04 UTC 2019"
     }
 """
+import re
 import jc.utils
 from jc.exceptions import ParseError
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.8'
+    version = '1.9'
     description = '`uname -a` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -127,7 +128,7 @@ def parse(data, raw=False, quiet=False):
 
             parsed_line = data.split(maxsplit=3)
 
-            if len(parsed_line) < 3:
+            if len(parsed_line) < 4:
                 raise ParseError('Could not parse uname output. Make sure to use "uname -a".')
 
             raw_output['kernel_name'] = parsed_line.pop(0)
@@ -136,10 +137,19 @@ def parse(data, raw=False, quiet=False):
 
             parsed_line = parsed_line[-1].rsplit(maxsplit=4)
 
+            if len(parsed_line) < 5:
+                raise ParseError('Could not parse uname output. Make sure to use "uname -a".')
+
             raw_output['operating_system'] = parsed_line.pop(-1)
             raw_output['processor'] = parsed_line.pop(-1)
             raw_output['hardware_platform'] = parsed_line.pop(-1)
             raw_output['machine'] = parsed_line.pop(-1)
+
+            # `uname -a` ends with the operating system name (GNU/Linux).
+            # Without it (e.g. uname -snrv or -snrvm) the date of the kernel
+            # version or the machine name lands in that field.
+            if re.search(r'[0-9]', raw_output['operating_system']):
+                raise ParseError('Could not parse uname output. Make sure to use "uname -a".')
 
             raw_output['kernel_version'] = parsed_line.pop(0)
 

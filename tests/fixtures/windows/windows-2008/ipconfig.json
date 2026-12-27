@@ -21,7 +21,7 @@
       "link_local_ipv6_addresses": [
         {
           "address": "fe80::9595:e8d9:b190:ecac",
-          "prefix_length": 11,
+          "scope_id": "11",
           "status": "Preferred"
         }
       ],

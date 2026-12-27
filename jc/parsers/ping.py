@@ -168,7 +168,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.12'
+    version = '1.13'
     description = '`ping` and `ping6` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -191,6 +191,18 @@ _LINUX_REPLY_RE = re.compile(
     r'(?: (?:ttl|hlim)=(?P<ttl>\d+))?'
     r'(?: time=(?P<time_ms>[0-9.]+) ms)?'
     r'(?P<rest>(?:\D.*)?)$'
+)
+
+
+# Linux error line: '[<timestamp>] From <name> (<ip>) icmp_seq=N <message>' or
+# '[<timestamp>] From <ip> icmp_seq=N <message>'. Like the reply line, the name
+# branch is greedy so the last '(<ip>) icmp_seq=' on the line is used.
+_LINUX_ERROR_RE = re.compile(
+    r'^(?:\[(?P<timestamp>[^\] ]+)\] )?'
+    r'From '
+    r'(?:.* \((?P<paren_ip>[^ ()]+)\)|(?P<bare_ip>[^ ()]+))'
+    r' icmp_seq=(?P<icmp_seq>\d+)'
+    r'(?P<message>(?:\D.*)?)$'
 )
 
 
@@ -356,24 +368,15 @@ def _error_type_v6(line):
     return return_code
 
 
-def _linux_error_response(line, err):
+def _linux_error_response(m, err):
     # 'From <ip> icmp_seq=N <message>' or, if ping resolved the sender to a
     # name, 'From <name> (<ip>) icmp_seq=N <message>'. With -D the line
     # starts with '[<timestamp>] '.
-    line_list = line.split()
-    timestamp = line.startswith('[')
-    timestamp_offset = 1 if timestamp else 0
-    shift = 0
-    response_ip = line_list[timestamp_offset + 1]
-    if len(line_list) > timestamp_offset + 2 and line_list[timestamp_offset + 2].startswith('('):
-        shift = 1
-        response_ip = line_list[timestamp_offset + 2].strip('()')
-
     return {
         'type': err,
-        'response_ip': response_ip,
-        'icmp_seq': line.replace('=', ' ').split()[timestamp_offset + 3 + shift],
-        'timestamp': line_list[0].lstrip('[').rstrip(']') if timestamp else None
+        'response_ip': m.group('paren_ip') or m.group('bare_ip'),
+        'icmp_seq': m.group('icmp_seq'),
+        'timestamp': m.group('timestamp')
     }
 
 
@@ -404,8 +407,12 @@ def _linux_parse(data):
     if linedata[0].startswith('PATTERN: '):
         pattern = linedata.pop(0).split(': ')[1]
 
-    while not linedata[0].startswith('PING '):
-        linedata.pop(0)
+    for header_idx, header_line in enumerate(linedata):
+        if header_line.startswith('PING '):
+            linedata = linedata[header_idx:]
+            break
+    else:
+        raise IndexError('list index out of range')
 
     ipv4 = True if 'bytes of data' in linedata[0] else False
 
@@ -491,7 +498,7 @@ def _linux_parse(data):
             if m:
                 raw_output['errors'] = m.group(1)
 
-            m = re.search(r'(?<![\d\.])([\d\.]+)% packet loss', line)
+            m = re.search(r'(?<![\d\.])(-?[\d\.]+(?:e[-+]?\d+)?)% packet loss', line)
             if m:
                 raw_output['packet_loss_percent'] = m.group(1)
 
@@ -544,17 +551,18 @@ def _linux_parse(data):
                     continue
 
             # error responses
-            err = _error_type(line) if ipv4 else _error_type_v6(line)
-            if err:
-                try:
-                    response = _linux_error_response(line, err)
-                except Exception:
-                    response = {
-                        'type': 'unparsable_line',
-                        'unparsed_line': line
-                    }
+            m = _LINUX_ERROR_RE.match(line.strip())
+            if m:
+                err = _error_type(m.group('message')) if ipv4 else _error_type_v6(m.group('message'))
+                if err:
+                    ping_responses.append(_linux_error_response(m, err))
+                    continue
 
-                ping_responses.append(response)
+            elif (_error_type(line) if ipv4 else _error_type_v6(line)):
+                ping_responses.append({
+                    'type': 'unparsable_line',
+                    'unparsed_line': line
+                })
                 continue
 
             if ' bytes from ' in line:

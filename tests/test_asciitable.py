@@ -16,12 +16,18 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/asciitable--long-row.out'), 'r', encoding='utf-8') as f:
         generic_asciitable_long_row = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/asciitable--wide-chars-header.out'), 'r', encoding='utf-8') as f:
+        generic_asciitable_wide_chars_header = f.read()
+
     # output
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/asciitable--wide.json'), 'r', encoding='utf-8') as f:
         generic_asciitable_wide_json = json.loads(f.read())
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/asciitable--long-row.json'), 'r', encoding='utf-8') as f:
         generic_asciitable_long_row_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/asciitable--wide-chars-header.json'), 'r', encoding='utf-8') as f:
+        generic_asciitable_wide_chars_header_json = json.loads(f.read())
 
 
     def test_asciitable_nodata(self):
@@ -590,6 +596,174 @@ corp-wifi    36    80      WPA2
         ]
         self.assertEqual(jc.parsers.asciitable.parse(input, quiet=True), expected)
 
+    def test_asciitable_wide_chars_in_header(self):
+        """
+        Test 'asciitable' with East Asian wide characters in the header. The
+        columns after them must stay at their printed positions and no extra
+        column is added at the end of the table.
+        """
+        self.assertEqual(jc.parsers.asciitable.parse(self.generic_asciitable_wide_chars_header, quiet=True), self.generic_asciitable_wide_chars_header_json)
+
+        # without column separators
+        input = (
+            'Login 账号  Full name 姓名      Groups 组\n'
+            '----------  ------------------  ---------\n'
+            'alice       Alice Smith         admins\n'
+            'bob         Bob Jones\n'
+            'maureen     Maureen Lee admins\n'
+            '田中        田中 太郎 staff     users\n'
+        )
+        self.assertEqual(jc.parsers.asciitable.parse(input, quiet=True), self.generic_asciitable_wide_chars_header_json)
+
+    def test_asciitable_wide_chars_trailing_blanks(self):
+        """
+        Test 'asciitable' with wide characters in the header and blanks
+        after the right border of every line. No extra column is added.
+        """
+        input = self.generic_asciitable_wide_chars_header.replace('\n', '   \n')
+        self.assertEqual(jc.parsers.asciitable.parse(input, quiet=True), self.generic_asciitable_wide_chars_header_json)
+
+    def test_asciitable_zero_width_chars_in_header(self):
+        """
+        Test 'asciitable' with combining and zero-width characters in the
+        header. The columns after them must stay at their printed positions.
+        A combining mark after a letter is kept and zero-width spaces are
+        converted to underscores.
+        """
+        input = (
+            'Pre\u0301nom\u200b\u200b\u200b  Role  Nom\n'
+            '------  ----  ------\n'
+            'Rene\u0301    a     Dupont\n'
+            'Zoe\u0301           b Smith\n'
+        )
+        expected = [
+            {'pre\u0301nom': 'Rene\u0301', 'role': 'a', 'nom': 'Dupont'},
+            {'pre\u0301nom': 'Zoe\u0301', 'role': None, 'nom': 'b Smith'}
+        ]
+        self.assertEqual(jc.parsers.asciitable.parse(input, quiet=True), expected)
+
+        # a column name of zero-width characters only
+        input = (
+            '\u200b   Name\n'
+            '--  ----\n'
+            '1   root\n'
+        )
+        expected = [{'': '1', 'name': 'root'}]
+        self.assertEqual(jc.parsers.asciitable.parse(input, quiet=True), expected)
+
+    def test_asciitable_zero_width_chars_in_row(self):
+        """
+        Test 'asciitable' with zero-width characters in a data row of a table
+        with a right border. The row has more characters than the header but
+        is not wider, so no extra column is added.
+        """
+        input = (
+            '| Login   | Name  |\n'
+            '|---------|-------|\n'
+            '| alice   | Alice |\n'
+            '| maureen | M\u200b\u200b\u200b\u200b     |\n'
+        )
+        expected = [
+            {'login': 'alice', 'name': 'Alice'},
+            {'login': 'maureen', 'name': 'M\u200b\u200b\u200b\u200b'}
+        ]
+        self.assertEqual(jc.parsers.asciitable.parse(input, quiet=True), expected)
+
+
+    def test_asciitable_headers_with_the_same_key(self):
+        """
+        Test 'asciitable' with headers that give the same key. The first
+        column keeps the key and the later ones get a numeric suffix, in raw
+        and processed output.
+        """
+        input = (
+            ' resource | alice |  bob  | alice. \n'
+            '----------+-------+-------+--------\n'
+            ' billing  | admin | read  | none\n'
+            ' wiki     | admin | write | read\n'
+        )
+        expected = [
+            {'resource': 'billing', 'alice': 'admin', 'bob': 'read', 'alice_2': 'none'},
+            {'resource': 'wiki', 'alice': 'admin', 'bob': 'write', 'alice_2': 'read'}
+        ]
+        self.assertEqual(jc.parsers.asciitable.parse(input, quiet=True), expected)
+        self.assertEqual(jc.parsers.asciitable.parse(input, raw=True, quiet=True), expected)
+
+        # repeated names, names that only differ in case or in special
+        # characters, and a suffixed key that is already a header
+        input = (
+            'Ops  ops  a.b  a-b  %%  ##  x  x  x_2  x\n'
+            '1    2    3    4    5   6   7       9  10\n'
+        )
+        expected = [{
+            'ops': '1', 'ops_2': '2', 'a_b': '3', 'a_b_2': '4', '': '5', '_2': '6',
+            'x': '7', 'x_3': None, 'x_2': '9', 'x_4': '10'
+        }]
+        self.assertEqual(jc.parsers.asciitable.parse(input, quiet=True), expected)
+
+        expected = [{
+            'Ops': '1', 'ops': '2', 'a_b': '3', 'a_b_2': '4', '': '5', '_2': '6',
+            'x': '7', 'x_3': None, 'x_2': '9', 'x_4': '10'
+        }]
+        self.assertEqual(jc.parsers.asciitable.parse(input, raw=True, quiet=True), expected)
+
+    def test_asciitable_many_repeated_headers(self):
+        """
+        Test 'asciitable' with a long header line of repeated names. Every
+        column is kept and the time taken grows linearly.
+        """
+        input = 'a      ' * 50000 + '\n' + ''.join(f'{i:<7}' for i in range(50000)) + '\n'
+        result = jc.parsers.asciitable.parse(input, quiet=True)
+        self.assertEqual(len(result[0]), 50000)
+        self.assertEqual(result[0]['a'], '0')
+        self.assertEqual(result[0]['a_2'], '1')
+        self.assertEqual(result[0]['a_50000'], '49999')
+
+    def test_asciitable_non_ascii_letters_in_header(self):
+        """
+        Test 'asciitable' with letters and digits of other scripts in the
+        header: CJK, accented letters (precomposed and with a combining
+        mark), Devanagari and Arabic-Indic digits. They are kept in the keys
+        and the columns stay at their printed positions.
+        """
+        input = (
+            'User \u7528\u6237  Gr\u00f6\u00dfe  nai\u0308ve  na\u00efve  \u0663 col  \u0939\u093f\u0928\u094d\u0926\u0940  \u89d2\u8272    ID  \u7528\u6237\n'
+            'alice \u7532   12 KB  yes    no     \u0663      \u0928\u092e\u0938\u094d\u0924\u0947   \u7ba1\u7406\u5458  1   x\n'
+            'bob               a b    c             x              22  \u4e59\n'
+        )
+        raw_keys = [
+            'User_\u7528\u6237', 'Gr\u00f6\u00dfe', 'nai\u0308ve', 'na\u00efve', '\u0663_col',
+            '\u0939\u093f\u0928\u094d\u0926\u0940', '\u89d2\u8272', 'ID', '\u7528\u6237'
+        ]
+        keys = [
+            'user_\u7528\u6237', 'gr\u00f6\u00dfe', 'nai\u0308ve', 'na\u00efve', '\u0663_col',
+            '\u0939\u093f\u0928\u094d\u0926\u0940', '\u89d2\u8272', 'id', '\u7528\u6237'
+        ]
+        values = [
+            ['alice \u7532', '12 KB', 'yes', 'no', '\u0663', '\u0928\u092e\u0938\u094d\u0924\u0947', '\u7ba1\u7406\u5458', '1', 'x'],
+            ['bob', None, 'a b', 'c', None, 'x', None, '22', '\u4e59']
+        ]
+        self.assertEqual(jc.parsers.asciitable.parse(input, quiet=True), [dict(zip(keys, v)) for v in values])
+        self.assertEqual(jc.parsers.asciitable.parse(input, raw=True, quiet=True), [dict(zip(raw_keys, v)) for v in values])
+
+        # with column separators, repeated wide names and upper-case letters
+        input = (
+            '| \u7528\u6237 | \u00c9TAT | \u7528\u6237 | \u00e9tat |\n'
+            '|------|------|------|------|\n'
+            '| \u7532   | a    | \u4e59   | b    |\n'
+            '|      | c    | d    |      |\n'
+        )
+        expected = [
+            {'\u7528\u6237': '\u7532', '\u00e9tat': 'a', '\u7528\u6237_2': '\u4e59', '\u00e9tat_2': 'b'},
+            {'\u7528\u6237': None, '\u00e9tat': 'c', '\u7528\u6237_2': 'd', '\u00e9tat_2': None}
+        ]
+        self.assertEqual(jc.parsers.asciitable.parse(input, quiet=True), expected)
+
+        expected = [
+            {'\u7528\u6237': '\u7532', '\u00c9TAT': 'a', '\u7528\u6237_2': '\u4e59', '\u00e9tat': 'b'},
+            {'\u7528\u6237': None, '\u00c9TAT': 'c', '\u7528\u6237_2': 'd', '\u00e9tat': None}
+        ]
+        self.assertEqual(jc.parsers.asciitable.parse(input, raw=True, quiet=True), expected)
 
 if __name__ == '__main__':
     unittest.main()

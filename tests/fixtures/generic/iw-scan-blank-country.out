@@ -1,0 +1,30 @@
+BSS 71:31:72:65:e1:a2(on wlan0)
+	TSF: 212160882719 usec (2d, 10:56:00)
+	freq: 2462
+	beacon interval: 100 TUs
+	capability: ESS Privacy ShortSlotTime (0x0411)
+	signal: -53.00 dBm
+	last seen: 0 ms ago
+	SSID: CorpWifi
+	Country: US	Environment: Indoor/Outdoor
+		Channels [1 - 11] @ 30 dBm
+BSS 02:00:00:00:be:ef(on wlan0)
+	TSF: 1337 usec (0d, 00:00:00)
+	freq: 2437
+	beacon interval: 100 TUs
+	capability: ESS (0x0001)
+	signal: -71.00 dBm
+	last seen: 4 ms ago
+	SSID: FreeWifi
+	Country:   	Environment: Indoor/Outdoor
+		No country IE triplets present
+BSS 02:00:00:00:be:f0(on wlan0)
+	TSF: 4242 usec (0d, 00:00:00)
+	freq: 2412
+	beacon interval: 100 TUs
+	capability: ESS (0x0001)
+	signal: -64.00 dBm
+	last seen: 8 ms ago
+	SSID: GuestWifi
+	Country:   	Environment: Indoor only
+		No country IE triplets present

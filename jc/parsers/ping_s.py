@@ -88,7 +88,7 @@ from jc.exceptions import ParseError
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.7'
+    version = '1.8'
     description = '`ping` and `ping6` command streaming parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -111,6 +111,18 @@ _LINUX_REPLY_RE = re.compile(
     r'(?: (?:ttl|hlim)=(?P<ttl>\d+))?'
     r'(?: time=(?P<time_ms>[0-9.]+) ms)?'
     r'(?P<rest>(?:\D.*)?)$'
+)
+
+
+# Linux error line: '[<timestamp>] From <name> (<ip>) icmp_seq=N <message>' or
+# '[<timestamp>] From <ip> icmp_seq=N <message>'. Like the reply line, the name
+# branch is greedy so the last '(<ip>) icmp_seq=' on the line is used.
+_LINUX_ERROR_RE = re.compile(
+    r'^(?:\[(?P<timestamp>[^\] ]+)\] )?'
+    r'From '
+    r'(?:.* \((?P<paren_ip>[^ ()]+)\)|(?P<bare_ip>[^ ()]+))'
+    r' icmp_seq=(?P<icmp_seq>\d+)'
+    r'(?P<message>(?:\D.*)?)$'
 )
 
 
@@ -566,7 +578,7 @@ def _linux_parse(line, s):
         if m:
             s.errors = m.group(1)
 
-        m = re.search(r'(?<![\d\.])([\d\.]+)% packet loss', line)
+        m = re.search(r'(?<![\d\.])(-?[\d\.]+(?:e[-+]?\d+)?)% packet loss', line)
         if m:
             s.packet_loss_percent = m.group(1)
 
@@ -628,31 +640,27 @@ def _linux_parse(line, s):
             return output_line
 
     # ping response lines
-    err = None
-    if s.ipv4:
-        err = _error_type_v4(line)
-    else:
-        err = _error_type_v6(line)
+    m = _LINUX_ERROR_RE.match(line.strip())
+    if m:
+        if s.ipv4:
+            err = _error_type_v4(m.group('message'))
+        else:
+            err = _error_type_v6(m.group('message'))
 
-    if err:
-        # if ping resolved the sender to a name then the address follows in
-        # parenthesis: 'From <name> (<ip>) icmp_seq=1 ...'
-        line_list = line.split()
-        shift = 0
-        response_ip = line_list[timestamp_offset + 1]
-        if len(line_list) > timestamp_offset + 2 and line_list[timestamp_offset + 2].startswith('('):
-            shift = 1
-            response_ip = line_list[timestamp_offset + 2].strip('()')
+        if err:
+            output_line = {
+                'type': err,
+                'destination_ip': s.destination_ip or None,
+                'sent_bytes': s.sent_bytes or None,
+                'response_ip': m.group('paren_ip') or m.group('bare_ip'),
+                'icmp_seq': m.group('icmp_seq'),
+                'timestamp': m.group('timestamp'),
+            }
+            return output_line
 
-        output_line = {
-            'type': err,
-            'destination_ip': s.destination_ip or None,
-            'sent_bytes': s.sent_bytes or None,
-            'response_ip': response_ip if type != 'timeout' else None,
-            'icmp_seq': line.replace('=', ' ').split()[timestamp_offset + 3 + shift],
-            'timestamp': line.split()[0].lstrip('[').rstrip(']') if timestamp else None,
-        }
-        return output_line
+    elif (_error_type_v4(line) if s.ipv4 else _error_type_v6(line)):
+        # an error line that does not have the expected layout
+        raise IndexError('list index out of range')
 
     # request timeout
     if 'no answer yet for icmp_seq=' in line:

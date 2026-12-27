@@ -1,0 +1,5 @@
+Netid State    Recv-Q Send-Q Local Address:Port                Peer Address:Port Process
+nl    UNCONN   0      0               rtnl:tmux: srv/3438000              0:0
+sctp  LISTEN   0      1          127.0.0.1:40038                    0.0.0.0:*     users:(("tmux: srv",pid=3438000,fd=4))
+sctp  ESTAB    0      0          127.0.0.1:43828                  127.0.0.1:40038 users:(("tmux: srv",pid=3438000,fd=5))
+sctp  ESTAB    2      1          127.0.0.1:40038                  127.0.0.1:43828 users:(("tmux: srv",pid=3438000,fd=6))

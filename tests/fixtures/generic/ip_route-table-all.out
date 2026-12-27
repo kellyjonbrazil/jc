@@ -1,0 +1,50 @@
+blackhole default table 100 
+10.7.0.0/24 via 10.66.0.1 dev d0 table default 
+default via 10.66.0.1 dev d0 proto static metric 100 
+10.8.0.0/24 via inet6 fe80::1 dev d0 
+10.9.0.0/16 proto static metric 20 
+	nexthop via 10.66.0.1 dev d0 weight 1 
+	nexthop via 10.77.0.1 dev d1 weight 2 
+10.10.0.0/24 via 172.16.0.1 dev d0 onlink 
+10.11.0.0/24 dev d0 scope link realm 5 mtu lock 1400 
+10.12.0.0/24 via 10.88.0.1 dev d2 src 10.88.0.2 linkdown 
+10.13.0.0/24 
+	nexthop via 10.77.0.1 dev d1 weight 1 
+	nexthop via 10.88.0.1 dev d2 weight 1 linkdown 
+throw 10.30.0.0/16 
+10.66.0.0/24 dev d0 proto kernel scope link src 10.66.0.2 
+10.77.0.0/24 dev d1 proto kernel scope link src 10.77.0.2 
+10.88.0.0/24 dev d2 proto kernel scope link src 10.88.0.2 linkdown 
+blackhole 192.0.2.0/24 
+unreachable 198.51.100.0/24 metric 5 
+prohibit 203.0.113.0/24 proto static 
+local 10.66.0.2 dev d0 table local proto kernel scope host src 10.66.0.2 
+broadcast 10.66.0.255 dev d0 table local proto kernel scope link src 10.66.0.2 
+local 10.77.0.2 dev d1 table local proto kernel scope host src 10.77.0.2 
+broadcast 10.77.0.255 dev d1 table local proto kernel scope link src 10.77.0.2 
+local 10.88.0.2 dev d2 table local proto kernel scope host src 10.88.0.2 
+broadcast 10.88.0.255 dev d2 table local proto kernel scope link src 10.88.0.2 linkdown 
+local 127.0.0.0/8 dev lo table local proto kernel scope host src 127.0.0.1 
+local 127.0.0.1 dev lo table local proto kernel scope host src 127.0.0.1 
+broadcast 127.255.255.255 dev lo table local proto kernel scope link src 127.0.0.1 
+blackhole fd05::/64 dev lo table 100 metric 1024 pref medium
+fd00::/64 dev d0 proto kernel metric 256 pref medium
+fd01::/64 dev d1 proto kernel metric 256 pref medium
+fd02::/64 via fd00::1 dev d0 metric 1024 expires 3599sec pref medium
+fd03::/64 metric 1024 pref medium
+	nexthop via fd00::1 dev d0 weight 1 
+	nexthop via fd01::1 dev d1 weight 3 
+unreachable fd04::/64 dev lo metric 1024 pref medium
+fe80::/64 dev d0 proto kernel metric 256 pref medium
+fe80::/64 dev d1 proto kernel metric 256 pref medium
+fe80::/64 dev d2 proto kernel metric 256 linkdown pref medium
+default via fd00::1 dev d0 metric 1024 pref high
+local ::1 dev lo table local proto kernel metric 0 pref medium
+local fd00::2 dev d0 table local proto kernel metric 0 pref medium
+local fd01::2 dev d1 table local proto kernel metric 0 pref medium
+local fe80::a075:aeff:fe03:2b9a dev d1 table local proto kernel metric 0 pref medium
+local fe80::c09a:e9ff:fee6:66d1 dev d2 table local proto kernel metric 0 pref medium
+local fe80::ccc3:9bff:fec9:3587 dev d0 table local proto kernel metric 0 pref medium
+multicast ff00::/8 dev d0 table local proto kernel metric 256 pref medium
+multicast ff00::/8 dev d1 table local proto kernel metric 256 pref medium
+multicast ff00::/8 dev d2 table local proto kernel metric 256 linkdown pref medium

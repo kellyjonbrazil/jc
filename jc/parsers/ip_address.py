@@ -533,7 +533,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.5'
+    version = '1.6'
     description = 'IPv4 and IPv6 Address string parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -738,13 +738,18 @@ def parse(
             'hosts': hosts,
             'first_host': first_host,
             'last_host': last_host,
-            'is_multicast': interface.is_multicast,
-            'is_private': interface.is_private,
-            'is_global': interface.is_global,
-            'is_link_local': interface.is_link_local,
-            'is_loopback': interface.is_loopback,
-            'is_reserved': interface.is_reserved,
-            'is_unspecified': interface.is_unspecified,
+            # these describe the address, so they are read from it and not
+            # from the interface: an interface compares unequal to a plain
+            # address, which makes IPv4Interface.is_unspecified always False,
+            # and IPv6Interface also requires its network to be the loopback
+            # or the unspecified network
+            'is_multicast': bare_ip.is_multicast,
+            'is_private': bare_ip.is_private,
+            'is_global': bare_ip.is_global,
+            'is_link_local': bare_ip.is_link_local,
+            'is_loopback': bare_ip.is_loopback,
+            'is_reserved': bare_ip.is_reserved,
+            'is_unspecified': bare_ip.is_unspecified,
             'int': {
                 'ip': int(interface),
                 'network': int(network_ipobj),

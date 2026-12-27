@@ -1,0 +1,12 @@
+HTTP/1.1 200 OK
+Content-Type: text/html
+HTTP/1.1 301 Moved: Permanently
+GET http://internal.example/admin HTTP/1.1
+Post a: b
+Location: https://example.com/
+Content-Length: 0
+
+HTTP/1.1 200 OK
+Strict-Transport-Security: max-age=31536000
+Content-Length: 0
+

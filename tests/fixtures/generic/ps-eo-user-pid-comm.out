@@ -1,0 +1,8 @@
+USER         PID COMMAND
+root           1 sh
+jane doe     186 sleep
+ab cd        187 sleep
+maryann+     188 sleep
+alice        189 sleep
+jo ??        190 sleep
+root         194 ps

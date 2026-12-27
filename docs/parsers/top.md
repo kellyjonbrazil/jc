@@ -32,7 +32,11 @@ All `-` values are converted to `null`
     [
       {
         "time":                                         string,
-        "uptime":                                       integer,
+        "uptime":                                       string,
+        "uptime_days":                                  integer,
+        "uptime_hours":                                 integer,
+        "uptime_minutes":                               integer,
+        "uptime_total_seconds":                         integer,
         "users":                                        integer,
         "load_1m":                                      float,
         "load_5m":                                      float,
@@ -68,13 +72,13 @@ All `-` values are converted to `null`
             "nice":                                     integer,
             "virtual_mem":                              float,
             "virtual_mem_bytes":                        integer,
-            "virtual_mem_unit":                         string,
+            "virtual_mem_unit":                         string,  # [0]
             "resident_mem":                             float,
             "resident_mem_bytes":                       integer,
-            "resident_mem_unit":                        string,
+            "resident_mem_unit":                        string,  # [0]
             "shared_mem":                               float,
             "shared_mem_bytes":                         integer,
-            "shared_mem_unit":                          string,
+            "shared_mem_unit":                          string,  # [0]
             "status":                                   string,
             "percent_cpu":                              float,
             "percent_mem":                              float,
@@ -97,16 +101,16 @@ All `-` values are converted to `null`
             "time":                                     string,
             "swap":                                     float,
             "swap_bytes":                               integer,
-            "swap_unit":                                string,
+            "swap_unit":                                string,  # [0]
             "code":                                     float,
             "code_bytes":                               integer,
-            "code_unit":                                string,
+            "code_unit":                                string,  # [0]
             "data":                                     float,
             "data_bytes":                               integer,
-            "data_unit":                                string,
-            "major_page_fault_count":                   integer,
-            "minor_page_fault_count":                   integer,
-            "dirty_pages_count":                        integer,
+            "data_unit":                                string,  # [0]
+            "major_page_fault_count":                   integer,  # [1]
+            "minor_page_fault_count":                   integer,  # [1]
+            "dirty_pages_count":                        integer,  # [1]
             "sleeping_in_function":                     string,
             "flags":                                    string,
             "cgroups":                                  string,
@@ -120,11 +124,11 @@ All `-` values are converted to `null`
             "environment_variables": [
                                                         string
             ]
-            "major_page_fault_count_delta":             integer,
-            "minor_page_fault_count_delta":             integer,
+            "major_page_fault_count_delta":             integer,  # [1]
+            "minor_page_fault_count_delta":             integer,  # [1]
             "used":                                     float,
             "used_bytes":                               integer,
-            "used_unit":                                string,
+            "used_unit":                                string,  # [0]
             "ipc_namespace_inode":                      integer,
             "mount_namespace_inode":                    integer,
             "net_namespace_inode":                      integer,
@@ -136,14 +140,21 @@ All `-` values are converted to `null`
             "numa_node":                                integer,
             "out_of_mem_adjustment":                    integer,
             "out_of_mem_score":                         integer,
-            "resident_anon_mem":                        integer,
-            "resident_file_backed_mem":                 integer,
-            "resident_locked_mem":                      integer,
-            "resident_shared_mem":                      integer
+            "resident_anon_mem":                        integer,  # [1]
+            "resident_file_backed_mem":                 integer,  # [1]
+            "resident_locked_mem":                      integer,  # [1]
+            "resident_shared_mem":                      integer,  # [1]
+            "<column>":                                 string    # [2]
           }
         ]
       }
     ]
+
+    [0] 'k' (KiB) when top shows the value with no unit suffix
+    [1] approximate when top shows a scaled value (e.g. 489k or 1.2g). The
+        resident_*_mem integer fields are in KiB
+    [2] a column not listed above (e.g. RSS or ioR in procps 4) keeps the
+        column header as its key
 
 Examples:
 
@@ -151,7 +162,11 @@ Examples:
     [
       {
         "time": "11:20:43",
-        "uptime": 118,
+        "uptime": "1:18",
+        "uptime_days": 0,
+        "uptime_hours": 1,
+        "uptime_minutes": 18,
+        "uptime_total_seconds": 4680,
         "users": 2,
         "load_1m": 0.0,
         "load_5m": 0.01,
@@ -351,4 +366,4 @@ Compatibility:  linux
 
 Source: [`jc/parsers/top.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/top.py)
 
-Version 1.5 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.6 by Kelly Brazil (kellyjonbrazil@gmail.com)

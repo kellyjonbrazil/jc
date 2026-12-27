@@ -5,7 +5,8 @@
 
 jc - JSON Convert `jobs` command output parser
 
-Also supports the `-l` option.
+Also supports the `-l` option. The output of bash, zsh, ksh, and dash is
+supported.
 
 The "Magic" syntax is not supported since the `jobs` command is a shell
 builtin.
@@ -30,6 +31,12 @@ Schema:
         "command":      string
       }
     ]
+
+    `status` includes the exit code or the detail the shell prints with it
+    (e.g. `Exit 1` or `Stopped (tty input)`)
+
+    Pipelines printed with one line per process have one object per process,
+    with the `job_number` and `history` of the job.
 
 Example:
 
@@ -118,4 +125,4 @@ Compatibility:  linux, darwin, cygwin, aix, freebsd
 
 Source: [`jc/parsers/jobs.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/jobs.py)
 
-Version 1.7 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.8 by Kelly Brazil (kellyjonbrazil@gmail.com)

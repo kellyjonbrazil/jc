@@ -1,0 +1,7 @@
+sending incremental file list
+2026/10/28 18:42:53 [7] >f+++++++++ x is newer
+>f+++++++++ 2026/10/b.txt
+>f+++++++++ 2026/10/c.txt
+
+sent 272 bytes  received 107 bytes  758.00 bytes/sec
+total size is 5  speedup is 0.01

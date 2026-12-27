@@ -1,5 +1,7 @@
 import os
+import io
 import unittest
+from unittest import mock
 import json
 import jc.parsers.jar_manifest
 
@@ -155,6 +157,74 @@ class MyTests(unittest.TestCase):
         data = 'Manifest-Version: 1.0\nMain-Class: com.example.Main\nMain_Class: com.example.Other\nX-Y: 1\nX-Y: 2\n'
         expected = [{'Manifest_Version': '1.0', 'Main_Class': 'com.example.Main', 'X_Y': '2'}]
         self.assertEqual(jc.parsers.jar_manifest.parse(data, quiet=True), expected)
+
+    def test_jar_manifest_underscore_name_before_dash_name(self):
+        """
+        Test 'jar_manifest' with an underscore attribute name before the same name spelled with "-"
+        """
+        data = 'Manifest-Version: 1.0\nMain_Class: org.example.app.Main\nMain-Class: com.example.Other\nImplementation-Version: 1.4.2\n'
+        expected = [{'Manifest_Version': '1.0', 'Main_Class': 'com.example.Other', 'Implementation_Version': '1.4.2'}]
+        self.assertEqual(jc.parsers.jar_manifest.parse(data, quiet=True), expected)
+
+    def test_jar_manifest_dash_name_wins_in_named_section(self):
+        """
+        Test 'jar_manifest' keeps the "-" spelling of a name in each section separately
+        """
+        data = 'Manifest-Version: 1.0\nClass_Path: lib/a.jar\nClass-Path: lib/b.jar\n\nName: a/b.class\nSHA_256-Digest: abc\nSHA-256-Digest: def\nSHA_256_Digest: ghi\n'
+        expected = [{'Manifest_Version': '1.0', 'Class_Path': 'lib/b.jar'}, {'Name': 'a/b.class', 'SHA_256_Digest': 'def'}]
+        self.assertEqual(jc.parsers.jar_manifest.parse(data, quiet=True), expected)
+
+    def test_jar_manifest_names_differ_in_case(self):
+        """
+        Test 'jar_manifest' with attribute names that only differ in letter case
+        """
+        data = 'Main-Class: com.example.A\nClass-Path: a.jar\nmain-class: com.example.B\nCLASS-PATH: b.jar\n'
+        expected = [{'Main_Class': 'com.example.B', 'Class_Path': 'b.jar'}]
+        self.assertEqual(jc.parsers.jar_manifest.parse(data, quiet=True), expected)
+
+    def test_jar_manifest_names_differ_in_case_and_underscore(self):
+        """
+        Test 'jar_manifest' with an underscore attribute name before a lower case "-" name
+        """
+        data = 'Main_Class: com.example.A\nmain_class: com.example.B\nmain-class: com.example.C\nMAIN-CLASS: com.example.D\n'
+        self.assertEqual(jc.parsers.jar_manifest.parse(data, quiet=True), [{'main_class': 'com.example.D'}])
+
+    def test_jar_manifest_case_folds_ascii_only(self):
+        """
+        Test 'jar_manifest' only folds ASCII letters when it compares attribute names
+        """
+        data = 'Build-Jdk: 17\nBuild-Jd\u212a: 8\n'
+        self.assertEqual(jc.parsers.jar_manifest.parse(data, quiet=True), [{'Build_Jdk': '17', 'Build_Jd\u212a': '8'}])
+
+    def test_jar_manifest_unzip_archive_attribute_lower_case(self):
+        """
+        Test 'jar_manifest' with unzip output where a manifest has a lower case archive attribute
+        """
+        data = 'Archive:  a.jar\n  inflating: META-INF/MANIFEST.MF\nManifest-Version: 1.0\narchive: b.jar\n'
+        self.assertEqual(jc.parsers.jar_manifest.parse(data, quiet=True), [{'Archive': 'a.jar', 'Manifest_Version': '1.0'}])
+
+    def test_jar_manifest_dropped_value_warning(self):
+        """
+        Test 'jar_manifest' prints a warning that lists the values it does not report
+        """
+        data = 'Manifest-Version: 1.0\nMain_Class: com.example.A\nMain-Class: com.example.B\n\nName: x\nX-Y: 1\nx-y: 2\n'
+        with mock.patch('sys.stderr', new_callable=io.StringIO) as stderr, \
+             mock.patch('shutil.get_terminal_size', return_value=os.terminal_size((200, 24))):
+            result = jc.parsers.jar_manifest.parse(data, quiet=False)
+        self.assertEqual(result, [{'Manifest_Version': '1.0', 'Main_Class': 'com.example.B'}, {'Name': 'x', 'X_Y': '2'}])
+        self.assertEqual(stderr.getvalue(),
+            'jc:  Warning - Repeated attribute names in a section. Values not reported:\n'
+            '               section 1: Main_Class: com.example.A\n'
+            '               section 2: X-Y: 1\n'
+        )
+
+    def test_jar_manifest_no_warning(self):
+        """
+        Test 'jar_manifest' prints no warning for a manifest without repeated names
+        """
+        with mock.patch('sys.stderr', new_callable=io.StringIO) as stderr:
+            jc.parsers.jar_manifest.parse(self.rhel_8_manifest_mf_multi, quiet=False)
+        self.assertEqual(stderr.getvalue(), '')
 
     def test_jar_manifest_value_ends_like_unzip_summary(self):
         """

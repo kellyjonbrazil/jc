@@ -12,6 +12,7 @@ class MyTests(unittest.TestCase):
         "tests/fixtures/windows/windows-7/ipconfig",
         "tests/fixtures/windows/windows-10/ipconfig",
         "tests/fixtures/windows/windows-11/ipconfig",
+        "tests/fixtures/windows/windows-11/ipconfig-doh",
         "tests/fixtures/windows/windows-2008/ipconfig",
         "tests/fixtures/windows/windows-2016/ipconfig",
     ]
@@ -27,6 +28,12 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ipconfig-adapter-banner-name.json'), 'r', encoding='utf-8') as f:
         generic_ipconfig_adapter_banner_name_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ipconfig-all-doh.out'), 'r', encoding='utf-8') as f:
+        generic_ipconfig_all_doh = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ipconfig-all-doh.json'), 'r', encoding='utf-8') as f:
+        generic_ipconfig_all_doh_json = json.loads(f.read())
 
     def setUp(self):
         for tf in MyTests.test_files:
@@ -76,6 +83,12 @@ class MyTests(unittest.TestCase):
         Test 'ipconfig' with a first adapter named 'Windows IP Configuration'
         """
         self.assertEqual(jc.parsers.ipconfig.parse(self.generic_ipconfig_adapter_banner_name, quiet=True), self.generic_ipconfig_adapter_banner_name_json)
+
+    def test_ipconfig_all_doh(self):
+        """
+        Test 'ipconfig /all' with DNS over HTTPS templates below the DNS servers
+        """
+        self.assertEqual(jc.parsers.ipconfig.parse(self.generic_ipconfig_all_doh, quiet=True), self.generic_ipconfig_all_doh_json)
 
 
 if __name__ == "__main__":

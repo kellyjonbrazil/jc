@@ -219,7 +219,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '2.6'
+    version = '2.7'
     description = '`ifconfig` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -469,7 +469,8 @@ def parse(
         ''', re.IGNORECASE | re.VERBOSE
     )
     re_linux_ipv4 = re.compile(r'''
-        inet\saddr:(?P<address>(?:[0-9]{1,3}\.){3}[0-9]{1,3})(\s+
+        inet\saddr:(?P<address>(?:[0-9]{1,3}\.){3}[0-9]{1,3})(?:\s+
+        P-t-P:\S+)?(\s+
         Bcast:(?P<broadcast>(?:[0-9]{1,3}\.){3}[0-9]{1,3}))?\s+
         Mask:(?P<mask>(?:[0-9]{1,3}\.){3}[0-9]{1,3})
         ''', re.IGNORECASE | re.VERBOSE
@@ -477,7 +478,7 @@ def parse(
     re_linux_ipv6 = re.compile(r'''
         inet6\saddr:\s+(?P<address>\S+)/
         (?P<mask>[0-9]+)\s+
-        Scope:(?P<scope>Link|Host)
+        Scope:(?P<scope>\S+)
         ''', re.IGNORECASE | re.VERBOSE
     )
     # state words are only tried from the start of a run of words separated by
@@ -573,7 +574,7 @@ def parse(
     re_freebsd_interface = re.compile(r'''
         (?P<name>\S+):\s+
         flags=(?P<flags>[0-9A-Fa-f]+)
-        <(?P<state>\S+)>\s+
+        <(?P<state>\S+)?>\s+
         metric\s+(?P<metric>[0-9]+)\s+
         mtu\s+(?P<mtu>[0-9]+)
         ''', re.IGNORECASE | re.VERBOSE

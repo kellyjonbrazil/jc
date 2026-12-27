@@ -41,6 +41,23 @@ class MyTests(unittest.TestCase):
         """
         self.assertEqual(jc.parsers.systemctl_luf.parse(self.ubuntu_18_4_systemctl_luf, quiet=True), self.ubuntu_18_4_systemctl_luf_json)
 
+    def test_systemctl_luf_non_ascii(self):
+        """
+        Test 'systemctl list-unit-files' with non-ASCII characters in a unit name
+        """
+        data = (
+            'UNIT FILE            STATE   VENDOR PRESET\n'
+            'caf\u00e9.service     enabled enabled\n'
+            'ssh.service          enabled enabled\n'
+            '\n'
+            '2 unit files listed.\n'
+        )
+        expected = [
+            {'unit_file': 'caf\u00e9.service', 'state': 'enabled', 'vendor': 'enabled'},
+            {'unit_file': 'ssh.service', 'state': 'enabled', 'vendor': 'enabled'}
+        ]
+        self.assertEqual(jc.parsers.systemctl_luf.parse(data, quiet=True), expected)
+
 
 if __name__ == '__main__':
     unittest.main()

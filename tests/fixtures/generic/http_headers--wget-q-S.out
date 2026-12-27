@@ -1,0 +1,12 @@
+  HTTP/1.0 301 Moved Permanently
+  Server: BaseHTTP/0.6 Python/3.11.2
+  Date: Tue, 22 Dec 2026 00:40:36 GMT
+  Location: /new
+  Content-Length: 0
+  HTTP/1.0 200 OK
+  Server: BaseHTTP/0.6 Python/3.11.2
+  Date: Tue, 22 Dec 2026 00:40:36 GMT
+  Content-Type: text/plain
+  Set-Cookie: a=1; Path=/
+  Set-Cookie: b=2; Path=/
+  Content-Length: 5

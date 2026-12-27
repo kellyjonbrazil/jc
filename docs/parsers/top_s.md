@@ -30,7 +30,11 @@ Schema:
 
     {
       "time":                                         string,
-      "uptime":                                       integer,
+      "uptime":                                       string,
+      "uptime_days":                                  integer,
+      "uptime_hours":                                 integer,
+      "uptime_minutes":                               integer,
+      "uptime_total_seconds":                         integer,
       "users":                                        integer,
       "load_1m":                                      float,
       "load_5m":                                      float,
@@ -73,13 +77,13 @@ Schema:
           "priority":                                 integer,
           "nice":                                     integer,
           "virtual_mem":                              float,
-          "virtual_mem_unit":                         string,
+          "virtual_mem_unit":                         string,  # [0]
           "virtual_mem_bytes":                        integer,
           "resident_mem":                             float,
-          "resident_mem_unit":                        string,
+          "resident_mem_unit":                        string,  # [0]
           "resident_mem_bytes":                       integer,
           "shared_mem":                               float,
-          "shared_mem_unit":                          string,
+          "shared_mem_unit":                          string,  # [0]
           "shared_mem_bytes":                         integer,
           "status":                                   string,
           "percent_cpu":                              float,
@@ -102,17 +106,17 @@ Schema:
           "last_used_processor":                      integer,
           "time":                                     string,
           "swap":                                     float,
-          "swap_unit":                                string,
+          "swap_unit":                                string,  # [0]
           "swap_bytes":                               integer,
           "code":                                     float,
-          "code_unit":                                string,
+          "code_unit":                                string,  # [0]
           "code_bytes":                               integer
           "data":                                     float,
-          "data_unit":                                string,
+          "data_unit":                                string,  # [0]
           "data_bytes":                               integer,
-          "major_page_fault_count":                   integer,
-          "minor_page_fault_count":                   integer,
-          "dirty_pages_count":                        integer,
+          "major_page_fault_count":                   integer,  # [1]
+          "minor_page_fault_count":                   integer,  # [1]
+          "dirty_pages_count":                        integer,  # [1]
           "sleeping_in_function":                     string,
           "flags":                                    string,
           "cgroups":                                  string,
@@ -126,10 +130,10 @@ Schema:
           "environment_variables": [
                                                       string
           ]
-          "major_page_fault_count_delta":             integer,
-          "minor_page_fault_count_delta":             integer,
+          "major_page_fault_count_delta":             integer,  # [1]
+          "minor_page_fault_count_delta":             integer,  # [1]
           "used":                                     float,
-          "used_unit":                                string,
+          "used_unit":                                string,  # [0]
           "used_bytes":                               integer,
           "ipc_namespace_inode":                      integer,
           "mount_namespace_inode":                    integer,
@@ -142,10 +146,11 @@ Schema:
           "numa_node":                                integer,
           "out_of_mem_adjustment":                    integer,
           "out_of_mem_score":                         integer,
-          "resident_anon_mem":                        integer,
-          "resident_file_backed_mem":                 integer,
-          "resident_locked_mem":                      integer,
-          "resident_shared_mem":                      integer
+          "resident_anon_mem":                        integer,  # [1]
+          "resident_file_backed_mem":                 integer,  # [1]
+          "resident_locked_mem":                      integer,  # [1]
+          "resident_shared_mem":                      integer,  # [1]
+          "<column>":                                 string    # [2]
         }
       ],
 
@@ -157,10 +162,16 @@ Schema:
       }
     }
 
+    [0] 'k' (KiB) when top shows the value with no unit suffix
+    [1] approximate when top shows a scaled value (e.g. 489k or 1.2g). The
+        resident_*_mem integer fields are in KiB
+    [2] a column not listed above (e.g. RSS or ioR in procps 4) keeps the
+        column header as its key
+
 Examples:
 
     $ top -b | jc --top-s
-    {"time":"11:24:50","uptime":2,"users":2,"load_1m":0.23,"load_5m":...}
+    {"time":"11:24:50","uptime":"2 min","uptime_days":0,"uptime_hours":...}
     ...
 
     $ top -b | jc --top-s -r
@@ -199,4 +210,4 @@ Compatibility:  linux
 
 Source: [`jc/parsers/top_s.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/top_s.py)
 
-Version 1.5 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.6 by Kelly Brazil (kellyjonbrazil@gmail.com)

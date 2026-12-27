@@ -5,6 +5,9 @@ r"""jc - JSON Convert `file` command output parser
 > description includes `last modified: `). A description that contains
 > `: `, for example a symbolic link whose target contains it, puts part
 > of the description in `filename`.
+>
+> The `(for architecture ...)` lines that macOS prints after a universal
+> binary are skipped.
 
 Usage (cli):
 
@@ -63,13 +66,14 @@ Examples:
       ...
     ]
 """
+import re
 import jc.utils
 import jc.parsers.universal
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.6'
+    version = '1.7'
     description = '`file` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -79,6 +83,12 @@ class info():
 
 
 __version__ = info.version
+
+
+# /bin/ls: Mach-O universal binary with 2 architectures: [x86_64:Mach-O ...
+_UNIVERSAL_BINARY = re.compile(
+    r'(.*): +(Mach-O universal binary with ([0-9]+) architectures?: .*)', re.DOTALL
+)
 
 
 def _process(proc_data):
@@ -117,13 +127,28 @@ def parse(data, raw=False, quiet=False):
     raw_output = []
 
     warned = False
+    arch_lines = 0
 
     if jc.utils.has_data(data):
 
         for line in filter(None, jc.utils.splitlines(data)):
 
+            # /bin/ls (for architecture x86_64):<TAB>Mach-O 64-bit executable x86_64
+            if arch_lines and line.startswith(f'{filename} (for architecture '):
+                arch_lines -= 1
+                continue
+
+            arch_lines = 0
+
+            universal_binary = _UNIVERSAL_BINARY.fullmatch(line)
+
+            # the description of a universal binary contains ': '
+            if universal_binary:
+                linedata = universal_binary.group(1, 2)
+                arch_lines = int(universal_binary.group(3))
+
             # fix case for gzip files where description contains ': ' delimiter
-            if 'gzip compressed data, last modified: ' in line:
+            elif 'gzip compressed data, last modified: ' in line:
                 linedata = line.split(': ', maxsplit=1)
 
             # use rsplit to correctly grab filenames containing ': ' delimiter text
@@ -131,7 +156,7 @@ def parse(data, raw=False, quiet=False):
                 linedata = line.rsplit(': ', maxsplit=1)
 
             try:
-                filename = linedata[0].strip()
+                filename = linedata[0]
                 filetype = linedata[1].strip()
 
                 raw_output.append(

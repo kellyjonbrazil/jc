@@ -3,17 +3,18 @@
 
 # jc.parsers.apt_get_sqq
 
-jc - JSON Convert `apt-get -sqq` command output parser
+jc - JSON Convert `apt-get -sq` and `apt-get -sqq` command output parser
 
-Requires the `-sqq` options in `apt-get`.
+Use `-sq` to include packages deferred due to phasing. The phasing heading
+is only recognized in English, so run `apt-get` with `LC_ALL=C`.
 
 Usage (cli):
 
-    $ apt-get -sqq upgrade | jc --apt-get-sqq
+    $ LC_ALL=C apt-get -sq full-upgrade | jc --apt-get-sqq
 
 or
 
-    $ jc apt-get -sqq full-upgrade
+    $ LC_ALL=C jc apt-get -sq full-upgrade
 
 Usage (module):
 
@@ -24,14 +25,19 @@ Schema:
 
     [
       {
-        "operation":            string,       # configure, remove, or unpack
+        "operation":            string,       # configure, defer, remove, purge, or unpack
         "package":              string,
         "broken":               string/null,
-        "proposed_pkg_ver":     string,
+        "proposed_pkg_ver":     string/null,  # [0]
         "existing_pkg_ver":     string/null,
-        "architecture":         string
+        "origins": [
+                                string
+        ],
+        "architecture":         string/null   # [0]
       }
     ]
+
+    [0] null for defer, remove, and purge operations
 
 Examples:
 
@@ -43,6 +49,10 @@ Examples:
         "broken": "1.19.7",
         "proposed_pkg_ver": "1.19.8 Debian:10.13/oldstable",
         "existing_pkg_ver": "Debian-Security:10/oldstable",
+        "origins": [
+          "Debian:10.13/oldstable",
+          "Debian-Security:10/oldstable"
+        ],
         "architecture": "amd64"
       },
       {
@@ -51,6 +61,10 @@ Examples:
         "broken": null,
         "proposed_pkg_ver": "1.19.8 Debian:10.13/oldstable",
         "existing_pkg_ver": "Debian-Security:10/oldstable",
+        "origins": [
+          "Debian:10.13/oldstable",
+          "Debian-Security:10/oldstable"
+        ],
         "architecture": "amd64"
       },
       {
@@ -59,6 +73,10 @@ Examples:
         "broken": "1.19.7",
         "proposed_pkg_ver": "1.19.8 Debian:10.13/oldstable",
         "existing_pkg_ver": "Debian-Security:10/oldstable",
+        "origins": [
+          "Debian:10.13/oldstable",
+          "Debian-Security:10/oldstable"
+        ],
         "architecture": "amd64"
       },
       {
@@ -67,6 +85,10 @@ Examples:
         "broken": "1.19.7",
         "proposed_pkg_ver": "1.19.8 Debian:10.13/oldstable",
         "existing_pkg_ver": "Debian-Security:10/oldstable",
+        "origins": [
+          "Debian:10.13/oldstable",
+          "Debian-Security:10/oldstable"
+        ],
         "architecture": "amd64"
       },
       {
@@ -75,6 +97,9 @@ Examples:
         "broken": "10.3+deb10u4",
         "proposed_pkg_ver": "10.3+deb10u13 Debian:10.13/oldstable",
         "existing_pkg_ver": null,
+        "origins": [
+          "Debian:10.13/oldstable"
+        ],
         "architecture": "amd64"
       },
       {
@@ -83,6 +108,9 @@ Examples:
         "broken": null,
         "proposed_pkg_ver": "10.3+deb10u13 Debian:10.13/oldstable",
         "existing_pkg_ver": null,
+        "origins": [
+          "Debian:10.13/oldstable"
+        ],
         "architecture": "amd64"
       },
       {
@@ -91,6 +119,10 @@ Examples:
         "broken": "1.19.7",
         "proposed_pkg_ver": "1.19.8 Debian:10.13/oldstable",
         "existing_pkg_ver": "Debian-Security:10/oldstable",
+        "origins": [
+          "Debian:10.13/oldstable",
+          "Debian-Security:10/oldstable"
+        ],
         "architecture": "amd64"
       },
       {
@@ -99,6 +131,10 @@ Examples:
         "broken": null,
         "proposed_pkg_ver": "1.19.8 Debian:10.13/oldstable",
         "existing_pkg_ver": "Debian-Security:10/oldstable",
+        "origins": [
+          "Debian:10.13/oldstable",
+          "Debian-Security:10/oldstable"
+        ],
         "architecture": "amd64"
       }
     ]
@@ -111,6 +147,10 @@ Examples:
         "broken": "1.19.7",
         "proposed_pkg_ver": "1.19.8 Debian:10.13/oldstable",
         "existing_pkg_ver": "Debian-Security:10/oldstable",
+        "origins": [
+          "Debian:10.13/oldstable",
+          "Debian-Security:10/oldstable"
+        ],
         "architecture": "amd64"
       },
       {
@@ -119,6 +159,10 @@ Examples:
         "broken": null,
         "proposed_pkg_ver": "1.19.8 Debian:10.13/oldstable",
         "existing_pkg_ver": "Debian-Security:10/oldstable",
+        "origins": [
+          "Debian:10.13/oldstable",
+          "Debian-Security:10/oldstable"
+        ],
         "architecture": "amd64"
       },
       {
@@ -127,6 +171,10 @@ Examples:
         "broken": "1.19.7",
         "proposed_pkg_ver": "1.19.8 Debian:10.13/oldstable",
         "existing_pkg_ver": "Debian-Security:10/oldstable",
+        "origins": [
+          "Debian:10.13/oldstable",
+          "Debian-Security:10/oldstable"
+        ],
         "architecture": "amd64"
       },
       {
@@ -135,6 +183,10 @@ Examples:
         "broken": "1.19.7",
         "proposed_pkg_ver": "1.19.8 Debian:10.13/oldstable",
         "existing_pkg_ver": "Debian-Security:10/oldstable",
+        "origins": [
+          "Debian:10.13/oldstable",
+          "Debian-Security:10/oldstable"
+        ],
         "architecture": "amd64"
       },
       {
@@ -143,6 +195,9 @@ Examples:
         "broken": "10.3+deb10u4",
         "proposed_pkg_ver": "10.3+deb10u13 Debian:10.13/oldstable",
         "existing_pkg_ver": null,
+        "origins": [
+          "Debian:10.13/oldstable"
+        ],
         "architecture": "amd64"
       },
       {
@@ -151,6 +206,9 @@ Examples:
         "broken": null,
         "proposed_pkg_ver": "10.3+deb10u13 Debian:10.13/oldstable",
         "existing_pkg_ver": null,
+        "origins": [
+          "Debian:10.13/oldstable"
+        ],
         "architecture": "amd64"
       },
       {
@@ -159,6 +217,10 @@ Examples:
         "broken": "1.19.7",
         "proposed_pkg_ver": "1.19.8 Debian:10.13/oldstable",
         "existing_pkg_ver": "Debian-Security:10/oldstable",
+        "origins": [
+          "Debian:10.13/oldstable",
+          "Debian-Security:10/oldstable"
+        ],
         "architecture": "amd64"
       },
       {
@@ -167,6 +229,10 @@ Examples:
         "broken": null,
         "proposed_pkg_ver": "1.19.8 Debian:10.13/oldstable",
         "existing_pkg_ver": "Debian-Security:10/oldstable",
+        "origins": [
+          "Debian:10.13/oldstable",
+          "Debian-Security:10/oldstable"
+        ],
         "architecture": "amd64"
       }
     ]
@@ -198,4 +264,4 @@ Compatibility:  linux
 
 Source: [`jc/parsers/apt_get_sqq.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/apt_get_sqq.py)
 
-Version 1.2 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.3 by Kelly Brazil (kellyjonbrazil@gmail.com)

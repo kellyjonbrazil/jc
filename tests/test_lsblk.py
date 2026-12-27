@@ -53,6 +53,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/lsblk-zero-width.json'), 'r', encoding='utf-8') as f:
         generic_lsblk_zero_width_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/lsblk-wcwidth.out'), 'r', encoding='utf-8') as f:
+        generic_lsblk_wcwidth = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/lsblk-wcwidth.json'), 'r', encoding='utf-8') as f:
+        generic_lsblk_wcwidth_json = json.loads(f.read())
+
 
     def test_lsblk_nodata(self):
         """
@@ -120,6 +126,12 @@ sr0                   11:0    1    1073741312  0 rom'''
         Test 'lsblk' with a zero-width space at the end of a full-width label
         """
         self.assertEqual(jc.parsers.lsblk.parse(self.generic_lsblk_zero_width, quiet=True), self.generic_lsblk_zero_width_json)
+
+    def test_lsblk_wcwidth(self):
+        """
+        Test 'lsblk' with labels that hold nonspacing and enclosing marks with combining class 0, Hangul Jamo, symbols that glibc counts as wide and a soft hyphen
+        """
+        self.assertEqual(jc.parsers.lsblk.parse(self.generic_lsblk_wcwidth, quiet=True), self.generic_lsblk_wcwidth_json)
 
     def test_lsblk_tree_multiple_mountpoints_non_last(self):
         """

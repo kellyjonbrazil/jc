@@ -323,7 +323,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '2.6'
+    version = '2.7'
     description = '`dig` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -566,9 +566,20 @@ def parse(data, raw=False, quiet=False):
                 section = ''
                 continue
 
-            if line.startswith('; <<>> ') and ' axfr ' in line.lower():
-                section = 'axfr'
-                axfr_list = []
+            # the banner is the first line of a new dig command's output. axfr
+            # output has no ';; ->>HEADER<<-' line, so the banner is the only
+            # marker that a new transfer (and output entry) begins.
+            if line.startswith('; <<>> '):
+                section = ''
+                if output_entry:
+                    raw_output.append(output_entry)
+                output_entry = {}
+                answer_list = []
+
+                if ' axfr ' in line.lower():
+                    section = 'axfr'
+                    axfr_list = []
+
                 continue
 
             if line.startswith(';; ->>HEADER<<-'):
@@ -630,8 +641,12 @@ def parse(data, raw=False, quiet=False):
                 output_entry['opt_pseudosection'].update(_parse_opt_pseudosection(line))
                 continue
 
+            # only the first line after the section line is the question. The
+            # section has no end line, so other lines can follow it when the
+            # reply has no records.
             if section == 'question':
-                output_entry['question'] = _parse_question(line)
+                if 'question' not in output_entry:
+                    output_entry['question'] = _parse_question(line)
                 continue
 
             if not line.startswith(';') and section == 'authority':

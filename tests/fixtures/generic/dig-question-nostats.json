@@ -1,0 +1,63 @@
+[
+  {
+    "id": 20881,
+    "opcode": "QUERY",
+    "status": "NXDOMAIN",
+    "flags": [
+      "qr",
+      "aa",
+      "rd"
+    ],
+    "query_num": 1,
+    "answer_num": 0,
+    "authority_num": 0,
+    "additional_num": 1,
+    "opt_pseudosection": {
+      "edns": {
+        "version": 0,
+        "flags": [],
+        "udp": 1232
+      }
+    },
+    "question": {
+      "name": "old.shop.example.",
+      "class": "IN",
+      "type": "A"
+    }
+  },
+  {
+    "id": 4410,
+    "opcode": "QUERY",
+    "status": "NOERROR",
+    "flags": [
+      "qr",
+      "rd",
+      "ra"
+    ],
+    "query_num": 1,
+    "answer_num": 1,
+    "authority_num": 0,
+    "additional_num": 1,
+    "opt_pseudosection": {
+      "edns": {
+        "version": 0,
+        "flags": [],
+        "udp": 1232
+      }
+    },
+    "question": {
+      "name": "bank.example.",
+      "class": "IN",
+      "type": "A"
+    },
+    "answer": [
+      {
+        "name": "bank.example.",
+        "class": "IN",
+        "type": "A",
+        "ttl": 300,
+        "data": "192.0.2.80"
+      }
+    ]
+  }
+]

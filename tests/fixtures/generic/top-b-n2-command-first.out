@@ -1,0 +1,29 @@
+top - 19:12:44 up 1 min,  0 user,  load average: 0.09, 0.03, 0.01
+Tasks:   7 total,   1 running,   6 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 50.0 us, 50.0 sy,  0.0 ni,  0.0 id,  0.0 wa,  0.0 hi,  0.0 si,  0.0 st 
+MiB Mem :   7939.2 total,   6945.9 free,    572.6 used,    658.9 buff/cache     
+MiB Swap:      0.0 total,      0.0 free,      0.0 used.   7366.6 avail Mem 
+
+COMMAND                PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+
+top -                  298 1002      20   0    4308   1416   1260 R 100.0   0.0   0:00.66
+Tasks:                 299 1002      20   0    2868    908    820 S   0.0   0.0   0:00.00
+%Cpu(s):               300 1002      20   0    2868    888    796 S   0.0   0.0   0:00.00
+MiB Mem :              301 1002      20   0    2868    880    792 S   0.0   0.0   0:00.00
+MiB Swap:              302 1002      20   0    2868    892    800 S   0.0   0.0   0:00.00
+sleep                  303 1001      20   0    2868    872    784 S   0.0   0.0   0:00.00
+systemd                304 root      20   0    2868    884    792 S   0.0   0.0   0:00.00
+
+top - 19:12:45 up 1 min,  0 user,  load average: 0.09, 0.03, 0.01
+Tasks:   7 total,   1 running,   6 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 50.0 us,  0.0 sy,  0.0 ni, 50.0 id,  0.0 wa,  0.0 hi,  0.0 si,  0.0 st 
+MiB Mem :   7939.2 total,   6945.9 free,    572.6 used,    658.9 buff/cache     
+MiB Swap:      0.0 total,      0.0 free,      0.0 used.   7366.6 avail Mem 
+
+COMMAND                PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+
+top -                  298 1002      20   0    4308   1416   1260 R 100.0   0.0   0:01.66
+Tasks:                 299 1002      20   0    2868    908    820 S   0.0   0.0   0:00.00
+%Cpu(s):               300 1002      20   0    2868    888    796 S   0.0   0.0   0:00.00
+MiB Mem :              301 1002      20   0    2868    880    792 S   0.0   0.0   0:00.00
+MiB Swap:              302 1002      20   0    2868    892    800 S   0.0   0.0   0:00.00
+sleep                  303 1001      20   0    2868    872    784 S   0.0   0.0   0:00.00
+systemd                304 root      20   0    2868    884    792 S   0.0   0.0   0:00.00

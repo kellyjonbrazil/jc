@@ -1,0 +1,12 @@
+[
+  {
+    "name": "CUSTOM",
+    "type": "STRING",
+    "value": [
+      "café",
+      "☃"
+    ],
+    "properties": {},
+    "message": ""
+  }
+]

@@ -73,6 +73,40 @@ def _unquote(name: str) -> str:
     return name
 
 
+def _unquoted_problem(text: str, specials: str, whitespace: bool = False) -> str:
+    """
+    Return the reason text is not part of a single address: an unquoted
+    character from specials (or whitespace), an unquoted `@` after the first
+    one, or an unclosed quote. Return an empty string if there is none.
+    """
+    in_quotes = False
+    escaped = False
+    at_seen = False
+    for char in text:
+        if in_quotes:
+            if escaped:
+                escaped = False
+            elif char == '\\':
+                escaped = True
+            elif char == '"':
+                in_quotes = False
+        elif char == '"':
+            in_quotes = True
+        elif char == '@' and '@' not in specials:
+            if at_seen:
+                return 'more than one unquoted "@" found'
+            at_seen = True
+        elif char in specials:
+            return f'unquoted "{char}" found'
+        elif whitespace and char.isspace():
+            return 'unquoted whitespace found'
+    if in_quotes:
+        return 'unclosed quote found'
+    if '@' not in specials and not at_seen and '@' in text:
+        return 'no unquoted "@" found'
+    return ''
+
+
 def _process(proc_data: Dict) -> Dict:
     """
     Final processing to conform to the schema.
@@ -116,17 +150,37 @@ def parse(
 
         # an address with a display name: `Joe User <joe.user@example.com>`
         display_name = None
+        display_name_text = ''
         bracketed = re.search(r'<([^<>]*)>$', data)
         if bracketed:
-            display_name = _unquote(data[:bracketed.start()].strip()) or None
+            display_name_text = data[:bracketed.start()].strip()
+            display_name = _unquote(display_name_text) or None
             data = bracketed.group(1).strip()
         elif '<' in data and '>' not in data[data.rindex('<'):]:
             # the closing `>` is missing: `Joe User <joe.user@example.com`
             start = data.rindex('<')
-            display_name = _unquote(data[:start].strip()) or None
+            display_name_text = data[:start].strip()
+            display_name = _unquote(display_name_text) or None
             data = data[start + 1:].strip()
 
-        if '@' in data:
+        # only one address: `,` `;` `(` `)` `@` etc. are allowed inside quotes
+        reason = ''
+        if '@' not in data:
+            reason = 'Input is not an email address (no "@" found)'
+        else:
+            problem = _unquoted_problem(display_name_text, '@<>')
+            if problem:
+                problem += ' in display name'
+            else:
+                problem = _unquoted_problem(data, ',;()', whitespace=True)
+            if problem:
+                reason = f'Input is not a single email address ({problem})'
+
+        if reason:
+            if not quiet:
+                jc.utils.warning_message([reason])
+
+        else:
             domain = data.rsplit('@', maxsplit=1)[1]
             local = data.rsplit('@', maxsplit=1)[0]
 

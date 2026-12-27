@@ -16,6 +16,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/pidstat-linux-stray-line.out'), 'r', encoding='utf-8') as f:
         generic_pidstat_stray_line = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/pidstat-hw-newline-name.out'), 'r', encoding='utf-8') as f:
+        generic_pidstat_hw_newline_name = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/pidstat-hw-newline-name-streaming-ignore-exceptions.json'), 'r', encoding='utf-8') as f:
+        generic_pidstat_hw_newline_name_streaming_ignore_exceptions_json = json.loads(f.read())
+
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/pidstat-many-processes.out'), 'r', encoding='utf-8') as f:
         generic_pidstat_many_processes = f.read()
 
@@ -146,6 +152,35 @@ class MyTests(unittest.TestCase):
             {"time": 1646857494, "uid": 0, "pid": 2, "command": "kthreadd"},
             {"time": 1646857494, "uid": 0, "pid": 3},
             {"time": 1646857494, "uid": 0, "pid": 4, "command": "a command with spaces"}
+        ]
+        self.assertEqual(list(jc.parsers.pidstat_s.parse(data, quiet=True)), expected)
+
+    def test_pidstat_s_hw_newline_name(self):
+        """
+        Test 'pidstat -hHw' with a process name that has a line break in it. The rest of the name has enough fields for the header but a shorter Time than the rows. Should raise ParseError
+        """
+        self.assertRaises(ParseError, list, jc.parsers.pidstat_s.parse(self.generic_pidstat_hw_newline_name.splitlines(), quiet=True))
+
+    def test_pidstat_s_hw_newline_name_ignore_exceptions(self):
+        """
+        Test 'pidstat -hHw' with a process name that has a line break in it. Should yield an error record for the rest of the name and continue
+        """
+        self.assertEqual(list(jc.parsers.pidstat_s.parse(self.generic_pidstat_hw_newline_name.splitlines(), quiet=True, ignore_exceptions=True)), self.generic_pidstat_hw_newline_name_streaming_ignore_exceptions_json)
+
+    def test_pidstat_s_short_time(self):
+        """
+        Test 'pidstat -h' rows with a Time that is shorter or longer than in the first row under the header. Shorter should raise ParseError, longer is a row
+        """
+        header = '# Time UID PID usr-ms system-ms guest-ms Command'
+        first = '999999999 1000 1852 10 20 0 sleep'
+        with self.assertRaises(ParseError):
+            list(jc.parsers.pidstat_s.parse([header, first, '1 0 1 99 99 99'], quiet=True))
+
+        data = [header, first, '1000000000 1000 1852 11 20 0 sleep', header, '5 0 1 99 99 99']
+        expected = [
+            {"time": 999999999, "uid": 1000, "pid": 1852, "usr_ms": 10, "system_ms": 20, "guest_ms": 0, "command": "sleep"},
+            {"time": 1000000000, "uid": 1000, "pid": 1852, "usr_ms": 11, "system_ms": 20, "guest_ms": 0, "command": "sleep"},
+            {"time": 5, "uid": 0, "pid": 1, "usr_ms": 99, "system_ms": 99, "guest_ms": 99}
         ]
         self.assertEqual(list(jc.parsers.pidstat_s.parse(data, quiet=True)), expected)
 

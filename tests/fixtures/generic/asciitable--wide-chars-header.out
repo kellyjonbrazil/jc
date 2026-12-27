@@ -1,0 +1,8 @@
+┏━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━┓
+┃ Login 账号 ┃ Full name 姓名     ┃ Groups 组 ┃
+┡━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━┩
+│ alice      │ Alice Smith        │ admins    │
+│ bob        │ Bob Jones          │           │
+│ maureen    │ Maureen Lee admins │           │
+│ 田中       │ 田中 太郎 staff    │ users     │
+└────────────┴────────────────────┴───────────┘

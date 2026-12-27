@@ -1,0 +1,22 @@
+GET /account HTTP/1.1
+Host: shop.example
+X-Request-Id: 1
+Cookie: session=a
+
+PROPFIND /files:1 HTTP/1.1
+Host: dav.example
+X-Request-Id: 2
+Cookie: session=b
+Depth: 1
+
+PURGE http://cache.example/a HTTP/1.1
+Host: cache.example
+
+M-SEARCH * HTTP/1.1
+Host: 239.255.255.250:1900
+Man: "ssdp:discover"
+
+HTTP/1.1 207 Multi-Status
+X-Original-Request: REPORT /b:c HTTP/1.1
+Content-Length: 0
+

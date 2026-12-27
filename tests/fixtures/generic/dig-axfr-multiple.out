@@ -1,0 +1,23 @@
+
+; <<>> DiG 9.18.28-0ubuntu0.22.04.1-Ubuntu <<>> @192.0.2.53 axfr corp.example
+; (1 server found)
+;; global options: +cmd
+corp.example.		3600	IN	SOA	ns1.corp.example. hostmaster.corp.example. 2024030101 7200 900 1209600 3600
+corp.example.		3600	IN	NS	ns1.corp.example.
+corp.example.		3600	IN	NS	ns2.corp.example.
+corp.example.		3600	IN	MX	10 mail.corp.example.
+mail.corp.example.	3600	IN	A	192.0.2.25
+vpn.corp.example.	3600	IN	A	192.0.2.10
+corp.example.		3600	IN	SOA	ns1.corp.example. hostmaster.corp.example. 2024030101 7200 900 1209600 3600
+;; Query time: 3 msec
+;; SERVER: 192.0.2.53#53(192.0.2.53) (TCP)
+;; WHEN: Fri Mar 01 10:00:00 UTC 2024
+;; XFR size: 7 records (messages 1, bytes 262)
+
+
+; <<>> DiG 9.18.28-0ubuntu0.22.04.1-Ubuntu <<>> @203.0.113.66 axfr corp.example
+; (1 server found)
+;; global options: +cmd
+mail.corp.example.	3600	IN	A	203.0.113.99
+vpn.corp.example.	3600	IN	A	203.0.113.99
+; Transfer failed.  Didn't start with SOA answer.

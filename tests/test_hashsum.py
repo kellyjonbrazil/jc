@@ -271,6 +271,30 @@ class MyTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, r'Invalid line format: "\\not a hash"'):
             jc.parsers.hashsum.parse('\\not a hash\n', quiet=True)
 
+    def test_hashsum_md5_r_no_mode(self):
+        """
+        Test 'md5 -r' lines keep the whole file name
+        """
+        h = 'd41d8cd98f00b204e9800998ecf8427e'
+        data = '\n'.join([
+            h + ' release.tar.gz',
+            h + ' selease.tar.gz',
+            h + ' *star',
+            h + '  space'
+        ])
+        result = jc.parsers.hashsum.parse(data, quiet=True)
+        self.assertEqual([x['filename'] for x in result], ['release.tar.gz', 'selease.tar.gz', '*star', ' space'])
+        self.assertEqual([x['mode'] for x in result], ['binary'] * 4)
+
+    def test_hashsum_md5sum_modes_kept(self):
+        """
+        Test md5sum lines with mode characters still split the mode from the name
+        """
+        h = 'd41d8cd98f00b204e9800998ecf8427e'
+        result = jc.parsers.hashsum.parse(h + ' *star\n' + h + '  space', quiet=True)
+        self.assertEqual([x['filename'] for x in result], ['star', 'space'])
+        self.assertEqual([x['mode'] for x in result], ['binary', 'text'])
+
 
 if __name__ == '__main__':
     unittest.main()

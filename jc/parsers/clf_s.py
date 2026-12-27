@@ -99,7 +99,7 @@ from jc.exceptions import ParseError
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.1'
+    version = '1.2'
     description = 'Common and Combined Log Format file streaming parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -200,8 +200,8 @@ def parse(
 
     request_pattern = re.compile(r'''
         (?P<request_method>\S+)\s
-        (?P<request_url>.*?(?=\sHTTPS?/|$))\s?  # positive lookahead for HTTP(S)/ or end of string
-        (?P<request_version>HTTPS?/[\d\.]+)?
+        (?P<request_url>.*?)
+        (?:\s(?P<request_version>HTTPS?/[\d\.]+)\s*)?$  # the version is only the last word of the request
     ''', re.VERBOSE
     )
 

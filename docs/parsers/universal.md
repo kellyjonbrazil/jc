@@ -55,7 +55,8 @@ Returns:
 
 ```python
 def sparse_table_parse(data: Iterable[str],
-                       delim: str = '\u2063') -> List[Dict]
+                       delim: str = '\u2063',
+                       byte_columns: bool = False) -> List[Dict]
 ```
 
 Parse tables with missing column data or with spaces in column data.
@@ -95,6 +96,12 @@ Parameters:
     delim:  (string) Not used. Rows are sliced at the column
                      positions, so any character can appear in the
                      data. Kept for compatibility with existing callers.
+
+    byte_columns:  (boolean) Measure column positions in UTF-8 bytes
+                     instead of display cells, for tools that pad their
+                     columns to a number of bytes (e.g. with printf
+                     field widths). Only ASCII whitespace separates
+                     columns in this mode.
 
 Returns:
 

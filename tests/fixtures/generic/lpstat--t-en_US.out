@@ -1,0 +1,29 @@
+scheduler is running
+system default destination: Office_Printer
+members of class All_Printers:
+	Lab_Printer
+	Front_Desk
+device for All_Printers: ///dev/null
+device for Basement: socket://192.0.2.20:9100
+device for Front_Desk: lpd://192.0.2.15/queue
+device for Lab_Printer: ipp://lab-printer.example.com:631/ipp/print
+device for Office_Printer: socket://127.0.0.1:9100
+All_Printers accepting requests since Sun 29 Nov 2026 09:15:02 PM PST
+Basement not accepting requests since Sun 29 Nov 2026 09:15:02 PM PST -
+	Moving to the new office
+Front_Desk accepting requests since Sun 29 Nov 2026 09:15:02 PM PST
+Lab_Printer accepting requests since Sun 29 Nov 2026 09:15:02 PM PST
+Office_Printer accepting requests since Sun 29 Nov 2026 09:15:02 PM PST
+printer All_Printers is idle.  enabled since Sun 29 Nov 2026 09:15:02 PM PST
+printer Basement is idle.  enabled since Sun 29 Nov 2026 09:15:02 PM PST
+	Moving to the new office
+printer Front_Desk disabled since Sun 29 Nov 2026 09:15:02 PM PST -
+	Out of toner
+printer Lab_Printer disabled since Sun 29 Nov 2026 09:15:02 PM PST -
+	Paused
+printer Office_Printer now printing Office_Printer-4.  enabled since Sun 29 Nov 2026 09:15:02 PM PST
+	The printer may not exist or is unavailable at this time.
+Lab_Printer-1           root              1024   Sun 29 Nov 2026 09:15:02 PM PST
+Lab_Printer-2           alice            19456   Sun 29 Nov 2026 09:15:02 PM PST
+Front_Desk-3            root              1024   Sun 29 Nov 2026 09:15:02 PM PST
+Office_Printer-4        root              1024   Sun 29 Nov 2026 09:15:02 PM PST

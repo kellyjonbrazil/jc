@@ -54,16 +54,16 @@ Examples:
     {
       "variables": [
         {
-          "name": "MAILTO",
-          "value": "root"
+          "name": "SHELL",
+          "value": "/bin/bash"
         },
         {
           "name": "PATH",
           "value": "/sbin:/bin:/usr/sbin:/usr/bin"
         },
         {
-          "name": "SHELL",
-          "value": "/bin/bash"
+          "name": "MAILTO",
+          "value": "root"
         }
       ],
       "schedule": [
@@ -105,16 +105,16 @@ Examples:
           "command": "/var/www/devdaily.com/bin/create-all-backups.sh"
         },
         {
-          "occurrence": "yearly",
-          "command": "/home/maverick/bin/annual-maintenance"
+          "occurrence": "monthly",
+          "command": "/home/maverick/bin/tape-backup"
         },
         {
           "occurrence": "reboot",
           "command": "/home/cleanup"
         },
         {
-          "occurrence": "monthly",
-          "command": "/home/maverick/bin/tape-backup"
+          "occurrence": "yearly",
+          "command": "/home/maverick/bin/annual-maintenance"
         }
       ]
     }
@@ -123,16 +123,16 @@ Examples:
     {
       "variables": [
         {
-          "name": "MAILTO",
-          "value": "root"
+          "name": "SHELL",
+          "value": "/bin/bash"
         },
         {
           "name": "PATH",
           "value": "/sbin:/bin:/usr/sbin:/usr/bin"
         },
         {
-          "name": "SHELL",
-          "value": "/bin/bash"
+          "name": "MAILTO",
+          "value": "root"
         }
       ],
       "schedule": [
@@ -153,16 +153,16 @@ Examples:
           "command": "/var/www/devdaily.com/bin/create-all-backups.sh"
         },
         {
-          "occurrence": "yearly",
-          "command": "/home/maverick/bin/annual-maintenance"
+          "occurrence": "monthly",
+          "command": "/home/maverick/bin/tape-backup"
         },
         {
           "occurrence": "reboot",
           "command": "/home/cleanup"
         },
         {
-          "occurrence": "monthly",
-          "command": "/home/maverick/bin/tape-backup"
+          "occurrence": "yearly",
+          "command": "/home/maverick/bin/annual-maintenance"
         }
       ]
     }
@@ -174,7 +174,7 @@ import jc.parsers.universal
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.12'
+    version = '1.13'
     description = '`crontab` command and file parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -250,10 +250,11 @@ def parse(data, raw=False, quiet=False):
         # Clear any commented lines
         cleandata = [line for line in cleandata if not line.strip().startswith('#')]
 
-        # Pop any variable assignment lines
+        # Pop any variable assignment lines. Keep them in file order: when a
+        # name is set more than once, cron uses the last one above a job
         cron_var = []
         remaining = []
-        for line in reversed(cleandata):
+        for line in cleandata:
             if _VAR_RE.match(line) \
                 and not line.strip()[0].isdigit() \
                 and not line.strip()[0] == '@' \
@@ -267,14 +268,14 @@ def parse(data, raw=False, quiet=False):
             else:
                 remaining.append(line)
 
-        cleandata = remaining[::-1]
+        cleandata = remaining
 
         raw_output['variables'] = cron_var
 
         # Pop any shortcut lines
         shortcut_list = []
         remaining = []
-        for line in reversed(cleandata):
+        for line in cleandata:
             if line.strip().startswith('@'):
                 shortcut_line = line
                 occurrence = shortcut_line.split(maxsplit=1)[0].strip().lstrip('@')
@@ -287,7 +288,7 @@ def parse(data, raw=False, quiet=False):
             else:
                 remaining.append(line)
 
-        cleandata = remaining[::-1]
+        cleandata = remaining
 
         # Add header row for parsing
         cleandata[:0] = ['minute hour day_of_month month day_of_week command']

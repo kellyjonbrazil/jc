@@ -57,12 +57,12 @@ Examples:
     {
       "variables": [
         {
-          "name": "PATH",
-          "value": "/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sb..."
-        },
-        {
           "name": "SHELL",
           "value": "/bin/sh"
+        },
+        {
+          "name": "PATH",
+          "value": "/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sb..."
         }
       ],
       "schedule": [
@@ -130,12 +130,12 @@ Examples:
     {
       "variables": [
         {
-          "name": "PATH",
-          "value": "/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/..."
-        },
-        {
           "name": "SHELL",
           "value": "/bin/sh"
+        },
+        {
+          "name": "PATH",
+          "value": "/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/..."
         }
       ],
       "schedule": [
@@ -194,4 +194,4 @@ Compatibility:  linux, darwin, aix, freebsd
 
 Source: [`jc/parsers/crontab_u.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/crontab_u.py)
 
-Version 1.13 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.14 by Kelly Brazil (kellyjonbrazil@gmail.com)

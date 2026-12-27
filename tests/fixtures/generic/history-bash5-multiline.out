@@ -1,0 +1,8 @@
+    1  echo one
+    2  for i in 1 2; do
+  echo $i
+done
+    3  echo "a
+b c"
+    4  ls
+    5  history
