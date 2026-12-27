@@ -16,7 +16,10 @@ class MyTests(unittest.TestCase):
         fixtures = {
             'proc_slabinfo': (
                 'fixtures/linux-proc/slabinfo',
-                'fixtures/linux-proc/slabinfo.json')
+                'fixtures/linux-proc/slabinfo.json'),
+            'proc_slabinfo_colon_in_name': (
+                'fixtures/linux-proc/slabinfo_colon_in_name',
+                'fixtures/linux-proc/slabinfo_colon_in_name.json')
         }
 
         for file, filepaths in fixtures.items():
@@ -38,6 +41,13 @@ class MyTests(unittest.TestCase):
         """
         self.assertEqual(jc.parsers.proc_slabinfo.parse(self.f_in['proc_slabinfo'], quiet=True),
                                                         self.f_json['proc_slabinfo'])
+
+    def test_proc_slabinfo_colon_in_name(self):
+        """
+        Test '/proc/slabinfo' with names that contain a colon
+        """
+        self.assertEqual(jc.parsers.proc_slabinfo.parse(self.f_in['proc_slabinfo_colon_in_name'], quiet=True),
+                                                        self.f_json['proc_slabinfo_colon_in_name'])
 
 
 if __name__ == '__main__':

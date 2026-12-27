@@ -20,7 +20,10 @@ class MyTests(unittest.TestCase):
                 'fixtures/linux-proc/consoles.json'),
             'proc_consoles2': (
                 'fixtures/linux-proc/consoles2',
-                'fixtures/linux-proc/consoles2.json')
+                'fixtures/linux-proc/consoles2.json'),
+            'proc_consoles_nbcon': (
+                'fixtures/linux-proc/consoles_nbcon',
+                'fixtures/linux-proc/consoles_nbcon.json')
         }
 
         for file, filepaths in fixtures.items():
@@ -49,6 +52,13 @@ class MyTests(unittest.TestCase):
         """
         self.assertEqual(jc.parsers.proc_consoles.parse(self.f_in['proc_consoles2'], quiet=True),
                                                         self.f_json['proc_consoles2'])
+
+    def test_proc_consoles_nbcon(self):
+        """
+        Test '/proc/consoles' with the N flag of nbcon consoles
+        """
+        self.assertEqual(jc.parsers.proc_consoles.parse(self.f_in['proc_consoles_nbcon'], quiet=True),
+                                                        self.f_json['proc_consoles_nbcon'])
 
     def test_proc_consoles_field_variations(self):
         """

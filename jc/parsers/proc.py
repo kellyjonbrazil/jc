@@ -126,7 +126,7 @@ from jc.exceptions import ParseError
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.7'
+    version = '1.8'
     description = '`/proc/` file parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -161,7 +161,7 @@ def parse(
         # signatures
         buddyinfo_p = re.compile(r'^Node \d+, zone\s+\w+\s+(?:\d+\s+){11}\n')
         cmdline_p = re.compile(r'^BOOT_IMAGE=')
-        consoles_p = re.compile(r'^\w+\s+[\-WUR]{3} \([ECBpba ]+\)\s+\d+:\d+\n')
+        consoles_p = re.compile(r'^\w+\s+[\-WUR]{3} \([ECBNpba ]+\)\s+\d+:\d+\n')
         cpuinfo_p = re.compile(r'^processor\t+: \d+\b.*bogomips\t+: \d+.\d\d\n', re.DOTALL)
         crypto_p = re.compile(r'^name\s+:.*\ndriver\s+:.*\nmodule\s+:.*\n')
         devices_p = re.compile(r'^Character devices:\n\s+\d+ .*\n')
@@ -169,7 +169,7 @@ def parse(
         filesystems_p = re.compile(r'^(?:(?:nodev\t|\t)\w+\n){3}')
         interrupts_p = re.compile(r'^\s+(?:CPU\d+ +)+\n\s*\d+:\s+\d+')
         iomem_p = re.compile(r'^00000000-[0-9a-f]{8} : .*\n[0-9a-f]{8}-[0-9a-f]{8} : ')
-        ioports_p = re.compile(r'^0000-[0-9a-f]{4} : .*\n\s*0000-[0-9a-f]{4} : ')
+        ioports_p = re.compile(r'^0000-[0-9a-f]{4} : .*\n\s*[0-9a-f]{4}-[0-9a-f]{4} : ')
         loadavg_p = re.compile(r'^\d+.\d\d \d+.\d\d \d+.\d\d \d+/\d+ \d+$')
         locks_p = re.compile(r'^\d+: (?:POSIX|FLOCK|OFDLCK|ACCESS|LEASE|DELEG)\s+(?:ADVISORY|MANDATORY|ACTIVE|BREAKING|BREAKER)\s+(?:READ|WRITE|UNLCK) ')
         meminfo_p = re.compile(r'^MemTotal:.*\nMemFree:.*\nMemAvailable:.*\n')
@@ -211,7 +211,7 @@ def parse(
         pid_maps_p = re.compile(r'^[0-9a-f]{8,16}-[0-9a-f]{8,16} [rwxsp\-]{4} [0-9a-f]{8,16} [0-9a-f]{2,}:[0-9a-f]{2,} \d+ ')
         pid_mountinfo_p = re.compile(r'^\d+ \d+ \d+:\d+ /.+\n')
         pid_numa_maps_p = re.compile(r'^[a-f0-9]{8,16} (?:default|local|prefer|bind|interleave|weighted interleave)[^\n]*\n')
-        pid_smaps_p = re.compile(r'^[0-9a-f]{8,16}-[0-9a-f]{8,16} [rwxsp\-]{4} [0-9a-f]{8,16} [0-9a-f]{2,}:[0-9a-f]{2,} \d+ [^\n]*\nSize:\s+\d+ \S\S\n')
+        pid_smaps_p = re.compile(r'^[0-9a-f]{8,16}-[0-9a-f]{8,16} [rwxsp\-]{4} [0-9a-f]{8,16} [0-9a-f]{2,}:[0-9a-f]{2,} \d+ [^\n]*\n(?:Size|Rss):\s+\d+ \S\S\n')
         pid_stat_p = re.compile(r'^\d+ \(.*\) \S \d+ \d+ \d+ \d+ -?\d+ (?:\d+ ){9}-?\d+ -?\d+ (?:\d+ ){18}-?\d+ (?:\d+ ){13}\d+$', re.DOTALL)
         pid_statm_p = re.compile(r'^\d+ \d+ \d+\s\d+\s\d+\s\d+\s\d+$')
         pid_status_p = re.compile(r'^Name:\t.*\n(?:Umask:\t\d+\n)?State:\t.+\nTgid:\t\d+\n')

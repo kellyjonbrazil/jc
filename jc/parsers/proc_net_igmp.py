@@ -127,7 +127,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.1'
+    version = '1.2'
     description = '`/proc/net/igmp` file parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -205,7 +205,8 @@ def parse(
                     groups = []
                     group = {}
 
-                index, device, _, count, querier = line.split()
+                # no space before the colon if the name has 10 or more characters
+                index, device, count, querier = line.replace(':', ' ').split()
                 output_line = {
                     'index': index,
                     'device': device,

@@ -1,0 +1,12 @@
+slabinfo - version: 2.1
+# name            <active_objs> <num_objs> <objsize> <objperslab> <pagesperslab> : tunables <limit> <batchcount> <sharedfactor> : slabdata <active_slabs> <num_slabs> <sharedavail>
+QIPCRTR               56     57    832   19    4 : tunables    0    0    0 : slabdata      3      3      0
+ovl_inode              0      0    696   23    4 : tunables    0    0    0 : slabdata      0      0      0
+nf_conntrack_expect      0      0    240   17    1 : tunables    0    0    0 : slabdata      0      0      0
+nf_conntrack         364    368    256   16    1 : tunables    0    0    0 : slabdata     23     23      0
+9068:00:02.0-mlx5_fs_ftes     84     88    728   22    4 : tunables    0    0    0 : slabdata      4      4      0
+9068:00:02.0-mlx5_fs_fgs     28     42    776   21    4 : tunables    0    0    0 : slabdata      2      2      0
+kvm_gmem_inode_cache     28     36    640   12    2 : tunables    0    0    0 : slabdata      3      3      0
+kvm_vcpu               0      0   7512    4    8 : tunables    0    0    0 : slabdata      0      0      0
+kvm_mmu_page_header      0      0    184   22    1 : tunables    0    0    0 : slabdata      0      0      0
+x86_emulator           0      0   2816   11    8 : tunables    0    0    0 : slabdata      0      0      0

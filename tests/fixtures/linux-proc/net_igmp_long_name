@@ -1,0 +1,10 @@
+Idx	Device    : Count Querier	Group    Users Timer	Reporter
+1	lo        :     1      V3
+				010000E0     1 0:00000000		0
+2	eth0      :     1      V3
+				010000E0     1 0:00000000		0
+3	enP36968s1:     1      V3
+				010000E0     1 0:00000000		0
+4	docker0   :     2      V3
+				010000E0     1 0:00000000		0
+				6A0000E0     1 0:00000000		0

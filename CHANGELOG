@@ -56,6 +56,13 @@ jc changelog
   `editable`
 - Fix `pip-show` parser to not crash on `pip show -f` output when `pip` cannot
   locate the list of files. `files` is `null` for these packages
+- Fix `proc` parser to identify `/proc/consoles` with the `N` flag of newer
+  kernels (e.g. on Ubuntu 26.04), `/proc/ioports` on systems without a PCI bus
+  (e.g. virtual machines), and `/proc/<pid>/smaps_rollup`, which crashed
+- Fix `proc-consoles` parser to support the `N` flag (`nbcon`) of newer kernels
+- Fix `proc-net-igmp` parser to not crash on device names with 10 or more
+  characters (e.g. `tailscale0`)
+- Fix `proc-slabinfo` parser to not crash on names that contain a colon
 - Fix `proc-version` parser to support the kernels of Ubuntu 24.04, Debian 13,
   Alpine, and Proxmox, and kernels built with clang. These previously gave an
   empty result

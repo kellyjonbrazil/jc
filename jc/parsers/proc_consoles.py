@@ -41,7 +41,7 @@ Schema:
     ]
 
     [0] Values: read, write, unblank
-    [1] Values: enabled, preferred, primary boot, prink buffer,
+    [1] Values: enabled, preferred, primary boot, nbcon, printk buffer,
                 braille device, safe when CPU offline
 
 Examples:
@@ -88,7 +88,7 @@ from jc.exceptions import ParseError
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.1'
+    version = '1.2'
     description = '`/proc/consoles` file parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -158,6 +158,7 @@ def parse(
         'E': 'enabled',
         'C': 'preferred',
         'B': 'primary boot',
+        'N': 'nbcon',
         'p': 'printk buffer',
         'b': 'braille device',
         'a': 'safe when CPU offline'
