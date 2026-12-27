@@ -605,7 +605,7 @@ class MyTests(unittest.TestCase):
         """
         commit = (
             'commit 5fae8c354dd07725f594d4ce62b8a75910fb1c6d\n'
-            'Author: Kelly Brazil <kellyjonbrazil@gmail.com>\n'
+            'Author: Jane Doe <jane@example.com>\n'
             'Date:   {}\n'
             '\n'
             '    doc update\n'

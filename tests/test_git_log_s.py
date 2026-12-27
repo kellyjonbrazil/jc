@@ -670,7 +670,7 @@ class MyTests(unittest.TestCase):
             with self.subTest(date=date):
                 data = [
                     'commit 5fae8c354dd07725f594d4ce62b8a75910fb1c6d',
-                    'Author: Kelly Brazil <kellyjonbrazil@gmail.com>',
+                    'Author: Jane Doe <jane@example.com>',
                     f'Date:   {date}',
                     '',
                     '    doc update'
