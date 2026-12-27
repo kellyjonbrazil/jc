@@ -19,7 +19,10 @@ class MyTests(unittest.TestCase):
                 'fixtures/linux-proc/net_igmp.json'),
             'proc_net_igmp_more': (
                 'fixtures/linux-proc/net_igmp_more',
-                'fixtures/linux-proc/net_igmp_more.json')
+                'fixtures/linux-proc/net_igmp_more.json'),
+            'proc_net_igmp_long_name': (
+                'fixtures/linux-proc/net_igmp_long_name',
+                'fixtures/linux-proc/net_igmp_long_name.json')
         }
 
         for file, filepaths in fixtures.items():
@@ -48,6 +51,13 @@ class MyTests(unittest.TestCase):
         """
         self.assertEqual(jc.parsers.proc_net_igmp.parse(self.f_in['proc_net_igmp_more'], quiet=True),
                                                         self.f_json['proc_net_igmp_more'])
+
+    def test_proc_net_igmp_long_name(self):
+        """
+        Test '/proc/net/igmp' with a device name of 10 characters
+        """
+        self.assertEqual(jc.parsers.proc_net_igmp.parse(self.f_in['proc_net_igmp_long_name'], quiet=True),
+                                                        self.f_json['proc_net_igmp_long_name'])
 
 
 if __name__ == '__main__':
