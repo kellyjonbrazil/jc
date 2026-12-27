@@ -28,6 +28,8 @@ jc changelog
 - Fix `certbot` parser to support the `Identifiers` line of certbot 5.2.0 and
   later. Note: `domains` was previously missing for these versions, and can now
   include IP addresses
+- Fix `date` parser to report the `timezone` of local timezones that print a UTC
+  offset instead of a name (e.g. `-03`). It was previously `null`
 - Fix `df` parser for long filesystem names in the output of BusyBox (e.g. on
   Alpine) and older GNU versions. Note: these were previously reported as two
   entries, or with shifted values for `df -P`
