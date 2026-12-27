@@ -48,6 +48,9 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-crl-year-zero.pem'), 'r', encoding='utf-8') as f:
         x509_crl_year_zero_pem = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-crl-large-serial.pem'), 'r', encoding='utf-8') as f:
+        x509_crl_large_serial_pem = f.read()
+
     # output
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-crl-der.json'), 'r', encoding='utf-8') as f:
         x509_crl_der_json = json.loads(f.read())
@@ -69,6 +72,9 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-crl-year-zero.json'), 'r', encoding='utf-8') as f:
         x509_crl_year_zero_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-crl-large-serial.json'), 'r', encoding='utf-8') as f:
+        x509_crl_large_serial_json = json.loads(f.read())
 
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/x509-crl-repeated-names.pem'), 'r', encoding='utf-8') as f:
@@ -113,7 +119,7 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result[0]['tbs_cert_list']['issuer']['common_name'], 'Partner CA')
         self.assertIsNone(result[0]['tbs_cert_list']['revoked_certificates'])
         self.assertEqual(result[1]['tbs_cert_list']['issuer']['common_name'], 'Staff CA')
-        self.assertEqual(result[1]['tbs_cert_list']['revoked_certificates'][0]['user_certificate'], 6699)
+        self.assertEqual(result[1]['tbs_cert_list']['revoked_certificates'][0]['user_certificate'], '1a:2b')
 
     def test_x509_crl_pem_other_blocks(self):
         """
@@ -220,7 +226,7 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result, self.x509_crl_pem_in_der_json)
         self.assertEqual(len(result), 1)
         self.assertEqual(result[0]['tbs_cert_list']['issuer'], {'common_name': 'Real CA'})
-        self.assertEqual(result[0]['tbs_cert_list']['revoked_certificates'][0]['user_certificate'], 4660)
+        self.assertEqual(result[0]['tbs_cert_list']['revoked_certificates'][0]['user_certificate'], '12:34')
 
     def test_x509_crl_pem_in_der_same_as_pem(self):
         """
@@ -229,6 +235,40 @@ class MyTests(unittest.TestCase):
         armored = pem.armor('X509 CRL', self.x509_crl_pem_in_der)
         self.assertEqual(jc.parsers.x509_crl.parse(armored, quiet=True), self.x509_crl_pem_in_der_json)
 
+
+    def test_x509_crl_large_serial(self):
+        """
+        Test 'cat x509-crl-large-serial.pem' (20 octet revoked and authority key identifier serial numbers)
+        """
+        result = jc.parsers.x509_crl.parse(self.x509_crl_large_serial_pem, quiet=True)
+        self.assertEqual(result, self.x509_crl_large_serial_json)
+        tbs = result[0]['tbs_cert_list']
+        revoked = tbs['revoked_certificates'][0]
+        self.assertEqual(revoked['user_certificate'],
+                         '7f:1b:2c:3d:4e:5f:60:71:82:93:a4:b5:c6:d7:e8:f9:01:23:45:67')
+        self.assertEqual(revoked['user_certificate_str'],
+                         '725647801816968334007829562168122648959637472615')
+        self.assertEqual(tbs['revoked_certificates'][1]['user_certificate'], '01')
+        self.assertEqual(tbs['revoked_certificates'][1]['user_certificate_str'], '1')
+        aki = tbs['crl_extensions'][0]['extn_value']
+        self.assertEqual(aki['authority_cert_serial_number'],
+                         '5d:cf:4b:7a:2e:1f:90:c3:a8:b7:6e:5d:4c:3b:2a:19:08:f7:e6:d5')
+        self.assertEqual(aki['authority_cert_serial_number_str'],
+                         '535558970939914946294381875830290441154076337877')
+
+    def test_x509_crl_serial_numbers_are_not_json_numbers(self):
+        """
+        Test that no serial number is written as a JSON number, which a
+        reader that holds numbers as doubles would round
+        """
+        for crl_data in (self.x509_crl_large_serial_pem, self.x509_crl_pem, self.x509_crl_multi_pem):
+            for record in jc.parsers.x509_crl.parse(crl_data, quiet=True):
+                for revoked in record['tbs_cert_list']['revoked_certificates'] or []:
+                    self.assertIsInstance(revoked['user_certificate'], str)
+                for extension in record['tbs_cert_list']['crl_extensions'] or []:
+                    if extension['extn_id'] == 'authority_key_identifier':
+                        serial = extension['extn_value']['authority_cert_serial_number']
+                        self.assertTrue(serial is None or isinstance(serial, str))
 
     def test_x509_crl_repeated_names(self):
         """

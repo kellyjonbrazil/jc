@@ -32,7 +32,8 @@ Schema:
           "next_update":                  integer,  # [1]
           "revoked_certificates": [
             {
-              "user_certificate":         integer,
+              "user_certificate":         string,  # [0]
+              "user_certificate_str":     string,
               "revocation_date":          integer,  # [1]
               "crl_entry_extensions": [
                 {
@@ -106,7 +107,8 @@ Schema:
                 "value":                      string/object
               }
             ],
-            "authority_cert_serial_number":   string/null
+            "authority_cert_serial_number":   string/null,  # [0]
+            "authority_cert_serial_number_str": string
           }
         }
 
@@ -270,7 +272,7 @@ Examples:
           "next_update": 1361184120,
           "revoked_certificates": [
             {
-              "user_certificate": 1341767,
+              "user_certificate": "14:79:47",
               "revocation_date": 1361182932,
               "crl_entry_extensions": [
                 {
@@ -285,10 +287,11 @@ Examples:
                   "extn_value_iso": "2013-02-18T10:22:00+00:00"
                 }
               ],
+              "user_certificate_str": "1341767",
               "revocation_date_iso": "2013-02-18T10:22:12+00:00"
             },
             {
-              "user_certificate": 1341768,
+              "user_certificate": "14:79:48",
               "revocation_date": 1361182942,
               "crl_entry_extensions": [
                 {
@@ -303,10 +306,11 @@ Examples:
                   "extn_value_iso": "2013-02-18T10:22:00+00:00"
                 }
               ],
+              "user_certificate_str": "1341768",
               "revocation_date_iso": "2013-02-18T10:22:22+00:00"
             },
             {
-              "user_certificate": 1341769,
+              "user_certificate": "14:79:49",
               "revocation_date": 1361182952,
               "crl_entry_extensions": [
                 {
@@ -321,10 +325,11 @@ Examples:
                   "extn_value_iso": "2013-02-18T10:22:00+00:00"
                 }
               ],
+              "user_certificate_str": "1341769",
               "revocation_date_iso": "2013-02-18T10:22:32+00:00"
             },
             {
-              "user_certificate": 1341770,
+              "user_certificate": "14:79:4a",
               "revocation_date": 1361182962,
               "crl_entry_extensions": [
                 {
@@ -339,10 +344,11 @@ Examples:
                   "extn_value_iso": "2013-02-18T10:22:00+00:00"
                 }
               ],
+              "user_certificate_str": "1341770",
               "revocation_date_iso": "2013-02-18T10:22:42+00:00"
             },
             {
-              "user_certificate": 1341771,
+              "user_certificate": "14:79:4b",
               "revocation_date": 1361182971,
               "crl_entry_extensions": [
                 {
@@ -357,6 +363,7 @@ Examples:
                   "extn_value_iso": "2013-02-18T10:22:00+00:00"
                 }
               ],
+              "user_certificate_str": "1341771",
               "revocation_date_iso": "2013-02-18T10:22:51+00:00"
             }
           ],
@@ -396,7 +403,7 @@ from jc.parsers.x509_cert import _is_der, _fix_objects
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.2'
+    version = '1.3'
     description = 'X.509 PEM/DER certificate revocation list file parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'

@@ -13,9 +13,10 @@
       "next_update": 2110496850,
       "revoked_certificates": [
         {
-          "user_certificate": 4660,
+          "user_certificate": "12:34",
           "revocation_date": 1795136850,
           "crl_entry_extensions": null,
+          "user_certificate_str": "4660",
           "revocation_date_iso": "2026-11-20T01:07:30+00:00"
         }
       ],

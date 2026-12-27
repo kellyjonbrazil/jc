@@ -132,7 +132,8 @@ Schema:
                 "value":                      string/object
               }
             ],
-            "authority_cert_serial_number":   string/null
+            "authority_cert_serial_number":   string/null,  # [0]
+            "authority_cert_serial_number_str": string
           }
         }
 
@@ -558,7 +559,7 @@ from jc.parsers.asn1crypto.util import extended_datetime
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.6'
+    version = '1.7'
     description = 'X.509 PEM and DER certificate file parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -642,6 +643,16 @@ def _serial_number(value) -> Tuple[str, str]:
     return v_hex, v_str
 
 
+# Every key that holds a certificate serial number. RFC 5280 4.1.2.2 allows
+# 20 octets, which a JSON reader that holds numbers as doubles rounds, so
+# these are written in hex with the decimal form next to them.
+_SERIAL_NUMBER_KEYS = {
+    'serial_number',                  # a certificate, and the X.520 name attribute
+    'user_certificate',               # a revoked certificate in a CRL
+    'authority_cert_serial_number'    # authorityKeyIdentifier
+}
+
+
 def _general_names(names: List) -> List[Dict]:
     """
     Convert the native value of a GeneralNames into a list of objects that
@@ -688,7 +699,8 @@ def _fix_objects(obj):
             elif isinstance(v, (x509.TypedGeneralNameStr, x509.TypedGeneralNameDict)):
                 added[k] = {f'{k}_type': v.general_name_type}
 
-            if k == 'serial_number':
+            # an optional serial number that the object does not have stays None
+            if k in _SERIAL_NUMBER_KEYS and v is not None:
                 # a name that holds the attribute more than once gives a list
                 if isinstance(v, list):
                     serials = [_serial_number(i) for i in v]
