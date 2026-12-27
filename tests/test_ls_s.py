@@ -497,9 +497,42 @@ class MyTests(unittest.TestCase):
         result = list(jc.parsers.ls_s.parse(data.splitlines(), raw=True, quiet=True))
         self.assertEqual([(r['date'], r['filename']) for r in result], [('11476-08-14 10:00', 'a b'), ('-002-12-31 10:00', 'c d'), ('2024-01-01 10:00', 'e f')])
 
+    def test_ls_s_macos_attribute_fields(self):
+        """
+        Test the fields for the lines `ls -lhe@` prints below an entry on macOS
+        """
+        data = (
+            'total 0\n'
+            '-rw-r--r--@ 1 joe  wheel     0B Dec 24 01:10 both\n'
+            '\tcom.example.color\t   4B \n'
+            '\tcom.example.longer\t 1.5K \n'
+            ' 0: group:everyone deny delete\n'
+            ' 1: user:joe inherited allow read,write\n'
+            '-rw-r--r--+ 1 joe  wheel     0B Dec 24 01:10 list\n'
+            ' 0: group:everyone deny delete\n'
+            '-rw-r--r--  1 joe  wheel     0B Dec 24 01:10 none\n'
+            '-rw-r--r--@ 1 joe  wheel     0B Dec 24 01:10 plain\n'
+            '\tcom.example.plain\t1500 \n'
+        )
+        both, acl_only, none, plain = list(jc.parsers.ls_s.parse(data.splitlines(True), quiet=True))
+        self.assertEqual(both['filename'], 'both')
+        self.assertEqual(both['extended_attributes'], [
+            {'name': 'com.example.color', 'size': 4, 'size_bytes': 4},
+            {'name': 'com.example.longer', 'size': 1, 'size_bytes': 1536}
+        ])
+        self.assertEqual(both['acl'], ['group:everyone deny delete', 'user:joe inherited allow read,write'])
+        self.assertEqual(acl_only['acl'], ['group:everyone deny delete'])
+        self.assertNotIn('extended_attributes', acl_only)
+        self.assertNotIn('extended_attributes', none)
+        self.assertNotIn('acl', none)
+        self.assertEqual(plain['extended_attributes'], [{'name': 'com.example.plain', 'size': 1500}])
+
+        raw = list(jc.parsers.ls_s.parse(data.splitlines(True), raw=True, quiet=True))
+        self.assertEqual(raw[0]['extended_attributes'][1], {'name': 'com.example.longer', 'size': '1.5K'})
+
     def test_ls_s_macos_attribute_lines(self):
         """
-        Test that the lines `ls -lRhe@` prints below an entry on macOS are skipped
+        Test that the lines `ls -lRhe@` prints below an entry on macOS are not entries
         """
         data = (
             'total 0\n'
