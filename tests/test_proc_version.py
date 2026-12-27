@@ -139,6 +139,20 @@ class MyTests(unittest.TestCase):
             'date': '2025-11-17 10:33:57'
         })
 
+    def test_proc_version_proxmox_date(self):
+        """
+        Test '/proc/version' with the date format Proxmox uses
+        """
+        data = 'Linux version 7.3.9-1-pve (build@proxmox) (gcc (Debian 14.2.0-19) 14.2.0, GNU ld (GNU Binutils for Debian) 2.44) #1 SMP PREEMPT_DYNAMIC PMX 7.3.9-1 (2026-12-14T22:18Z)\n'
+        self.assertEqual(jc.parsers.proc_version.parse(data, quiet=True), {
+            'version': '7.3.9-1-pve',
+            'email': 'build@proxmox',
+            'gcc': 'gcc (Debian 14.2.0-19) 14.2.0, GNU ld (GNU Binutils for Debian) 2.44',
+            'build': '#1',
+            'flags': 'SMP PREEMPT_DYNAMIC PMX 7.3.9-1',
+            'date': '2026-12-14T22:18Z'
+        })
+
 
 if __name__ == '__main__':
     unittest.main()

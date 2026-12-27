@@ -75,8 +75,10 @@ version_pattern = re.compile(r'''
     \((?P<gcc>.+)\)\s
     (?P<build>\#\d\S*)\s
     (?P<flags>[^#\n]*)
-    # Debian prints the date as (YYYY-MM-DD), Alpine as YYYY-MM-DD HH:MM:SS
-    (?P<date>(Sun|Mon|Tue|Wed|Thu|Fri|Sat).+|\(\d{4}-\d{2}-\d{2}\)\s*$
+    # Debian prints the date as (YYYY-MM-DD), Proxmox as (YYYY-MM-DDTHH:MMZ),
+    # and Alpine as YYYY-MM-DD HH:MM:SS
+    (?P<date>(Sun|Mon|Tue|Wed|Thu|Fri|Sat).+
+        |\(\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}Z)?\)\s*$
         |\d{4}-\d{2}-\d{2}\ \d{2}:\d{2}:\d{2}\s*$)
     ''', re.VERBOSE
 )
