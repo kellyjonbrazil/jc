@@ -25,6 +25,9 @@ jc changelog
 - Fix `ipconfig` parser to report the interface number of link-local IPv6
   addresses (e.g. `%5`) as the string `scope_id`. Note: this field was
   previously the integer `prefix_length`
+- Fix `last` parser to support the output of wtmpdb's `last` (e.g. on Debian
+  13). Note: `logout` was previously `still` for open sessions, and the
+  `wtmpdb begins` line was reported as a login
 - Fix `ls` and `ls-s` parsers to skip the extended attribute and access control
   list lines of `ls -l@` and `ls -le` on macOS. Note: these lines were
   previously part of `filename`
