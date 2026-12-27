@@ -30,7 +30,7 @@ Schema:
             "bytes":            integer,  # converted based on suffix
             "target":           string,   # Null if blank
             "prot":             string,
-            "opt":              string,   # "--" = Null
+            "opt":              string,   # "--" or blank = Null
             "in":               string,
             "out":              string,
             "source":           string,
@@ -173,7 +173,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.15'
+    version = '1.16'
     description = '`iptables` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -238,7 +238,7 @@ def _process(proc_data):
                 rule['bytes'] = jc.utils.convert_size_to_int(rule['bytes'])
 
             if 'opt' in rule:
-                if rule['opt'] == '--':
+                if rule['opt'] in ('--', ''):
                     rule['opt'] = None
 
             if 'target' in rule:
@@ -332,13 +332,24 @@ def parse(data, raw=False, quiet=False):
                         blank_target = True
 
                 elif t_idx > 0:                                   # verbose and/or line numbers
-                    if len(line_split) > t_idx + 1 and line_split[t_idx + 1] in opt_values:
+                    # the opt check fails if "opt" is blank too, but then the
+                    # padding of the blank "target" column is still there
+                    wide_gap = r' *(?:[^ ]+ +){%d}[^ ]+ {10}' % (t_idx - 1)
+                    if (len(line_split) > t_idx + 1 and line_split[t_idx + 1] in opt_values) \
+                            or re.match(wide_gap, line):
                         first_section = line_split[:t_idx]
                         second_section = line_split[t_idx:]
                         line = ' '.join(first_section) + ' \u2063 ' + ' '.join(second_section)
                         blank_target = True
 
                 rule = line.split(maxsplit=len(headers) - 1)
+
+                # ip6tables before 1.8.9 leaves the "opt" column blank
+                o_idx = headers.index('opt') if 'opt' in headers else -1
+                if 0 <= o_idx < len(rule) and rule[o_idx] not in opt_values:
+                    rule = line.split(maxsplit=len(headers) - 2)
+                    rule.insert(o_idx, '')
+
                 temp_rule = dict(zip(headers, rule))
                 if temp_rule:
                     if blank_target:
