@@ -50,6 +50,9 @@ jc changelog
 - Fix `timestamp` parser for negative timestamps, surrounding whitespace, and
   millisecond, microsecond, and nanosecond values with fewer digits than
   current ones (e.g. `946684800000`)
+- Fix the timestamp utility for timezones that contain a `Z` (e.g. `NZDT`).
+  `jc date` previously failed in New Zealand, and calculated epoch fields of
+  other parsers were `null`
 - Fix `url` parser to report port 0 as `0`. Note: it was previously `null`,
   like a URL without a port
 
