@@ -1,6 +1,6 @@
 r"""jc - JSON Convert `last` and `lastb` command output parser
 
-Supports `-w`, `-F`, and `-x` options.
+Supports `-w`, `-F`, and `-x` options, and `-y` on macOS and FreeBSD.
 
 Calculated epoch time fields are naive (i.e. based on the local time of the
 system the parser is run on) since there is no timezone information in the
@@ -130,7 +130,7 @@ _UT_USER_LEN = 32  # bytes of a user name in utmp, wtmp and btmp
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.12'
+    version = '1.13'
     description = '`last` and `lastb` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -482,6 +482,10 @@ def parse(data, raw=False, quiet=False):
             if len(linedata) > 14:
                 output_line['duration'] = linedata[14].replace('(', '').replace(')', '')
         else: # normal last support
+            # last -y on macOS and FreeBSD prints the year before the time
+            if len(linedata) > 7 and _YEAR_RE.match(linedata[6]) and _HM_RE.match(linedata[7]):
+                linedata[6:8] = [f'{linedata[6]} {linedata[7]}']
+
             output_line['login'] = ' '.join(linedata[3:7])
 
             if len(linedata) > 8:

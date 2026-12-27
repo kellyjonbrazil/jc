@@ -1,0 +1,8 @@
+user      ttys000                         Sun Dec 27 2026 05:23 - 05:23  (00:00)
+user      ttys001  198.51.100.7           Sat Dec 26 2026 22:10 - 01:25  (03:15)
+user      console                         Sun Dec 27 2026 04:10   still logged in
+user      ttys002                         Mon Dec  1 2025 09:00 - crash (2+04:05)
+reboot time                                Sun Dec 27 2026 04:05
+shutdown time                              Sun Dec 27 2026 04:03
+
+wtmp begins Mon Dec  1 2025
