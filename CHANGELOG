@@ -76,8 +76,9 @@ jc changelog
 - Fix the timestamp utility to support the dates of `date -R`,
   `git log --date=rfc`, and `git log --date=iso`. `jc date -R` previously
   failed, and the epoch fields of `git-log` and `git-log-s` were `null`
-- Fix `url` parser to report port 0 as `0`. Note: it was previously `null`,
-  like a URL without a port
+- Fix `url` parser to report port 0 as `0`, and an empty username or password
+  (e.g. `redis://:password@host`) as an empty string. Note: these were
+  previously `null`, like a URL without them
 - Fix `wg-show` parser to report an error for output other than
   `wg show all dump`. Note: `wg show <interface> dump` previously gave an empty
   result
