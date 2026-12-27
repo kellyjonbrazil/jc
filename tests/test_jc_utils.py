@@ -35,6 +35,8 @@ class MyTests(unittest.TestCase):
             # C locale format conversion, or date cli command in C locale with non-UTC tz
             'Tue Mar 23 16:12:11 2021': {'string': 'Tue Mar 23 16:12:11 2021', 'format': 1000, 'naive': 1616541131, 'utc': None},
             'Tue Mar 23 16:12:11 IST 2021': {'string': 'Tue Mar 23 16:12:11 IST 2021', 'format': 1000, 'naive': 1616541131, 'utc': None},
+            # the Z in a timezone abbreviation does not stand for UTC
+            'Fri Dec 25 17:49:10 NZDT 2026': {'string': 'Fri Dec 25 17:49:10 NZDT 2026', 'format': 1000, 'naive': 1798249750, 'utc': None},
             # date cli command in a locale that prints a 12-hour clock (#748).
             # The tz abbreviation is stripped before any format is tried, so these
             # reach strptime as 'Thu Sep 10 11:10:44 AM 2026' and need the 12-hour
