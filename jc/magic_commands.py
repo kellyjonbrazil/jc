@@ -156,7 +156,7 @@ magic_commands: Dict[str, str] = {
     'vmstat':                               '--vmstat',
     'w':                                    '--w',
     'wc':                                   '--wc',
-    'wg show all dump':                     '--wg-show',
+    'wg show':                              '--wg-show',
     'who':                                  '--who',
     'xprop':                                '--xprop',
     'xrandr':                               '--xrandr',

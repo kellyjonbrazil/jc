@@ -155,10 +155,13 @@ class info:
     author_email = "hamzasaht01@gmail.com"
     compatible = ["linux", "darwin", "cygwin", "win32", "aix", "freebsd"]
     tags = ["command"]
-    magic_commands = ["wg show all dump"]
+    magic_commands = ["wg show"]
 
 
 __version__ = info.version
+
+# don't show the line in the error message: it can hold a private key
+_NOT_DUMP_MESSAGE = "Only the output of `wg show all dump` is supported."
 
 
 def _process(proc_data: List[DeviceData]) -> List[JSONDictType]:
@@ -260,11 +263,7 @@ def parse(data: str, raw: bool = False, quiet: bool = False) -> List[JSONDictTyp
                         persistent_keepalive,
                     ) = fields
                     if interface != current_device:
-                        raise ParseError(
-                            "wg peer line does not follow its device line: "
-                            f"{line.strip()!r}. "
-                            "Only 'wg show all dump' output is supported."
-                        )
+                        raise ParseError(_NOT_DUMP_MESSAGE)
                     peer_data: PeerData = {
                         "preshared_key": preshared_key
                         if preshared_key != "(none)"
@@ -284,15 +283,9 @@ def parse(data: str, raw: bool = False, quiet: bool = False) -> List[JSONDictTyp
                         k: v for k, v in peer_data.items() if v is not None
                     }
                 else:
-                    raise ParseError(
-                        f"Unrecognized wg line: {line.strip()!r}. "
-                        "Only 'wg show all dump' output is supported."
-                    )
+                    raise ParseError(_NOT_DUMP_MESSAGE)
             except ValueError:
-                raise ParseError(
-                    f"Unrecognized wg line: {line.strip()!r}. "
-                    "Only 'wg show all dump' output is supported."
-                ) from None
+                raise ParseError(_NOT_DUMP_MESSAGE) from None
 
         if current_device:
             raw_output.append({"device": current_device, **device_data})

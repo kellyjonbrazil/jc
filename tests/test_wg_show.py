@@ -3,6 +3,7 @@ import os
 import sys
 
 import jc.parsers.wg_show
+from jc.cli import JcCli
 from jc.exceptions import ParseError
 
 sys.path.append(os.getcwd())
@@ -24,14 +25,15 @@ class MyTests(unittest.TestCase):
         """
         test_utils.run_all_fixtures(self, __file__)
 
-    def test_wg_show_magic_command_is_dump(self):
+    def test_wg_show_magic_command(self):
         """
-        The parser only reads `wg show all dump` output, so the magic
-        command must not claim plain `wg show` (human-readable) output.
+        Test that `jc wg show all dump` finds the parser. Magic commands are
+        looked up by their first one or two words.
         """
-        self.assertEqual(
-            jc.parsers.wg_show.info.magic_commands, ['wg show all dump']
-        )
+        cli = JcCli()
+        cli.args = ['jc', 'wg', 'show', 'all', 'dump']
+        cli.magic_parser()
+        self.assertEqual(cli.magic_found_parser, '--wg-show')
 
     def test_wg_show_human_output_raises_parse_error(self):
         """
@@ -65,9 +67,11 @@ class MyTests(unittest.TestCase):
             'peerkey=\t(none)\t203.0.113.1:51820\t10.0.0.2/32\t'
             '1728809756\t1378724\t406524\toff\n'
         )
-        self.assertRaises(
-            ParseError, jc.parsers.wg_show.parse, data, quiet=True
-        )
+        with self.assertRaises(ParseError) as cm:
+            jc.parsers.wg_show.parse(data, quiet=True)
+
+        # the first field of the output is the private key
+        self.assertNotIn('privkey', str(cm.exception))
 
     def test_wg_show_peer_before_device_raises_parse_error(self):
         """
