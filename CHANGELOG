@@ -15,7 +15,7 @@ jc changelog
   printed with a unit (e.g. `ls -lh`)
 - Enhance `ls` and `ls-s` parsers to add `extended_attributes` and `acl` fields
   for the extended attribute and access control list lines of `ls -l@` and
-  `ls -le` on macOS
+  `ls -le` on macOS. Note: these lines were previously part of `filename`
 - Enhance `netstat` parser to support the `RT_IFA` column of `netstat -rnl` on
   macOS with an `rt_ifa` field
 - Enhance `stat` and `stat-s` parsers to support `stat -x` on macOS and FreeBSD
@@ -42,9 +42,6 @@ jc changelog
 - Fix `last` parser to support the output of wtmpdb's `last` (e.g. on Debian
   13). Note: `logout` was previously `still` for open sessions, and the
   `wtmpdb begins` line was reported as a login
-- Fix `ls` and `ls-s` parsers to skip the extended attribute and access control
-  list lines of `ls -l@` and `ls -le` on macOS. Note: these lines were
-  previously part of `filename`
 - Fix `ls` and `ls-s` parsers to support the `total` line of `ls -lh` on
   FreeBSD (e.g. `total 2.9 MB`)
 - Fix `ls` parser to not crash on `ls -l` output that was cut short in the last
