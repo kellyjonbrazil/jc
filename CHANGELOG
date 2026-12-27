@@ -19,6 +19,9 @@ jc changelog
 - Fix CLI for short options that spell a parser name (e.g. `-ps` for `--pretty`
   and `--slurp`). Note: parser documentation now needs the dashes (e.g.
   `jc -h --ls`); `jc -h ls` shows the general help
+- Fix `acpi` parser to not crash on batteries that charge at zero rate (e.g.
+  with a charge limit) or have no remaining time, and to support the `Unknown`
+  state and the percentage of `Not charging` batteries with a message
 - Fix `certbot` parser to support the `Identifiers` line of certbot 5.2.0 and
   later. Note: `domains` was previously missing for these versions, and can now
   include IP addresses
