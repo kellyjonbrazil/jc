@@ -1,0 +1,12 @@
+gdm      seat0        login screen     Sat Dec 26 05:03:20 2026 - Sat Dec 26 05:03:25 2026  (00:00)
+john     pts/3        192.0.2.11       Sat Dec 26 05:01:40 2026 - still logged in          
+jane     tty2                          Sat Dec 26 05:00:00 2026 - still logged in          
+averylongusername pts/0        2001:db8::1      Sat Dec 26 02:15:00 2026 - Mon Dec 28 01:28:20 2026 (1+23:13)
+reboot   system boot  6.12.122+deb13-amd64 Sat Dec 26 02:13:20 2026 - still running            
+john     pts/1        a-very-long-host-name.example.com Fri Dec 25 01:23:20 2026 - crash                    
+reboot   system boot  6.12.122+deb13-amd64 Fri Dec 25 01:13:20 2026 - crash                    
+jane     tty1                          Thu Dec 24 00:25:00 2026 - Thu Dec 24 02:13:20 2026  (01:48)
+jane     pts/0        192.0.2.10       Thu Dec 24 00:23:20 2026 - Thu Dec 24 01:23:20 2026  (01:00)
+reboot   system boot  6.12.122+deb13-amd64 Thu Dec 24 00:13:20 2026 - Thu Dec 24 02:13:20 2026  (02:00)
+
+wtmpdb begins Thu Dec 24 00:13:20 2026

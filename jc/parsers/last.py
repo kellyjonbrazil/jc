@@ -110,8 +110,8 @@ CONSOLE_HOST_RE = re.compile(r':(?!:)')
 LOGIN_LOGOUT_EPOCH_RE = re.compile(r'.*\d\d:\d\d:\d\d \d\d\d\d.*')
 LOGOUT_IGNORED_EVENTS = ['down', 'crash']
 # wtmpdb's `last` (e.g. Debian 13) prints `- still logged in` where
-# util-linux pads the same text with spaces only
-WTMPDB_STILL_RE = re.compile(r' - still (?=(?:logged in|running)\r?$)', re.MULTILINE)
+# util-linux pads the same text with spaces only. With -F, spaces follow it.
+WTMPDB_STILL_RE = re.compile(r' - still (?=(?:logged in|running) *\r?$)', re.MULTILINE)
 
 # util-linux login row: "%-8s %-12.12s %-16s " followed by the login time,
 # the logout time and the duration. The user and hostname columns are free

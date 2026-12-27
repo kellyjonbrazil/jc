@@ -427,6 +427,20 @@ btmp begins Tue Nov 14 22:11:20 2023
             ]
         )
 
+    def test_last_wtmpdb_fixtures(self):
+        """
+        Test 'last -x' and 'last -w -F' of wtmpdb 0.73.0 on Debian 13
+        """
+        for name in ('last-linux-wtmpdb-x', 'last-linux-wtmpdb-wF'):
+            with self.subTest(name=name):
+                path = os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic', name)
+                with open(f'{path}.out', 'r', encoding='utf-8') as f:
+                    data = f.read()
+                with open(f'{path}.json', 'r', encoding='utf-8') as f:
+                    expected = json.loads(f.read())
+                self.assertEqual(jc.parsers.last.parse(data, quiet=True), expected)
+
+
 
 if __name__ == '__main__':
     unittest.main()
