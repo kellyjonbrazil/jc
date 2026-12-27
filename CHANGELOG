@@ -17,6 +17,9 @@ jc changelog
 - Fix CLI for short options that spell a parser name (e.g. `-ps` for `--pretty`
   and `--slurp`). Note: parser documentation now needs the dashes (e.g.
   `jc -h --ls`); `jc -h ls` shows the general help
+- Fix `certbot` parser to support the `Identifiers` line of certbot 5.2.0 and
+  later. Note: `domains` was previously missing for these versions, and can now
+  include IP addresses
 - Fix `git-log` and `git-log-s` parsers to support the abbreviated hashes of
   `git log --oneline`
 - Fix `ipconfig` parser to report the interface number of link-local IPv6
