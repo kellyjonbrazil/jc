@@ -122,6 +122,19 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result['utc_offset'], '+0000')
         self.assertTrue(result['timezone_aware'])
 
+    def test_date_new_zealand(self):
+        """
+        Test 'date' in New Zealand. The timezone contains a Z, which must not
+        be read as UTC.
+        """
+        for tz in ('NZST', 'NZDT'):
+            with self.subTest(tz=tz):
+                result = jc.parsers.date.parse(f'Fri Dec 25 17:49:10 {tz} 2026\n', quiet=True)
+                self.assertEqual(result['timezone'], tz)
+                self.assertEqual(result['iso'], '2026-12-25T17:49:10')
+                self.assertIsNone(result['epoch_utc'])
+                self.assertFalse(result['timezone_aware'])
+
     def test_date_unparsable_raises_parseerror(self):
         """
         An unparseable date string used to crash with AttributeError on
