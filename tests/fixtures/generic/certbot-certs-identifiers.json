@@ -1,0 +1,68 @@
+{
+  "certificates": [
+    {
+      "name": "*.example.org",
+      "serial_number": "2c185daa17a88d323101cf1e63978b579253e9ef",
+      "key_type": "RSA (2048)",
+      "domains": [
+        "*.example.org",
+        "example.org"
+      ],
+      "expiration_date": "2027-02-25 00:46:05+00:00",
+      "validity": "59 days",
+      "certificate_path": "/etc/letsencrypt/live/*.example.org/fullchain.pem",
+      "private_key_path": "/etc/letsencrypt/live/*.example.org/privkey.pem",
+      "expiration_date_epoch": 1803545165,
+      "expiration_date_epoch_utc": 1803516365,
+      "expiration_date_iso": "2027-02-25T00:46:05+00:00"
+    },
+    {
+      "name": "ec.example.com",
+      "serial_number": "78c6c4ee0ae21d6f2840b424c2b3cf632db16796",
+      "key_type": "ECDSA (P-256)",
+      "domains": [
+        "ec.example.com"
+      ],
+      "expiration_date": "2026-12-28 00:46:05+00:00",
+      "validity": "23 hour(s)",
+      "certificate_path": "/etc/letsencrypt/live/ec.example.com/fullchain.pem",
+      "private_key_path": "/etc/letsencrypt/live/ec.example.com/privkey.pem",
+      "expiration_date_epoch": 1798447565,
+      "expiration_date_epoch_utc": 1798418765,
+      "expiration_date_iso": "2026-12-28T00:46:05+00:00"
+    },
+    {
+      "name": "example.com",
+      "serial_number": "48bf438ad4b0687b2bb0f1f33e969425a5d3cf1e",
+      "key_type": "RSA (2048)",
+      "domains": [
+        "example.com",
+        "www.example.com"
+      ],
+      "expiration_date": "2027-03-17 00:46:05+00:00",
+      "validity": "79 days",
+      "certificate_path": "/etc/letsencrypt/live/example.com/fullchain.pem",
+      "private_key_path": "/etc/letsencrypt/live/example.com/privkey.pem",
+      "expiration_date_epoch": 1805269565,
+      "expiration_date_epoch_utc": 1805244365,
+      "expiration_date_iso": "2027-03-17T00:46:05+00:00"
+    },
+    {
+      "name": "ip.example.com",
+      "serial_number": "2c7ae0bd6592f3f3727e45e491e90411743e7243",
+      "key_type": "RSA (2048)",
+      "domains": [
+        "ip.example.com",
+        "192.0.2.10",
+        "2001:db8::1"
+      ],
+      "expiration_date": "2027-01-26 00:46:05+00:00",
+      "validity": "29 days",
+      "certificate_path": "/etc/letsencrypt/live/ip.example.com/fullchain.pem",
+      "private_key_path": "/etc/letsencrypt/live/ip.example.com/privkey.pem",
+      "expiration_date_epoch": 1800953165,
+      "expiration_date_epoch_utc": 1800924365,
+      "expiration_date_iso": "2027-01-26T00:46:05+00:00"
+    }
+  ]
+}
