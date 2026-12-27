@@ -40,6 +40,8 @@ jc changelog
   `editable`
 - Fix `pip-show` parser to not crash on `pip show -f` output when `pip` cannot
   locate the list of files. `files` is `null` for these packages
+- Fix `sysctl` parser to not crash on macOS and BSD when the first value
+  contains ` = ` (e.g. `sysctl kern.boottime`)
 - Fix `time` parser to use the documented `average_shared_text_size` integer
   field for the default GNU `time` output. Note: this field was previously the
   string `average_shared_text`
