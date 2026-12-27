@@ -225,8 +225,12 @@ __version__ = info.version
 _USER_PID_HEADER = re.compile(r' *(?:user|uid) {2,}pid(?= |$)')
 _DIGITS = '0123456789'
 
-# full start time of the `lstart` column: `Thu Dec 24 20:36:57 2026`
-_LSTART = re.compile(r'[^\W\d]+ (?:[^\W\d]+ {1,2}\d{1,2}|\d{1,2} [^\W\d]+) \d\d:\d\d:\d\d \d{4}(?= |$)')
+# STARTED values with spaces: the full time of `lstart` (`Thu Dec 24 20:36:57 2026`)
+# and the date that `start` prints on Linux after a day (`Dec 24`)
+_STARTED = re.compile(
+    r'(?:[^\W\d]+ (?:[^\W\d]+ {1,2}\d{1,2}|\d{1,2} [^\W\d]+) \d\d:\d\d:\d\d \d{4}'
+    r'|[^\W\d]+ \d{1,2})(?= |$)'
+)
 
 
 def _process(proc_data):
@@ -276,7 +280,7 @@ def _process(proc_data):
 def _split_fields(text, headers):
     """
     Split text at whitespace into one field per header. The last field keeps
-    its spaces, and so does the full start time of a STARTED column (lstart).
+    its spaces, and so does the start time in a STARTED column.
     """
     fields = []
     text = text.strip()
@@ -284,10 +288,10 @@ def _split_fields(text, headers):
     if 'started' in headers:
         before = headers.index('started')
         parts = text.split(None, before)
-        lstart = _LSTART.match(parts[-1]) if len(parts) > before else None
-        if lstart:
-            fields = parts[:before] + [lstart.group()]
-            text = parts[-1][lstart.end():].strip()
+        started = _STARTED.match(parts[-1]) if len(parts) > before else None
+        if started:
+            fields = parts[:before] + [started.group()]
+            text = parts[-1][started.end():].strip()
             headers = headers[before + 1:]
 
     if text and headers:

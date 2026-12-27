@@ -251,6 +251,26 @@ class MyTests(unittest.TestCase):
             ]
         )
 
+    def test_ps_start_date(self):
+        """
+        Test 'ps -o start' on Linux: the start time is a date with a space for
+        processes that are older than a day
+        """
+        data = (
+            'USER         PID  STARTED CMD\n'
+            'root           1   Dec 04 /usr/lib/systemd/systemd --system\n'
+            'jane         402 11:01:51 sleep 600\n'
+            'jane doe     403   Dec 24 12 monkeys\n'
+        )
+        self.assertEqual(
+            jc.parsers.ps.parse(data, quiet=True),
+            [
+                {'user': 'root', 'pid': 1, 'started': 'Dec 04', 'cmd': '/usr/lib/systemd/systemd --system'},
+                {'user': 'jane', 'pid': 402, 'started': '11:01:51', 'cmd': 'sleep 600'},
+                {'user': 'jane doe', 'pid': 403, 'started': 'Dec 24', 'cmd': '12 monkeys'}
+            ]
+        )
+
 
 if __name__ == '__main__':
     unittest.main()
