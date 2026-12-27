@@ -43,6 +43,9 @@ class MyTests(unittest.TestCase):
             'proc_consoles2': (
                 'fixtures/linux-proc/consoles2',
                 'fixtures/linux-proc/consoles2.json'),
+            'proc_consoles_nbcon': (
+                'fixtures/linux-proc/consoles_nbcon',
+                'fixtures/linux-proc/consoles_nbcon.json'),
             'proc_cpuinfo': (
                 'fixtures/linux-proc/cpuinfo',
                 'fixtures/linux-proc/cpuinfo.json'),
@@ -70,6 +73,9 @@ class MyTests(unittest.TestCase):
             'proc_ioports': (
                 'fixtures/linux-proc/ioports',
                 'fixtures/linux-proc/ioports.json'),
+            'proc_ioports_no_pci': (
+                'fixtures/linux-proc/ioports_no_pci',
+                'fixtures/linux-proc/ioports_no_pci.json'),
             'proc_loadavg': (
                 'fixtures/linux-proc/loadavg',
                 'fixtures/linux-proc/loadavg.json'),
@@ -100,6 +106,9 @@ class MyTests(unittest.TestCase):
             'proc_slabinfo': (
                 'fixtures/linux-proc/slabinfo',
                 'fixtures/linux-proc/slabinfo.json'),
+            'proc_slabinfo_colon_in_name': (
+                'fixtures/linux-proc/slabinfo_colon_in_name',
+                'fixtures/linux-proc/slabinfo_colon_in_name.json'),
             'proc_softirqs': (
                 'fixtures/linux-proc/softirqs',
                 'fixtures/linux-proc/softirqs.json'),
@@ -162,6 +171,9 @@ class MyTests(unittest.TestCase):
             'proc_net_igmp_more': (
                 'fixtures/linux-proc/net_igmp_more',
                 'fixtures/linux-proc/net_igmp_more.json'),
+            'proc_net_igmp_long_name': (
+                'fixtures/linux-proc/net_igmp_long_name',
+                'fixtures/linux-proc/net_igmp_long_name.json'),
             'proc_net_igmp6': (
                 'fixtures/linux-proc/net_igmp6',
                 'fixtures/linux-proc/net_igmp6.json'),
@@ -253,6 +265,9 @@ class MyTests(unittest.TestCase):
             'proc_pid_smaps_non_pie': (
                 'fixtures/linux-proc/pid_smaps_non_pie',
                 'fixtures/linux-proc/pid_smaps_non_pie.json'),
+            'proc_pid_smaps_rollup': (
+                'fixtures/linux-proc/pid_smaps_rollup',
+                'fixtures/linux-proc/pid_smaps_rollup.json'),
             'proc_pid_stat': (
                 'fixtures/linux-proc/pid_stat',
                 'fixtures/linux-proc/pid_stat.json'),

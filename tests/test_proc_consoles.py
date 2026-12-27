@@ -2,6 +2,7 @@ import os
 import unittest
 import json
 from typing import Dict
+import jc.parsers.proc
 import jc.parsers.proc_consoles
 from jc.exceptions import ParseError
 
@@ -20,7 +21,10 @@ class MyTests(unittest.TestCase):
                 'fixtures/linux-proc/consoles.json'),
             'proc_consoles2': (
                 'fixtures/linux-proc/consoles2',
-                'fixtures/linux-proc/consoles2.json')
+                'fixtures/linux-proc/consoles2.json'),
+            'proc_consoles_nbcon': (
+                'fixtures/linux-proc/consoles_nbcon',
+                'fixtures/linux-proc/consoles_nbcon.json')
         }
 
         for file, filepaths in fixtures.items():
@@ -50,6 +54,13 @@ class MyTests(unittest.TestCase):
         self.assertEqual(jc.parsers.proc_consoles.parse(self.f_in['proc_consoles2'], quiet=True),
                                                         self.f_json['proc_consoles2'])
 
+    def test_proc_consoles_nbcon(self):
+        """
+        Test '/proc/consoles' with the N flag of nbcon consoles
+        """
+        self.assertEqual(jc.parsers.proc_consoles.parse(self.f_in['proc_consoles_nbcon'], quiet=True),
+                                                        self.f_json['proc_consoles_nbcon'])
+
     def test_proc_consoles_field_variations(self):
         """
         Test '/proc/consoles' with spaces in the flags, empty flags and extra whitespace
@@ -61,6 +72,25 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result[1]['flags_list'], [])
         self.assertEqual(result[1]['major'], 4)
         self.assertEqual(result[1]['minor'], 1)
+
+    def test_proc_consoles_no_device_number(self):
+        """
+        Test '/proc/consoles' with netconsole, which has no terminal device and
+        no device number
+        """
+        lines = (
+            'netcon0              -W- (E N  a)\n',
+            'tty0                 -WU (EC  p  )    4:1\n'
+        )
+        for data in (lines[0] + lines[1], lines[1] + lines[0]):
+            for parser in (jc.parsers.proc_consoles, jc.parsers.proc):
+                with self.subTest(data=data, parser=parser.__name__):
+                    result = {r['device']: r for r in parser.parse(data, quiet=True)}
+                    self.assertIsNone(result['netcon0']['major'])
+                    self.assertIsNone(result['netcon0']['minor'])
+                    self.assertEqual(result['netcon0']['flags_list'], ['enabled', 'nbcon', 'safe when CPU offline'])
+                    self.assertEqual(result['tty0']['major'], 4)
+                    self.assertEqual(result['tty0']['minor'], 1)
 
     def test_proc_consoles_quote_in_device(self):
         """
