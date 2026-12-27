@@ -1119,6 +1119,171 @@ power management:
         self.assertEqual(0, cm.exception.code)
         self.assertNotIn('Unrecognized', err.getvalue())
 
+    def test_unknown_short_option_is_an_error(self):
+        """
+        Test that an unrecognized short option is reported instead of being ignored
+        """
+        err = io.StringIO()
+        with mock.patch('sys.argv', ['jc', '--ls', '-x']), \
+             mock.patch('sys.stdin', StdinWithBuffer('a.txt\n')), \
+             contextlib.redirect_stdout(io.StringIO()), \
+             contextlib.redirect_stderr(err):
+            with self.assertRaises(SystemExit) as cm:
+                JcCli().run()
+
+        self.assertEqual(100, cm.exception.code)
+        self.assertIn('Unrecognized option(s): -x.', err.getvalue())
+        self.assertIn('"jc -h"', err.getvalue())
+
+    def test_unknown_short_option_in_a_group_is_an_error(self):
+        """
+        Test that the unknown character in a group of short options is reported
+        """
+        err = io.StringIO()
+        with mock.patch('sys.argv', ['jc', '--ls', '-px']), \
+             mock.patch('sys.stdin', StdinWithBuffer('a.txt\n')), \
+             contextlib.redirect_stdout(io.StringIO()), \
+             contextlib.redirect_stderr(err):
+            with self.assertRaises(SystemExit) as cm:
+                JcCli().run()
+
+        self.assertEqual(100, cm.exception.code)
+        self.assertIn('Unrecognized option(s): -x.', err.getvalue())
+
+    def test_known_short_options_are_accepted(self):
+        """
+        Test that grouped known short options are still accepted
+        """
+        err = io.StringIO()
+        with mock.patch('sys.argv', ['jc', '-pm', '--ls']), \
+             mock.patch('sys.stdin', StdinWithBuffer('a.txt\n')), \
+             contextlib.redirect_stdout(io.StringIO()), \
+             contextlib.redirect_stderr(err):
+            with self.assertRaises(SystemExit) as cm:
+                JcCli().run()
+
+        self.assertEqual(0, cm.exception.code)
+        self.assertNotIn('Unrecognized', err.getvalue())
+
+    def run_cli(self, *args, data='a=1\n'):
+        """
+        Run jc with the given arguments and return (exit code, stdout, stderr)
+        """
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch('sys.argv', ['jc', *args]), \
+             mock.patch('sys.stdin', StdinWithBuffer(data)), \
+             mock.patch('jc.utils.CLI_QUIET', False), \
+             contextlib.redirect_stdout(out), \
+             contextlib.redirect_stderr(err):
+            with self.assertRaises(SystemExit) as cm:
+                JcCli().run()
+
+        return cm.exception.code, out.getvalue(), ' '.join(err.getvalue().split())
+
+    def test_parser_argument_with_wrong_dashes(self):
+        """
+        Test that a parser name without exactly two dashes is reported with a hint
+        """
+        expected = {
+            ('-kv',): 'option(s): -k. Parser arguments start with "--" (e.g. "--kv").',
+            ('-ls',): 'option(s): -l. Parser arguments start with "--" (e.g. "--ls").',
+            ('---kv',): 'option(s): ---kv. Parser arguments start with "--" (e.g. "--kv").',
+            ('-h', '---kv'): 'option(s): ---kv. Parser arguments start with "--" (e.g. "--kv").'
+        }
+        for args, message in expected.items():
+            with self.subTest(args=args):
+                code, out, err = self.run_cli(*args)
+                self.assertEqual(100, code)
+                self.assertEqual('', out)
+                self.assertIn(message, err)
+
+    def test_no_parser_hint_for_valid_short_options(self):
+        """
+        Test that valid short options that spell a parser name give no hint
+        """
+        code, _, err = self.run_cli('-ps', '--nonsense')
+        self.assertEqual(100, code)
+        self.assertIn('Unrecognized option(s): --nonsense. Use "jc -h"', err)
+
+    def test_short_options_that_spell_a_parser_name(self):
+        """
+        Test that -ps is --pretty and --slurp, not the ps parser
+        """
+        code, out, err = self.run_cli('-ps', '--url', data='http://a.example/b\n')
+        self.assertEqual(0, code)
+        self.assertEqual('', err)
+        self.assertEqual('http://a.example/b', json.loads(out)[0]['url'])
+
+    def test_parser_argument_with_underscore(self):
+        """
+        Test that parser arguments can be written with underscores
+        """
+        code, out, err = self.run_cli('--git_log', data='')
+        self.assertEqual((0, '[]', ''), (code, out.strip(), err))
+
+    def test_negative_slice_is_not_a_short_option(self):
+        """
+        Test that slices with negative numbers work in standard syntax
+        """
+        expected = {
+            '-1:': {'c': '3'},
+            '-2:-1': {'b': '2'}
+        }
+        for slice_arg, result in expected.items():
+            with self.subTest(slice_arg=slice_arg):
+                code, out, err = self.run_cli('--kv', slice_arg, data='a=1\nb=2\nc=3\n')
+                self.assertEqual((0, ''), (code, err))
+                self.assertEqual(result, json.loads(out))
+
+    def test_help_parser_lookup(self):
+        """
+        Test that help only finds a parser that is written with two dashes
+        """
+        for arg in ('--git-log', '--git_log'):
+            with self.subTest(arg=arg):
+                with mock.patch('jc.utils._safe_pager') as pager:
+                    code, _, _ = self.run_cli('-h', arg)
+                self.assertEqual(0, code)
+                self.assertIn('--git-log', pager.call_args[0][0])
+
+        # without the dashes (or for -ps), the general help is shown
+        for args in (['-h', 'ls'], ['-h', '-ps']):
+            with self.subTest(args=args):
+                with mock.patch('jc.utils._safe_pager') as pager, \
+                     mock.patch('jc.utils._safe_print') as printer:
+                    code, _, _ = self.run_cli(*args)
+                self.assertEqual(0, code)
+                pager.assert_not_called()
+                self.assertIn('Usage:', printer.call_args[0][0])
+
+    def test_magic_unknown_short_option_is_an_error(self):
+        """
+        Test that magic syntax reports unknown short options before running the command
+        """
+        for args in (['-x', 'date'], ['-px', 'date'], ['-p', '-x', 'date', '-ls']):
+            with self.subTest(args=args):
+                with mock.patch('jc.cli.subprocess.Popen') as popen:
+                    code, out, err = self.run_cli(*args)
+                self.assertEqual((100, ''), (code, out))
+                self.assertIn('Unrecognized option(s): -x. Use "jc -h"', err)
+                popen.assert_not_called()
+
+    def test_magic_command_options_are_not_checked(self):
+        """
+        Test that options after the command name are left to the command
+        """
+        with mock.patch('jc.cli.subprocess.Popen') as popen:
+            popen.return_value.communicate.return_value = (b'', b'')
+            popen.return_value.returncode = 0
+            code, _, err = self.run_cli('-pq', 'date', '-x')
+        self.assertEqual((0, ''), (code, err))
+        self.assertEqual(['date', '-x'], popen.call_args[0][0])
+
+        # not a magic command: report the command instead of its options
+        code, _, err = self.run_cli('nonsense', '-x')
+        self.assertEqual(100, code)
+        self.assertIn('"nonsense -x" cannot be used with Magic syntax.', err)
+
     def test_slurp_non_utf8(self):
         """
         Test that --slurp shows input bytes that are not valid UTF-8 as escapes
