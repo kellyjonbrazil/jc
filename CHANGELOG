@@ -44,6 +44,9 @@ jc changelog
 - Fix `last` parser to support the output of wtmpdb's `last` (e.g. on Debian
   13). Note: `logout` was previously `still` for open sessions, and the
   `wtmpdb begins` line was reported as a login
+- Fix `last` parser to support `last -y` on macOS and FreeBSD. Note: the time
+  was previously missing from `login`, and `logout` and `duration` had the
+  values of other fields
 - Fix `ls` and `ls-s` parsers to support the `total` line of `ls -lh` on
   FreeBSD (e.g. `total 2.9 MB`)
 - Fix `ls` parser to not crash on `ls -l` output that was cut short in the last
