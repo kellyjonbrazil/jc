@@ -3,6 +3,8 @@ jc changelog
 20261224 v1.27.1
 - Enhance CLI to report unrecognized short options (e.g. `-x`) as an error
   instead of ignoring them, in standard and magic syntax
+- Enhance `hashsum` parser to support `openssl dgst`, and `shasum --tag` with
+  the SHA-512/224 and SHA-512/256 algorithms
 - Enhance `iostat` and `iostat-s` parsers to support the timestamp lines of
   `iostat -t` with a `timestamp` field. More than one report previously failed
 - Enhance `ipconfig` parser to support the DNS over HTTPS lines on Windows 11
