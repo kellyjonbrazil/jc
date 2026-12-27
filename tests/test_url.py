@@ -266,6 +266,32 @@ class MyTests(unittest.TestCase):
         result = jc.parsers.url.parse(r'http://example.com/', quiet=True)
         self.assertIsNone(result['port'])
 
+    def test_url_empty_username_password(self):
+        """
+        Test that an explicit empty username or password is reported
+        as an empty string, not null, while an absent one stays null
+        """
+        result = jc.parsers.url.parse(r'http://user:@example.com/', quiet=True)
+        self.assertEqual(result['username'], 'user')
+        self.assertEqual(result['password'], '')
+        self.assertEqual(result['encoded']['password'], '')
+        self.assertEqual(result['decoded']['password'], '')
+
+        result = jc.parsers.url.parse(r'http://:pass@example.com/', quiet=True)
+        self.assertEqual(result['username'], '')
+        self.assertEqual(result['encoded']['username'], '')
+        self.assertEqual(result['decoded']['username'], '')
+        self.assertEqual(result['password'], 'pass')
+
+        result = jc.parsers.url.parse(r'http://user@example.com/', quiet=True)
+        self.assertIsNone(result['password'])
+        self.assertIsNone(result['encoded']['password'])
+        self.assertIsNone(result['decoded']['password'])
+
+        result = jc.parsers.url.parse(r'http://example.com/', quiet=True)
+        self.assertIsNone(result['username'])
+        self.assertIsNone(result['password'])
+
     def test_url_empty_netloc_double_slash_path(self):
         """
         Test URL with an empty netloc and a path that starts with '//' does not
