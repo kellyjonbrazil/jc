@@ -46,6 +46,9 @@ jc changelog
 - Fix `proc-version` parser to support the kernels of Ubuntu 24.04, Debian 13,
   Alpine, and Proxmox, and kernels built with clang. These previously gave an
   empty result
+- Fix `ps` parser to keep start times with spaces together in `started`: the
+  full time of `ps -o lstart`, and the date of `ps -o start` on Linux (e.g.
+  `Dec 04`). Note: the rest of the time was previously part of the next fields
 - Fix `sysctl` parser to not crash on macOS and BSD when the first value
   contains ` = ` (e.g. `sysctl kern.boottime`)
 - Fix `time` parser to use the documented `average_shared_text_size` integer
