@@ -135,6 +135,24 @@ class MyTests(unittest.TestCase):
                 self.assertIsNone(result['epoch_utc'])
                 self.assertFalse(result['timezone_aware'])
 
+    def test_date_offset_as_timezone(self):
+        """
+        Test 'date' in timezones without an abbreviation, which print their UTC
+        offset instead (e.g. America/Sao_Paulo and Asia/Kathmandu)
+        """
+        outputs = {
+            '-03': 'Fri Dec 25 17:49:10 -03 2026\n',
+            '+0545': 'Fri Dec 25 17:49:10 +0545 2026\n',
+            '+04': 'Fri Dec 25 05:49:10 PM +04 2026\n'
+        }
+        for tz, output in outputs.items():
+            with self.subTest(tz=tz):
+                result = jc.parsers.date.parse(output, quiet=True)
+                self.assertEqual(result['timezone'], tz)
+                self.assertEqual(result['iso'], '2026-12-25T17:49:10')
+                self.assertIsNone(result['epoch_utc'])
+                self.assertFalse(result['timezone_aware'])
+
     def test_date_unparsable_raises_parseerror(self):
         """
         An unparseable date string used to crash with AttributeError on

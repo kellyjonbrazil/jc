@@ -1456,6 +1456,14 @@ class timestamp:
 
         normalized_datetime = ' '.join(normalized_datetime_list)
 
+        # zones without an abbreviation print their offset in its place, e.g.
+        # `date` in Sao Paulo: Sun Dec 27 14:08:00 -03 2026
+        normalized_datetime = re.sub(
+            r'(\d\d:\d\d:\d\d(?: [AP]M)?) [+-]\d\d(?:\d\d)?(?= \d{4}$)',
+            r'\1',
+            normalized_datetime
+        )
+
         # remove non UTC offset suffixes at the end of the string
         for suffix in offset_suffixes:
             if normalized_datetime.endswith(suffix):
