@@ -161,7 +161,7 @@ def parse(
         # signatures
         buddyinfo_p = re.compile(r'^Node \d+, zone\s+\w+\s+(?:\d+\s+){11}\n')
         cmdline_p = re.compile(r'^BOOT_IMAGE=')
-        consoles_p = re.compile(r'^\w+\s+[\-WUR]{3} \([ECBNpba ]+\)\s+\d+:\d+\n')
+        consoles_p = re.compile(r'^\w+\s+[\-WUR]{3} \([ECBNpba ]+\)(?:\s+\d+:\d+)?\n')
         cpuinfo_p = re.compile(r'^processor\t+: \d+\b.*bogomips\t+: \d+.\d\d\n', re.DOTALL)
         crypto_p = re.compile(r'^name\s+:.*\ndriver\s+:.*\nmodule\s+:.*\n')
         devices_p = re.compile(r'^Character devices:\n\s+\d+ .*\n')

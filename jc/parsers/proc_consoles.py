@@ -35,14 +35,15 @@ Schema:
         "flags_list": [
                                       string  # [1]
         ],
-        "major":                      integer,
-        "minor":                      integer
+        "major":                      integer/null,  # [2]
+        "minor":                      integer/null   # [2]
       }
     ]
 
     [0] Values: read, write, unblank
     [1] Values: enabled, preferred, primary boot, nbcon, printk buffer,
                 braille device, safe when CPU offline
+    [2] null for a console without a terminal device (e.g. netconsole)
 
 Examples:
 
@@ -99,8 +100,9 @@ class info():
 
 __version__ = info.version
 
-# device, operations, (flags) and major:minor. The flags can contain spaces.
-_line_pattern = re.compile(r'[ \t]*([^ \t]+)[ \t]+([^ \t]+)[ \t]+\(([^()]*)\)[ \t]+([^ \t]+)[ \t]*')
+# device, operations, (flags) and major:minor. The flags can contain spaces, and
+# major:minor is missing for a console without a terminal device.
+_line_pattern = re.compile(r'[ \t]*([^ \t]+)[ \t]+([^ \t]+)[ \t]+\(([^()]*)\)(?:[ \t]+([^ \t:]+):([^ \t:]+))?[ \t]*')
 
 
 def _process(proc_data: List[Dict]) -> List[Dict]:
@@ -172,7 +174,7 @@ def parse(
             if not fields:
                 raise ParseError('Unexpected /proc/consoles line format.')
 
-            device, operations, flags, maj_min = fields.groups()
+            device, operations, flags, major, minor = fields.groups()
 
             operations_str = operations.replace('-', '')
             operations_list = [operations_map[i] for i in operations_str]
@@ -187,8 +189,8 @@ def parse(
                     'operations_list': operations_list,
                     'flags': flags,
                     'flags_list': flags_list,
-                    'major': maj_min.split(':')[0],
-                    'minor': maj_min.split(':')[1]
+                    'major': major,
+                    'minor': minor
                 }
             )
 
