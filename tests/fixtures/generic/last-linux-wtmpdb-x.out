@@ -1,0 +1,13 @@
+gdm      seat0        login screen     Sat Dec 26 05:03 - 05:03  (00:00)
+john     pts/3        192.0.2.11       Sat Dec 26 05:01 - still logged in
+jane     tty2                          Sat Dec 26 05:00 - still logged in
+averylon pts/0        2001:db8::1      Sat Dec 26 02:15 - 01:28 (1+23:13)
+reboot   system boot  6.12.122+deb13-a Sat Dec 26 02:13 - still running
+john     pts/1        a-very-long-host Fri Dec 25 01:23 - crash 
+reboot   system boot  6.12.122+deb13-a Fri Dec 25 01:13 - crash 
+jane     tty1                          Thu Dec 24 00:25 - 02:13  (01:48)
+jane     pts/0        192.0.2.10       Thu Dec 24 00:23 - 01:23  (01:00)
+reboot   system boot  6.12.122+deb13-a Thu Dec 24 00:13 - 02:13  (02:00)
+shutdown system down  6.12.122+deb13-a Thu Dec 24 02:13 - 01:13  (23:00)
+
+wtmpdb begins Thu Dec 24 00:13:20 2026

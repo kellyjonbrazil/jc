@@ -407,6 +407,40 @@ btmp begins Tue Nov 14 22:11:20 2023
             ]
         )
 
+    def test_last_wtmpdb(self):
+        """
+        Test the output of wtmpdb's 'last', captured on Debian 13
+        """
+        data = (
+            'alice    pts/0                         Sat Dec 26 22:20 - still logged in\n'
+            'alice    pts/0                         Sat Dec 26 22:19 - 22:20  (00:01)\n'
+            's-reboot system boot  6.18.60-railway  Sat Dec 26 22:19 - still running\n'
+            '\n'
+            'wtmpdb begins Sat Dec 26 22:19:47 2026\n'
+        )
+        self.assertEqual(
+            jc.parsers.last.parse(data, quiet=True),
+            [
+                {'user': 'alice', 'tty': 'pts/0', 'hostname': None, 'login': 'Sat Dec 26 22:20', 'logout': 'still logged in'},
+                {'user': 'alice', 'tty': 'pts/0', 'hostname': None, 'login': 'Sat Dec 26 22:19', 'logout': '22:20', 'duration': '00:01'},
+                {'user': 's-reboot', 'tty': 'system boot', 'hostname': '6.18.60-railway', 'login': 'Sat Dec 26 22:19', 'logout': 'running'}
+            ]
+        )
+
+    def test_last_wtmpdb_fixtures(self):
+        """
+        Test 'last -x' and 'last -w -F' of wtmpdb 0.73.0 on Debian 13
+        """
+        for name in ('last-linux-wtmpdb-x', 'last-linux-wtmpdb-wF'):
+            with self.subTest(name=name):
+                path = os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic', name)
+                with open(f'{path}.out', 'r', encoding='utf-8') as f:
+                    data = f.read()
+                with open(f'{path}.json', 'r', encoding='utf-8') as f:
+                    expected = json.loads(f.read())
+                self.assertEqual(jc.parsers.last.parse(data, quiet=True), expected)
+
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -16,6 +16,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/iostat-linux-stray-line.out'), 'r', encoding='utf-8') as f:
         generic_iostat_stray_line = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/iostat-t.out'), 'r', encoding='utf-8') as f:
+        generic_iostat_t = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/iostat-t-streaming.json'), 'r', encoding='utf-8') as f:
+        generic_iostat_t_streaming_json = json.loads(f.read())
+
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/iostat-many-devices.out'), 'r', encoding='utf-8') as f:
         generic_iostat_many_devices = f.read()
 
@@ -242,6 +248,28 @@ class MyTests(unittest.TestCase):
         result = list(jc.parsers.iostat_s.parse(header + ['sda 1.5', 'sdb 2.5 3.5 4.5', '   sdc   4.5   5.5  ', 'sdd 6.5 7.5\r'], quiet=True, ignore_exceptions=True))
         self.assertEqual([r.get('device') for r in result], [None, None, 'sdc', 'sdd'])
         self.assertEqual(result[2], {"device": "sdc", "r_s": 4.5, "w_s": 5.5, "type": "device", "_jc_meta": {"success": True}})
+
+    def test_iostat_s_t(self):
+        """
+        Test 'iostat -t 1 2'
+        """
+        self.assertEqual(list(jc.parsers.iostat_s.parse(self.generic_iostat_t.splitlines(), quiet=True)), self.generic_iostat_t_streaming_json)
+
+    def test_iostat_s_t_formats(self):
+        """
+        Test the 'iostat -t' timestamps of the en_US locale and of S_TIME_FORMAT=ISO, with and without the CPU report
+        """
+        for first, second in (
+            ('12/25/2026 01:38:56 PM', '12/25/2026 01:38:57 PM'),
+            ('2026-12-25T13:38:56+0000', '2026-12-25T13:38:57+0000')
+        ):
+            for cpu in ('', 'avg-cpu:  %user   %idle\n           1.00   99.00\n\n'):
+                report = cpu + 'Device             tps\nsda               1.50\n\n\n'
+                data = first + '\n' + report + second + '\n' + report
+                result = list(jc.parsers.iostat_s.parse(data.splitlines(), quiet=True))
+                rows = len(result) // 2
+                self.assertEqual([r['timestamp'] for r in result], [first] * rows + [second] * rows)
+                self.assertEqual([r['device'] for r in result if r['type'] == 'device'], ['sda', 'sda'])
 
 
 if __name__ == '__main__':

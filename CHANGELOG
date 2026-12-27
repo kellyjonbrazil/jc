@@ -1,6 +1,10 @@
 jc changelog
 
 20261224 v1.27.1
+- Enhance CLI to report unrecognized short options (e.g. `-x`) as an error
+  instead of ignoring them, in standard and magic syntax
+- Enhance `iostat` and `iostat-s` parsers to support the timestamp lines of
+  `iostat -t` with a `timestamp` field. More than one report previously failed
 - Enhance `ipconfig` parser to support the DNS over HTTPS lines on Windows 11
   with a `dns_over_https` field. Note: these lines were previously listed as
   servers in `dns_servers`
@@ -12,6 +16,12 @@ jc changelog
 - Enhance `netstat` parser to support the `RT_IFA` column of `netstat -rnl` on
   macOS with an `rt_ifa` field
 - Enhance `stat` and `stat-s` parsers to support `stat -x` on macOS and FreeBSD
+- Fix CLI for short options that spell a parser name (e.g. `-ps` for `--pretty`
+  and `--slurp`). Note: parser documentation now needs the dashes (e.g.
+  `jc -h --ls`); `jc -h ls` shows the general help
+- Fix `certbot` parser to support the `Identifiers` line of certbot 5.2.0 and
+  later. Note: `domains` was previously missing for these versions, and can now
+  include IP addresses
 - Fix `git-log` and `git-log-s` parsers to support the abbreviated hashes of
   `git log --oneline`
 - Fix `ipconfig` parser to report the interface number of link-local IPv6
@@ -20,6 +30,9 @@ jc changelog
 - Fix `iptables` parser to support the blank `opt` column of `ip6tables`
   before 1.8.9. Note: the source was previously reported in `opt`, which
   shifted the later fields
+- Fix `last` parser to support the output of wtmpdb's `last` (e.g. on Debian
+  13). Note: `logout` was previously `still` for open sessions, and the
+  `wtmpdb begins` line was reported as a login
 - Fix `ls` and `ls-s` parsers to skip the extended attribute and access control
   list lines of `ls -l@` and `ls -le` on macOS. Note: these lines were
   previously part of `filename`
@@ -35,6 +48,14 @@ jc changelog
   `editable`
 - Fix `pip-show` parser to not crash on `pip show -f` output when `pip` cannot
   locate the list of files. `files` is `null` for these packages
+- Fix `proc-version` parser to support the kernels of Ubuntu 24.04, Debian 13,
+  Alpine, and Proxmox, and kernels built with clang. These previously gave an
+  empty result
+- Fix `ps` parser to keep start times with spaces together in `started`: the
+  full time of `ps -o lstart`, and the date of `ps -o start` on Linux (e.g.
+  `Dec 04`). Note: the rest of the time was previously part of the next fields
+- Fix `sysctl` parser to not crash on macOS and BSD when the first value
+  contains ` = ` (e.g. `sysctl kern.boottime`)
 - Fix `time` parser to use the documented `average_shared_text_size` integer
   field for the default GNU `time` output. Note: this field was previously the
   string `average_shared_text`
@@ -43,6 +64,12 @@ jc changelog
 - Fix `timestamp` parser for negative timestamps, surrounding whitespace, and
   millisecond, microsecond, and nanosecond values with fewer digits than
   current ones (e.g. `946684800000`)
+- Fix the timestamp utility for timezones that contain a `Z` (e.g. `NZDT`).
+  `jc date` previously failed in New Zealand, and calculated epoch fields of
+  other parsers were `null`
+- Fix the timestamp utility to support the dates of `date -R`,
+  `git log --date=rfc`, and `git log --date=iso`. `jc date -R` previously
+  failed, and the epoch fields of `git-log` and `git-log-s` were `null`
 - Fix `url` parser to report port 0 as `0`. Note: it was previously `null`,
   like a URL without a port
 

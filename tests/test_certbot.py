@@ -22,8 +22,10 @@ class MyTests(unittest.TestCase):
                 'fixtures/generic/certbot-certs.json'),
             'certificates-cert-name': (
                 'fixtures/generic/certbot-certs-cert-name.out',
-                'fixtures/generic/certbot-certs-cert-name.json')
-
+                'fixtures/generic/certbot-certs-cert-name.json'),
+            'certificates-identifiers': (
+                'fixtures/generic/certbot-certs-identifiers.out',
+                'fixtures/generic/certbot-certs-identifiers.json')
         }
 
         for file, filepaths in fixtures.items():
@@ -57,6 +59,17 @@ class MyTests(unittest.TestCase):
             parse(self.f_in['certificates-cert-name'], quiet=True),
             self.f_json['certificates-cert-name']
         )
+
+    def test_certbot_certificates_identifiers(self):
+        """
+        Test 'certbot certificates' with certbot 5.2.0 and later, which
+        prints 'Identifiers' instead of 'Domains'
+        """
+        self.assertEqual(
+            parse(self.f_in['certificates-identifiers'], quiet=True),
+            self.f_json['certificates-identifiers']
+        )
+
     def test_certbot_account(self):
         """
         Test 'certbot account'
