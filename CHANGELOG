@@ -1,6 +1,8 @@
 jc changelog
 
 20261224 v1.27.1
+- Enhance CLI to report unrecognized short options (e.g. `-x`) as an error
+  instead of ignoring them, in standard and magic syntax
 - Enhance `ipconfig` parser to support the DNS over HTTPS lines on Windows 11
   with a `dns_over_https` field. Note: these lines were previously listed as
   servers in `dns_servers`
@@ -12,6 +14,9 @@ jc changelog
 - Enhance `netstat` parser to support the `RT_IFA` column of `netstat -rnl` on
   macOS with an `rt_ifa` field
 - Enhance `stat` and `stat-s` parsers to support `stat -x` on macOS and FreeBSD
+- Fix CLI for short options that spell a parser name (e.g. `-ps` for `--pretty`
+  and `--slurp`). Note: parser documentation now needs the dashes (e.g.
+  `jc -h --ls`); `jc -h ls` shows the general help
 - Fix `git-log` and `git-log-s` parsers to support the abbreviated hashes of
   `git log --oneline`
 - Fix `ipconfig` parser to report the interface number of link-local IPv6
