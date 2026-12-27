@@ -130,7 +130,7 @@ _UT_USER_LEN = 32  # bytes of a user name in utmp, wtmp and btmp
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.13'
+    version = '1.12'
     description = '`last` and `lastb` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
