@@ -22,6 +22,9 @@ jc changelog
 - Fix `certbot` parser to support the `Identifiers` line of certbot 5.2.0 and
   later. Note: `domains` was previously missing for these versions, and can now
   include IP addresses
+- Fix `df` parser for long filesystem names in the output of BusyBox (e.g. on
+  Alpine) and older GNU versions. Note: these were previously reported as two
+  entries, or with shifted values for `df -P`
 - Fix `git-log` and `git-log-s` parsers to support the abbreviated hashes of
   `git log --oneline`
 - Fix `ipconfig` parser to report the interface number of link-local IPv6
