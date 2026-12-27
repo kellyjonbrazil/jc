@@ -1,0 +1,6 @@
+Filesystem           1024-blocks    Used Available Capacity Mounted on
+/dev/mapper/ubuntu--vg-ubuntu--lv                 102400     37888     64512  37% /mnt/a
+nas.example.com:/export/home/projects/2024                       3000000000         0 3000000000   0% /mnt/n
+short                    10240         0     10240   0% /mnt/s
+exactly-20-chars-long      10240         0     10240   0% /mnt/e
+//nas/Team Photos 2024 archive              204800         0    204800   0% /mnt/My Share

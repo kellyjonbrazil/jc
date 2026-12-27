@@ -1,0 +1,10 @@
+Filesystem                Size      Used Available Use% Mounted on
+/dev/mapper/ubuntu--vg-ubuntu--lv
+                        100.0M     37.0M     63.0M  37% /mnt/a
+nas.example.com:/export/home/projects/2024
+                          2.8T         0      2.8T   0% /mnt/n
+short                    10.0M         0     10.0M   0% /mnt/s
+exactly-20-chars-long
+                         10.0M         0     10.0M   0% /mnt/e
+//nas/Team Photos 2024 archive
+                        200.0M         0    200.0M   0% /mnt/My Share

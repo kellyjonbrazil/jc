@@ -102,7 +102,7 @@ import jc.parsers.universal
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '2.4'
+    version = '2.5'
     description = '`df` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -201,6 +201,7 @@ def _filesystem_col_len(header):
 
 
 _PERCENT_CELL = re.compile(r'[0-9]+%|-')
+_VALUE_CELL = re.compile(r'-?[0-9][0-9.,]*[A-Za-z]{0,2}%?|-')
 
 
 def _display_width(text):
@@ -246,6 +247,54 @@ def _long_filesystem_hash(filesystem_col_len, columns, line):
     return None, None
 
 
+def _split_row(columns, line):
+    """
+    Returns the fields of a row, or None if it can't be split without the
+    column positions. The filesystem and the mount point can contain blanks,
+    so the fields are found from the percent value that is followed by the
+    mount point: each column between them has one word.
+    """
+    if columns[0] != 'filesystem' or columns[-1] != 'mounted_on':
+        return None
+
+    # number of columns between the filesystem and the mount point
+    num_values = len(columns) - 2
+    words = list(re.finditer(r'[^ \t]+', line))
+
+    for idx in range(num_values, len(words) - 1):
+        if _PERCENT_CELL.fullmatch(words[idx].group()) and words[idx + 1].group().startswith('/'):
+            values = [word.group() for word in words[idx - num_values + 1:idx + 1]]
+
+            # a blank column would move a word of the filesystem here
+            if not all(_VALUE_CELL.fullmatch(value) for column, value in zip(columns[1:], values)
+                       if column != 'type'):
+                return None
+
+            filesystem = line[words[0].start():words[idx - num_values].end()]
+            return [filesystem] + values + [line[words[idx + 1].start():].rstrip(' \t')]
+
+    return None
+
+
+def _join_wrapped_rows(columns, lines):
+    """
+    Join the rows that BusyBox and older versions of GNU df print on two
+    lines: a long filesystem, and the values on the next, indented line.
+    """
+    rows = []
+    for line in lines:
+        if rows and line[0] in ' \t' and rows[-1][0] not in ' \t' \
+                and not _split_row(columns, rows[-1]):
+            joined = f'{rows[-1]} {line}'
+            if _split_row(columns, joined):
+                rows[-1] = joined
+                continue
+
+        rows.append(line)
+
+    return rows
+
+
 def parse(data, raw=False, quiet=False):
     """
     Main text parsing function
@@ -282,7 +331,15 @@ def parse(data, raw=False, quiet=False):
         fix_data.append(header)
         filesystem_col_len = _filesystem_col_len(header)
         columns = header.split()
-        for line in cleandata[1:]:
+        rows = _join_wrapped_rows(columns, cleandata[1:])
+        split_rows = [_split_row(columns, row) for row in rows]
+
+        # rows that can't be split (e.g. with blank columns) are cut at the
+        # positions of the header
+        for line, fields in zip(rows, split_rows):
+            if fields:
+                continue
+
             field_hash, field_value = _long_filesystem_hash(filesystem_col_len, columns, line)
             if field_hash:
                 # the placeholder fills the column so the rest of the row stays in place
@@ -294,13 +351,19 @@ def parse(data, raw=False, quiet=False):
                 filesystem_values.append(None)
 
         # parse the data
-        raw_output = jc.parsers.universal.sparse_table_parse(fix_data)
+        sparse_output = jc.parsers.universal.sparse_table_parse(fix_data)
 
         # replace placeholders with the real values to fix long filesystem
         # data in some older versions of df. Each value goes back only into
         # the row it came from.
-        for item, field_value in zip(raw_output, filesystem_values):
+        for item, field_value in zip(sparse_output, filesystem_values):
             if field_value is not None and 'filesystem' in item:
                 item['filesystem'] = field_value
+
+        sparse_rows = iter(sparse_output)
+        raw_output = [
+            dict(zip(columns, fields)) if fields else next(sparse_rows)
+            for fields in split_rows
+        ]
 
     return raw_output if raw else _process(raw_output)
