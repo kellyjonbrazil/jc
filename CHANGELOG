@@ -75,6 +75,9 @@ jc changelog
   failed, and the epoch fields of `git-log` and `git-log-s` were `null`
 - Fix `url` parser to report port 0 as `0`. Note: it was previously `null`,
   like a URL without a port
+- Fix `wg-show` parser to report an error for output other than
+  `wg show all dump`. Note: `wg show <interface> dump` previously gave an empty
+  result
 
 20261223 v1.27.0
 - Note: this release changes some existing output. Entries that can affect
