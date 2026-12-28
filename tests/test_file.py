@@ -106,7 +106,15 @@ class MyTests(unittest.TestCase):
                 'Composite Document File V2 Document, Little Endian, Os: Windows, Version 6.2, MSI Installer, Code page: 1252, Title: Installation Database',
                 'GNU message catalog (little endian), revision 0.0, 41 messages, Project-Id-Version: demo',
                 'OpenEXR image data, version 2, storage: scanline, compression: zip',
-                'Zstandard compressed data (v0.8+), Dictionary ID: None'
+                'Zstandard compressed data (v0.8+), Dictionary ID: None',
+                'Byte-compiled Python module for CPython 3.12 or newer, timestamp-based, .py timestamp: Mon Dec 28 02:50:00 2026 UTC, .py size: 1024 bytes',
+                'DOS/MBR boot sector; partition 1 : ID=0xee, start-CHS (0x0,0,2), end-CHS (0x3ff,255,63), startsector 1, 40959 sectors, extended partition table (last)',
+                "ELF 64-bit LSB core file x86-64, version 1 (SYSV), SVR4-style, from 'sleep', real uid: 0, effective uid: 0, real gid: 0, effective gid: 0, execfn: '/usr/bin/sleep', platform: 'x86_64'",
+                'LUKS encrypted file, ver 2 [, , sha256] UUID: 17797491-22d4-4fcb-af29-f17f82e0d749',
+                'RIFF (little-endian) data, Web/P image, VP8 encoding, 64x64, Scaling: [none]x[none], YUV color, decoders should clamp',
+                'RIFF (little-endian) data, WebP image, VP8 encoding, 64x64, Scaling: [none]x[none], YUV color, decoders should clamp',
+                'Squashfs filesystem, little endian, version 4.0, 473 bytes, 2 inodes, blocksize: 131072 bytes, created: Mon Dec 28 02:50:03 2026',
+                'TIFF image data, little-endian, direntries=12, width=64, height=64, bps=158, compression=none, PhotometricInterpretation=RGB, description=Scan: page 1'
             )
         ]
         data = ''.join(f"{item['filename']}:  {item['type']}\n" for item in expected)

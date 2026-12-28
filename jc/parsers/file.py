@@ -98,10 +98,17 @@ _COLON_DESCRIPTION = re.compile(
         (.*?):[ ]+
         ((?:
             Audio[ ]file[ ]with[ ]ID3[ ]version |
+            Byte-compiled[ ]Python[ ]module |
             Composite[ ]Document[ ]File[ ]V2[ ]Document |
+            DOS/MBR[ ]boot[ ]sector |
+            ELF[ ](?:32|64)-bit[ ][LM]SB[ ]core[ ]file |
             GNU[ ]message[ ]catalog |
             JPEG[ ]image[ ]data |
+            LUKS[ ]encrypted[ ]file |
             OpenEXR[ ]image[ ]data |
+            RIFF[ ]\(little-endian\)[ ]data,[ ]Web/?P[ ]image |
+            Squashfs[ ]filesystem |
+            TIFF[ ]image[ ]data |
             Zstandard[ ]compressed[ ]data |
             gzip[ ]compressed[ ]data
         )\b.*)
