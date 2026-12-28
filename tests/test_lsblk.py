@@ -211,6 +211,19 @@ sr0                   11:0    1    1073741312  0 rom'''
         result = jc.parsers.lsblk.parse(data, quiet=True)
         self.assertEqual([x['mountpoints'] for x in result], [['/home', '/'], ['[SWAP]']])
 
+    def test_lsblk_blank_size_columns(self):
+        """
+        Test 'lsblk -O' on Ubuntu 18.04, where size columns can be blank for some partitions
+        """
+        data = (
+            'NAME     SIZE TYPE DISC-ALN DISC-GRAN DISC-MAX DISC-ZERO\n'
+            'sda    931.5G disk        0        4K       2G         0\n'
+            '`-sda1   600M part        0                            0\n'
+        )
+        result = jc.parsers.lsblk.parse(data, quiet=True)
+        self.assertEqual([(x['name'], x['size_bytes'], x['disc_gran'], x['disc_gran_bytes']) for x in result],
+                         [('sda', 1000190509056, '4K', 4096), ('sda1', 629145600, None, None)])
+
 
 if __name__ == '__main__':
     unittest.main()

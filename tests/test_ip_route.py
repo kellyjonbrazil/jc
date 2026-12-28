@@ -149,7 +149,7 @@ class MyTests(unittest.TestCase):
                 '10.20.0.0/24  encap ip id 5 src 10.0.0.1 dst 10.0.0.2 ttl 64 via 10.66.0.1 dev d0 \n'
                 'fd02::/64 via fd00::1 dev d0 metric 1024 expires 3599sec pref medium\n')
         expected = [
-            {'ip': '10.11.0.0/24', 'dev': 'd0', 'scope': 'link'},
+            {'ip': '10.11.0.0/24', 'dev': 'd0', 'scope': 'link', 'mtu': 1400},
             {'ip': '10.20.0.0/24', 'via': '10.66.0.1', 'dev': 'd0'},
             {'ip': 'fd02::/64', 'via': 'fd00::1', 'dev': 'd0', 'metric': 1024, 'pref': 'medium'}
         ]
@@ -175,6 +175,41 @@ class MyTests(unittest.TestCase):
         expected = [{'ip': '10.9.0.0/16', 'proto': 'static', 'metric': '20',
                      'nexthops': [{'via': '10.66.0.1', 'dev': 'd0', 'weight': '1'}]}]
         self.assertEqual(jc.parsers.ip_route.parse(data, raw=True, quiet=True), expected)
+
+    def test_ip_route_mtu(self):
+        """
+        Test 'ip_route' with routes that have an mtu and other metrics
+        """
+        data = ('10.8.0.0/16 dev eth0 scope link src 192.0.2.10 mtu 1400 \n'
+                '10.9.0.0/16 via 192.0.2.1 dev eth0 metric 50 mtu lock 1280 advmss 1240 hoplimit 32 \n'
+                '198.18.0.0/15 mtu 1300 \n'
+                '\tnexthop via 192.0.2.2 dev eth0 weight 1 \n'
+                '\tnexthop via 192.0.2.3 dev eth0 weight 2 \n'
+                '2001:db8:1::/48 via 2001:db8::1 dev eth0 metric 1024 mtu 1280 pref medium\n')
+        expected = [
+            {'ip': '10.8.0.0/16', 'dev': 'eth0', 'scope': 'link', 'src': '192.0.2.10', 'mtu': 1400},
+            {'ip': '10.9.0.0/16', 'via': '192.0.2.1', 'dev': 'eth0', 'metric': 50, 'mtu': 1280},
+            {'ip': '198.18.0.0/15', 'mtu': 1300,
+             'nexthops': [{'via': '192.0.2.2', 'dev': 'eth0', 'weight': 1},
+                          {'via': '192.0.2.3', 'dev': 'eth0', 'weight': 2}]},
+            {'ip': '2001:db8:1::/48', 'via': '2001:db8::1', 'dev': 'eth0', 'metric': 1024, 'mtu': 1280, 'pref': 'medium'}
+        ]
+        self.assertEqual(jc.parsers.ip_route.parse(data, quiet=True), expected)
+        self.assertEqual(jc.parsers.ip_route.parse(data, raw=True, quiet=True)[0]['mtu'], '1400')
+
+    def test_ip_route_get(self):
+        """
+        Test 'ip_route' with 'ip route get' output, which has a cache line below the route
+        """
+        data = ('10.8.1.1 dev eth0 src 192.0.2.10 uid 0 \n'
+                '    cache mtu 1400 \n')
+        expected = [{'ip': '10.8.1.1', 'dev': 'eth0', 'src': '192.0.2.10', 'mtu': 1400}]
+        self.assertEqual(jc.parsers.ip_route.parse(data, quiet=True), expected)
+
+        data = ('local 192.0.2.10 dev lo src 192.0.2.10 uid 0 \n'
+                '    cache <local> \n')
+        expected = [{'type': 'local', 'ip': '192.0.2.10', 'dev': 'lo', 'src': '192.0.2.10'}]
+        self.assertEqual(jc.parsers.ip_route.parse(data, quiet=True), expected)
 
 
 if __name__ == '__main__':

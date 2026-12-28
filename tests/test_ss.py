@@ -1,6 +1,7 @@
 import os
 import json
 import unittest
+from jc.exceptions import ParseError
 import jc.parsers.ss
 
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -702,6 +703,32 @@ class MyTests(unittest.TestCase):
         rows = jc.parsers.ss.parse(data, quiet=True)
         self.assertEqual([(r['netid'], r['state'], r['peer_address'], r['peer_port'], r['opts']['cookie']) for r in rows],
                          [('sctp', 'LISTEN', '0.0.0.0', '*', '1'), ('sctp', 'ESTAB', '203.0.113.9', '41000', '2')])
+
+    def test_ss_raw_socket_unknown_protocol(self):
+        """
+        Test 'ss -anp' with a raw ICMP socket, which has '???' as its Netid
+        """
+        data = ('Netid State      Recv-Q Send-Q        Local Address:Port    Peer Address:Port   Process                                                     \n'
+                '???   UNCONN     0      0                   0.0.0.0:1            0.0.0.0:*       users:(("my prog",pid=15,fd=15),("helper",pid=13,fd=15))\n')
+        expected = [{
+            'netid': '???', 'state': 'UNCONN', 'recv_q': 0, 'send_q': 0,
+            'local_address': '0.0.0.0', 'local_port': '1', 'peer_address': '0.0.0.0', 'peer_port': '*',
+            'opts': {'process_id': {'15': {'user': 'my prog', 'file_descriptor': '15'},
+                                    '13': {'user': 'helper', 'file_descriptor': '15'}}},
+            'local_port_num': 1
+        }]
+        self.assertEqual(jc.parsers.ss.parse(data, quiet=True), expected)
+
+    def test_ss_no_header(self):
+        """
+        Test 'ss -tanH' and 'ss -s' output, which are not supported. Should raise ParseError
+        """
+        for data in (
+            'LISTEN     0      5      127.0.0.1:8080    0.0.0.0:*    \n',
+            'Total: 14\nTCP:   65 (estab 3, closed 60, orphaned 0, timewait 2)\n'
+        ):
+            with self.subTest(data=data):
+                self.assertRaises(ParseError, jc.parsers.ss.parse, data, quiet=True)
 
 
 if __name__ == '__main__':
