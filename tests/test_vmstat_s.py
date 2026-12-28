@@ -74,6 +74,12 @@ class MyTests(unittest.TestCase):
         generic_vmstat_extra_wide_streaming_json = json.loads(f.read())
 
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/vmstat-busybox-short-counters.out'), 'r', encoding='utf-8') as f:
+        generic_vmstat_busybox_short_counters = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/vmstat-busybox-short-counters-streaming.json'), 'r', encoding='utf-8') as f:
+        generic_vmstat_busybox_short_counters_streaming_json = json.loads(f.read())
+
     def test_vmstat_s_nodata(self):
         """
         Test 'vmstat' with no data
@@ -139,6 +145,12 @@ class MyTests(unittest.TestCase):
         Test 'vmstat -w' with extra wide output
         """
         self.assertEqual(list(jc.parsers.vmstat_s.parse(self.generic_vmstat_extra_wide.splitlines(), quiet=True)), self.generic_vmstat_extra_wide_streaming_json)
+
+    def test_vmstat_s_busybox_short_counters(self):
+        """
+        Test 'vmstat 1 2' from BusyBox, which shortens large counters (e.g. 12k)
+        """
+        self.assertEqual(list(jc.parsers.vmstat_s.parse(self.generic_vmstat_busybox_short_counters.splitlines(), quiet=True)), self.generic_vmstat_busybox_short_counters_streaming_json)
 
     def test_vmstat_s_stray_line(self):
         """

@@ -3,6 +3,9 @@ r"""jc - JSON Convert `top -b` command output parser
 Requires batch mode (`-b`). The `-n` option must also be used to limit
 the number of times `top` is run.
 
+> Note: Only the `top` command of procps is supported, not the one of
+> BusyBox.
+
 Warning messages will be printed to `STDERR` if truncated fields are
 detected. These warnings can be suppressed with the `-q` or `quiet=True`
 option.
@@ -36,11 +39,12 @@ All `-` values are converted to `null`
         "load_1m":                                      float,
         "load_5m":                                      float,
         "load_15m":                                     float,
-        "tasks_total":                                  integer,
-        "tasks_running":                                integer,
-        "tasks_sleeping":                               integer,
-        "tasks_stopped":                                integer,
-        "tasks_zombie":                                 integer,
+        "tasks_total":                                  integer,  # [3]
+        "tasks_running":                                integer,  # [3]
+        "tasks_sleeping":                               integer,  # [3]
+        "tasks_uninterruptible_sleeping":               integer,  # [3] [4]
+        "tasks_stopped":                                integer,  # [3]
+        "tasks_zombie":                                 integer,  # [3]
         "cpu_user":                                     float,
         "cpu_sys":                                      float,
         "cpu_nice":                                     float,
@@ -150,6 +154,9 @@ All `-` values are converted to `null`
         resident_*_mem integer fields are in KiB
     [2] a column not listed above (e.g. RSS or ioR in procps 4) keeps the
         column header as its key
+    [3] threads if the `-H` option is used
+    [4] only exists if top shows this count (procps 4.0.5 and later).
+        Otherwise these are part of tasks_sleeping
 
 Examples:
 
@@ -339,13 +346,14 @@ Examples:
 import re
 from typing import List, Dict, Set, Optional
 import jc.utils
+from jc.exceptions import ParseError
 from jc.parsers.uptime import parse as parse_uptime
 from jc.parsers.universal import sparse_table_parse as parse_table
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.6'
+    version = '1.7'
     description = '`top -b` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -398,6 +406,30 @@ def _parse_uptime_line(line: str, raw: bool) -> Dict:
 def _split_summary(line: str) -> List[str]:
     """Split a summary line into fields, even if a number touches its label."""
     return _GLUED_RE.sub(lambda m: m.group(0) + ' ', line).split()
+
+
+def _parse_tasks_line(line: str) -> Dict:
+    """
+    Parse the summary line with the task counts, or the thread counts if
+    `-H` is used. Newer versions count uninterruptible sleep on its own:
+
+        Tasks: 112 total,   1 running, 111 sleeping,   0 stopped,   0 zombie
+        Tasks: 7 total, 1 running, 5 sleep, 0 d-sleep, 0 stopped, 1 zombie
+    """
+    fields = _split_summary(line)
+    tasks = {
+        'tasks_total': fields[1],
+        'tasks_running': fields[3],
+        'tasks_sleeping': fields[5]
+    }
+
+    if len(fields) > 11:
+        tasks['tasks_uninterruptible_sleeping'] = fields[7]
+        fields = fields[2:]
+
+    tasks['tasks_stopped'] = fields[7]
+    tasks['tasks_zombie'] = fields[9]
+    return tasks
 
 
 # top scales a number that does not fit its column and adds a suffix:
@@ -528,8 +560,9 @@ def _process(proc_data: List[Dict], quiet=False) -> List[Dict]:
     }
 
     int_list: Set = {
-        'users', 'tasks_total', 'tasks_running', 'tasks_sleeping', 'tasks_stopped',
-        'tasks_zombie', 'pid', 'priority', 'nice', 'parent_pid', 'uid', 'real_uid', 'saved_uid',
+        'users', 'tasks_total', 'tasks_running', 'tasks_sleeping',
+        'tasks_uninterruptible_sleeping', 'tasks_stopped', 'tasks_zombie', 'pid', 'priority',
+        'nice', 'parent_pid', 'uid', 'real_uid', 'saved_uid',
         'gid', 'pgrp', 'tty_process_gid', 'session_id', 'thread_count', 'last_used_processor',
         'major_page_fault_count', 'minor_page_fault_count', 'dirty_pages_count', 'thread_gid',
         'major_page_fault_count_delta', 'minor_page_fault_count_delta', 'ipc_namespace_inode',
@@ -728,18 +761,8 @@ def parse(
                 item_obj.update(_parse_uptime_line(line[6:], raw))
                 continue
 
-            if line.startswith('Tasks:'):
-                # Tasks: 112 total,   1 running, 111 sleeping,   0 stopped,   0 zombie
-                line_list = _split_summary(line)
-                item_obj.update(
-                    {
-                        'tasks_total': line_list[1],
-                        'tasks_running': line_list[3],
-                        'tasks_sleeping': line_list[5],
-                        'tasks_stopped': line_list[7],
-                        'tasks_zombie': line_list[9]
-                    }
-                )
+            if line.startswith(('Tasks:', 'Threads:')):
+                item_obj.update(_parse_tasks_line(line))
                 continue
 
             if line.startswith('%Cpu(s):'):
@@ -800,5 +823,8 @@ def parse(
             if process_list:
                 item_obj['processes'] = parse_table(process_list)
             raw_output.append(item_obj)
+
+        if not raw_output:
+            raise ParseError('Not top data')
 
     return raw_output if raw else _process(raw_output, quiet=quiet)
