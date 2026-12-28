@@ -20,8 +20,9 @@ actively welcome your pull requests:
 1. Open an issue to discuss the new feature, bug fix, or parser before opening
    a pull request. For new parsers, it is important to agree upon a schema
    before developing the parser.
-2. Fork the repo and create your branch from `dev`, if available, otherwise
-   `master`.
+2. Fork the repo, create your branch from `dev`, and open the pull request
+   against `dev`. It has fixes that are not in `master` until the next release,
+   so please check that the problem still happens there.
 3. For new parsers:
    - Templates: Use the [`jc/parsers/foo.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/foo.py)
      or [`jc/parsers/foo_s.py (streaming)`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/foo_s.py)
@@ -55,10 +56,34 @@ actively welcome your pull requests:
 7. Make sure your code lints.
 8. Issue that pull request!
 
+## What Makes a Good Fix
+
+A parser fix should be for output that people really get. Please include the
+command, the version of the tool, the operating system, and the unedited output
+in the pull request.
+
+These are usually accepted:
+
+- Output of a real tool, version, locale, or option that `jc` reads incorrectly
+- Text that somebody else controls (e.g. a file name or a process name) and that
+  makes `jc` report wrong values
+
+These are usually not:
+
+- Input written by hand that no tool prints
+- Output that was cut short or changed before it reached `jc` (e.g. a command
+  that was killed, or whitespace that was stripped)
+- Documented limitations, such as timezones other than the local one and UTC, or
+  locales other than `C` and `en_US`
+
+If a parser can't support some output, a clear error is better than an empty or
+incorrect result.
+
 ## Documentation And Completions
 
 No need to worry about documentation and completions as those are auto generated
-via the python doc strings.
+via the python doc strings. Please leave the generated files out of your pull
+request: `README.md`, `docs/`, `man/`, `completions/`, and `llms-full.txt`.
 
 ## Parser Schema Guidelines
 - Try to keep the schema as flat as possible - typically a list of flat
