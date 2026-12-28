@@ -119,6 +119,24 @@ Simple mixer control 'Capture',0
         self.assertEqual(result['front_left'], {'status': False})
         self.assertEqual(result['front_right'], {'status': True})
 
+    def test_amixer_surround_channels(self):
+        names = [
+            'Front Left', 'Front Right', 'Rear Left', 'Rear Right', 'Front Center',
+            'Woofer', 'Side Left', 'Side Right', 'Rear Center'
+        ]
+        data = '''Simple mixer control 'Master',0
+  Capabilities: pvolume pswitch
+  Playback channels: ''' + ' - '.join(names) + '''
+  Limits: Playback 0 - 87
+''' + ''.join(f'  {name}: Playback {value} [{value}%] [-1.50dB] [on]\n' for value, name in enumerate(names))
+        result = jc.parsers.amixer.parse(data, quiet=True)
+        self.assertEqual(result['playback_channels'], names)
+        for value, name in enumerate(names):
+            self.assertEqual(
+                result[name.lower().replace(' ', '_')],
+                {'playback_value': value, 'percentage': value, 'db': -1.5, 'status': True}
+            )
+
     def test_amixer_playback_and_capture_limits(self):
         data = '''Simple mixer control 'Line',0
   Capabilities: pvolume cvolume
