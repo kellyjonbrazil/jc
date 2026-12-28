@@ -1,6 +1,7 @@
 import os
 import json
 import unittest
+from unittest import mock
 from jc.exceptions import ParseError
 import jc.parsers.ls_s
 
@@ -619,6 +620,27 @@ class MyTests(unittest.TestCase):
         output = list(jc.parsers.ls_s.parse(data.splitlines(), quiet=True))
         self.assertEqual([(e['filename'], e['date'], e['epoch']) for e in output], expected)
         self.assertTrue(all(e['epoch_utc'] is None for e in output))
+
+    def test_ls_s_l_day_first_dates(self):
+        """
+        Test dates with the day before the month (e.g. en_GB on macOS). They
+        have no epoch, and are not passed to the slow timestamp conversion
+        """
+        data = (
+            'total 24\n'
+            '-rw-r--r--  1 user  staff  9000  6 Dec 05:20 a file\n'
+            '-rw-r--r--  1 user  staff     1 26 Dec  2020 notes.txt\n'
+            '-rw-r--r--  1 user  staff     0  1 Jan 00:00 2020\n'
+        )
+        expected = [
+            ('a file', '6 Dec 05:20', None, None),
+            ('notes.txt', '26 Dec 2020', None, None),
+            ('2020', '1 Jan 00:00', None, None)
+        ]
+        with mock.patch('jc.utils.timestamp') as timestamp:
+            output = list(jc.parsers.ls_s.parse(data.splitlines(), quiet=True))
+        self.assertEqual([(e['filename'], e['date'], e['epoch'], e['epoch_utc']) for e in output], expected)
+        timestamp.assert_not_called()
 
     def test_ls_s_l_filename_like_year(self):
         """
