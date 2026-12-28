@@ -31,16 +31,18 @@ Schema:
             "playback_min":                 integer,
             "playback_max":                 integer
         },
-        "mono": {
-            "playback_value":               integer,  # [0]
-            "percentage":                   integer,  # [0]
-            "db":                           float,    # [0]
-            "status":                       boolean   # [1]
+        "<channel>": {                                # [0]
+            "playback_value":               integer,  # [1]
+            "percentage":                   integer,  # [1]
+            "db":                           float,    # [1]
+            "status":                       boolean   # [2]
         }
     }
 
-    [0] missing if the control has no volume
-    [1] missing if the control has no switch
+    [0] mono, front_left, front_right, rear_left, rear_right, front_center,
+        woofer, side_left, side_right, or rear_center
+    [1] missing if the control has no volume
+    [2] missing if the control has no switch
 
 Examples:
 
