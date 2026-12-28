@@ -23,6 +23,8 @@ jc changelog
 - Enhance `netstat` parser to support the `RT_IFA` column of `netstat -rnl` on
   macOS with an `rt_ifa` field
 - Enhance `stat` and `stat-s` parsers to support `stat -x` on macOS and FreeBSD
+- Enhance `time` parser to support the output of the Bash, Ksh, and Zsh `time`
+  builtins. This previously gave an empty or incorrect result
 - Enhance `vmstat` and `vmstat-s` parsers to add a `guest_time` field for
   the `gu` column of newer versions
 - Enhance `zipinfo` parser to support the `-l`, `-m`, and `-T` options, with
