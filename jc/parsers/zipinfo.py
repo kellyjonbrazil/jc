@@ -23,27 +23,27 @@ Schema:
 
     [
       {
-        "archive":              string,
-        "size":                 integer,
-        "size_unit":            string,
-        "number_entries":       integer,
-        "number_files":         integer/null,
-        "bytes_uncompressed":   integer/null,
-        "bytes_compressed":     integer/null,
-        "percent_compressed":   float/null,
+        "archive":                  string,
+        "size":                     integer,
+        "size_unit":                string,
+        "number_entries":           integer,
+        "number_files":             integer/null,
+        "bytes_uncompressed":       integer/null,
+        "bytes_compressed":         integer/null,
+        "percent_compressed":       float/null,
         "files": [
           {
-            "flags":            string,
-            "zipversion":       string,
-            "zipunder":         string,
-            "filesize":         integer,
-            "type":             string,
-            "compressed_filesize": integer,     # [0]
-            "percent_compressed":  float,       # [1]
-            "method":           string,
-            "date":             string,
-            "time":             string,
-            "filename":         string
+            "flags":                string,
+            "zipversion":           string,
+            "zipunder":             string,
+            "filesize":             integer,
+            "type":                 string,
+            "compressed_filesize":  integer,  # [0]
+            "percent_compressed":   float,    # [1]
+            "method":               string,
+            "date":                 string,
+            "time":                 string,
+            "filename":             string
           }
         ]
       }
