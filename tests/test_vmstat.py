@@ -70,6 +70,12 @@ class MyTests(unittest.TestCase):
         generic_vmstat_extra_wide_json = json.loads(f.read())
 
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/vmstat-busybox-short-counters.out'), 'r', encoding='utf-8') as f:
+        generic_vmstat_busybox_short_counters = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/vmstat-busybox-short-counters.json'), 'r', encoding='utf-8') as f:
+        generic_vmstat_busybox_short_counters_json = json.loads(f.read())
+
     def test_vmstat_nodata(self):
         """
         Test 'vmstat' with no data
@@ -130,6 +136,12 @@ class MyTests(unittest.TestCase):
         """
         self.assertEqual(jc.parsers.vmstat.parse(self.generic_vmstat_extra_wide, quiet=True), self.generic_vmstat_extra_wide_json)
 
+    def test_vmstat_busybox_short_counters(self):
+        """
+        Test 'vmstat 1 2' from BusyBox, which shortens large counters (e.g. 12k)
+        """
+        self.assertEqual(jc.parsers.vmstat.parse(self.generic_vmstat_busybox_short_counters, quiet=True), self.generic_vmstat_busybox_short_counters_json)
+
     def test_vmstat_stray_line(self):
         """
         Test 'vmstat' with a line that is not vmstat data after the header. Should raise ParseError
@@ -185,10 +197,11 @@ class MyTests(unittest.TestCase):
             '--procs-- -----------------------memory---------------------- ---swap-- -----io---- -system-- ----------cpu---------- -----timestamp-----\n'
             '   r    b         swpd         free         buff        cache   si   so    bi    bo   in   cs  us  sy  id  wa  st  gu                 UTC\n'
         )
-        row = '   1    0            0      7146672        27304       607612    0    0 24070   643 1790 2154  11  17  70   3   0   0 2026-11-19 17:45:24\n'
+        row = '   1    0            0      7146672        27304       607612    0    0 24070   643 1790 2154  11  17  70   3   0   5 2026-11-19 17:45:24\n'
         result = jc.parsers.vmstat.parse(header + row, quiet=True)
         self.assertEqual(len(result), 1)
         self.assertEqual(result[0]['stolen_time'], 0)
+        self.assertEqual(result[0]['guest_time'], 5)
         self.assertEqual(result[0]['timestamp'], '2026-11-19 17:45:24')
         self.assertEqual(result[0]['timezone'], 'UTC')
         self.assertEqual(result[0]['epoch_utc'], 1795110324)
