@@ -65,6 +65,34 @@ class MyTests(unittest.TestCase):
         """
         self.assertEqual(jc.parsers.timedatectl.parse(self.timedatectl_timesync_status, quiet=True), self.timedatectl_timesync_status_json)
 
+    def test_timedatectl_timesync_status_units(self):
+        """
+        Test 'timedatectl timesync-status' with values in seconds and microseconds
+        """
+        data = (
+            '       Offset: +2.345678s\n'
+            '        Delay: 65.884ms\n'
+            '       Jitter: 523us\n'
+        )
+        result = jc.parsers.timedatectl.parse(data, quiet=True)
+        self.assertEqual((result['offset'], result['offset_unit']), (2.345678, 's'))
+        self.assertEqual((result['delay'], result['delay_unit']), (65.884, 'ms'))
+        self.assertEqual((result['jitter'], result['jitter_unit']), (523.0, 'us'))
+
+    def test_timedatectl_timesync_status_long_offset(self):
+        """
+        Test 'timedatectl timesync-status' with values of one minute or more, which have several units, and a value of 0, which has none
+        """
+        data = (
+            '       Offset: -1h 2min 3.500000s\n'
+            '        Delay: 1min 500ms\n'
+            '       Jitter: 0\n'
+        )
+        result = jc.parsers.timedatectl.parse(data, quiet=True)
+        self.assertEqual((result['offset'], result['offset_unit']), (-3723.5, 's'))
+        self.assertEqual((result['delay'], result['delay_unit']), (60.5, 's'))
+        self.assertEqual((result['jitter'], result['jitter_unit']), (0.0, None))
+
 
 if __name__ == '__main__':
     unittest.main()

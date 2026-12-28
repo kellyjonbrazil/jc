@@ -31,13 +31,18 @@ Schema:
             "playback_min":                 integer,
             "playback_max":                 integer
         },
-        "mono": {
-            "playback_value":               integer,
-            "percentage":                   integer,
-            "db":                           float,
-            "status":                       boolean
+        "<channel>": {                                # [0]
+            "playback_value":               integer,  # [1]
+            "percentage":                   integer,  # [1]
+            "db":                           float,    # [1]
+            "status":                       boolean   # [2]
         }
     }
+
+    [0] mono, front_left, front_right, rear_left, rear_right, front_center,
+        woofer, side_left, side_right, or rear_center
+    [1] missing if the control has no volume
+    [2] missing if the control has no switch
 
 Examples:
 
@@ -114,4 +119,4 @@ Compatibility:  linux
 
 Source: [`jc/parsers/amixer.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/amixer.py)
 
-Version 1.1 by Eden Refael (edenraf@hotmail.com)
+Version 1.2 by Eden Refael (edenraf@hotmail.com)
