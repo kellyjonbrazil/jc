@@ -1,0 +1,15 @@
+Archive:  big.zip
+Zip file size: 29414 bytes, number of entries: 2
+-rw-r--r--  2.0 unx 30000000 b-    29174 defN 26-Dec-21 10:00 zeros.bin
+-rw-r--r--  4.6 unx        3 b-       38 bzp2 26-Dec-21 10:00 b.txt
+2 files, 30000003 bytes uncompressed, 29212 bytes compressed:  99.9%
+
+Archive:  docs.zip
+Zip file size: 712 bytes, number of entries: 4
+-rw-r--r--  2.0 unx     2400 b-       34 defN 26-Dec-21 10:00 readme.txt
+-rw-r--r--  2.0 unx        0 b-        0 stor 26-Dec-21 10:00 empty.txt
+-rw-r--r--  2.0 unx        2 b-        4 defN 26-Dec-21 10:00 12 34% notes.txt
+-rw-r--r--  6.3 unx     1024 b-      256 lzma 26-Dec-21 10:00 photo 1.jpg
+4 files, 3426 bytes uncompressed, 294 bytes compressed:  91.4%
+
+2 archives were successfully processed.

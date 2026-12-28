@@ -24,6 +24,9 @@ jc changelog
 - Enhance `stat` and `stat-s` parsers to support `stat -x` on macOS and FreeBSD
 - Enhance `vmstat` and `vmstat-s` parsers to add a `guest_time` field for
   the `gu` column of newer versions
+- Enhance `zipinfo` parser to support the `-l`, `-m`, and `-T` options, with
+  `compressed_filesize` (`-l`) and `percent_compressed` (`-m`) fields for each
+  file. Note: the values were previously shifted into the wrong fields
 - Fix CLI for short options that spell a parser name (e.g. `-ps` for `--pretty`
   and `--slurp`). Note: parser documentation now needs the dashes (e.g.
   `jc -h --ls`); `jc -h ls` shows the general help
