@@ -27,17 +27,19 @@ Schema:
         "pool":                     string,
         "parent":                   string,
         "cap_alloc":                float,
-        "cap_alloc_unit":           string,
+        "cap_alloc_unit":           string,  # [0]
         "cap_free":                 float,
-        "cap_free_unit":            string,
+        "cap_free_unit":            string,  # [0]
         "ops_read":                 integer,
         "ops_write":                integer,
         "bw_read":                  float,
-        "bw_read_unit":             string,
+        "bw_read_unit":             string,  # [0]
         "bw_write":                 float,
-        "bw_write_unit":            string
+        "bw_write_unit":            string   # [0]
       }
     ]
+
+    [0] B if the value is printed without a unit
 
 Examples:
 
@@ -124,4 +126,4 @@ Compatibility:  linux, darwin, freebsd
 
 Source: [`jc/parsers/zpool_iostat.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/zpool_iostat.py)
 
-Version 1.2 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.3 by Kelly Brazil (kellyjonbrazil@gmail.com)
