@@ -143,7 +143,8 @@ def _process(proc_data):
 
     # `free -h` sizes have a unit (e.g. `7.7Gi` or `0B`). Plain numbers have
     # no unit: they are KiB by default, or the unit chosen with `-b`, `-m`, etc.
-    human = any(not value.isdigit() for value in values)
+    # Older versions print a `-/+ buffers/cache:` row, whose text is not a size.
+    human = any(value[0].isdigit() and not value.isdigit() for value in values)
 
     # procps-ng 3.3.15 and later write binary units as `Gi` and decimal units
     # (`--si`) as `G`. Older versions write binary units as `G`.

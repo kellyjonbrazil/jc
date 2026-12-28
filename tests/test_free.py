@@ -160,6 +160,24 @@ class MyTests(unittest.TestCase):
         """
         self.assertEqual(jc.parsers.free.parse('\n' + self.centos_7_7_free, quiet=True), self.centos_7_7_free_json)
 
+    def test_free_buffers_cache_row(self):
+        """
+        Test 'free' of older procps versions (e.g. on Ubuntu 14.04), which has a '-/+ buffers/cache' row. The sizes have no unit
+        """
+        data = (
+            '             total       used       free     shared    buffers     cached\n'
+            'Mem:       8031176    7457164     574012     453352         20    3731968\n'
+            '-/+ buffers/cache:    3725176    4306000\n'
+            'Swap:      8030204    1452668    6577536\n'
+        )
+        result = jc.parsers.free.parse(data, quiet=True)
+        self.assertEqual([(x['type'], x['total'], x['used'], x['free']) for x in result], [
+            ('Mem', 8031176, 7457164, 574012),
+            ('-/+', None, 3725176, 4306000),
+            ('Swap', 8030204, 1452668, 6577536)
+        ])
+        self.assertNotIn('total_bytes', result[0])
+
     def test_free_line_option(self):
         """
         Test 'free -L' output, which is not supported. Should raise ParseError
