@@ -1,3 +1,4 @@
+import sys
 import unittest
 import json
 import jc.parsers.timestamp
@@ -37,6 +38,8 @@ class MyTests(unittest.TestCase):
                 result = jc.parsers.timestamp.parse(data, quiet=True)
                 self.assertEqual(result['utc']['iso'], '2022-07-23T18:03:30+00:00')
 
+    @unittest.skipIf(sys.platform.startswith('win'),
+                     'datetime.fromtimestamp() rejects negative values on Windows')
     def test_negative_millisecond_timestamp(self):
         result = jc.parsers.timestamp.parse('-1658599410000', quiet=True)
         self.assertEqual(result['utc']['iso'], '1917-06-11T05:56:30+00:00')
