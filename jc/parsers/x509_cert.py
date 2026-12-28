@@ -121,19 +121,19 @@ Schema:
 
         Authority Key Identifier:
         {
-          "extn_id":                          "authority_key_identifier",
-          "critical":                         boolean,
+          "extn_id":                             "authority_key_identifier",
+          "critical":                            boolean,
           "extn_value": {
-            "key_identifier":                 string,  # [0]
-            "authority_cert_issuer":          array/null,
+            "key_identifier":                    string,       # [0]
+            "authority_cert_issuer":             array/null,
             "authority_cert_issuer_general_names": [  # [3]
               {
-                "type":                       string,  # [4]
-                "value":                      string/object
+                "type":                          string,       # [4]
+                "value":                         string/object
               }
             ],
-            "authority_cert_serial_number":   string/null,  # [0]
-            "authority_cert_serial_number_str": string
+            "authority_cert_serial_number":      string/null,  # [0]
+            "authority_cert_serial_number_str":  string
           }
         }
 
@@ -643,12 +643,11 @@ def _serial_number(value) -> Tuple[str, str]:
     return v_hex, v_str
 
 
-# Every key that holds a certificate serial number. RFC 5280 4.1.2.2 allows
-# 20 octets, which a JSON reader that holds numbers as doubles rounds, so
-# these are written in hex with the decimal form next to them.
+# Keys that hold a certificate serial number. These can have 20 octets, which
+# many JSON readers round, so they are written in hex with the decimal form
+# next to them.
 _SERIAL_NUMBER_KEYS = {
     'serial_number',                  # a certificate, and the X.520 name attribute
-    'user_certificate',               # a revoked certificate in a CRL
     'authority_cert_serial_number'    # authorityKeyIdentifier
 }
 
@@ -714,6 +713,12 @@ def _fix_objects(obj):
                         f'{k}_str': v_str
                     }
                 )
+                continue
+
+            # a revoked certificate in a CRL, which is also kept as an integer
+            if k == 'user_certificate':
+                v_hex, v_str = _serial_number(v)
+                added[k] = {f'{k}_hex': v_hex, f'{k}_str': v_str}
                 continue
 
             if k == 'modulus':

@@ -111,19 +111,19 @@ Schema:
 
         Authority Key Identifier:
         {
-          "extn_id":                          "authority_key_identifier",
-          "critical":                         boolean,
+          "extn_id":                             "authority_key_identifier",
+          "critical":                            boolean,
           "extn_value": {
-            "key_identifier":                 string,  # [0]
-            "authority_cert_issuer":          array/null,
+            "key_identifier":                    string,       # [0]
+            "authority_cert_issuer":             array/null,
             "authority_cert_issuer_general_names": [  # [3]
               {
-                "type":                       string,  # [4]
-                "value":                      string/object
+                "type":                          string,       # [4]
+                "value":                         string/object
               }
             ],
-            "authority_cert_serial_number":   string/null,  # [0]
-            "authority_cert_serial_number_str": string
+            "authority_cert_serial_number":      string/null,  # [0]
+            "authority_cert_serial_number_str":  string
           }
         }
 

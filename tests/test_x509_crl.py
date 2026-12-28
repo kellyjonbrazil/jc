@@ -119,7 +119,7 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result[0]['tbs_cert_list']['issuer']['common_name'], 'Partner CA')
         self.assertIsNone(result[0]['tbs_cert_list']['revoked_certificates'])
         self.assertEqual(result[1]['tbs_cert_list']['issuer']['common_name'], 'Staff CA')
-        self.assertEqual(result[1]['tbs_cert_list']['revoked_certificates'][0]['user_certificate'], '1a:2b')
+        self.assertEqual(result[1]['tbs_cert_list']['revoked_certificates'][0]['user_certificate_hex'], '1a:2b')
 
     def test_x509_crl_pem_other_blocks(self):
         """
@@ -226,7 +226,7 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result, self.x509_crl_pem_in_der_json)
         self.assertEqual(len(result), 1)
         self.assertEqual(result[0]['tbs_cert_list']['issuer'], {'common_name': 'Real CA'})
-        self.assertEqual(result[0]['tbs_cert_list']['revoked_certificates'][0]['user_certificate'], '12:34')
+        self.assertEqual(result[0]['tbs_cert_list']['revoked_certificates'][0]['user_certificate_hex'], '12:34')
 
     def test_x509_crl_pem_in_der_same_as_pem(self):
         """
@@ -245,10 +245,12 @@ class MyTests(unittest.TestCase):
         tbs = result[0]['tbs_cert_list']
         revoked = tbs['revoked_certificates'][0]
         self.assertEqual(revoked['user_certificate'],
+                         725647801816968334007829562168122648959637472615)
+        self.assertEqual(revoked['user_certificate_hex'],
                          '7f:1b:2c:3d:4e:5f:60:71:82:93:a4:b5:c6:d7:e8:f9:01:23:45:67')
         self.assertEqual(revoked['user_certificate_str'],
                          '725647801816968334007829562168122648959637472615')
-        self.assertEqual(tbs['revoked_certificates'][1]['user_certificate'], '01')
+        self.assertEqual(tbs['revoked_certificates'][1]['user_certificate_hex'], '01')
         self.assertEqual(tbs['revoked_certificates'][1]['user_certificate_str'], '1')
         aki = tbs['crl_extensions'][0]['extn_value']
         self.assertEqual(aki['authority_cert_serial_number'],
@@ -256,15 +258,16 @@ class MyTests(unittest.TestCase):
         self.assertEqual(aki['authority_cert_serial_number_str'],
                          '535558970939914946294381875830290441154076337877')
 
-    def test_x509_crl_serial_numbers_are_not_json_numbers(self):
+    def test_x509_crl_serial_number_strings(self):
         """
-        Test that no serial number is written as a JSON number, which a
-        reader that holds numbers as doubles would round
+        Test that every serial number is also written as a string, since many
+        JSON readers round large numbers
         """
         for crl_data in (self.x509_crl_large_serial_pem, self.x509_crl_pem, self.x509_crl_multi_pem):
             for record in jc.parsers.x509_crl.parse(crl_data, quiet=True):
                 for revoked in record['tbs_cert_list']['revoked_certificates'] or []:
-                    self.assertIsInstance(revoked['user_certificate'], str)
+                    self.assertEqual(revoked['user_certificate_str'], str(revoked['user_certificate']))
+                    self.assertEqual(int(revoked['user_certificate_hex'].replace(':', ''), 16), revoked['user_certificate'])
                 for extension in record['tbs_cert_list']['crl_extensions'] or []:
                     if extension['extn_id'] == 'authority_key_identifier':
                         serial = extension['extn_value']['authority_cert_serial_number']
