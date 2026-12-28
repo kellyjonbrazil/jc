@@ -28,5 +28,19 @@ class MyTests(unittest.TestCase):
         self.assertEqual(jc.parsers.timestamp.parse(data, quiet=True), expected)
 
 
+    def test_timestamp_with_leading_whitespace_or_sign(self):
+        # The 13-digit handling used to truncate the raw string to its
+        # first 10 characters, so a leading space or '+' ate the last
+        # digit and silently gave a date in 1975 instead of 2023.
+        for data in (' 1658599410', '+1658599410', ' 1658599410\n'):
+            with self.subTest(data=data):
+                result = jc.parsers.timestamp.parse(data, quiet=True)
+                self.assertEqual(result['utc']['iso'], '2022-07-23T18:03:30+00:00')
+
+    def test_negative_millisecond_timestamp(self):
+        result = jc.parsers.timestamp.parse('-1658599410000', quiet=True)
+        self.assertEqual(result['utc']['iso'], '1917-06-11T05:56:30+00:00')
+
+
 if __name__ == '__main__':
     unittest.main()

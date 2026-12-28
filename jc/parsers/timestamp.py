@@ -91,6 +91,7 @@ Examples:
       }
     }
 """
+import re
 from datetime import datetime, timezone
 import jc.utils
 
@@ -145,9 +146,19 @@ def parse(data, raw=False, quiet=False):
 
     if jc.utils.has_data(data):
 
-        data = data[0:10]
-        dt = datetime.fromtimestamp(int(data))
-        dt_utc = datetime.fromtimestamp(int(data), tz=timezone.utc)
+        # A 13-digit timestamp carries milliseconds, which are dropped.
+        # Strip whitespace and take the sign off before truncating to
+        # 10 digits, or a leading space or '+' eats the last digit and
+        # the result is silently decades off.
+        match = re.fullmatch(r'\s*([+-]?)(\d+)(?:\.\d+)?\s*', data)
+        if match is None:
+            raise ValueError('invalid timestamp: %r' % data.strip())
+        sign, digits = match.groups()
+        epoch = int(digits[0:10])
+        if sign == '-':
+            epoch = -epoch
+        dt = datetime.fromtimestamp(epoch)
+        dt_utc = datetime.fromtimestamp(epoch, tz=timezone.utc)
 
         raw_output = {
             'naive': {
