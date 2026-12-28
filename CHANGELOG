@@ -67,6 +67,9 @@ jc changelog
   values of other fields
 - Fix `ls` and `ls-s` parsers to support the `total` line of `ls -lh` on
   FreeBSD (e.g. `total 2.9 MB`)
+- Fix `ls` and `ls-s` parsers to support the `total` line of `ls -lh` on
+  BusyBox (e.g. on Alpine), which has trailing spaces. Note: in v1.27.0 `ls`
+  reported the whole line of each entry in `filename`
 - Fix `ls` and `ls-s` parsers to not be slow on long listings with the day
   before the month (e.g. `6 Dec 05:20` in the `en_GB` locale on macOS)
 - Fix `ls` parser to not crash on `ls -l` output that was cut short in the last

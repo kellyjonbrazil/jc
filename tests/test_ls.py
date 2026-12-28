@@ -10,6 +10,18 @@ THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 class MyTests(unittest.TestCase):
 
     # input
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-busybox-lh.out'), 'r', encoding='utf-8') as f:
+        ls_busybox_lh = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-busybox-lh.json'), 'r', encoding='utf-8') as f:
+        ls_busybox_lh_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-busybox-lhR.out'), 'r', encoding='utf-8') as f:
+        ls_busybox_lhR = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-busybox-lhR.json'), 'r', encoding='utf-8') as f:
+        ls_busybox_lhR_json = json.loads(f.read())
+
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-freebsd-lhR.out'), 'r', encoding='utf-8') as f:
         ls_freebsd_lhR = f.read()
 
@@ -1033,6 +1045,14 @@ class MyTests(unittest.TestCase):
         the 'total' lines
         """
         self.assertEqual(jc.parsers.ls.parse(self.ls_freebsd_lhR, quiet=True), self.ls_freebsd_lhR_json)
+
+    def test_ls_lh_busybox(self):
+        """
+        Test 'ls -lh' and 'ls -lhR' of BusyBox (e.g. on Alpine), which pads
+        the value of the 'total' lines with spaces
+        """
+        self.assertEqual(jc.parsers.ls.parse(self.ls_busybox_lh, quiet=True), self.ls_busybox_lh_json)
+        self.assertEqual(jc.parsers.ls.parse(self.ls_busybox_lhR, quiet=True), self.ls_busybox_lhR_json)
 
     def test_ls_l_size_bytes(self):
         """
