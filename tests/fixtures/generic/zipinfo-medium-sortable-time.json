@@ -1,0 +1,62 @@
+[
+  {
+    "archive": "docs.zip",
+    "size": 712,
+    "size_unit": "bytes",
+    "number_entries": 4,
+    "number_files": 4,
+    "bytes_uncompressed": 3426,
+    "bytes_compressed": 294,
+    "percent_compressed": 91.4,
+    "files": [
+      {
+        "flags": "-rw-r--r--",
+        "zipversion": "2.0",
+        "zipunder": "unx",
+        "filesize": 2400,
+        "type": "b-",
+        "percent_compressed": 99.0,
+        "method": "defN",
+        "date": "20261221",
+        "time": "100000",
+        "filename": "readme.txt"
+      },
+      {
+        "flags": "-rw-r--r--",
+        "zipversion": "2.0",
+        "zipunder": "unx",
+        "filesize": 0,
+        "type": "b-",
+        "percent_compressed": 0.0,
+        "method": "stor",
+        "date": "20261221",
+        "time": "100000",
+        "filename": "empty.txt"
+      },
+      {
+        "flags": "-rw-r--r--",
+        "zipversion": "2.0",
+        "zipunder": "unx",
+        "filesize": 2,
+        "type": "b-",
+        "percent_compressed": -99.0,
+        "method": "defN",
+        "date": "20261221",
+        "time": "100000",
+        "filename": "12 34% notes.txt"
+      },
+      {
+        "flags": "-rw-r--r--",
+        "zipversion": "6.3",
+        "zipunder": "unx",
+        "filesize": 1024,
+        "type": "b-",
+        "percent_compressed": 75.0,
+        "method": "lzma",
+        "date": "20261221",
+        "time": "100000",
+        "filename": "photo 1.jpg"
+      }
+    ]
+  }
+]
