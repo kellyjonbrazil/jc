@@ -24,6 +24,9 @@ jc changelog
 - Fix CLI for short options that spell a parser name (e.g. `-ps` for `--pretty`
   and `--slurp`). Note: parser documentation now needs the dashes (e.g.
   `jc -h --ls`); `jc -h ls` shows the general help
+- Fix `amixer` parser to not crash on controls that only have a switch (e.g.
+  `IEC958`), a volume without a switch, or a volume common to playback and
+  capture, and to not merge the digits of separate playback and capture limits
 - Fix `acpi` parser to not crash on batteries that charge at zero rate (e.g.
   with a charge limit) or have no remaining time, and to support the `Unknown`
   state and the percentage of `Not charging` batteries with a message

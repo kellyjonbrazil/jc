@@ -66,5 +66,43 @@ Simple mixer control 'Capture',0
         expected = {"control_name":"Master","capabilities":["cvolume","cswitch","cswitch-joined"],"playback_channels":["Front Left","Front Right"],"limits":{"playback_min":0,"playback_max":65536},"front_left":{"playback_value":24672,"percentage":38,"db":0.0,"status":True},"front_right":{"playback_value":24672,"percentage":38,"db":0.0,"status":True}}
         self.assertEqual(expected, jc.parsers.amixer.parse(data, quiet=True))
 
+    def test_amixer_switch_only(self):
+        data = '''Simple mixer control 'IEC958',0
+  Capabilities: pswitch pswitch-joined
+  Playback channels: Mono
+  Mono: Playback [on]'''
+        result = jc.parsers.amixer.parse(data, quiet=True)
+        self.assertEqual(result['mono'], {'status': True})
+
+    def test_amixer_volume_without_switch(self):
+        data = '''Simple mixer control 'PCM',0
+  Capabilities: pvolume pvolume-joined
+  Playback channels: Mono
+  Limits: Playback 0 - 255
+  Mono: Playback 255 [100%] [0.00dB]'''
+        result = jc.parsers.amixer.parse(data, quiet=True)
+        self.assertEqual(result['mono'], {'playback_value': 255, 'percentage': 100, 'db': 0.0})
+
+    def test_amixer_common_volume(self):
+        data = '''Simple mixer control 'Mic Boost',0
+  Capabilities: volume
+  Playback channels: Front Left - Front Right
+  Capture channels: Front Left - Front Right
+  Limits: 0 - 3
+  Front Left: 1 [33%] [10.00dB]
+  Front Right: 1 [33%] [10.00dB]'''
+        result = jc.parsers.amixer.parse(data, quiet=True)
+        self.assertEqual(result['limits'], {'playback_min': 0, 'playback_max': 3})
+        self.assertEqual(result['front_left'], {'playback_value': 1, 'percentage': 33, 'db': 10.0})
+
+    def test_amixer_playback_and_capture_limits(self):
+        data = '''Simple mixer control 'Line',0
+  Capabilities: pvolume cvolume
+  Playback channels: Front Left - Front Right
+  Capture channels: Front Left - Front Right
+  Limits: Playback 0 - 31 Capture 0 - 15'''
+        result = jc.parsers.amixer.parse(data, quiet=True)
+        self.assertEqual(result['limits'], {'playback_min': 0, 'playback_max': 31})
+
 if __name__ == '__main__':
     unittest.main()
