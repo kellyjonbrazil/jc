@@ -45,8 +45,16 @@ Schema:
       "mb_read":          integer,
       "kb_wrtn":          integer,
       "mb_wrtn":          integer,
-      'kb_dscd':          integer,
-      'mb_dscd':          integer,
+      "kb_dscd":          integer,
+      "mb_dscd":          integer,
+      "kb_w+d_s":         string,     # -s option
+      "mb_w+d_s":         string,     # -s option
+      "kb_w+d":           string,     # -s option
+      "mb_w+d":           string,     # -s option
+      "kb_s":             string,     # -xs options
+      "mb_s":             string,     # -xs options
+      "rqm_s":            string,     # -xs options
+      "areq_sz":          string,     # -xs options
       "rrqm_s":           float,
       "wrqm_s":           float,
       "r_s":              float,
@@ -78,6 +86,7 @@ Schema:
       "percent_util":     float,
       "percent_rrqm":     float,
       "percent_wrqm":     float,
+      "<size field>_bytes": integer,   # [0]
 
       # below object only exists if using -qq or ignore_exceptions=True
       "_jc_meta": {
@@ -86,6 +95,10 @@ Schema:
         "line":           string       # exists if "success" is false
       }
     }
+
+    [0] only if the size is printed with a unit (e.g. `iostat -h`). The
+        field itself is then converted to the unit in its name (KiB for
+        rareq_sz, wareq_sz, and dareq_sz), except for string fields
 
 Examples:
 
@@ -99,17 +112,17 @@ Examples:
     {"device":"sda","tps":"0.24","kb_read_s":"5.28","kb_wrtn_s":"1.10"...}
     ...
 """
-import re
 import jc.utils
 from jc.streaming import (
     add_jc_meta, streaming_input_type_check, streaming_line_input_type_check, raise_or_yield
 )
 from jc.exceptions import ParseError
+from jc.parsers.iostat import _Reader, _process as _process_list
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.5'
+    version = '1.6'
     description = '`iostat` command streaming parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -133,49 +146,7 @@ def _process(proc_data):
 
         Dictionary. Structured data to conform to the schema.
     """
-    float_list = {
-        'percent_user', 'percent_nice', 'percent_system', 'percent_iowait',
-        'percent_steal', 'percent_idle', 'tps', 'kb_read_s', 'mb_read_s', 'kb_wrtn_s',
-        'mb_wrtn_s', 'rrqm_s', 'wrqm_s', 'r_s', 'w_s', 'rmb_s', 'rkb_s', 'wmb_s',
-        'wkb_s', 'avgrq_sz', 'avgqu_sz', 'await', 'r_await', 'w_await', 'svctm',
-        'percent_util', 'percent_rrqm', 'percent_wrqm', 'aqu_sz', 'rareq_sz', 'wareq_sz',
-        'd_s', 'dkb_s', 'dmb_s', 'drqm_s', 'percent_drqm', 'd_await', 'dareq_sz',
-        'f_s', 'f_await', 'kb_dscd_s', 'mb_dscd_s'
-    }
-
-    int_list = {'kb_read', 'mb_read', 'kb_wrtn', 'mb_wrtn', 'kb_dscd', 'mb_dscd'}
-
-    for key in proc_data:
-        if key in int_list:
-            proc_data[key] = jc.utils.convert_to_int(proc_data[key])
-
-        if key in float_list:
-            proc_data[key] = jc.utils.convert_to_float(proc_data[key])
-
-    return proc_data
-
-
-# `iostat -t` prints the date and time on a line of its own above each report
-_TIMESTAMP = re.compile(r'\d+[/.-]\d+[/.-]\d+(?:T| +)\d+:\d\d:\d\d')
-
-
-def _normalize_headers(line):
-    return line.replace('%', 'percent_').replace('/', '_').replace('-', '_').lower()
-
-
-def _create_obj(header_list, line, section_name, timestamp=None):
-    # same result as simple_table_parse([header, line])[0], but the header is
-    # split only once per header line instead of once per data line
-    # iostat values never contain spaces: one value per header column
-    row = line.split()
-    if len(row) != len(header_list):
-        raise ParseError('Not iostat data')
-
-    item = dict(zip(header_list, row))
-    item['type'] = section_name
-    if timestamp:
-        item['timestamp'] = timestamp
-    return item
+    return _process_list([proc_data])[0]
 
 
 @add_jc_meta
@@ -199,46 +170,31 @@ def parse(data, raw=False, quiet=False, ignore_exceptions=False):
     jc.utils.compatibility(__name__, info.compatible, quiet)
     streaming_input_type_check(data)
 
-    section = ''  # either 'cpu' or 'device'
-    headers = []
-    timestamp = None
+    reader = _Reader()
+    line = ''
 
     for line in data:
         try:
             streaming_line_input_type_check(line)
-            output_line = {}
 
             # ignore blank lines and header line
             if not line.strip() or line.startswith('Linux'):
                 continue
 
-            if _TIMESTAMP.match(line):
-                timestamp = line.strip()
-                continue
+            rows = reader.read(line)
 
-            if line.startswith('avg-cpu:'):
-                section = 'cpu'
-                headers = _normalize_headers(line)
-                headers = headers.strip().split(':', maxsplit=1)[1:]
-                headers = ' '.join(headers).split()
-                continue
-
-            if line.startswith('Device'):
-                section = 'device'
-                headers = _normalize_headers(line)
-                headers = headers.replace(':', ' ').split()
-                continue
-
-            if section == 'cpu':
-                output_line = _create_obj(headers, line, 'cpu', timestamp)
-
-            if section == 'device':
-                output_line = _create_obj(headers, line, 'device', timestamp)
-
-            if output_line:
-                yield output_line if raw else _process(output_line)
-            else:
+            if rows is None:
                 raise ParseError('Not iostat data')
+
+            for row in rows:
+                yield row if raw else _process(row)
 
         except Exception as e:
             yield raise_or_yield(ignore_exceptions, e, line)
+
+    try:
+        for row in reader.end():
+            yield row if raw else _process(row)
+
+    except Exception as e:
+        yield raise_or_yield(ignore_exceptions, e, line)

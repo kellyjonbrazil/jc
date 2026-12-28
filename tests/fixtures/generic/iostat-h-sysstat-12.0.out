@@ -1,0 +1,10 @@
+Linux 6.12.0-generic (localhost) 	12/28/26 	_x86_64_	(4 CPU)
+
+avg-cpu:  %user   %nice %system %iowait  %steal   %idle
+           0.4%    0.0%    0.6%    0.8%    0.0%   66.2%
+
+      tps    kB_read/s    kB_wrtn/s    kB_read    kB_wrtn Device
+     4.24        84.6k       481.8k      62.2G     748.3G sda
+     7.62        78.7k       233.3k      13.8G     386.3G dm-0
+     0.90         9.0k         3.1k       1.2G       9.3G sdb
+
