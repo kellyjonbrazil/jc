@@ -9,6 +9,7 @@ jc changelog
   the SHA-512/224 and SHA-512/256 algorithms
 - Enhance `iostat` and `iostat-s` parsers to support the timestamp lines of
   `iostat -t` with a `timestamp` field. More than one report previously failed
+- Enhance `ip-route` parser to add an `mtu` field
 - Enhance `ipconfig` parser to support the DNS over HTTPS lines on Windows 11
   with a `dns_over_https` field. Note: these lines were previously listed as
   servers in `dns_servers`
@@ -56,6 +57,8 @@ jc changelog
   previously gave an incorrect result
 - Fix `git-log` and `git-log-s` parsers to support the abbreviated hashes of
   `git log --oneline`
+- Fix `ip-route` parser to not report the `cache` line of `ip route get` as a
+  route
 - Fix `ipconfig` parser to report the interface number of link-local IPv6
   addresses (e.g. `%5`) as the string `scope_id`. Note: this field was
   previously the integer `prefix_length`
