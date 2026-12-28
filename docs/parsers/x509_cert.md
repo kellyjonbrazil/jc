@@ -126,18 +126,19 @@ Schema:
 
         Authority Key Identifier:
         {
-          "extn_id":                          "authority_key_identifier",
-          "critical":                         boolean,
+          "extn_id":                             "authority_key_identifier",
+          "critical":                            boolean,
           "extn_value": {
-            "key_identifier":                 string,  # [0]
-            "authority_cert_issuer":          array/null,
+            "key_identifier":                    string,       # [0]
+            "authority_cert_issuer":             array/null,
             "authority_cert_issuer_general_names": [  # [3]
               {
-                "type":                       string,  # [4]
-                "value":                      string/object
+                "type":                          string,       # [4]
+                "value":                         string/object
               }
             ],
-            "authority_cert_serial_number":   string/null
+            "authority_cert_serial_number":      string/null,  # [0]
+            "authority_cert_serial_number_str":  string
           }
         }
 
@@ -578,4 +579,4 @@ Compatibility:  linux, darwin, cygwin, win32, aix, freebsd
 
 Source: [`jc/parsers/x509_cert.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/x509_cert.py)
 
-Version 1.6 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.7 by Kelly Brazil (kellyjonbrazil@gmail.com)

@@ -38,6 +38,8 @@ Schema:
           "revoked_certificates": [
             {
               "user_certificate":         integer,
+              "user_certificate_hex":     string,  # [0]
+              "user_certificate_str":     string,
               "revocation_date":          integer,  # [1]
               "crl_entry_extensions": [
                 {
@@ -100,18 +102,19 @@ Schema:
 
         Authority Key Identifier:
         {
-          "extn_id":                          "authority_key_identifier",
-          "critical":                         boolean,
+          "extn_id":                             "authority_key_identifier",
+          "critical":                            boolean,
           "extn_value": {
-            "key_identifier":                 string,  # [0]
-            "authority_cert_issuer":          array/null,
+            "key_identifier":                    string,       # [0]
+            "authority_cert_issuer":             array/null,
             "authority_cert_issuer_general_names": [  # [3]
               {
-                "type":                       string,  # [4]
-                "value":                      string/object
+                "type":                          string,       # [4]
+                "value":                         string/object
               }
             ],
-            "authority_cert_serial_number":   string/null
+            "authority_cert_serial_number":      string/null,  # [0]
+            "authority_cert_serial_number_str":  string
           }
         }
 
@@ -276,6 +279,8 @@ Examples:
           "revoked_certificates": [
             {
               "user_certificate": 1341767,
+              "user_certificate_hex": "14:79:47",
+              "user_certificate_str": "1341767",
               "revocation_date": 1361182932,
               "crl_entry_extensions": [
                 {
@@ -294,6 +299,8 @@ Examples:
             },
             {
               "user_certificate": 1341768,
+              "user_certificate_hex": "14:79:48",
+              "user_certificate_str": "1341768",
               "revocation_date": 1361182942,
               "crl_entry_extensions": [
                 {
@@ -312,6 +319,8 @@ Examples:
             },
             {
               "user_certificate": 1341769,
+              "user_certificate_hex": "14:79:49",
+              "user_certificate_str": "1341769",
               "revocation_date": 1361182952,
               "crl_entry_extensions": [
                 {
@@ -330,6 +339,8 @@ Examples:
             },
             {
               "user_certificate": 1341770,
+              "user_certificate_hex": "14:79:4a",
+              "user_certificate_str": "1341770",
               "revocation_date": 1361182962,
               "crl_entry_extensions": [
                 {
@@ -348,6 +359,8 @@ Examples:
             },
             {
               "user_certificate": 1341771,
+              "user_certificate_hex": "14:79:4b",
+              "user_certificate_str": "1341771",
               "revocation_date": 1361182971,
               "crl_entry_extensions": [
                 {
@@ -419,4 +432,4 @@ Compatibility:  linux, darwin, cygwin, win32, aix, freebsd
 
 Source: [`jc/parsers/x509_crl.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/x509_crl.py)
 
-Version 1.2 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.3 by Kelly Brazil (kellyjonbrazil@gmail.com)
