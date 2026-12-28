@@ -1,0 +1,8 @@
+total 48K    
+lrwxrwxrwx    1 root     root          25 Dec 15 11:44 cert.pem -> certs/ca-certificates.crt
+drwxr-xr-x    2 root     root        4.0K Dec 15 11:44 certs
+-rw-r--r--    1 root     root         412 Dec  1 15:26 ct_log_list.cnf
+-rw-r--r--    1 root     root         412 Dec  1 15:26 ct_log_list.cnf.dist
+-rw-r--r--    1 root     root       12.1K Dec  1 15:26 openssl.cnf
+-rw-r--r--    1 root     root       12.1K Dec  1 15:26 openssl.cnf.dist
+drwxr-x---    2 root     root        4.0K Dec 15 11:44 private
