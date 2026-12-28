@@ -22,17 +22,19 @@ Schema:
         "pool":                     string,
         "parent":                   string,
         "cap_alloc":                float,
-        "cap_alloc_unit":           string,
+        "cap_alloc_unit":           string,  # [0]
         "cap_free":                 float,
-        "cap_free_unit":            string,
+        "cap_free_unit":            string,  # [0]
         "ops_read":                 integer,
         "ops_write":                integer,
         "bw_read":                  float,
-        "bw_read_unit":             string,
+        "bw_read_unit":             string,  # [0]
         "bw_write":                 float,
-        "bw_write_unit":            string
+        "bw_write_unit":            string   # [0]
       }
     ]
+
+    [0] B if the value is printed without a unit
 
 Examples:
 

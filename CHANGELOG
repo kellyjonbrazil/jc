@@ -124,6 +124,9 @@ jc changelog
 - Fix `wg-show` parser to report an error for output other than
   `wg show all dump`. Note: `wg show <interface> dump` previously gave an empty
   result
+- Fix `zpool-iostat` parser for sizes below 1024 and for `zpool iostat -p`,
+  which are printed without a unit. Note: the last digit was previously in the
+  unit field, and `0` was reported as `null`
 
 20261223 v1.27.0
 - Note: this release changes some existing output. Entries that can affect
