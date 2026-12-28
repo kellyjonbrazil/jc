@@ -49,6 +49,7 @@ Schema:
         "idle_time":                         integer,
         "io_wait_time":                      integer,
         "stolen_time":                       integer,
+        "guest_time":                        integer,     # [2]
         "disk":                              string,
         "total_reads":                       integer,
         "merged_reads":                      integer,
@@ -69,6 +70,7 @@ Schema:
 
     [0] naive timestamp if -t flag is used
     [1] aware timestamp if -t flag is used and UTC TZ
+    [2] only exists if the `gu` column is printed
 
 Examples:
 
@@ -151,4 +153,4 @@ Compatibility:  linux
 
 Source: [`jc/parsers/vmstat.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/vmstat.py)
 
-Version 1.6 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.7 by Kelly Brazil (kellyjonbrazil@gmail.com)
