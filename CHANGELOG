@@ -3,14 +3,16 @@ jc changelog
 20261224 v1.27.1
 - Enhance CLI to report unrecognized short options (e.g. `-x`) as an error
   instead of ignoring them, in standard and magic syntax
+- Enhance `hashsum` parser to support `openssl dgst`, and `shasum --tag` with
+  the SHA-512/224 and SHA-512/256 algorithms
 - Enhance `iostat` and `iostat-s` parsers to support the timestamp lines of
   `iostat -t` with a `timestamp` field. More than one report previously failed
 - Enhance `ipconfig` parser to support the DNS over HTTPS lines on Windows 11
   with a `dns_over_https` field. Note: these lines were previously listed as
   servers in `dns_servers`
 - Enhance `ls` and `ls-s` parsers to support `ls -lT` on macOS and BSD,
-  including the epoch timestamp fields. Note: the year was previously part of
-  `filename`
+  including the epoch timestamp fields, also with the day before the month (e.g.
+  in the `en_GB` locale). Note: the year was previously part of `filename`
 - Enhance `ls` and `ls-s` parsers to add a `size_bytes` field when the size is
   printed with a unit (e.g. `ls -lh`)
 - Enhance `ls` and `ls-s` parsers to add `extended_attributes` and `acl` fields
@@ -28,6 +30,8 @@ jc changelog
 - Fix `certbot` parser to support the `Identifiers` line of certbot 5.2.0 and
   later. Note: `domains` was previously missing for these versions, and can now
   include IP addresses
+- Fix `date` parser to report the `timezone` of local timezones that print a UTC
+  offset instead of a name (e.g. `-03`). It was previously `null`
 - Fix `df` parser for long filesystem names in the output of BusyBox (e.g. on
   Alpine) and older GNU versions. Note: these were previously reported as two
   entries, or with shifted values for `df -P`
@@ -42,6 +46,9 @@ jc changelog
 - Fix `last` parser to support the output of wtmpdb's `last` (e.g. on Debian
   13). Note: `logout` was previously `still` for open sessions, and the
   `wtmpdb begins` line was reported as a login
+- Fix `last` parser to support `last -y` on macOS and FreeBSD. Note: the time
+  was previously missing from `login`, and `logout` and `duration` had the
+  values of other fields
 - Fix `ls` and `ls-s` parsers to support the `total` line of `ls -lh` on
   FreeBSD (e.g. `total 2.9 MB`)
 - Fix `ls` parser to not crash on `ls -l` output that was cut short in the last
@@ -54,6 +61,14 @@ jc changelog
   `editable`
 - Fix `pip-show` parser to not crash on `pip show -f` output when `pip` cannot
   locate the list of files. `files` is `null` for these packages
+- Fix `proc` parser to identify `/proc/consoles` with the `N` flag of newer
+  kernels (e.g. on Ubuntu 26.04), `/proc/ioports` on systems without a PCI bus
+  (e.g. virtual machines), and `/proc/<pid>/smaps_rollup`, which crashed
+- Fix `proc-consoles` parser to support the `N` flag (`nbcon`) of newer kernels,
+  and consoles without a device number (e.g. `netconsole`)
+- Fix `proc-net-igmp` parser to not crash on device names with 10 or more
+  characters (e.g. `tailscale0`)
+- Fix `proc-slabinfo` parser to not crash on names that contain a colon
 - Fix `proc-version` parser to support the kernels of Ubuntu 24.04, Debian 13,
   Alpine, and Proxmox, and kernels built with clang. These previously gave an
   empty result

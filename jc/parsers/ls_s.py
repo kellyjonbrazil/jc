@@ -321,7 +321,7 @@ def _process(proc_data):
     if proc_data.get('date') is not None:
         # to speed up processing only try to convert the date if it's not the default format
         if not re.match(r'[a-zA-Z]{3}\s{1,2}\d{1,2}\s{1,2}[0-9:]{4,5}(?!\d?:)', proc_data['date']):
-            ts = jc.utils.timestamp(proc_data['date'], format_hint=(7200, 7100))
+            ts = jc.utils.timestamp(proc_data['date'], format_hint=(7200, 7100, 7110))
             proc_data['epoch'] = ts.naive
             proc_data['epoch_utc'] = ts.utc
 

@@ -75,7 +75,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.1'
+    version = '1.2'
     description = '`/proc/slabinfo` file parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -131,7 +131,7 @@ def parse(
 
         for line in filter(None, cleandata):
 
-            line = line.replace(':', ' ')
+            line = line.replace(' : ', ' ')
             split_line = line.split()
 
             raw_output.append(

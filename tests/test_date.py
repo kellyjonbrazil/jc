@@ -1,8 +1,10 @@
 import os
 import sys
 import json
+import time
 import unittest
 from datetime import datetime
+from unittest import mock
 import jc.parsers.date
 from jc.exceptions import ParseError
 
@@ -130,6 +132,27 @@ class MyTests(unittest.TestCase):
         for tz in ('NZST', 'NZDT'):
             with self.subTest(tz=tz):
                 result = jc.parsers.date.parse(f'Fri Dec 25 17:49:10 {tz} 2026\n', quiet=True)
+                self.assertEqual(result['timezone'], tz)
+                self.assertEqual(result['iso'], '2026-12-25T17:49:10')
+                self.assertIsNone(result['epoch_utc'])
+                self.assertFalse(result['timezone_aware'])
+
+    @unittest.skipUnless(hasattr(time, 'tzset'), 'needs time.tzset()')
+    def test_date_offset_as_timezone(self):
+        """
+        Test 'date' in local timezones without an abbreviation, which print
+        their UTC offset instead (e.g. America/Sao_Paulo and Asia/Kathmandu)
+        """
+        outputs = {
+            '-03': ('<-03>3', 'Fri Dec 25 17:49:10 -03 2026\n'),
+            '+0545': ('<+0545>-5:45', 'Fri Dec 25 17:49:10 +0545 2026\n'),
+            '+04': ('<+04>-4', 'Fri Dec 25 05:49:10 PM +04 2026\n')
+        }
+        self.addCleanup(time.tzset)
+        for tz, (local_tz, output) in outputs.items():
+            with self.subTest(tz=tz), mock.patch.dict(os.environ, {'TZ': local_tz}):
+                time.tzset()
+                result = jc.parsers.date.parse(output, quiet=True)
                 self.assertEqual(result['timezone'], tz)
                 self.assertEqual(result['iso'], '2026-12-25T17:49:10')
                 self.assertIsNone(result['epoch_utc'])
