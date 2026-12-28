@@ -56,7 +56,7 @@ Schema:
             {
               "address":                       string,
               "status":                        string,
-              "prefix_length":                 integer,
+              "scope_id":                      string/null # [4]
             }
           ],
           "ipv4_addresses": [
@@ -75,6 +75,12 @@ Schema:
           "dhcpv6_client_duid":                string,
           "dns_servers": [
                                                string
+          ],
+          "dns_over_https": [                              # [3]
+            {
+              "server":                        string,
+              "template":                      string
+            }
           ],
           "primary_wins_server":               string,
           "lease_expires":                     string,
@@ -102,6 +108,9 @@ Schema:
             information from other fields
       [2] - Windows XP uses 'IP Address' instead of 'IPv4 Address'. Both
             values are parsed to the 'ipv4_address' object for consistency
+      [3] - Only present if a DNS server has a DNS over HTTPS template
+      [4] - The interface number that Windows prints after the address (e.g.
+            fe80::1%5)
 
 Examples:
 
@@ -287,7 +296,7 @@ Examples:
           "link_local_ipv6_addresses": [
             {
               "address": "fe80::f47d:9c7f:69dc:591e",
-              "prefix_length": 8,
+              "scope_id": "8",
               "status": "Preferred"
             }
           ],
@@ -326,7 +335,7 @@ Examples:
           "link_local_ipv6_addresses": [
             {
               "address": "fe80::4551:bf0d:59dd:a4f0",
-              "prefix_length": 10,
+              "scope_id": "10",
               "status": "Preferred"
             }
           ],
@@ -375,7 +384,7 @@ Examples:
           "link_local_ipv6_addresses": [
             {
               "address": "fe80::4fae:1380:5a1b:8b6b",
-              "prefix_length": 11,
+              "scope_id": "11",
               "status": "Preferred"
             }
           ],
@@ -458,4 +467,4 @@ Compatibility:  win32
 
 Source: [`jc/parsers/ipconfig.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/ipconfig.py)
 
-Version 1.3 by joehacksalot (joehacksalot@gmail.com)
+Version 1.4 by joehacksalot (joehacksalot@gmail.com)

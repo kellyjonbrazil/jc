@@ -32,11 +32,13 @@ Schema:
         "location":         string,
         "requires":         string,
         "required_by":      string,
-        "files": [
+        "files": [                              # [0]
                             string
         ]
       }
     ]
+
+    [0] null if pip cannot locate the list of installed files
 
 Examples:
 
@@ -93,4 +95,4 @@ Compatibility:  linux, darwin, cygwin, win32, aix, freebsd
 
 Source: [`jc/parsers/pip_show.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/pip_show.py)
 
-Version 1.7 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.8 by Kelly Brazil (kellyjonbrazil@gmail.com)

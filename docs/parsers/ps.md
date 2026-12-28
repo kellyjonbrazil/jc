@@ -42,6 +42,7 @@ Schema:
         "rss":           integer,
         "stat":          string,
         "start":         string,
+        "started":       string,    # e.g. "Thu Dec 24 20:36:57 2026" for lstart
         "command":       string
       }
     ]
@@ -231,4 +232,4 @@ Compatibility:  linux, darwin, cygwin, aix, freebsd
 
 Source: [`jc/parsers/ps.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/ps.py)
 
-Version 1.9 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.10 by Kelly Brazil (kellyjonbrazil@gmail.com)

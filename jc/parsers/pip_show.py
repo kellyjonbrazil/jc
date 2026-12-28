@@ -27,11 +27,13 @@ Schema:
         "location":         string,
         "requires":         string,
         "required_by":      string,
-        "files": [
+        "files": [                              # [0]
                             string
         ]
       }
     ]
+
+    [0] null if pip cannot locate the list of installed files
 
 Examples:
 
@@ -69,7 +71,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.7'
+    version = '1.8'
     description = '`pip show` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -152,6 +154,11 @@ def parse(
                 package = {}
                 last_key = ''
                 last_key_data = []
+                continue
+
+            # pip prints this unindented in place of the file list
+            if last_key == 'files' and row.startswith('Cannot locate '):
+                package['files'] = None
                 continue
 
             if not row.startswith(' '):

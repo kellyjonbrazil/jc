@@ -5,7 +5,11 @@
 
 jc - JSON Convert `zipinfo` command output parser
 
-> Note: No `zipinfo` options are supported.
+Options supported:
+- `-l` (adds the `compressed_filesize` field to each file)
+- `-m` (adds the `percent_compressed` field to each file)
+- `-T` (`date` and `time` are reported as printed, e.g. `20211212` and
+  `233500`)
 
 Usage (cli):
 
@@ -24,29 +28,34 @@ Schema:
 
     [
       {
-        "archive":              string,
-        "size":                 integer,
-        "size_unit":            string,
-        "number_entries":       integer,
-        "number_files":         integer/null,
-        "bytes_uncompressed":   integer/null,
-        "bytes_compressed":     integer/null,
-        "percent_compressed":   float/null,
+        "archive":                  string,
+        "size":                     integer,
+        "size_unit":                string,
+        "number_entries":           integer,
+        "number_files":             integer/null,
+        "bytes_uncompressed":       integer/null,
+        "bytes_compressed":         integer/null,
+        "percent_compressed":       float/null,
         "files": [
           {
-            "flags":            string,
-            "zipversion":       string,
-            "zipunder":         string,
-            "filesize":         integer,
-            "type":             string,
-            "method":           string,
-            "date":             string,
-            "time":             string,
-            "filename":         string
+            "flags":                string,
+            "zipversion":           string,
+            "zipunder":             string,
+            "filesize":             integer,
+            "type":                 string,
+            "compressed_filesize":  integer,  # [0]
+            "percent_compressed":   float,    # [1]
+            "method":               string,
+            "date":                 string,
+            "time":                 string,
+            "filename":             string
           }
         ]
       }
     ]
+
+    [0] only with the -l option
+    [1] only with the -m option
 
 Examples:
 
@@ -101,4 +110,4 @@ Compatibility:  linux, darwin
 
 Source: [`jc/parsers/zipinfo.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/zipinfo.py)
 
-Version 1.4 by Matt J (https://github.com/listuser)
+Version 1.5 by Matt J (https://github.com/listuser)

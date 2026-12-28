@@ -9,6 +9,7 @@ in the filename, then make sure to use the `-b` option on `ls`.
 Options supported:
 - `--time-style=full-iso`
 - `--time-style=long-iso`
+- `T` (macOS and BSD)
 
 Block (`b`) and character (`c`) device entries report `major_number` and
 `minor_number` instead of `size`, since `ls` prints the device's major and
@@ -16,6 +17,10 @@ minor numbers in that column rather than a byte count.
 
 Entries that `ls` cannot stat (e.g. `-????????? ? ? ? ?  ? name`) report
 `null` for `links`, `owner`, `group`, `size`, and `date`.
+
+Extended attribute lines (`-@`) and access control list lines (`-e`), which
+macOS prints below an entry, are reported in the `extended_attributes` and
+`acl` fields of that entry.
 
 A time that `ls` cannot convert to a date is printed as a number of seconds
 since the epoch (e.g. `9223372036854775807`). It is reported as is in `date`,
@@ -63,11 +68,22 @@ Schema:
                         string
       ],
       "size":           integer,
+      "size_bytes":     integer,     # [4]
       "major_number":   integer,     # [1]
       "minor_number":   integer,     # [1]
       "date":           string,
       "epoch":          integer,     # [2]
       "epoch_utc":      integer,     # [3]
+      "extended_attributes": [       # [5]
+        {
+          "name":       string,
+          "size":       integer,
+          "size_bytes": integer      # [4]
+        }
+      ],
+      "acl": [                       # [6]
+                        string
+      ],
 
       # below object only exists if using -qq or ignore_exceptions=True
       "_jc_meta": {
@@ -85,6 +101,14 @@ Schema:
     [2] naive timestamp if date field exists and can be converted.
     [3] timezone aware timestamp if date field is in UTC and can
         be converted
+    [4] only exists if the size is printed with a unit (e.g. `ls -lh`),
+        since `size` is then only the number before it. This is not the
+        exact size, since `ls` rounds it. M and larger units are read as
+        powers of 1024, so the value is too high if `--si` is used.
+    [5] only exists if extended attributes are printed below the entry
+        (`ls -l@` on macOS). size_bytes only exists as described in [4].
+    [6] only exists if an access control list is printed below the entry
+        (`ls -le` on macOS)
 
 Examples:
 
@@ -110,17 +134,25 @@ from jc.streaming import (
     add_jc_meta, streaming_input_type_check, streaming_line_input_type_check, raise_or_yield
 )
 from jc.exceptions import ParseError
-from jc.parsers.ls import _normalize_entry
+from jc.parsers.ls import (
+    _add_attribute_line, _is_attribute_line, _normalize_entry, _process_date, _process_sizes
+)
 
 _PERM_RE = re.compile(r'[-dclpsbDCMnP?](([-r][-w][-xsS]){2}([-r][-w][-xtT])|\?{9})[+]?')
 # entries `ls` cannot stat print '?' for the permissions and every field
 _NO_STAT_RE = re.compile(r'[-dclpsbDCMnP?]\?{9}')
 # the block count can have a decimal point, digit grouping, and a unit
-# (e.g. 'total 4.0K' with -h or 'total 12MiB' with --block-size=MiB). The
-# line may still have its line ending
-_TOTAL_RE = re.compile(r"total [0-9]+([.,'\u2019\u00a0\u202f][0-9]+)*[kKMGTPEZYRQ]?(iB|B)?\r?\n?\Z")
+# (e.g. 'total 4.0K' with -h or 'total 12MiB' with --block-size=MiB).
+# FreeBSD prints a space before the unit (e.g. 'total 2.9 MB'), and BusyBox
+# pads the value with spaces (e.g. 'total 20K    '). The line may still have
+# its line ending
+_TOTAL_RE = re.compile(r"total [0-9]+([.,'\u2019\u00a0\u202f][0-9]+)*(?: ?[kKMGTPEZYRQ]?(?:iB|B)|[kKMGTPEZYRQ])? *\r?\n?\Z")
 _LONG_ISO_DATE_RE = re.compile(r'^-?\d{3,}-\d{2}-\d{2}$')
 _LONG_ISO_TIME_RE = re.compile(r'^\d{2}:\d{2}$')
+# the time and year that `ls -lT` prints on macOS and BSD (e.g. the end of
+# 'Dec 26 05:20:00 2020')
+_FULL_TIME_RE = re.compile(r'^\d{2}:\d{2}:\d{2}$')
+_YEAR_RE = re.compile(r'^-?\d{4,}$')
 # a time `ls` cannot convert to a date (the year does not fit in an int) is
 # printed as a number of seconds, which then has at least 17 digits. It
 # follows the size, or the major and minor numbers of a device entry
@@ -130,7 +162,7 @@ _SECONDS_DATE_DEVICE_RE = re.compile(r'(?:[^ \t]+[ \t]+){6}-?\d{17,}(?:[ \t]|$)'
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.5'
+    version = '1.6'
     description = '`ls` command streaming parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -145,10 +177,11 @@ __version__ = info.version
 def _detect_date_width(sample_line):
     """
     Return the number of whitespace-separated tokens that make up the
-    date field: 2 for --time-style=long-iso ("2024-08-15 10:53"), 3 for
-    the default and --time-style=full-iso formats. `sample_line` must be
-    a data line that matches _PERM_RE and not _NO_STAT_RE, and its date
-    must not be a number of seconds (see _SECONDS_DATE_RE).
+    date field: 2 for --time-style=long-iso ("2024-08-15 10:53"), 4 for
+    -T on macOS and BSD ("Aug 15 10:53:00 2024"), and 3 for the default
+    and --time-style=full-iso formats. `sample_line` must be a data line
+    that matches _PERM_RE and not _NO_STAT_RE, and its date must not be a
+    number of seconds (see _SECONDS_DATE_RE).
     """
     device = sample_line[0] in ('b', 'c')
     tokens = sample_line.split()
@@ -158,6 +191,11 @@ def _detect_date_width(sample_line):
        and _LONG_ISO_DATE_RE.match(tokens[start]) \
        and _LONG_ISO_TIME_RE.match(tokens[start + 1]):
         return 2
+
+    if len(tokens) > start + 3 \
+       and _FULL_TIME_RE.match(tokens[start + 2]) \
+       and _YEAR_RE.match(tokens[start + 3]):
+        return 4
 
     return 3
 
@@ -269,23 +307,43 @@ def _process(proc_data):
 
         Dictionary. Structured data to conform to the schema.
     """
-    int_list = {'links', 'size', 'major_number', 'minor_number'}
+    int_list = {'links', 'major_number', 'minor_number'}
 
     for key in proc_data:
         if key in int_list:
             proc_data[key] = jc.utils.convert_to_int(proc_data[key])
 
+    _process_sizes(proc_data)
+
+    for attribute in proc_data.get('extended_attributes', []):
+        _process_sizes(attribute)
+
     if 'file_flags' in proc_data:
         proc_data['file_flags'] = [] if proc_data['file_flags'] == '-' else proc_data['file_flags'].split(',')
 
-    if proc_data.get('date') is not None:
-        # to speed up processing only try to convert the date if it's not the default format
-        if not re.match(r'[a-zA-Z]{3}\s{1,2}\d{1,2}\s{1,2}[0-9:]{4,5}', proc_data['date']):
-            ts = jc.utils.timestamp(proc_data['date'], format_hint=(7200,))
-            proc_data['epoch'] = ts.naive
-            proc_data['epoch_utc'] = ts.utc
+    _process_date(proc_data)
 
     return proc_data
+
+
+def _strip_line_ending(line):
+    """
+    Remove only the line ending: filenames can start or end with whitespace
+    """
+    if line.endswith('\n'):
+        line = line[:-1]
+    if line.endswith('\r'):
+        line = line[:-1]
+
+    return line
+
+
+def _is_next_attribute_line(next_line, entry):
+    """
+    Return True if `next_line`, which still has its line ending, is an
+    attribute line of `entry`. It is None at the end of the input.
+    """
+    return isinstance(next_line, str) and _is_attribute_line(_strip_line_ending(next_line), entry)
 
 
 @add_jc_meta
@@ -313,16 +371,17 @@ def parse(data, raw=False, quiet=False, ignore_exceptions=False):
     date_width = None
     new_section = True
 
+    # last entry line, to recognize the attribute lines below it
+    last_entry = None
+
+    # output of that entry, held back while attribute lines follow it
+    last_output = None
+
     for prev_line, line, next_line in _with_neighbors(data):
         try:
             streaming_line_input_type_check(line)
 
-            # remove only the line ending: filenames can start or end
-            # with whitespace
-            if line.endswith('\n'):
-                line = line[:-1]
-            if line.endswith('\r'):
-                line = line[:-1]
+            line = _strip_line_ending(line)
 
             # skip blank lines
             if not line.strip():
@@ -343,9 +402,21 @@ def parse(data, raw=False, quiet=False, ignore_exceptions=False):
 
             new_section = False
 
+            if _is_attribute_line(line, last_entry):
+                # there is no output if the entry could not be parsed
+                if last_output is not None:
+                    _add_attribute_line(line, last_output)
+
+                    if not _is_next_attribute_line(next_line, last_entry):
+                        yield last_output if raw else _process(last_output)
+
+                continue
+
             if not _PERM_RE.match(line):
                 raise ParseError('Not ls -l data')
 
+            last_entry = line
+            last_output = None
             entry, file_flags = _normalize_entry(line)
 
             # entries `ls` cannot stat have a single '?' in each field
@@ -415,7 +486,10 @@ def parse(data, raw=False, quiet=False, ignore_exceptions=False):
                 for key in ('links', 'owner', 'group', 'size', 'date'):
                     output_line[key] = None
 
-            yield output_line if raw else _process(output_line)
+            last_output = output_line
+
+            if not _is_next_attribute_line(next_line, last_entry):
+                yield output_line if raw else _process(output_line)
 
         except Exception as e:
             yield raise_or_yield(ignore_exceptions, e, line)

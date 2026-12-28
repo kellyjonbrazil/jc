@@ -1,0 +1,74 @@
+[
+  {
+    "archive": "m/one.zip",
+    "type": "zip",
+    "physical_size": 132,
+    "comment": "one line",
+    "files": [
+      {
+        "path": "one.txt",
+        "folder": false,
+        "size": 12,
+        "packed_size": 12,
+        "modified": "2026-12-28 10:00:00",
+        "created": null,
+        "accessed": null,
+        "attributes": " -rw-r--r--",
+        "encrypted": false,
+        "comment": null,
+        "crc": "AF083B2D",
+        "method": "Store",
+        "characteristics": null,
+        "host_os": "Unix",
+        "version": "20",
+        "volume_index": 0,
+        "offset": 0
+      }
+    ]
+  },
+  {
+    "archive": "m/two.zip",
+    "type": "zip",
+    "physical_size": 230,
+    "files": [
+      {
+        "path": "two.txt",
+        "folder": false,
+        "size": 12,
+        "packed_size": 12,
+        "modified": "2026-12-28 10:00:00",
+        "created": null,
+        "accessed": null,
+        "attributes": " -rw-r--r--",
+        "encrypted": false,
+        "comment": null,
+        "crc": "AF083B2D",
+        "method": "Store",
+        "characteristics": null,
+        "host_os": "Unix",
+        "version": "20",
+        "volume_index": 0,
+        "offset": 0
+      },
+      {
+        "path": "three.txt",
+        "folder": false,
+        "size": 12,
+        "packed_size": 12,
+        "modified": "2026-12-28 10:00:00",
+        "created": null,
+        "accessed": null,
+        "attributes": " -rw-r--r--",
+        "encrypted": false,
+        "comment": null,
+        "crc": "AF083B2D",
+        "method": "Store",
+        "characteristics": null,
+        "host_os": "Unix",
+        "version": "20",
+        "volume_index": 0,
+        "offset": 49
+      }
+    ]
+  }
+]

@@ -40,16 +40,19 @@ Schema:
       "reference":                         string,
       "precision":                         string,
       "root_distance":                     string,
-      "offset":                            float,
-      "offset_unit":                       string,
-      "delay":                             float,
-      "delay_unit":                        string,
-      "jitter":                            float,
-      "jitter_unit":                       string,
+      "offset":                            float,       # [0]
+      "offset_unit":                       string/null, # [1]
+      "delay":                             float,       # [0]
+      "delay_unit":                        string/null, # [1]
+      "jitter":                            float,       # [0]
+      "jitter_unit":                       string/null, # [1]
       "packet_count":                      integer,
       "frequency":                         float,
       "frequency_unit":                    string
     }
+
+    [0] converted to seconds if one minute or more (e.g. 1min 2.500000s)
+    [1] us, ms, or s. null if the value is 0, which has no unit
 
 Examples:
 
@@ -78,12 +81,13 @@ Examples:
       "dst_active": "yes"
     }
 """
+import re
 import jc.utils
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.9'
+    version = '1.10'
     description = '`timedatectl status` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -93,6 +97,42 @@ class info():
 
 
 __version__ = info.version
+
+
+# the units of a systemd time span in seconds
+_UNIT_SECONDS = {
+    'y': 31557600,
+    'month': 2629800,
+    'w': 604800,
+    'd': 86400,
+    'h': 3600,
+    'min': 60,
+    's': 1,
+    'ms': 0.001,
+    'us': 0.000001
+}
+_TIME_SPAN_RE = re.compile(r'([0-9]+(?:\.[0-9]+)?)(y|month|w|d|h|min|s|ms|us)(?= |$)')
+
+
+def _parse_time_span(value):
+    """
+    Return the number and the unit of a time span (e.g. `-5.224ms`). A time
+    span of one minute or more can have several units (e.g. `+1h 2min 3s`)
+    and is converted to seconds.
+    """
+    parts = _TIME_SPAN_RE.findall(value)
+
+    if not parts:
+        return jc.utils.convert_to_float(value), None
+
+    if len(parts) == 1 and parts[0][1] in ('s', 'ms', 'us'):
+        return jc.utils.convert_to_float(value), parts[0][1]
+
+    seconds = sum(float(number) * _UNIT_SECONDS[unit] for number, unit in parts)
+    if value.startswith('-'):
+        seconds = -seconds
+
+    return round(seconds, 6), 's'
 
 
 def _process(proc_data):
@@ -110,11 +150,11 @@ def _process(proc_data):
     bool_list = {'ntp_enabled', 'ntp_synchronized', 'rtc_in_local_tz', 'dst_active',
                  'system_clock_synchronized', 'systemd-timesyncd.service_active'}
     int_list = {'version', 'stratum', 'packet_count'}
-    float_list = {'offset', 'delay', 'jitter', 'frequency'}
+    float_list = {'frequency'}
 
     for key in ['offset', 'delay', 'jitter']:
         if key in proc_data:
-            proc_data[key + '_unit'] = proc_data[key][-2:]
+            proc_data[key], proc_data[key + '_unit'] = _parse_time_span(proc_data[key])
 
     if 'frequency' in proc_data:
         proc_data['frequency_unit'] = proc_data['frequency'][-3:]

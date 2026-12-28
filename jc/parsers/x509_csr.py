@@ -111,18 +111,19 @@ Schema:
 
         Authority Key Identifier:
         {
-          "extn_id":                          "authority_key_identifier",
-          "critical":                         boolean,
+          "extn_id":                             "authority_key_identifier",
+          "critical":                            boolean,
           "extn_value": {
-            "key_identifier":                 string,  # [0]
-            "authority_cert_issuer":          array/null,
+            "key_identifier":                    string,       # [0]
+            "authority_cert_issuer":             array/null,
             "authority_cert_issuer_general_names": [  # [3]
               {
-                "type":                       string,  # [4]
-                "value":                      string/object
+                "type":                          string,       # [4]
+                "value":                         string/object
               }
             ],
-            "authority_cert_serial_number":   string/null
+            "authority_cert_serial_number":      string/null,  # [0]
+            "authority_cert_serial_number_str":  string
           }
         }
 
@@ -411,7 +412,7 @@ from jc.parsers.x509_cert import _is_der, _fix_objects, _process
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.2'
+    version = '1.3'
     description = 'X.509 PEM and DER certificate request file parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'

@@ -26,13 +26,18 @@ Schema:
             "playback_min":                 integer,
             "playback_max":                 integer
         },
-        "mono": {
-            "playback_value":               integer,
-            "percentage":                   integer,
-            "db":                           float,
-            "status":                       boolean
+        "<channel>": {                                # [0]
+            "playback_value":               integer,  # [1]
+            "percentage":                   integer,  # [1]
+            "db":                           float,    # [1]
+            "status":                       boolean   # [2]
         }
     }
+
+    [0] mono, front_left, front_right, rear_left, rear_right, front_center,
+        woofer, side_left, side_right, or rear_center
+    [1] missing if the control has no volume
+    [2] missing if the control has no switch
 
 Examples:
 
@@ -86,6 +91,7 @@ Examples:
         }
     }
 """
+import re
 from typing import Dict
 
 import jc.utils
@@ -94,7 +100,7 @@ from jc.exceptions import ParseError
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.1'
+    version = '1.2'
     description = '`amixer` command parser'
     author = 'Eden Refael'
     author_email = 'edenraf@hotmail.com'
@@ -104,6 +110,20 @@ class info():
 
 
 __version__ = info.version
+
+# channel names printed by amixer and their field names
+_CHANNELS = {
+    "Mono": "mono",
+    "Front Left": "front_left",
+    "Front Right": "front_right",
+    "Rear Left": "rear_left",
+    "Rear Right": "rear_right",
+    "Front Center": "front_center",
+    "Woofer": "woofer",
+    "Side Left": "side_left",
+    "Side Right": "side_right",
+    "Rear Center": "rear_center"
+}
 
 
 def _process(proc_data: Dict) -> Dict:
@@ -131,16 +151,20 @@ def _process(proc_data: Dict) -> Dict:
     }
 
     # Process Mono or channel-specific data
-    channels = ["mono", "front_left", "front_right"]
-    for channel in channels:
+    for channel in _CHANNELS.values():
         if channel in proc_data:
             channel_data = proc_data[channel]
-            processed[channel] = {
-                "playback_value": convert_to_int(channel_data.get("playback_value", 0)),
-                "percentage": convert_to_int(channel_data.get("percentage", "0%").strip("%")),
-                "db": float(channel_data.get("db", "0.0db").strip("db")),
-                "status": channel_data.get("status", "off") == "on",
-            }
+            entry = {}
+            # a switch has no volume and a volume may have no switch
+            if "playback_value" in channel_data:
+                entry["playback_value"] = convert_to_int(channel_data["playback_value"])
+            if "percentage" in channel_data:
+                entry["percentage"] = convert_to_int(channel_data["percentage"].strip("%"))
+            if "db" in channel_data:
+                entry["db"] = float(channel_data["db"].strip("db"))
+            if "status" in channel_data:
+                entry["status"] = channel_data["status"] == "on"
+            processed[channel] = entry
 
     return processed
 
@@ -238,36 +262,43 @@ def parse(
             elif line.startswith("Playback channels:"):
                 mapping["playback_channels"] = line.split(":")[1].strip().split(" - ")
             elif line.startswith("Limits:"):
-                limits = line.split(":")[1].strip().split(" - ")
-                mapping["limits"] = {
-                    "playback_min": limits[0].split()[1],
-                    "playback_max": limits[1]
-                }
-            elif line.startswith("Mono:") or line.startswith("Front Left:") or line.startswith("Front Right:"):
+                # "Playback 0 - 87", "Capture 0 - 63", both of them, or only
+                # "0 - 3" for a volume common to playback and capture
+                limits = re.search(r"(-?\d+) - (-?\d+)", line)
+                if limits:
+                    mapping["limits"] = {
+                        "playback_min": limits[1],
+                        "playback_max": limits[2]
+                    }
+            elif line.split(":")[0] in _CHANNELS:
                 # Identify the channel name and parse its information
-                channel_name = line.split(":")[0].strip().lower().replace(" ", "_")
+                channel_name = _CHANNELS[line.split(":")[0]]
                 channel_info = line.split(":")[1].strip()
-                # Example: "Playback 255 [100%] [0.00db] [on]"
-                channel_data = channel_info.split(" ")
-                if channel_data[0] == "":
+                # Examples: "Playback 255 [100%] [0.00dB] [on]", "Playback [on]"
+                # (switch only), "0 [0%] [0.00dB]" (common volume) and
+                # "[on] Playback 255 [100%] [0.00dB]" (common switch)
+                channel_data = channel_info.split()
+                if not channel_data:
                     continue
 
-                if "dB" in channel_data[3]:
-                    db_value = channel_data[3].strip("[]")
-                    status = channel_data[4].strip("[]")
-                else:
-                    db_value = "0.0db"
-                    status = channel_data[3].strip("[]")
-
-                playback_value = channel_data[1]
-                percentage = channel_data[2].strip("[]")  # Extract percentage e.g., "100%"
+                # only read the capture values when there are no other values
+                if "Capture" in channel_data[1:]:
+                    channel_data = channel_data[:channel_data.index("Capture")]
 
                 # Store channel mapping in the dictionary
-                mapping[channel_name] = {
-                    "playback_value": playback_value,
-                    "percentage": percentage,
-                    "db": db_value.lower(),
-                    "status": status
-                }
+                channel = {}
+                for item in channel_data:
+                    value = item.strip("[]")
+                    if value.lstrip("-").isdigit():
+                        channel["playback_value"] = value
+                    elif value.endswith("%"):
+                        channel["percentage"] = value  # e.g., "100%"
+                        channel["db"] = "0.0db"  # not all controls print a dB value
+                    elif value.lower().endswith("db"):
+                        channel["db"] = value.lower()
+                    elif value in ("on", "off"):
+                        channel["status"] = value
+
+                mapping[channel_name] = channel
 
     return mapping if raw else _process(mapping)

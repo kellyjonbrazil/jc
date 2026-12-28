@@ -137,6 +137,7 @@ Examples:
 """
 
 from typing import List, Dict, Optional, Union
+from jc.exceptions import ParseError
 from jc.jc_types import JSONDictType
 import jc.utils
 import re
@@ -148,7 +149,7 @@ DeviceData = Dict[str, Union[Optional[str], Optional[int], Dict[str, PeerData]]]
 class info:
     """Provides parser metadata (version, author, etc.)"""
 
-    version = "1.2"
+    version = "1.3"
     description = "`wg show` command parser"
     author = "Hamza Saht"
     author_email = "hamzasaht01@gmail.com"
@@ -158,6 +159,9 @@ class info:
 
 
 __version__ = info.version
+
+# don't show the line in the error message: it can hold a private key
+_NOT_DUMP_MESSAGE = "Only the output of `wg show all dump` is supported."
 
 
 def _process(proc_data: List[DeviceData]) -> List[JSONDictType]:
@@ -198,6 +202,36 @@ def _process(proc_data: List[DeviceData]) -> List[JSONDictType]:
     return processed_data
 
 
+def _device_data(fields: List[str]) -> DeviceData:
+    """Return the data of a device line, without the device name"""
+    private_key, public_key, listen_port, fwmark = fields
+
+    return {
+        "private_key": None if private_key == "(none)" else private_key,
+        "public_key": None if public_key == "(none)" else public_key,
+        "listen_port": None if listen_port == "0" else int(listen_port),
+        "fwmark": None if fwmark == "off" else int(fwmark, 0),
+        "peers": {},
+    }
+
+
+def _peer_data(fields: List[str]) -> PeerData:
+    """Return the data of a peer line, without the device name and public key"""
+    _, preshared_key, endpoint, allowed_ips, handshake, rx, tx, keepalive = fields
+
+    peer: PeerData = {
+        "preshared_key": None if preshared_key == "(none)" else preshared_key,
+        "endpoint": None if endpoint == "(none)" else endpoint,
+        "latest_handshake": int(handshake),
+        "transfer_rx": int(rx),
+        "transfer_sx": int(tx),
+        "persistent_keepalive": -1 if keepalive == "off" else int(keepalive),
+        "allowed_ips": [] if allowed_ips == "(none)" else allowed_ips.split(","),
+    }
+
+    return {key: value for key, value in peer.items() if value is not None}
+
+
 def parse(data: str, raw: bool = False, quiet: bool = False) -> List[JSONDictType]:
     """
     Main text parsing function.
@@ -218,56 +252,25 @@ def parse(data: str, raw: bool = False, quiet: bool = False) -> List[JSONDictTyp
     jc.utils.input_type_check(data)
 
     raw_output: List[DeviceData] = []
-    current_device: Optional[str] = None
-    device_data: DeviceData = {}
 
     if jc.utils.has_data(data):
         for line in filter(None, jc.utils.splitlines(data)):
-            fields = re.split(r"\s+", line.strip())
-            if len(fields) == 5:
-                device, private_key, public_key, listen_port, fwmark = fields
-                if current_device:
-                    raw_output.append({"device": current_device, **device_data})
-                current_device = device
-                device_data = {
-                    "private_key": private_key if private_key != "(none)" else None,
-                    "public_key": public_key if public_key != "(none)" else None,
-                    "listen_port": int(listen_port) if listen_port != "0" else None,
-                    "fwmark": int(fwmark, 0) if fwmark != "off" else None,
-                    "peers": {},
-                }
-            elif len(fields) == 9:
-                (
-                    interface,
-                    public_key,
-                    preshared_key,
-                    endpoint,
-                    allowed_ips,
-                    latest_handshake,
-                    transfer_rx,
-                    transfer_tx,
-                    persistent_keepalive,
-                ) = fields
-                peer_data: PeerData = {
-                    "preshared_key": preshared_key
-                    if preshared_key != "(none)"
-                    else None,
-                    "endpoint": endpoint if endpoint != "(none)" else None,
-                    "latest_handshake": int(latest_handshake),
-                    "transfer_rx": int(transfer_rx),
-                    "transfer_sx": int(transfer_tx),
-                    "persistent_keepalive": int(persistent_keepalive)
-                    if persistent_keepalive != "off"
-                    else -1,
-                    "allowed_ips": allowed_ips.split(",")
-                    if allowed_ips != "(none)"
-                    else [],
-                }
-                device_data["peers"][public_key] = {
-                    k: v for k, v in peer_data.items() if v is not None
-                }
+            device, *fields = re.split(r"\s+", line.strip())
 
-        if current_device:
-            raw_output.append({"device": current_device, **device_data})
+            try:
+                if len(fields) == 4:
+                    raw_output.append({"device": device, **_device_data(fields)})
+
+                # the peers follow the line of their device
+                elif len(fields) == 8 and raw_output and raw_output[-1]["device"] == device:
+                    public_key = fields[0]
+                    raw_output[-1]["peers"][public_key] = _peer_data(fields)
+
+                else:
+                    raise ParseError(_NOT_DUMP_MESSAGE)
+
+            # a field that should be a number isn't one
+            except ValueError:
+                raise ParseError(_NOT_DUMP_MESSAGE) from None
 
     return raw_output if raw else _process(raw_output)

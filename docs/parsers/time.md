@@ -11,8 +11,10 @@ used to redirect the output to a file that can be read by `jc`.
 Alternatively, the output from `/usr/bin/time` can be redirected to `STDOUT`
 so `jc` can receive it.
 
-> Note: `/usr/bin/time` is similar but different from the Bash builtin
-> `time` command.
+> Note: `/usr/bin/time` is similar but different from the `time` builtin of
+> the shell. The default output of the Bash, Ksh, and Zsh builtins is also
+> supported (e.g. `{ time sleep 2; } 2>&1 | jc --time`). Zsh prints a line for
+> each command of a pipeline, which is not supported.
 
 Usage (cli):
 
@@ -66,11 +68,15 @@ https://man7.org/linux/man-pages/man1/time.1.html
       "average_resident_set_size":          integer,
       "signals_delivered":                  integer,
       "page_size":                          integer,
-      "exit_status":                        integer
+      "exit_status":                        integer,   # [2]
+      "terminated_by_signal":               integer    # [3]
     }
 
     [0] aka File system inputs
     [1] aka File system outputs
+    [2] With GNU `time`, only exists in the default style if it is not 0
+    [3] Signal number. Only exists if GNU `time` reports that a signal
+        terminated the command. `exit_status` is 0 with `--verbose` then
 
 Examples:
 
@@ -160,4 +166,4 @@ Compatibility:  linux, darwin, cygwin, aix, freebsd
 
 Source: [`jc/parsers/time.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/time.py)
 
-Version 1.7 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.8 by Kelly Brazil (kellyjonbrazil@gmail.com)

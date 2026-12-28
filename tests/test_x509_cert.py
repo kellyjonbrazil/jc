@@ -408,7 +408,8 @@ class MyTests(unittest.TestCase):
             'authority_cert_issuer_general_names': [
                 {'type': 'directory_name', 'value': issuer}
             ],
-            'authority_cert_serial_number': 4097
+            'authority_cert_serial_number': '10:01',
+            'authority_cert_serial_number_str': '4097'
         })
 
     def test_x509_cert_letsencrypt_general_names(self):

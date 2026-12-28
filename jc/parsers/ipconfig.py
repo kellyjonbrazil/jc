@@ -51,7 +51,7 @@ Schema:
             {
               "address":                       string,
               "status":                        string,
-              "prefix_length":                 integer,
+              "scope_id":                      string/null # [4]
             }
           ],
           "ipv4_addresses": [
@@ -70,6 +70,12 @@ Schema:
           "dhcpv6_client_duid":                string,
           "dns_servers": [
                                                string
+          ],
+          "dns_over_https": [                              # [3]
+            {
+              "server":                        string,
+              "template":                      string
+            }
           ],
           "primary_wins_server":               string,
           "lease_expires":                     string,
@@ -97,6 +103,9 @@ Schema:
             information from other fields
       [2] - Windows XP uses 'IP Address' instead of 'IPv4 Address'. Both
             values are parsed to the 'ipv4_address' object for consistency
+      [3] - Only present if a DNS server has a DNS over HTTPS template
+      [4] - The interface number that Windows prints after the address (e.g.
+            fe80::1%5)
 
 Examples:
 
@@ -282,7 +291,7 @@ Examples:
           "link_local_ipv6_addresses": [
             {
               "address": "fe80::f47d:9c7f:69dc:591e",
-              "prefix_length": 8,
+              "scope_id": "8",
               "status": "Preferred"
             }
           ],
@@ -321,7 +330,7 @@ Examples:
           "link_local_ipv6_addresses": [
             {
               "address": "fe80::4551:bf0d:59dd:a4f0",
-              "prefix_length": 10,
+              "scope_id": "10",
               "status": "Preferred"
             }
           ],
@@ -370,7 +379,7 @@ Examples:
           "link_local_ipv6_addresses": [
             {
               "address": "fe80::4fae:1380:5a1b:8b6b",
-              "prefix_length": 11,
+              "scope_id": "11",
               "status": "Preferred"
             }
           ],
@@ -434,7 +443,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.3'
+    version = '1.4'
     description = '`ipconfig` Windows command parser'
     author = 'joehacksalot'
     author_email = 'joehacksalot@gmail.com'
@@ -472,20 +481,10 @@ def parse(data, raw=False, quiet=False):
 
 
 def _process_ipv6_address(ip_address):
-    address_split = ip_address["address"].split('%')
-    try:
-        if len(address_split) > 1:
-            address = address_split[0]
-            prefix_length = int(address_split[1])
-        else:
-            address = ip_address["address"]
-            prefix_length = None
-    except:
-        address = ip_address["address"]
-        prefix_length = None
+    address, _, scope_id = ip_address["address"].partition('%')
     return {
               "address": address,
-              "prefix_length": prefix_length,
+              "scope_id": scope_id or None,
               "status": ip_address["status"]
            }
 
@@ -734,6 +733,7 @@ def _parse_adapter_line(adapter, key, value, line_iter):
             adapter["dns_servers"].append(value)
         # Process additional DNS servers
         _parse_additional_entries(adapter["dns_servers"], line_iter)
+        _split_dns_over_https(adapter)
 
     elif key == "subnet_mask":
         # Subnet Mask should be associated with the last IPv4 address
@@ -790,6 +790,25 @@ def _parse_ipv4_address(value, key, line_iter):
             "autoconfigured": autoconfigured,
             "status": status
         }
+
+
+def _split_dns_over_https(adapter):
+    # Windows 11 prints the DNS over HTTPS template on its own line below the
+    # DNS server it belongs to (e.g. "DoH: https://dns.google/dns-query")
+    servers = []
+    templates = []
+    for entry in adapter["dns_servers"]:
+        if entry.startswith("DoH:"):
+            templates.append({
+                "server": servers[-1] if servers else None,
+                "template": entry[len("DoH:"):].strip()
+            })
+        else:
+            servers.append(entry)
+
+    adapter["dns_servers"] = servers
+    if templates:
+        adapter["dns_over_https"] = templates
 
 
 def _parse_additional_entries(entry_list, line_iter):

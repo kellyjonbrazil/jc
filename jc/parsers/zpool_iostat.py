@@ -22,17 +22,19 @@ Schema:
         "pool":                     string,
         "parent":                   string,
         "cap_alloc":                float,
-        "cap_alloc_unit":           string,
+        "cap_alloc_unit":           string,  # [0]
         "cap_free":                 float,
-        "cap_free_unit":            string,
+        "cap_free_unit":            string,  # [0]
         "ops_read":                 integer,
         "ops_write":                integer,
         "bw_read":                  float,
-        "bw_read_unit":             string,
+        "bw_read_unit":             string,  # [0]
         "bw_write":                 float,
-        "bw_write_unit":            string
+        "bw_write_unit":            string   # [0]
       }
     ]
+
+    [0] B if the value is printed without a unit
 
 Examples:
 
@@ -99,7 +101,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.2'
+    version = '1.3'
     description = '`zpool iostat` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -129,8 +131,13 @@ def _process(proc_data: List[JSONDictType]) -> List[JSONDictType]:
     for obj in proc_data:
         for k, v in obj.copy().items():
             if k in unit_values:
-                obj[k + '_unit'] = v[-1]
-                obj[k] = jc.utils.convert_to_float(v[:-1])
+                # a size below 1024 is printed without a unit, e.g. `512`
+                if v[-1].isdigit():
+                    obj[k + '_unit'] = 'B'
+                    obj[k] = jc.utils.convert_to_float(v)
+                else:
+                    obj[k + '_unit'] = v[-1]
+                    obj[k] = jc.utils.convert_to_float(v[:-1])
 
             if k in int_list:
                 obj[k] = jc.utils.convert_count_to_int(v)

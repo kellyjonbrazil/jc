@@ -58,7 +58,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.3'
+    version = '1.4'
     description = '`sysctl` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -119,7 +119,8 @@ def parse(data, raw=False, quiet=False):
         data = jc.utils.splitlines(data)
 
         # linux uses = and bsd uses :
-        if ' = ' in data[0]:
+        # the first one in the line counts, since values can contain the other one
+        if ' = ' in data[0].split(': ', maxsplit=1)[0]:
             delim = ' = '
         else:
             delim = ': '

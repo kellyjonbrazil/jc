@@ -1,0 +1,32 @@
+
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Found the following certs:
+  Certificate Name: *.example.org
+    Serial Number: 2c185daa17a88d323101cf1e63978b579253e9ef
+    Key Type: RSA (2048)
+    Identifiers: *.example.org example.org
+    Expiry Date: 2027-02-25 00:46:05+00:00 (VALID: 59 days)
+    Certificate Path: /etc/letsencrypt/live/*.example.org/fullchain.pem
+    Private Key Path: /etc/letsencrypt/live/*.example.org/privkey.pem
+  Certificate Name: ec.example.com
+    Serial Number: 78c6c4ee0ae21d6f2840b424c2b3cf632db16796
+    Key Type: ECDSA (P-256)
+    Identifiers: ec.example.com
+    Expiry Date: 2026-12-28 00:46:05+00:00 (VALID: 23 hour(s))
+    Certificate Path: /etc/letsencrypt/live/ec.example.com/fullchain.pem
+    Private Key Path: /etc/letsencrypt/live/ec.example.com/privkey.pem
+  Certificate Name: example.com
+    Serial Number: 48bf438ad4b0687b2bb0f1f33e969425a5d3cf1e
+    Key Type: RSA (2048)
+    Identifiers: example.com www.example.com
+    Expiry Date: 2027-03-17 00:46:05+00:00 (VALID: 79 days)
+    Certificate Path: /etc/letsencrypt/live/example.com/fullchain.pem
+    Private Key Path: /etc/letsencrypt/live/example.com/privkey.pem
+  Certificate Name: ip.example.com
+    Serial Number: 2c7ae0bd6592f3f3727e45e491e90411743e7243
+    Key Type: RSA (2048)
+    Identifiers: ip.example.com 192.0.2.10 2001:db8::1
+    Expiry Date: 2027-01-26 00:46:05+00:00 (VALID: 29 days)
+    Certificate Path: /etc/letsencrypt/live/ip.example.com/fullchain.pem
+    Private Key Path: /etc/letsencrypt/live/ip.example.com/privkey.pem
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

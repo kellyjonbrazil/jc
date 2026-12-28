@@ -6,10 +6,11 @@
 jc - JSON Convert `file` command output parser
 
 > Note: `file` output does not mark where the file name ends, so each
-> line is split at the last `: ` (at the first `: ` for gzip files, whose
-> description includes `last modified: `). A description that contains
-> `: `, for example a symbolic link whose target contains it, puts part
-> of the description in `filename`.
+> line is split at the last `: `. Common descriptions that contain `: `
+> (e.g. of gzip, JPEG, MP3, and older Office files) are found by their first
+> words instead. Any other description that contains `: `, for example a
+> symbolic link whose target contains it, puts part of the description in
+> `filename`.
 >
 > The `(for architecture ...)` lines that macOS prints after a universal
 > binary are skipped.
@@ -96,4 +97,4 @@ Compatibility:  linux, aix, freebsd, darwin
 
 Source: [`jc/parsers/file.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/file.py)
 
-Version 1.7 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.8 by Kelly Brazil (kellyjonbrazil@gmail.com)

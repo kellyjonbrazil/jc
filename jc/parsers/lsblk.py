@@ -302,7 +302,7 @@ from jc.exceptions import ParseError
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.12'
+    version = '1.13'
     description = '`lsblk` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -344,7 +344,9 @@ def _process(proc_data):
                 entry[key] = jc.utils.convert_to_int(entry[key])
 
             if key in size_list:
-                entry[key + '_bytes'] = jc.utils.convert_size_to_int(entry[key], posix_mode=True)
+                # blank if the device does not have this value
+                size = entry[key] or ''
+                entry[key + '_bytes'] = jc.utils.convert_size_to_int(size, posix_mode=True)
 
     return proc_data
 

@@ -4,6 +4,7 @@ Options supported:
 - `lbaR1`
 - `--time-style=full-iso`
 - `--time-style=long-iso`
+- `T` (macOS and BSD)
 
 Block (`b`) and character (`c`) device entries report `major_number` and
 `minor_number` instead of `size`, since `ls` prints the device's major and
@@ -11,6 +12,10 @@ minor numbers in that column rather than a byte count.
 
 Entries that `ls` cannot stat (e.g. `-????????? ? ? ? ?  ? name`) report
 `null` for `links`, `owner`, `group`, `size`, and `date`.
+
+Extended attribute lines (`-@`) and access control list lines (`-e`), which
+macOS prints below an entry, are reported in the `extended_attributes` and
+`acl` fields of that entry.
 
 A time that `ls` cannot convert to a date is printed as a number of seconds
 since the epoch (e.g. `9223372036854775807`). It is reported as is in `date`,
@@ -66,11 +71,22 @@ Schema:
                         string
         ],
         "size":         integer,
+        "size_bytes":   integer,     # [4]
         "major_number": integer,     # [1]
         "minor_number": integer,     # [1]
         "date":         string,
         "epoch":        integer,     # [2]
-        "epoch_utc":    integer      # [3]
+        "epoch_utc":    integer,     # [3]
+        "extended_attributes": [     # [5]
+          {
+            "name":       string,
+            "size":       integer,
+            "size_bytes": integer    # [4]
+          }
+        ],
+        "acl": [                     # [6]
+                        string
+        ]
       }
     ]
 
@@ -82,6 +98,14 @@ Schema:
     [2] naive timestamp if date field exists and can be converted.
     [3] timezone aware timestamp if date field is in UTC and can
         be converted.
+    [4] only exists if the size is printed with a unit (e.g. `ls -lh`),
+        since `size` is then only the number before it. This is not the
+        exact size, since `ls` rounds it. M and larger units are read as
+        powers of 1024, so the value is too high if `--si` is used.
+    [5] only exists if extended attributes are printed below the entry
+        (`ls -l@` on macOS). size_bytes only exists as described in [4].
+    [6] only exists if an access control list is printed below the entry
+        (`ls -le` on macOS)
 
 Examples:
 
@@ -166,12 +190,23 @@ _PERM_RE = re.compile(r'[-dclpsbDCMnP?](([-r][-w][-xsS]){2}([-r][-w][-xtT])|\?{9
 # entries `ls` cannot stat print '?' for the permissions and every field
 _NO_STAT_RE = re.compile(r'[-dclpsbDCMnP?]\?{9}')
 # the block count can have a decimal point, digit grouping, and a unit
-# (e.g. 'total 4.0K' with -h or 'total 12MiB' with --block-size=MiB)
-_TOTAL_RE = re.compile(r"total [0-9]+([.,'\u2019\u00a0\u202f][0-9]+)*[kKMGTPEZYRQ]?(iB|B)?\Z")
+# (e.g. 'total 4.0K' with -h or 'total 12MiB' with --block-size=MiB).
+# FreeBSD prints a space before the unit (e.g. 'total 2.9 MB'), and BusyBox
+# pads the value with spaces (e.g. 'total 20K    ')
+_TOTAL_RE = re.compile(r"total [0-9]+([.,'\u2019\u00a0\u202f][0-9]+)*(?: ?[kKMGTPEZYRQ]?(?:iB|B)|[kKMGTPEZYRQ])? *\Z")
 # an entry that starts with a block count (-s) or an inode number (-i)
 _COUNT_FIRST_RE = re.compile(r"[ ]*[0-9]+([.,'\u2019\u00a0\u202f][0-9]+)*[kKMGTPEZYRQ]?(iB|B)? ")
 _LONG_ISO_DATE_RE = re.compile(r'^-?\d{3,}-\d{2}-\d{2}$')
 _LONG_ISO_TIME_RE = re.compile(r'^\d{2}:\d{2}$')
+# the time and year that `ls -lT` prints on macOS and BSD (e.g. the end of
+# 'Dec 26 05:20:00 2020')
+_FULL_TIME_RE = re.compile(r'^\d{2}:\d{2}:\d{2}$')
+_YEAR_RE = re.compile(r'^-?\d{4,}$')
+# the default date formats, which have either a time or a year (e.g.
+# 'Dec 6 05:20' or 'Dec 6 2020'), and the same with the day first (e.g. in the
+# en_GB locale on macOS)
+_DEFAULT_DATE_RE = re.compile(r'[a-zA-Z]{3}\s{1,2}\d{1,2}\s{1,2}[0-9:]{4,5}(?!\d?:)')
+_DAY_FIRST_DATE_RE = re.compile(r'\d{1,2} [a-zA-Z]{3} (?:\d{2}:\d{2}|\d{4})\Z')
 # a time `ls` cannot convert to a date (the year does not fit in an int) is
 # printed as a number of seconds, which then has at least 17 digits. It
 # follows the size, or the major and minor numbers of a device entry
@@ -188,11 +223,18 @@ _FILE_FLAGS_RE = re.compile(
 )
 # macOS prints a device number as one hex value, and as `0` if it is zero
 _SINGLE_DEVICE_RE = re.compile(r'([bc](?:[^ \t]+[ \t]+){4})(0(?:x[0-9a-fA-F]+)?)(?=[ \t])')
+# extended attribute (`ls -l@`) and access control list (`ls -le`) lines that
+# macOS prints below an entry
+_XATTR_LINE_RE = re.compile(r'\t(.*)\t *([0-9][^ \t]*) ?\Z')
+_ACL_LINE_RE = re.compile(r' [0-9]+: (.+ (?:allow|deny)(?: .*)?)\Z')
+
+# a size with a unit, as printed with -h, --si or --block-size
+_SIZE_UNIT_RE = re.compile(r'([0-9]+)(?:[.,]([0-9]))?([kKMGTPEZY](?:i?B)?|B)\Z')
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.15'
+    version = '1.16'
     description = '`ls` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -207,10 +249,11 @@ __version__ = info.version
 def _detect_date_width(sample_line):
     """
     Return the number of whitespace-separated tokens that make up the
-    date field: 2 for --time-style=long-iso ("2024-08-15 10:53"), 3 for
-    the default and --time-style=full-iso formats. `sample_line` must be
-    a data line that matches _PERM_RE and not _NO_STAT_RE, and its date
-    must not be a number of seconds (see _SECONDS_DATE_RE).
+    date field: 2 for --time-style=long-iso ("2024-08-15 10:53"), 4 for
+    -T on macOS and BSD ("Aug 15 10:53:00 2024"), and 3 for the default
+    and --time-style=full-iso formats. `sample_line` must be a data line
+    that matches _PERM_RE and not _NO_STAT_RE, and its date must not be a
+    number of seconds (see _SECONDS_DATE_RE).
     """
     device = sample_line[0] in ('b', 'c')
     tokens = sample_line.split()
@@ -221,7 +264,27 @@ def _detect_date_width(sample_line):
        and _LONG_ISO_TIME_RE.match(tokens[start + 1]):
         return 2
 
+    if len(tokens) > start + 3 \
+       and _FULL_TIME_RE.match(tokens[start + 2]) \
+       and _YEAR_RE.match(tokens[start + 3]):
+        return 4
+
     return 3
+
+
+def _size_to_bytes(size):
+    """
+    Return the number of bytes for a size that is printed with a unit
+    (e.g. '1.5K'), or None if there is no unit. A single letter is a power
+    of 1024, except for the lowercase 'k', which only --si prints.
+    """
+    match = _SIZE_UNIT_RE.match(size or '')
+
+    if not match:
+        return None
+
+    whole, tenths, unit = match.groups()
+    return jc.utils.convert_size_to_int(f'{whole}.{tenths or 0}{unit}', posix_mode=unit != 'k')
 
 
 def _normalize_entry(line):
@@ -317,13 +380,99 @@ def _is_section_header(line, prev_line, next_line):
     return not _PERM_RE.match(line)
 
 
+def _is_attribute_line(line, entry):
+    """
+    Return True if `line` is an extended attribute or access control list
+    line that belongs to `entry`, the last entry line before it (or None).
+    `ls` marks an entry that has extended attributes with '@' after the
+    permissions, and one that only has an access control list with '+'.
+    Without the mark, the line is part of a filename with newlines.
+    """
+    mark = entry[10:11] if entry else ''
+
+    if mark == '@' and _XATTR_LINE_RE.match(line):
+        return True
+
+    return mark in ('@', '+') and bool(_ACL_LINE_RE.match(line))
+
+
+def _add_attribute_line(line, output_line):
+    """
+    Add the data of an extended attribute or access control list line (see
+    _is_attribute_line) to `output_line`, the raw output of its entry.
+    """
+    match = _XATTR_LINE_RE.match(line)
+
+    if match:
+        attribute = {'name': match.group(1), 'size': match.group(2)}
+        output_line.setdefault('extended_attributes', []).append(attribute)
+    else:
+        output_line.setdefault('acl', []).append(_ACL_LINE_RE.match(line).group(1))
+
+
+def _process_sizes(entry):
+    """
+    Convert the `size` of an entry or extended attribute to an integer, and
+    add `size_bytes` if it is printed with a unit.
+    """
+    size_bytes = _size_to_bytes(entry.get('size'))
+
+    if 'size' in entry:
+        entry['size'] = jc.utils.convert_to_int(entry['size'])
+
+    if size_bytes is not None:
+        entry['size_bytes'] = size_bytes
+
+
+def _process_date(entry):
+    """
+    Add the `epoch` and `epoch_utc` fields of a date that is not in the
+    default format. The default formats have no epoch, and trying to convert
+    them is slow.
+    """
+    date = entry.get('date')
+
+    if date is None or _DEFAULT_DATE_RE.match(date):
+        return
+
+    if _DAY_FIRST_DATE_RE.match(date):
+        entry['epoch'] = None
+        entry['epoch_utc'] = None
+        return
+
+    ts = jc.utils.timestamp(date, format_hint=(7200, 7100, 7110))
+    entry['epoch'] = ts.naive
+    entry['epoch_utc'] = ts.utc
+
+
+def _is_cut_line(line, prev_line, last_entry):
+    """
+    Return True if `line`, the last line of output that does not end with
+    a newline, looks like the start of a line that `ls` was stopped in: a
+    directory header (after a blank line), the permissions of an entry, or
+    an attribute line. Any other text is the rest of a filename with
+    newlines, since a program that runs `ls` can remove the newline at the
+    end of complete output.
+    """
+    if prev_line == '':
+        return True
+
+    if len(line) < 10 and _PERM_RE.match(line.ljust(10, '-')):
+        return True
+
+    mark = last_entry[10:11] if last_entry else ''
+    return mark in ('@', '+') and line[0] in '\t '
+
+
 def _all_entries_long(linedata, start):
     """
     Return True if every entry line from `start` on matches the `ls -l`
     permissions pattern. Blank lines, directory headers, and 'total 1234'
-    lines directly after a header are not entry lines.
+    lines directly after a header are not entry lines, and neither are the
+    attribute lines below an entry.
     """
     after_header = False
+    last_entry = None
     line_count = len(linedata)
 
     for i in range(start, line_count):
@@ -345,8 +494,13 @@ def _all_entries_long(linedata, start):
 
         after_header = False
 
+        if _is_attribute_line(line, last_entry):
+            continue
+
         if not _PERM_RE.match(line):
             return False
+
+        last_entry = line
 
     return True
 
@@ -393,22 +547,22 @@ def _process(proc_data):
 
         List of Dictionaries. Structured data to conform to the schema.
     """
-    int_list = {'links', 'size', 'major_number', 'minor_number'}
+    int_list = {'links', 'major_number', 'minor_number'}
 
     for entry in proc_data:
         for key in entry:
             if key in int_list:
                 entry[key] = jc.utils.convert_to_int(entry[key])
 
+        _process_sizes(entry)
+
+        for attribute in entry.get('extended_attributes', []):
+            _process_sizes(attribute)
+
         if 'file_flags' in entry:
             entry['file_flags'] = [] if entry['file_flags'] == '-' else entry['file_flags'].split(',')
 
-        if entry.get('date') is not None:
-            # to speed up processing only try to convert the date if it's not the default format
-            if not re.match(r'[a-zA-Z]{3}\s{1,2}\d{1,2}\s{1,2}[0-9:]{4,5}', entry['date']):
-                ts = jc.utils.timestamp(entry['date'], format_hint=(7200,))
-                entry['epoch'] = ts.naive
-                entry['epoch_utc'] = ts.utc
+        _process_date(entry)
 
     return proc_data
 
@@ -484,13 +638,16 @@ def parse(data, raw=False, quiet=False):
 
             # date field width is detected once for the whole listing
             # from the first entry line: 3 tokens for the default and
-            # --time-style=full-iso formats, 2 for --time-style=long-iso
-            # (see _detect_date_width)
+            # --time-style=full-iso formats, 2 for --time-style=long-iso,
+            # 4 for -T on macOS and BSD (see _detect_date_width)
             date_width = None
 
             # extra lines of a filename with newlines are collected here and
             # joined onto the last entry once, when the entry is complete
             filename_extra = []
+
+            # last entry line, to recognize the attribute lines below it
+            last_entry = None
 
             for i in range(start, line_count):
                 entry = linedata[i]
@@ -525,15 +682,28 @@ def parse(data, raw=False, quiet=False):
                     new_section = False
                     continue
 
+                if _is_attribute_line(entry, last_entry):
+                    _add_attribute_line(entry, raw_output[-1])
+                    continue
+
                 # fixup for filenames with newlines
                 if not new_section \
                    and not _PERM_RE.match(entry):
+                    # a killed ls can stop anywhere in the final line,
+                    # including inside the permissions or a directory
+                    # header. That line is not part of the previous filename
+                    if next_line is None and not data.endswith('\n') \
+                       and _is_cut_line(entry, prev_line, last_entry):
+                        if filename_extra and filename_extra[-1] == '' and prev_line == '':
+                            filename_extra.pop()
+                        continue
                     if not raw_output:
                         raise IndexError('list index out of range')
                     filename_extra.append(entry)
                     continue
 
                 new_section = False
+                last_entry = entry
                 entry, file_flags = _normalize_entry(entry)
 
                 # entries `ls` cannot stat have a single '?' in each field
@@ -559,6 +729,22 @@ def parse(data, raw=False, quiet=False):
                 fixed_width = 4 + size_width + entry_date_width
 
                 parsed_line, filename = _split_entry(entry, fixed_width)
+
+                # a line that has too few fields, or no filename on the last
+                # line, is either a truncated last line or the continuation of
+                # a filename containing a newline. A killed ls stops mid-line
+                # without a trailing newline, while complete output always
+                # ends with one: only skip such a line at the end of input
+                # that does not end with a newline. Otherwise it belongs to
+                # the previous filename, as other non-entry lines do.
+                if len(parsed_line) < fixed_width \
+                   or (not filename and next_line is None):
+                    if next_line is None and not data.endswith('\n'):
+                        continue
+                    if not raw_output:
+                        raise IndexError('list index out of range')
+                    filename_extra.append(entry)
+                    continue
 
                 # split filenames and links
                 if filename is None:

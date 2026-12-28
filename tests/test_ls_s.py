@@ -1,6 +1,7 @@
 import os
 import json
 import unittest
+from unittest import mock
 from jc.exceptions import ParseError
 import jc.parsers.ls_s
 
@@ -13,6 +14,24 @@ THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 class MyTests(unittest.TestCase):
 
     # input
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-busybox-lh.out'), 'r', encoding='utf-8') as f:
+        ls_busybox_lh = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-busybox-lh.json'), 'r', encoding='utf-8') as f:
+        ls_busybox_lh_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-busybox-lhR.out'), 'r', encoding='utf-8') as f:
+        ls_busybox_lhR = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-busybox-lhR.json'), 'r', encoding='utf-8') as f:
+        ls_busybox_lhR_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-freebsd-lhR.out'), 'r', encoding='utf-8') as f:
+        ls_freebsd_lhR = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-freebsd-lhR.json'), 'r', encoding='utf-8') as f:
+        ls_freebsd_lhR_json = json.loads(f.read())
+
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/centos-7.7/ls.out'), 'r', encoding='utf-8') as f:
         centos_7_7_ls = f.read()
 
@@ -491,6 +510,62 @@ class MyTests(unittest.TestCase):
         result = list(jc.parsers.ls_s.parse(data.splitlines(), raw=True, quiet=True))
         self.assertEqual([(r['date'], r['filename']) for r in result], [('11476-08-14 10:00', 'a b'), ('-002-12-31 10:00', 'c d'), ('2024-01-01 10:00', 'e f')])
 
+    def test_ls_s_macos_attribute_fields(self):
+        """
+        Test the fields for the lines `ls -lhe@` prints below an entry on macOS
+        """
+        data = (
+            'total 0\n'
+            '-rw-r--r--@ 1 joe  wheel     0B Dec 24 01:10 both\n'
+            '\tcom.example.color\t   4B \n'
+            '\tcom.example.longer\t 1.5K \n'
+            ' 0: group:everyone deny delete\n'
+            ' 1: user:joe inherited allow read,write\n'
+            '-rw-r--r--+ 1 joe  wheel     0B Dec 24 01:10 list\n'
+            ' 0: group:everyone deny delete\n'
+            '-rw-r--r--  1 joe  wheel     0B Dec 24 01:10 none\n'
+            '-rw-r--r--@ 1 joe  wheel     0B Dec 24 01:10 plain\n'
+            '\tcom.example.plain\t1500 \n'
+        )
+        both, acl_only, none, plain = list(jc.parsers.ls_s.parse(data.splitlines(True), quiet=True))
+        self.assertEqual(both['filename'], 'both')
+        self.assertEqual(both['extended_attributes'], [
+            {'name': 'com.example.color', 'size': 4, 'size_bytes': 4},
+            {'name': 'com.example.longer', 'size': 1, 'size_bytes': 1536}
+        ])
+        self.assertEqual(both['acl'], ['group:everyone deny delete', 'user:joe inherited allow read,write'])
+        self.assertEqual(acl_only['acl'], ['group:everyone deny delete'])
+        self.assertNotIn('extended_attributes', acl_only)
+        self.assertNotIn('extended_attributes', none)
+        self.assertNotIn('acl', none)
+        self.assertEqual(plain['extended_attributes'], [{'name': 'com.example.plain', 'size': 1500}])
+
+        raw = list(jc.parsers.ls_s.parse(data.splitlines(True), raw=True, quiet=True))
+        self.assertEqual(raw[0]['extended_attributes'][1], {'name': 'com.example.longer', 'size': '1.5K'})
+
+    def test_ls_s_macos_attribute_lines(self):
+        """
+        Test that the lines `ls -lRhe@` prints below an entry on macOS are not entries
+        """
+        data = (
+            'total 0\n'
+            '-rw-r--r--@ 1 joe  wheel     0B Dec 24 01:10 acl file\n'
+            '\tcom.example.color\t   4B \n'
+            '\tcom.example.longer\t 1.2K \n'
+            ' 0: group:everyone deny delete\n'
+            ' 1: group:everyone allow read\n'
+            '-rw-r--r--+ 1 joe  wheel     0B Dec 24 01:10 attr\n'
+            ' 0: group:everyone deny delete\n'
+            'drwxr-xr-x  3 joe  wheel    96B Dec 24 01:10 d\n'
+            '\n'
+            './d:\n'
+            'total 0\n'
+            '-rw-r--r--@ 1 joe  wheel     0B Dec 24 01:10 in\n'
+            '\tcom.b\t   2B \n'
+        )
+        result = list(jc.parsers.ls_s.parse(data.splitlines(True), quiet=True))
+        self.assertEqual([(r['filename'], r.get('parent')) for r in result], [('acl file', None), ('attr', None), ('d', None), ('in', './d')])
+
     def test_ls_s_l_darwin_file_flags(self):
         """
         Test the file flags column of 'ls -lO' on macOS
@@ -532,6 +607,93 @@ class MyTests(unittest.TestCase):
         ]
         output = list(jc.parsers.ls_s.parse(data.splitlines(), quiet=True))
         self.assertEqual([(e['filename'], e['major_number'], e['minor_number'], e['date']) for e in output], expected)
+
+    def test_ls_s_l_darwin_full_time(self):
+        """
+        Test the full date of 'ls -lT' on macOS and BSD
+        """
+        data = (
+            'total 24\n'
+            '-rw-r--r--@ 1 user  staff  9000 Dec 26 05:20:00 2020 a file\n'
+            '-rw-r--r--  1 user  staff     1  6 Dec 05:20:00 2020 notes.txt\n'
+            'lrwxr-xr-x  1 user  staff     6 Jan  5 15:04:05 2024 link -> a file\n'
+            '-rw-r--r--  1 user  staff     0 Jan  1 00:00:00 2000   2020\n'
+            '-rw-r--r--  1 user  staff  -  0 Feb 29 23:59:59 2024 flags\n'
+            'crw-rw-rw-  1 root  wheel  0x3000002 Dec 23 19:14:01 2026 /dev/null\n'
+        )
+        expected = [
+            ('a file', 'Dec 26 05:20:00 2020', 1608988800),
+            ('notes.txt', '6 Dec 05:20:00 2020', 1607260800),
+            ('link', 'Jan 5 15:04:05 2024', 1704495845),
+            ('  2020', 'Jan 1 00:00:00 2000', 946713600),
+            ('flags', 'Feb 29 23:59:59 2024', 1709279999),
+            ('/dev/null', 'Dec 23 19:14:01 2026', 1798082041)
+        ]
+        output = list(jc.parsers.ls_s.parse(data.splitlines(), quiet=True))
+        self.assertEqual([(e['filename'], e['date'], e['epoch']) for e in output], expected)
+        self.assertTrue(all(e['epoch_utc'] is None for e in output))
+
+    def test_ls_s_l_day_first_dates(self):
+        """
+        Test dates with the day before the month (e.g. en_GB on macOS). They
+        have no epoch, and are not passed to the slow timestamp conversion
+        """
+        data = (
+            'total 24\n'
+            '-rw-r--r--  1 user  staff  9000  6 Dec 05:20 a file\n'
+            '-rw-r--r--  1 user  staff     1 26 Dec  2020 notes.txt\n'
+            '-rw-r--r--  1 user  staff     0  1 Jan 00:00 2020\n'
+        )
+        expected = [
+            ('a file', '6 Dec 05:20', None, None),
+            ('notes.txt', '26 Dec 2020', None, None),
+            ('2020', '1 Jan 00:00', None, None)
+        ]
+        with mock.patch('jc.utils.timestamp') as timestamp:
+            output = list(jc.parsers.ls_s.parse(data.splitlines(), quiet=True))
+        self.assertEqual([(e['filename'], e['date'], e['epoch'], e['epoch_utc']) for e in output], expected)
+        timestamp.assert_not_called()
+
+    def test_ls_s_l_filename_like_year(self):
+        """
+        Test that a filename like a year is not read as part of the date
+        """
+        data = (
+            '-rw-r--r-- 1 user staff 0 Dec 26 05:20 2020\n'
+            '-rw-r--r-- 1 user staff 0 Dec 26  2020 2021\n'
+        )
+        output = list(jc.parsers.ls_s.parse(data.splitlines(), quiet=True))
+        self.assertEqual([(e['filename'], e['date']) for e in output], [('2020', 'Dec 26 05:20'), ('2021', 'Dec 26 2020')])
+        self.assertNotIn('epoch', output[0])
+
+    def test_ls_s_lhR_freebsd(self):
+        """
+        Test 'ls -lhR' on FreeBSD, which prints a space before the unit of
+        the 'total' lines
+        """
+        self.assertEqual(list(jc.parsers.ls_s.parse(self.ls_freebsd_lhR.splitlines(), quiet=True)), self.ls_freebsd_lhR_json)
+
+    def test_ls_s_lh_busybox(self):
+        """
+        Test 'ls -lh' and 'ls -lhR' of BusyBox (e.g. on Alpine), which pads
+        the value of the 'total' lines with spaces
+        """
+        self.assertEqual(list(jc.parsers.ls_s.parse(self.ls_busybox_lh.splitlines(), quiet=True)), self.ls_busybox_lh_json)
+        self.assertEqual(list(jc.parsers.ls_s.parse(self.ls_busybox_lhR.splitlines(), quiet=True)), self.ls_busybox_lhR_json)
+
+    def test_ls_s_l_size_bytes(self):
+        """
+        Test sizes with a unit, as printed with -h, --si and --block-size.
+        There is no 'size_bytes' field for a size without a unit
+        """
+        sizes = [
+            ('1.5K', 1, 1536), ('2.9M', 2, 3040870), ('5.0G', 5, 5368709120), ('1,5K', 15, 1536),
+            ('0B', 0, 0), ('88B', 88, 88), ('1.6k', 1, 1600), ('3MiB', 3, 3145728), ('3000kB', 3000, 3000000),
+            ('88', 88, None), ('3,010,560', 3010560, None)
+        ]
+        data = 'total 12\n' + ''.join(f'-rw-r--r-- 1 joe joe {size} Dec 24 12:00 a\n' for size, _, _ in sizes)
+        output = list(jc.parsers.ls_s.parse(data.splitlines(), quiet=True))
+        self.assertEqual([(e['size'], e.get('size_bytes')) for e in output], [(size, size_bytes) for _, size, size_bytes in sizes])
 
 
 if __name__ == '__main__':

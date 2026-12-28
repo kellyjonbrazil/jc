@@ -1,0 +1,85 @@
+[
+  {
+    "user": "gdm",
+    "tty": "seat0",
+    "hostname": "login screen",
+    "login": "Sat Dec 26 05:03",
+    "logout": "05:03",
+    "duration": "00:00"
+  },
+  {
+    "user": "john",
+    "tty": "pts/3",
+    "hostname": "192.0.2.11",
+    "login": "Sat Dec 26 05:01",
+    "logout": "still logged in"
+  },
+  {
+    "user": "jane",
+    "tty": "tty2",
+    "hostname": null,
+    "login": "Sat Dec 26 05:00",
+    "logout": "still logged in"
+  },
+  {
+    "user": "averylon",
+    "tty": "pts/0",
+    "hostname": "2001:db8::1",
+    "login": "Sat Dec 26 02:15",
+    "logout": "01:28",
+    "duration": "47:13"
+  },
+  {
+    "user": "reboot",
+    "tty": "system boot",
+    "hostname": "6.12.122+deb13-a",
+    "login": "Sat Dec 26 02:13",
+    "logout": "running"
+  },
+  {
+    "user": "john",
+    "tty": "pts/1",
+    "hostname": "a-very-long-host",
+    "login": "Fri Dec 25 01:23",
+    "logout": "crash"
+  },
+  {
+    "user": "reboot",
+    "tty": "system boot",
+    "hostname": "6.12.122+deb13-a",
+    "login": "Fri Dec 25 01:13",
+    "logout": "crash"
+  },
+  {
+    "user": "jane",
+    "tty": "tty1",
+    "hostname": null,
+    "login": "Thu Dec 24 00:25",
+    "logout": "02:13",
+    "duration": "01:48"
+  },
+  {
+    "user": "jane",
+    "tty": "pts/0",
+    "hostname": "192.0.2.10",
+    "login": "Thu Dec 24 00:23",
+    "logout": "01:23",
+    "duration": "01:00"
+  },
+  {
+    "user": "reboot",
+    "tty": "system boot",
+    "hostname": "6.12.122+deb13-a",
+    "login": "Thu Dec 24 00:13",
+    "logout": "02:13",
+    "duration": "02:00"
+  },
+  {
+    "user": "shutdown",
+    "tty": "system down",
+    "hostname": "6.12.122+deb13-a",
+    "login": "Thu Dec 24 02:13",
+    "logout": "01:13",
+    "duration": "23:00"
+  }
+]

@@ -247,6 +247,7 @@ from typing import List, Dict, Any, Optional
 import jc.utils
 
 hash_pattern = re.compile(r'(?:[0-9a-f]{40}|[0-9a-f]{64})')
+short_oneline_pattern = re.compile(r'[0-9a-f]{4,64} ')
 changes_pattern = re.compile(r'^\s*(?P<files>\d+) files? changed(?:, (?P<insertions>\d+) insertions?\(\+\))?(?:, (?P<deletions>\d+) deletions?\(-\))?\s*$')
 numstat_pattern = re.compile(r'^(?P<insertions>\d+|-)\t(?P<deletions>\d+|-)\t(?P<name>.+)$')
 patch_start_pattern = re.compile(r'^diff --(?:git|cc|combined) ')
@@ -254,7 +255,7 @@ notes_header_pattern = re.compile(r'Notes(?: \((?P<ref>.+)\))?:')
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.9'
+    version = '1.10'
     description = '`git log` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -311,6 +312,19 @@ def _is_commit_hash(hash_string: str) -> bool:
         return True
 
     return False
+
+def _is_short_oneline(line: str, output_line: Dict) -> bool:
+    # `git log --oneline` abbreviates the hash (4 digits or more) and always
+    # prints a space after it, even if the subject is empty. A --numstat count
+    # like `1200` is followed by a tab. A line that looks like this is not a
+    # commit if the open record is from another format (it has no message yet)
+    # or has a full hash, since git does not mix full and abbreviated hashes.
+    if output_line and ('message' not in output_line
+                        or _is_commit_hash(output_line['commit'])):
+        return False
+
+    return bool(short_oneline_pattern.match(line))
+
 
 def _parse_name_email(line):
     # git prints an identity as `name <email>` and reads the email as the
@@ -383,7 +397,8 @@ def parse(
             line_list = line.split(maxsplit=1)
 
             # oneline style
-            if not line.startswith(' ') and line_list and _is_commit_hash(line_list[0]):
+            if (not line.startswith(' ') and line_list and _is_commit_hash(line_list[0])) \
+               or _is_short_oneline(line, output_line):
                 if output_line:
                     if file_list:
                         output_line['stats']['files'] = file_list

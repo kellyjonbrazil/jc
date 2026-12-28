@@ -32,6 +32,7 @@ Schema:
         "src":           string,
         "table":         string,
         "pref":          string,
+        "mtu":           integer,
         "status":        string,
         "nexthops": [                 # [1]
           {
@@ -87,4 +88,4 @@ Compatibility:  linux
 
 Source: [`jc/parsers/ip_route.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/ip_route.py)
 
-Version 1.3 by Julian Jackson (jackson.julian55@yahoo.com)
+Version 1.4 by Julian Jackson (jackson.julian55@yahoo.com)

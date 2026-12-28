@@ -6,8 +6,10 @@ used to redirect the output to a file that can be read by `jc`.
 Alternatively, the output from `/usr/bin/time` can be redirected to `STDOUT`
 so `jc` can receive it.
 
-> Note: `/usr/bin/time` is similar but different from the Bash builtin
-> `time` command.
+> Note: `/usr/bin/time` is similar but different from the `time` builtin of
+> the shell. The default output of the Bash, Ksh, and Zsh builtins is also
+> supported (e.g. `{ time sleep 2; } 2>&1 | jc --time`). Zsh prints a line for
+> each command of a pipeline, which is not supported.
 
 Usage (cli):
 
@@ -61,11 +63,15 @@ https://man7.org/linux/man-pages/man1/time.1.html
       "average_resident_set_size":          integer,
       "signals_delivered":                  integer,
       "page_size":                          integer,
-      "exit_status":                        integer
+      "exit_status":                        integer,   # [2]
+      "terminated_by_signal":               integer    # [3]
     }
 
     [0] aka File system inputs
     [1] aka File system outputs
+    [2] With GNU `time`, only exists in the default style if it is not 0
+    [3] Signal number. Only exists if GNU `time` reports that a signal
+        terminated the command. `exit_status` is 0 with `--verbose` then
 
 Examples:
 
@@ -132,11 +138,21 @@ Examples:
 """
 import re
 import jc.utils
+from jc.exceptions import ParseError
+
+# Bash and Ksh builtin: `real 0m1.500s`
+_SHELL_RE = re.compile(r'(real|user|sys)\s+(\d+m\d+\.\d+s)\Z')
+
+# Zsh builtin: `sleep 2  0.00s user 0.01s system 0% cpu 2.003 total`
+_ZSH_RE = re.compile(r'(.*)  (\d+\.\d+)s user (\d+\.\d+)s system (\d+)% cpu ([\d:]+\.\d+) total\Z')
+
+# GNU `time` prints this line first if the command fails
+_FAILED_RE = re.compile(r'Command (exited with non-zero status|terminated by signal) (\d+)\Z')
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.7'
+    version = '1.8'
     description = '`/usr/bin/time` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -145,6 +161,15 @@ class info():
 
 
 __version__ = info.version
+
+
+def _to_seconds(value):
+    """Convert `1m2.500s` or `1:02.50` to seconds"""
+    seconds = 0.0
+    for part in value.rstrip('s').replace('m', ':').split(':'):
+        seconds = seconds * 60 + float(part)
+
+    return round(seconds, 3)
 
 
 def _process(proc_data):
@@ -167,7 +192,7 @@ def _process(proc_data):
         'signals_received', 'voluntary_context_switches', 'involuntary_context_switches',
         'average_stack_size', 'average_total_size', 'average_resident_set_size',
         'signals_delivered', 'page_size', 'exit_status', 'instructions_retired', 'cycles_elapsed',
-        'peak_memory_footprint'
+        'peak_memory_footprint', 'terminated_by_signal'
     }
 
     float_list = {'real_time', 'user_time', 'system_time'}
@@ -202,7 +227,10 @@ def _process(proc_data):
             proc_data[key] = jc.utils.convert_to_int(proc_data[key])
 
         if key in float_list:
-            proc_data[key] = jc.utils.convert_to_float(proc_data[key])
+            if re.search(r'\d[m:]\d', proc_data[key]):
+                proc_data[key] = _to_seconds(proc_data[key])
+            else:
+                proc_data[key] = jc.utils.convert_to_float(proc_data[key])
 
     return proc_data
 
@@ -228,8 +256,33 @@ def parse(data, raw=False, quiet=False):
 
     if jc.utils.has_data(data):
         time_type = None     # linux_brief, linux_long, bsd_brief, bsd_long, posix
+        failure = {}
 
         for line in filter(None, jc.utils.splitlines(data)):
+            failed = _FAILED_RE.match(line)
+            if failed:
+                key = 'exit_status' if failed.group(1).startswith('exited') else 'terminated_by_signal'
+                failure[key] = failed.group(2)
+                continue
+
+            shell = _SHELL_RE.match(line)
+            if shell:
+                key = {'real': 'real_time', 'user': 'user_time', 'sys': 'system_time'}[shell.group(1)]
+                raw_output[key] = shell.group(2)
+                continue
+
+            zsh = _ZSH_RE.match(line)
+            if zsh:
+                if 'command_being_timed' in raw_output:
+                    raise ParseError('Only the time of a single command is supported.')
+
+                raw_output['command_being_timed'] = f'"{zsh.group(1)}"'
+                raw_output['user_time'] = zsh.group(2)
+                raw_output['system_time'] = zsh.group(3)
+                raw_output['cpu_percent'] = zsh.group(4)
+                raw_output['real_time'] = zsh.group(5)
+                continue
+
             # linux default style:
             # 0.00user 0.00system 0:03.00elapsed 0%CPU (0avgtext+0avgdata 2148maxresident)k
             # 0inputs+0outputs (0major+71minor)pagefaults 0swaps
@@ -277,7 +330,7 @@ def parse(data, raw=False, quiet=False):
                     raw_output['system_time'] = linux_brief_line[1]
                     raw_output['elapsed_time'] = linux_brief_line[2]
                     raw_output['cpu_percent'] = None if linux_brief_line[3] == '?' else linux_brief_line[3]
-                    raw_output['average_shared_text'] = linux_brief_line[4]
+                    raw_output['average_shared_text_size'] = linux_brief_line[4]
                     raw_output['average_unshared_data_size'] = linux_brief_line[5]
                     raw_output['maximum_resident_set_size'] = linux_brief_line[6]
                 else:
@@ -342,6 +395,8 @@ def parse(data, raw=False, quiet=False):
 
                 value = linux_long_line[1].replace('%', '')
                 raw_output[key] = value
+
+        raw_output.update(failure)
 
     if raw:
         return raw_output

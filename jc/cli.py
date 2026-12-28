@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 import textwrap
 import shlex
 import subprocess
-from typing import Any, List, Dict, Iterable, Union, Optional, TextIO, Tuple
+from typing import Any, List, Dict, Iterable, Union, Optional, Set, TextIO, Tuple
 from types import ModuleType
 from .lib import (
     __version__, parser_info, all_parser_info, parsers, get_parser, _parser_is_streaming,
@@ -41,6 +41,7 @@ try:
 except Exception:
     pass
 
+SHORT_OPTIONS: Set[str] = {option[0] for option in long_options_map.values()}
 JC_CLEAN_EXIT: int = 0
 JC_ERROR_EXIT: int = 100
 MAX_EXIT: int = 255
@@ -137,9 +138,9 @@ class JcCli():
                  'force_color', 'mono', 'help_me', 'pretty', 'quiet',
                  'ignore_exceptions', 'raw', 'slurp', 'meta_out', 'unbuffer',
                  'version_info', 'yaml_output', 'bash_comp', 'zsh_comp', 'xonsh_comp',
-                 'magic_found_parser', 'magic_options', 'magic_run_command',
-                 'magic_run_command_str', 'magic_stdout', 'magic_stderr',
-                 'magic_returncode', 'slice_str', 'slice_start', 'slice_end',
+                 'magic_found_parser', 'magic_options', 'magic_unknown_options',
+                 'magic_run_command', 'magic_run_command_str', 'magic_stdout',
+                 'magic_stderr', 'magic_returncode', 'slice_str', 'slice_start', 'slice_end',
                  'meta_replaced_warned')
 
     def __init__(self) -> None:
@@ -189,6 +190,7 @@ class JcCli():
         # magic attributes
         self.magic_found_parser: Optional[str] = None
         self.magic_options: List[str] = []
+        self.magic_unknown_options: List[str] = []
         self.magic_run_command: Optional[List[str]] = None
         self.magic_run_command_str: str = ''
         self.magic_stdout: Optional[Union[str, Iterable[str]]] = None
@@ -265,6 +267,40 @@ class JcCli():
         """Return short name of the parser with dashes and no -- prefix"""
         p = parser_arg.lstrip('-')
         return p.replace('_', '-')
+
+    def is_parser_argument(self, arg: str) -> bool:
+        """Return True if the argument is exactly -- and a parser name"""
+        return (
+            arg.startswith('--')
+            and not arg.startswith('---')
+            and self.parser_shortname(arg) in parsers
+        )
+
+    @staticmethod
+    def unknown_short_options(arg: str) -> List[str]:
+        """Return the unknown options in a short option argument (e.g. -px)"""
+        return [f'-{opt}' for opt in arg[1:] if opt not in SHORT_OPTIONS]
+
+    def unknown_options_error(self, unknown_options: List[str]) -> None:
+        """Print the unknown options and exit"""
+        # report each option once, even if it was given more than once
+        message = f'Unrecognized option(s): {", ".join(dict.fromkeys(unknown_options))}.'
+
+        # arguments from the magic command on belong to the command
+        end: int = len(self.args) - len(self.magic_run_command or [])
+
+        for arg in self.args[1:end]:
+            name: str = self.parser_shortname(arg)
+            unknown: bool = arg in unknown_options or (
+                not arg.startswith('--') and bool(self.unknown_short_options(arg))
+            )
+
+            if arg.startswith('-') and unknown and name in parsers:
+                message += f' Parser arguments start with "--" (e.g. "--{name}").'
+                break
+
+        utils.error_message([f'{message} Use "jc -h" for help.'])
+        self.exit_error()
 
     def parsers_text(self) -> str:
         """Return the argument and description information from each parser"""
@@ -374,9 +410,8 @@ class JcCli():
             return
 
         for arg in self.args:
-            parser_name: str = self.parser_shortname(arg)
-
-            if parser_name in parsers:
+            if self.is_parser_argument(arg):
+                parser_name: str = self.parser_shortname(arg)
                 p_info: ParserInfoType = parser_info(parser_name, documentation=True)
                 compatible: str = ', '.join(p_info.get('compatible', ['unknown']))
                 docs: str = p_info.get('documentation', 'No documentation available.')
@@ -607,7 +642,9 @@ class JcCli():
 
             # option found - populate option list
             if arg.startswith('-'):
-                self.magic_options.extend(args_given.pop(0)[1:])
+                args_given.pop(0)
+                self.magic_options.extend(arg[1:])
+                self.magic_unknown_options.extend(self.unknown_short_options(arg))
                 continue
 
             # command found if iterator didn't already stop - stop iterating
@@ -783,9 +820,8 @@ class JcCli():
         else:
             found = False
             for arg in self.args:
-                self.parser_name = self.parser_shortname(arg)
-
-                if self.parser_name in parsers:
+                if self.is_parser_argument(arg):
+                    self.parser_name = self.parser_shortname(arg)
                     self.parser_module = get_parser(arg)
                     found = True
                     break
@@ -1065,36 +1101,33 @@ class JcCli():
         # add magic options to regular options
         self.options.extend(self.magic_options)
 
+        unknown_options: List[str] = self.magic_unknown_options
+
         # find options if magic_parser did not find a command
         if not self.magic_found_parser:
-            unknown_options: List[str] = []
             for opt in self.args:
                 if SLICER_RE.match(opt):
                     self.slice_str = opt
 
-                if opt in long_options_map:
+                elif opt in long_options_map:
                     self.options.extend(long_options_map[opt][0])
 
-                if opt.startswith('-') and not opt.startswith('--'):
+                elif opt.startswith('-') and not opt.startswith('--'):
                     self.options.extend(opt[1:])
 
-                if (
+                    # options after a command name belong to the command
+                    if self.magic_run_command is None:
+                        unknown_options.extend(self.unknown_short_options(opt))
+
+                elif (
                     opt.startswith('--')
                     and opt != '--'
-                    and opt not in long_options_map
-                    and self.parser_shortname(opt) not in parsers
+                    and not self.is_parser_argument(opt)
                 ):
                     unknown_options.append(opt)
 
-            if unknown_options:
-                utils.error_message(
-                    [
-                        'Unrecognized option(s): '
-                        + ', '.join(unknown_options)
-                        + '. Use "jc -h" for help.'
-                    ]
-                )
-                self.exit_error()
+        if unknown_options:
+            self.unknown_options_error(unknown_options)
 
         self.about = 'a' in self.options
         self.debug = 'd' in self.options
