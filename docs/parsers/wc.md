@@ -5,6 +5,9 @@
 
 jc - JSON Convert `wc` command output parser
 
+> Note: Only the output of `wc` without options is supported, since the
+> columns are not labeled. Options such as `-l` give an error.
+
 Usage (cli):
 
     $ wc file.txt | jc --wc
@@ -79,4 +82,4 @@ Compatibility:  linux, darwin, cygwin, aix, freebsd
 
 Source: [`jc/parsers/wc.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/wc.py)
 
-Version 1.6 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.7 by Kelly Brazil (kellyjonbrazil@gmail.com)
