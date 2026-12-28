@@ -11,8 +11,8 @@ jc changelog
   with a `dns_over_https` field. Note: these lines were previously listed as
   servers in `dns_servers`
 - Enhance `ls` and `ls-s` parsers to support `ls -lT` on macOS and BSD,
-  including the epoch timestamp fields. Note: the year was previously part of
-  `filename`
+  including the epoch timestamp fields, also with the day before the month (e.g.
+  in the `en_GB` locale). Note: the year was previously part of `filename`
 - Enhance `ls` and `ls-s` parsers to add a `size_bytes` field when the size is
   printed with a unit (e.g. `ls -lh`)
 - Enhance `ls` and `ls-s` parsers to add `extended_attributes` and `acl` fields
