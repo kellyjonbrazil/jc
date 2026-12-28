@@ -27,12 +27,15 @@ Schema:
             "playback_max":                 integer
         },
         "mono": {
-            "playback_value":               integer,
-            "percentage":                   integer,
-            "db":                           float,
-            "status":                       boolean
+            "playback_value":               integer,  # [0]
+            "percentage":                   integer,  # [0]
+            "db":                           float,    # [0]
+            "status":                       boolean   # [1]
         }
     }
+
+    [0] missing if the control has no volume
+    [1] missing if the control has no switch
 
 Examples:
 
@@ -256,29 +259,26 @@ def parse(
                 # Identify the channel name and parse its information
                 channel_name = line.split(":")[0].strip().lower().replace(" ", "_")
                 channel_info = line.split(":")[1].strip()
-                # Examples: "Playback 255 [100%] [0.00db] [on]", "Playback [on]"
-                # (switch only) and "0 [0%] [0.00dB]" (common volume)
+                # Examples: "Playback 255 [100%] [0.00dB] [on]", "Playback [on]"
+                # (switch only), "0 [0%] [0.00dB]" (common volume) and
+                # "[on] Playback 255 [100%] [0.00dB]" (common switch)
                 channel_data = channel_info.split()
                 if not channel_data:
                     continue
 
-                if channel_data[0] in ("Playback", "Capture"):
-                    channel_data = channel_data[1:]
-
-                # only read the playback values when capture values follow
-                if "Capture" in channel_data:
+                # only read the capture values when there are no other values
+                if "Capture" in channel_data[1:]:
                     channel_data = channel_data[:channel_data.index("Capture")]
 
                 # Store channel mapping in the dictionary
                 channel = {}
-                if channel_data and not channel_data[0].startswith("["):
-                    channel["playback_value"] = channel_data[0]
-                    channel["db"] = "0.0db"
-
                 for item in channel_data:
                     value = item.strip("[]")
-                    if value.endswith("%"):
+                    if value.lstrip("-").isdigit():
+                        channel["playback_value"] = value
+                    elif value.endswith("%"):
                         channel["percentage"] = value  # e.g., "100%"
+                        channel["db"] = "0.0db"  # not all controls print a dB value
                     elif value.lower().endswith("db"):
                         channel["db"] = value.lower()
                     elif value in ("on", "off"):

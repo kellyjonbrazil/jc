@@ -95,6 +95,30 @@ Simple mixer control 'Capture',0
         self.assertEqual(result['limits'], {'playback_min': 0, 'playback_max': 3})
         self.assertEqual(result['front_left'], {'playback_value': 1, 'percentage': 33, 'db': 10.0})
 
+    def test_amixer_common_switch(self):
+        data = '''Simple mixer control 'Headphone',0
+  Capabilities: pvolume switch
+  Playback channels: Front Left - Front Right
+  Capture channels: Front Left - Front Right
+  Limits: Playback 0 - 87
+  Front Left: [on] Playback 14 [16%] [-54.75dB]
+  Front Right: [off] Playback 0 [0%] [-65.25dB]'''
+        result = jc.parsers.amixer.parse(data, quiet=True)
+        self.assertEqual(result['front_left'], {'playback_value': 14, 'percentage': 16, 'db': -54.75, 'status': True})
+        self.assertEqual(result['front_right'], {'playback_value': 0, 'percentage': 0, 'db': -65.25, 'status': False})
+
+    def test_amixer_playback_and_capture_values(self):
+        data = '''Simple mixer control 'Mic',0
+  Capabilities: pswitch cvolume cswitch
+  Playback channels: Front Left - Front Right
+  Capture channels: Front Left - Front Right
+  Limits: Capture 0 - 63
+  Front Left: Playback [off] Capture 63 [100%] [30.00dB] [on]
+  Front Right: Playback [on] Capture 63 [100%] [30.00dB] [on]'''
+        result = jc.parsers.amixer.parse(data, quiet=True)
+        self.assertEqual(result['front_left'], {'status': False})
+        self.assertEqual(result['front_right'], {'status': True})
+
     def test_amixer_playback_and_capture_limits(self):
         data = '''Simple mixer control 'Line',0
   Capabilities: pvolume cvolume
