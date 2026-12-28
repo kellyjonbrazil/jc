@@ -26,16 +26,18 @@ Schema:
             "playback_min":                 integer,
             "playback_max":                 integer
         },
-        "mono": {
-            "playback_value":               integer,  # [0]
-            "percentage":                   integer,  # [0]
-            "db":                           float,    # [0]
-            "status":                       boolean   # [1]
+        "<channel>": {                                # [0]
+            "playback_value":               integer,  # [1]
+            "percentage":                   integer,  # [1]
+            "db":                           float,    # [1]
+            "status":                       boolean   # [2]
         }
     }
 
-    [0] missing if the control has no volume
-    [1] missing if the control has no switch
+    [0] mono, front_left, front_right, rear_left, rear_right, front_center,
+        woofer, side_left, side_right, or rear_center
+    [1] missing if the control has no volume
+    [2] missing if the control has no switch
 
 Examples:
 
@@ -109,6 +111,20 @@ class info():
 
 __version__ = info.version
 
+# channel names printed by amixer and their field names
+_CHANNELS = {
+    "Mono": "mono",
+    "Front Left": "front_left",
+    "Front Right": "front_right",
+    "Rear Left": "rear_left",
+    "Rear Right": "rear_right",
+    "Front Center": "front_center",
+    "Woofer": "woofer",
+    "Side Left": "side_left",
+    "Side Right": "side_right",
+    "Rear Center": "rear_center"
+}
+
 
 def _process(proc_data: Dict) -> Dict:
     """
@@ -135,8 +151,7 @@ def _process(proc_data: Dict) -> Dict:
     }
 
     # Process Mono or channel-specific data
-    channels = ["mono", "front_left", "front_right"]
-    for channel in channels:
+    for channel in _CHANNELS.values():
         if channel in proc_data:
             channel_data = proc_data[channel]
             entry = {}
@@ -255,9 +270,9 @@ def parse(
                         "playback_min": limits[1],
                         "playback_max": limits[2]
                     }
-            elif line.startswith("Mono:") or line.startswith("Front Left:") or line.startswith("Front Right:"):
+            elif line.split(":")[0] in _CHANNELS:
                 # Identify the channel name and parse its information
-                channel_name = line.split(":")[0].strip().lower().replace(" ", "_")
+                channel_name = _CHANNELS[line.split(":")[0]]
                 channel_info = line.split(":")[1].strip()
                 # Examples: "Playback 255 [100%] [0.00dB] [on]", "Playback [on]"
                 # (switch only), "0 [0%] [0.00dB]" (common volume) and
