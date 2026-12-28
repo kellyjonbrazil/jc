@@ -228,7 +228,7 @@ _SIZE_UNIT_RE = re.compile(r'([0-9]+)(?:[.,]([0-9]))?([kKMGTPEZY](?:i?B)?|B)\Z')
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.17'
+    version = '1.16'
     description = '`ls` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -538,9 +538,7 @@ def _process(proc_data):
         if entry.get('date') is not None:
             # to speed up processing only try to convert the date if it's not the default format
             if not re.match(r'[a-zA-Z]{3}\s{1,2}\d{1,2}\s{1,2}[0-9:]{4,5}(?!\d?:)', entry['date']):
-                ts = jc.utils.timestamp(
-                    entry['date'], format_hint=(7200, 7100, 7110)
-                )
+                ts = jc.utils.timestamp(entry['date'], format_hint=(7200, 7100, 7110))
                 entry['epoch'] = ts.naive
                 entry['epoch_utc'] = ts.utc
 
