@@ -94,6 +94,9 @@ jc changelog
   string `average_shared_text`
 - Fix `time` parser to not crash on GNU `time` output of a command that failed,
   and add a `terminated_by_signal` field
+- Fix `timedatectl` parser for `timesync-status` values in seconds, of one
+  minute or more, or of 0. Note: `offset_unit`, `delay_unit`, and `jitter_unit`
+  previously contained digits, and `offset` was wrong (e.g. `+1min 2.500000s`)
 - Fix `timestamp` parser for negative timestamps, surrounding whitespace, and
   millisecond, microsecond, and nanosecond values with fewer digits than
   current ones (e.g. `946684800000`)
