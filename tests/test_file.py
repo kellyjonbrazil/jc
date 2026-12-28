@@ -91,6 +91,27 @@ class MyTests(unittest.TestCase):
 
         warning.assert_not_called()
 
+    def test_file_colon_in_description(self):
+        """
+        Test 'file' with descriptions that contain ': '
+        """
+        expected = [
+            {'filename': name, 'type': file_type}
+            for name in ('a', 'dir/b: c')
+            for file_type in (
+                'gzip compressed data, was "backup.tar", last modified: Tue Nov 14 22:13:20 2023, from Unix, original size modulo 2^32 500',
+                'gzip compressed data, last modified: Tue Nov 14 22:13:20 2023, max compression',
+                'JPEG image data, Exif standard: [\\012- TIFF image data, little-endian, direntries=14, orientation=upper-left, width=4096]',
+                'Audio file with ID3 version 2.3.0, contains: MPEG ADTS, layer III, v1, 128 kbps, 44.1 kHz, JntStereo',
+                'Composite Document File V2 Document, Little Endian, Os: Windows, Version 6.2, MSI Installer, Code page: 1252, Title: Installation Database',
+                'GNU message catalog (little endian), revision 0.0, 41 messages, Project-Id-Version: demo',
+                'OpenEXR image data, version 2, storage: scanline, compression: zip',
+                'Zstandard compressed data (v0.8+), Dictionary ID: None'
+            )
+        ]
+        data = ''.join(f"{item['filename']}:  {item['type']}\n" for item in expected)
+        self.assertEqual(jc.parsers.file.parse(data, quiet=True), expected)
+
     def test_file_nodata(self):
         """
         Test 'file' with no data
