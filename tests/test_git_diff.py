@@ -49,6 +49,14 @@ class MyTests(unittest.TestCase):
             ]
         )
 
+    def test_git_diff_type_change_score_and_merge(self):
+        """
+        Test 'git diff -B --name-status' output with a type change (T###), and 'git diff --cc --name-status' output, which has a letter for each parent
+        """
+        data = 'T100\ttype\nMM\tboth.txt\nU\tren.txt\n'
+        result = git_diff.parse(data, quiet=True)
+        self.assertEqual([(x['status'], x['path']) for x in result], [('T', 'type'), ('M', 'both.txt'), ('U', 'ren.txt')])
+
     def test_git_diff_other_formats_raise_parse_error(self):
         """
         Test non-'--name-status' git diff outputs raise ParseError

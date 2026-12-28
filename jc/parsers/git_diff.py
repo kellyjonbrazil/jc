@@ -109,7 +109,10 @@ _STATUS_DESCRIPTIONS = {
     'B': 'Pairing broken',
 }
 
-_SINGLE_PATH_STATUS_RE = re.compile(r'(?:[ADMTUXB]|M[0-9]{1,3})')
+# one letter, with a score if -B is used (e.g. M087), or one letter for each
+# parent in the diff of a merge (e.g. MM)
+_SINGLE_PATH_STATUS_RE = re.compile(r'[ADMTUXB][0-9]{0,3}|[ACDMRTUXB]{2,}')
+# renamed and copied files, with the similarity
 _TWO_PATH_STATUS_RE = re.compile(r'[RC][0-9]{1,3}')
 _NOT_NAME_STATUS_MESSAGE = 'Only the output of `git diff --name-status` is supported.'
 
