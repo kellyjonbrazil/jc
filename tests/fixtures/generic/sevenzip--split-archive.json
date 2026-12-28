@@ -1,0 +1,52 @@
+[
+  {
+    "archive": "split.7z.001",
+    "type": "7z",
+    "physical_size": 246,
+    "volumes": 1,
+    "total_physical_size": 246,
+    "files": [
+      {
+        "path": "split.7z",
+        "size": 246
+      },
+      {
+        "path": " leading.txt",
+        "size": 11,
+        "packed_size": 41,
+        "modified": "2026-12-28 12:55:14",
+        "attributes": "A_ -rw-r--r--",
+        "crc": "C93B2F9A",
+        "encrypted": false,
+        "method": "LZMA2:12",
+        "block": 0
+      },
+      {
+        "path": "docs/config.json",
+        "size": 14,
+        "packed_size": null,
+        "modified": "2026-12-28 12:55:14",
+        "attributes": "A_ -rw-r--r--",
+        "crc": "83A2C234",
+        "encrypted": false,
+        "method": "LZMA2:12",
+        "block": 0
+      },
+      {
+        "path": "hello.txt",
+        "size": 12,
+        "packed_size": null,
+        "modified": "2026-12-28 12:55:14",
+        "attributes": "A_ -rw-r--r--",
+        "crc": "AF083B2D",
+        "encrypted": false,
+        "method": "LZMA2:12",
+        "block": 0
+      }
+    ],
+    "headers_size": 205,
+    "method": "LZMA2:12",
+    "solid": true,
+    "blocks": 1
+  }
+]

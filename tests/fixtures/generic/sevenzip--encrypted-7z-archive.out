@@ -1,0 +1,39 @@
+
+7-Zip [64] 16.02 : Copyright (c) 1999-2016 Igor Pavlov : 2016-05-21
+p7zip Version 16.02 (locale=C,Utf16=off,HugeFiles=on,64 bits,1 CPU AMD EPYC 9655 96-Core Processor                 (B00F21),ASM,AES-NI)
+
+Scanning the drive for archives:
+1 file, 235 bytes (1 KiB)
+
+Listing archive: secret.7z
+
+--
+Path = secret.7z
+Type = 7z
+Physical Size = 235
+Headers Size = 203
+Method = LZMA2:12 7zAES
+Solid = +
+Blocks = 1
+
+----------
+Path = docs/config.json
+Size = 14
+Packed Size = 32
+Modified = 2026-12-28 12:55:14
+Attributes = A_ -rw-r--r--
+CRC = 83A2C234
+Encrypted = +
+Method = LZMA2:12 7zAES:19
+Block = 0
+
+Path = hello.txt
+Size = 12
+Packed Size = 
+Modified = 2026-12-28 12:56:39
+Attributes = A_ -rw-r--r--
+CRC = AF083B2D
+Encrypted = +
+Method = LZMA2:12 7zAES:19
+Block = 0
+

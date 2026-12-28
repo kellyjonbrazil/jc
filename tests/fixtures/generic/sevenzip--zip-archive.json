@@ -1,0 +1,43 @@
+[
+  {
+    "archive": "mixed.zip",
+    "type": "zip",
+    "physical_size": 322,
+    "files": [
+      {
+        "path": "docs/config.json",
+        "folder": false,
+        "size": 14,
+        "packed_size": 14,
+        "modified": "2026-12-28 12:55:14",
+        "created": "2026-12-28 12:55:14",
+        "accessed": "2026-12-28 12:55:14",
+        "attributes": "_ -rw-r--r--",
+        "encrypted": false,
+        "comment": null,
+        "crc": "83A2C234",
+        "method": "Store",
+        "host_os": "Unix",
+        "version": "10",
+        "volume_index": 0
+      },
+      {
+        "path": "hello.txt",
+        "folder": false,
+        "size": 12,
+        "packed_size": 12,
+        "modified": "2026-12-28 12:56:39",
+        "created": "2026-12-28 12:56:39",
+        "accessed": "2026-12-28 12:55:14",
+        "attributes": "_ -rw-r--r--",
+        "encrypted": false,
+        "comment": null,
+        "crc": "AF083B2D",
+        "method": "Store",
+        "host_os": "Unix",
+        "version": "10",
+        "volume_index": 0
+      }
+    ]
+  }
+]

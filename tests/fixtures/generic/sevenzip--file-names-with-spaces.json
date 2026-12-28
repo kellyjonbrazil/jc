@@ -1,0 +1,35 @@
+[
+  {
+    "archive": "spaces.7z",
+    "type": "7z",
+    "physical_size": 204,
+    "headers_size": 177,
+    "method": "LZMA2:12",
+    "solid": true,
+    "blocks": 1,
+    "files": [
+      {
+        "path": " leading.txt",
+        "size": 11,
+        "packed_size": 27,
+        "modified": "2026-12-28 12:55:14",
+        "attributes": "A_ -rw-r--r--",
+        "crc": "C93B2F9A",
+        "encrypted": false,
+        "method": "LZMA2:12",
+        "block": 0
+      },
+      {
+        "path": "trailing .txt",
+        "size": 12,
+        "packed_size": null,
+        "modified": "2026-12-28 12:55:14",
+        "attributes": "A_ -rw-r--r--",
+        "crc": "24FED3F0",
+        "encrypted": false,
+        "method": "LZMA2:12",
+        "block": 0
+      }
+    ]
+  }
+]

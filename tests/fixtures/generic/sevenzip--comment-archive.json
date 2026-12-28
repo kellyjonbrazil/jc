@@ -1,0 +1,27 @@
+[
+  {
+    "archive": "cmt.zip",
+    "type": "zip",
+    "physical_size": 194,
+    "comment": "Type = 7z\nPath = ghost.txt",
+    "files": [
+      {
+        "path": "hello.txt",
+        "folder": false,
+        "size": 12,
+        "packed_size": 12,
+        "modified": "2026-12-28 12:55:14",
+        "created": "2026-12-28 12:55:14",
+        "accessed": "2026-12-28 12:55:14",
+        "attributes": "_ -rw-r--r--",
+        "encrypted": false,
+        "comment": null,
+        "crc": "AF083B2D",
+        "method": "Store",
+        "host_os": "Unix",
+        "version": "10",
+        "volume_index": 0
+      }
+    ]
+  }
+]
