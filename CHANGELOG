@@ -100,6 +100,9 @@ jc changelog
 - Fix `ps` parser to keep start times with spaces together in `started`: the
   full time of `ps -o lstart`, and the date of `ps -o start` on Linux (e.g.
   `Dec 04`). Note: the rest of the time was previously part of the next fields
+- Fix `ss` parser to keep the address and processes of raw sockets with an
+  unknown protocol (`???`, e.g. ICMP), and to report a clear error for `ss -H`
+  and `ss -s`. Note: the address was previously in `path`
 - Fix `sysctl` parser to not crash on macOS and BSD when the first value
   contains ` = ` (e.g. `sysctl kern.boottime`)
 - Fix `time` parser to use the documented `average_shared_text_size` integer

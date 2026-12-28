@@ -1,5 +1,7 @@
 r"""jc - JSON Convert `ss` command output parser
 
+> Note: The `-H` and `-s` options are not supported.
+
 Usage (cli):
 
     $ ss | jc --ss
@@ -315,7 +317,8 @@ _NL_LOCAL_RE = re.compile(r'(nl\s+\S+\s+\d+\s+\d+\s+)([^\s:]+:.*/\d+)(?=\s+(?:\*
 
 #: Netids whose local address can carry a `%<interface>` suffix. Unix socket
 #: paths and netlink channels can contain a `%` that is not an interface.
-_INTERFACE_NETIDS = {'tcp', 'udp', 'raw', 'icmp6', 'sctp', 'dccp', 'mptcp', 'udplite'}
+#: `???` is a raw socket for a protocol that ss has no name for (e.g. ICMP).
+_INTERFACE_NETIDS = {'tcp', 'udp', 'raw', 'icmp6', 'sctp', 'dccp', 'mptcp', 'udplite', '???'}
 
 #: Netids of packet sockets: the local field is `<link layer>:<interface>`
 _PACKET_NETIDS = {'p_raw', 'p_dgr'}
@@ -366,11 +369,12 @@ _OPTS_KEY_NAMES = {'uid': 'uid_number', 'ino': 'inode_number', 'sk': 'cookie'}
 _FIXED_HEADER_RE = re.compile(r'netid {1,2}state {6}recv-q send-q ')
 import string
 import jc.utils
+from jc.exceptions import ParseError
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.12'
+    version = '1.13'
     description = '`ss` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -620,6 +624,9 @@ def parse(data, raw=False, quiet=False):
 
     if jc.utils.has_data(data):
         header_text = cleandata[0].lower()
+
+        if 'recv-q' not in header_text:
+            raise ParseError('No ss header line found. The -H and -s options are not supported.')
 
         # `ss -t` and `ss -u` leave out the Netid column. Parse the rows as if
         # it were there, with a same-width stand-in, and drop it again below.
