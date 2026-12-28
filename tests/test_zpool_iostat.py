@@ -66,6 +66,31 @@ class MyTests(unittest.TestCase):
             self.f_json['zpool_iostat_ops']
         )
 
+    def test_zpool_iostat_sizes_without_unit(self):
+        """
+        Test 'zpool iostat' with sizes below 1024, which have no unit
+        """
+        data = (
+            '              capacity     operations     bandwidth\n'
+            'pool        alloc   free   read  write   read  write\n'
+            '----------  -----  -----  -----  -----  -----  -----\n'
+            'tank        1.21G  8.73G      0     12      0    512\n'
+        )
+        expected = [{
+            'pool': 'tank',
+            'cap_alloc': 1.21,
+            'cap_alloc_unit': 'G',
+            'cap_free': 8.73,
+            'cap_free_unit': 'G',
+            'ops_read': 0,
+            'ops_write': 12,
+            'bw_read': 0.0,
+            'bw_read_unit': 'B',
+            'bw_write': 512.0,
+            'bw_write_unit': 'B'
+        }]
+        self.assertEqual(parse(data, quiet=True), expected)
+
 
 if __name__ == '__main__':
     unittest.main()
