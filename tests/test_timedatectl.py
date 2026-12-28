@@ -65,6 +65,20 @@ class MyTests(unittest.TestCase):
         """
         self.assertEqual(jc.parsers.timedatectl.parse(self.timedatectl_timesync_status, quiet=True), self.timedatectl_timesync_status_json)
 
+    def test_timedatectl_timesync_status_units(self):
+        """
+        Test 'timedatectl timesync-status' with values in seconds and microseconds
+        """
+        data = (
+            '       Offset: +2.345678s\n'
+            '        Delay: 65.884ms\n'
+            '       Jitter: 523us\n'
+        )
+        result = jc.parsers.timedatectl.parse(data, quiet=True)
+        self.assertEqual((result['offset'], result['offset_unit']), (2.345678, 's'))
+        self.assertEqual((result['delay'], result['delay_unit']), (65.884, 'ms'))
+        self.assertEqual((result['jitter'], result['jitter_unit']), (523.0, 'us'))
+
 
 if __name__ == '__main__':
     unittest.main()

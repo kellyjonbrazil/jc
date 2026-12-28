@@ -78,12 +78,13 @@ Examples:
       "dst_active": "yes"
     }
 """
+import re
 import jc.utils
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.9'
+    version = '1.10'
     description = '`timedatectl status` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -114,7 +115,8 @@ def _process(proc_data):
 
     for key in ['offset', 'delay', 'jitter']:
         if key in proc_data:
-            proc_data[key + '_unit'] = proc_data[key][-2:]
+            # the unit is `us`, `ms` or `s`, so its length varies
+            proc_data[key + '_unit'] = re.search(r'[a-z]*$', proc_data[key]).group()
 
     if 'frequency' in proc_data:
         proc_data['frequency_unit'] = proc_data['frequency'][-3:]
