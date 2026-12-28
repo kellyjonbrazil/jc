@@ -975,6 +975,7 @@ class MyTests(unittest.TestCase):
         data = (
             'total 24\n'
             '-rw-r--r--@ 1 user  staff  9000 Dec 26 05:20:00 2020 a file\n'
+            '-rw-r--r--  1 user  staff     1  6 Dec 05:20:00 2020 notes.txt\n'
             'lrwxr-xr-x  1 user  staff     6 Jan  5 15:04:05 2024 link -> a file\n'
             '-rw-r--r--  1 user  staff     0 Jan  1 00:00:00 2000   2020\n'
             '-rw-r--r--  1 user  staff  -  0 Feb 29 23:59:59 2024 flags\n'
@@ -982,6 +983,7 @@ class MyTests(unittest.TestCase):
         )
         expected = [
             ('a file', 'Dec 26 05:20:00 2020', 1608988800),
+            ('notes.txt', '6 Dec 05:20:00 2020', 1607260800),
             ('link', 'Jan 5 15:04:05 2024', 1704495845),
             ('  2020', 'Jan 1 00:00:00 2000', 946713600),
             ('flags', 'Feb 29 23:59:59 2024', 1709279999),
@@ -989,7 +991,7 @@ class MyTests(unittest.TestCase):
         ]
         output = jc.parsers.ls.parse(data, quiet=True)
         self.assertEqual([(e['filename'], e['date'], e['epoch']) for e in output], expected)
-        self.assertEqual([e['epoch_utc'] for e in output], [None] * 5)
+        self.assertTrue(all(e['epoch_utc'] is None for e in output))
 
     def test_ls_l_filename_like_year(self):
         """
