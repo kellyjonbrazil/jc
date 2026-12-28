@@ -32,12 +32,15 @@ Schema:
             "playback_max":                 integer
         },
         "mono": {
-            "playback_value":               integer,
-            "percentage":                   integer,
-            "db":                           float,
-            "status":                       boolean
+            "playback_value":               integer,  # [0]
+            "percentage":                   integer,  # [0]
+            "db":                           float,    # [0]
+            "status":                       boolean   # [1]
         }
     }
+
+    [0] missing if the control has no volume
+    [1] missing if the control has no switch
 
 Examples:
 
@@ -114,4 +117,4 @@ Compatibility:  linux
 
 Source: [`jc/parsers/amixer.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/amixer.py)
 
-Version 1.1 by Eden Refael (edenraf@hotmail.com)
+Version 1.2 by Eden Refael (edenraf@hotmail.com)
