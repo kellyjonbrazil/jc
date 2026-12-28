@@ -5,6 +5,8 @@
 
 jc - JSON Convert `free` command output parser
 
+> Note: The `-L` option is not supported.
+
 Usage (cli):
 
     $ free | jc --free
@@ -134,4 +136,4 @@ Compatibility:  linux
 
 Source: [`jc/parsers/free.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/free.py)
 
-Version 1.11 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.12 by Kelly Brazil (kellyjonbrazil@gmail.com)
