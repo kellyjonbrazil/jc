@@ -35,6 +35,10 @@ jc changelog
 - Fix `df` parser for long filesystem names in the output of BusyBox (e.g. on
   Alpine) and older GNU versions. Note: these were previously reported as two
   entries, or with shifted values for `df -P`
+- Fix `file` parser for descriptions that contain `: `, e.g. of gzip files that
+  store the original name, JPEG files with Exif data, MP3 files, older Office
+  files, Python bytecode files, and disk images. Note: part of the description
+  was previously in `filename`
 - Fix `git-log` and `git-log-s` parsers to support the abbreviated hashes of
   `git log --oneline`
 - Fix `ipconfig` parser to report the interface number of link-local IPv6
