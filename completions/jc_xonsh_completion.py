@@ -13,6 +13,10 @@ from xonsh.completers.tools import (
 from xonsh.parsers.completion_context import CommandContext, CompletionContext
 
 jc_commands = {
+    '7z': 'run "7z" command with magic syntax.',
+    '7za': 'run "7za" command with magic syntax.',
+    '7zr': 'run "7zr" command with magic syntax.',
+    '7zz': 'run "7zz" command with magic syntax.',
     'acpi': 'run "acpi" command with magic syntax.',
     'amixer': 'run "amixer" command with magic syntax.',
     'ansible-playbook': 'run "ansible-playbook" command with magic syntax.',
@@ -343,6 +347,7 @@ jc_parsers = {
     '--rsync': '`rsync` command parser',
     '--rsync-s': '`rsync` command streaming parser',
     '--semver': 'Semantic Version string parser',
+    '--sevenzip': '`7z l -slt` command parser',
     '--sfdisk': '`sfdisk` command parser',
     '--shadow': '`/etc/shadow` file parser',
     '--srt': 'SRT file parser',
