@@ -94,6 +94,8 @@ jc changelog
 - Fix `url` parser to report port 0 as `0`, and an empty username or password
   (e.g. `redis://:password@host`) as an empty string. Note: these were
   previously `null`, like a URL without them
+- Fix `wc` parser to report a clear error for the output of `wc` with options
+  such as `-l`. Note: `wc -lw` was previously parsed without the file name
 - Fix `wg-show` parser to report an error for output other than
   `wg show all dump`. Note: `wg show <interface> dump` previously gave an empty
   result
