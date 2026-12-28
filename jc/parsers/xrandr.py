@@ -52,23 +52,20 @@ Schema:
                     }
                   ]
                 }
-              ]
+              ],
+              "is_connected":                  boolean,
+              "is_primary":                    boolean,
+              "device_name":                   string,
+              "resolution_width":              integer,
+              "resolution_height":             integer,
+              "offset_width":                  integer,
+              "offset_height":                 integer,
+              "dimension_width":               integer,
+              "dimension_height":              integer,
+              "rotation":                      string,
+              "reflection":                    string
             }
-          ],
-          "is_connected":                      boolean,
-          "is_primary":                        boolean,
-          "device_name":                       string,
-          "model_name":                        string,
-          "product_id"                         string,
-          "serial_number":                     string,
-          "resolution_width":                  integer,
-          "resolution_height":                 integer,
-          "offset_width":                      integer,
-          "offset_height":                     integer,
-          "dimension_width":                   integer,
-          "dimension_height":                  integer,
-          "rotation":                          string,
-          "reflection":                        string
+          ]
         }
       ]
     }
