@@ -59,8 +59,8 @@ jc changelog
   values of other fields
 - Fix `ls` and `ls-s` parsers to support the `total` line of `ls -lh` on
   FreeBSD (e.g. `total 2.9 MB`)
-- Fix `ls` and `ls-s` parsers to not be slow on long listings with the day before
-  the month (e.g. `6 Dec 05:20` in the `en_GB` locale on macOS)
+- Fix `ls` and `ls-s` parsers to not be slow on long listings with the day
+  before the month (e.g. `6 Dec 05:20` in the `en_GB` locale on macOS)
 - Fix `ls` parser to not crash on `ls -l` output that was cut short in the last
   line (e.g. when `ls` was killed). The incomplete entry is skipped
 - Fix `os-release` parser to remove the backslash from escaped characters (e.g.
@@ -101,6 +101,14 @@ jc changelog
 - Fix the timestamp utility to support the dates of `date -R`,
   `git log --date=rfc`, and `git log --date=iso`. `jc date -R` previously
   failed, and the epoch fields of `git-log` and `git-log-s` were `null`
+- Fix `top` and `top-s` parsers for the separate count of uninterruptible sleep
+  in procps 4.0.5 and later, with a `tasks_uninterruptible_sleeping` field.
+  Note: this count was previously in `tasks_stopped`, and the count of stopped
+  tasks in `tasks_zombie`
+- Fix `top` and `top-s` parsers to support the thread counts of `top -H`.
+  `top-s` previously failed
+- Fix `top` parser to report an error for output other than that of procps
+  (e.g. BusyBox), which previously gave an empty result
 - Fix `url` parser to report port 0 as `0`, and an empty username or password
   (e.g. `redis://:password@host`) as an empty string. Note: these were
   previously `null`, like a URL without them
