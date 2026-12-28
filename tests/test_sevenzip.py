@@ -45,6 +45,14 @@ class MyTests(unittest.TestCase):
         with self.assertRaises(ParseError):
             jc.parse('sevenzip', data, quiet=True)
 
+    def test_sevenzip_no_banner_raises(self):
+        """
+        Test 'sevenzip' with the output of the -ba switch, which leaves out the archive properties
+        """
+        data = 'Path = one.txt\nFolder = -\nSize = 12\nPacked Size = 12\n\n'
+        with self.assertRaises(ParseError):
+            jc.parse('sevenzip', data, quiet=True)
+
 
 if __name__ == '__main__':
     unittest.main()

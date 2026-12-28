@@ -1,14 +1,18 @@
 r"""jc - JSON Convert `7z l -slt` command output parser
 
 > Note: Only the technical information switch (`-slt`) of the `l` (list)
-> command is supported. The normal file table is rejected with a `ParseError`.
-
-> Note: 7-Zip 16.02 prints a line break in a file name as-is, so a file name
-> that contains one cannot be read reliably from the listing.
+> command is supported.
+>
+> 7-Zip 16.02 prints line breaks in file names and comments as they are, so
+> these cannot be read reliably. Newer versions do not have this problem.
 
 Usage (cli):
 
     $ 7z l -slt archive.7z | jc --sevenzip
+
+or
+
+    $ jc 7z l -slt archive.7z
 
 Usage (module):
 
@@ -32,9 +36,10 @@ Schema:
         "total_physical_size":  integer/null,
         "streams":              integer/null,
         "tail_size":            integer/null,
+        "<property>":           string/null,     # [0]
         "files": [
           {
-            "path":                 string,
+            "path":                 string,      # [1]
             "folder":               boolean/null,
             "size":                 integer/null,
             "packed_size":          integer/null,
@@ -59,15 +64,17 @@ Schema:
             "host_os":              string/null,
             "version":              string/null,
             "volume_index":         integer/null,
-            "offset":               integer/null
+            "offset":               integer/null,
+            "<property>":           string/null  # [0]
           }
         ]
       }
     ]
 
-    Archive and entry properties that are not listed above are passed through
-    with normalized keys, so other archive types and newer 7-Zip releases are
-    still parsed. Empty values are `null`.
+    Only the properties that 7-Zip prints are included.
+
+    [0] any other property, with its name in snake case
+    [1] missing if the archive does not store a file name (e.g. xz)
 
 Examples:
 
@@ -143,6 +150,9 @@ class info():
 
 __version__ = info.version
 
+# the first line of each archive, which is followed by its name
+_LISTING_START = 'Listing archive: '
+
 # the archive properties start after this line and the entries start after a
 # line of dashes that follows them
 _ARCHIVE_START = '--'
@@ -181,13 +191,13 @@ _BOOL_KEYS = frozenset([
 ])
 
 
-def _to_bool(value: str) -> bool:
+def _to_bool(value: str) -> Optional[bool]:
     """Convert the `+`/`-` flags 7-Zip prints to a boolean"""
     if value == '+':
         return True
     if value == '-':
         return False
-    return jc.utils.convert_to_bool(value)
+    return None
 
 
 def _convert(key: str, value: str) -> Any:
@@ -252,14 +262,17 @@ def parse(
     raw_output: List[JSONDictType] = []
 
     if jc.utils.has_data(data):
+        listing_found = False
         archive: Any = None
         current: Any = None
+        empty_key: Optional[str] = None
         comment_key: Optional[str] = None
         comment_lines: List[str] = []
 
         for line in jc.utils.splitlines(data):
 
-            # a comment is printed over several lines between { and }
+            # a comment with several lines is printed between { and } lines,
+            # below the line with its name
             if comment_key is not None:
                 if line == '}':
                     current[comment_key] = '\n'.join(comment_lines)
@@ -269,8 +282,20 @@ def parse(
                     comment_lines.append(line)
                 continue
 
-            # a split archive prints the properties of the joined archive
-            # after the first block, so keep adding to the same archive
+            if line == '{' and empty_key is not None:
+                comment_key = empty_key
+                continue
+
+            empty_key = None
+
+            if line.startswith(_LISTING_START):
+                listing_found = True
+                archive = None
+                current = None
+                continue
+
+            # a split archive prints the properties of the joined archive in a
+            # second block, so keep adding to the same archive
             if line == _ARCHIVE_START:
                 if archive is None:
                     archive = {}
@@ -314,12 +339,13 @@ def parse(
                 archive.setdefault('archive', value)
                 continue
 
-            if value == '{':
-                comment_key = key
-                comment_lines = []
-                continue
-
             current[key] = value
+
+            if not value:
+                empty_key = key
+
+        if not listing_found:
+            raise ParseError('Not 7z l -slt output.')
 
         for item in raw_output:
             item.setdefault('files', [])
