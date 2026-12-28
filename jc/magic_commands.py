@@ -6,6 +6,10 @@ parser. Do not edit by hand.
 from typing import Dict
 
 magic_commands: Dict[str, str] = {
+    '7z l':                                 '--sevenzip',
+    '7za l':                                '--sevenzip',
+    '7zr l':                                '--sevenzip',
+    '7zz l':                                '--sevenzip',
     'acpi':                                 '--acpi',
     'airport -I':                           '--airport',
     'airport -s':                           '--airport-s',

@@ -1,0 +1,15 @@
+
+7-Zip [64] 16.02 : Copyright (c) 1999-2016 Igor Pavlov : 2016-05-21
+p7zip Version 16.02 (locale=C,Utf16=off,HugeFiles=on,64 bits,1 CPU AMD EPYC 9655 96-Core Processor                 (B00F21),ASM,AES-NI)
+
+Scanning the drive for archives:
+1 file, 12 bytes (1 KiB)
+
+Listing archive: hello.txt
+
+
+ERROR: hello.txt : Can not open the file as archive
+
+
+
+Errors: 1

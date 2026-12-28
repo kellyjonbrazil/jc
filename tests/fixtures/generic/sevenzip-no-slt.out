@@ -1,0 +1,23 @@
+
+7-Zip [64] 16.02 : Copyright (c) 1999-2016 Igor Pavlov : 2016-05-21
+p7zip Version 16.02 (locale=C,Utf16=off,HugeFiles=on,64 bits,1 CPU AMD EPYC 9655 96-Core Processor                 (B00F21),ASM,AES-NI)
+
+Scanning the drive for archives:
+1 file, 138 bytes (1 KiB)
+
+Listing archive: hello.7z
+
+--
+Path = hello.7z
+Type = 7z
+Physical Size = 138
+Headers Size = 122
+Method = LZMA2:12
+Solid = -
+Blocks = 1
+
+   Date      Time    Attr         Size   Compressed  Name
+------------------- ----- ------------ ------------  ------------------------
+2026-12-28 12:56:39 ....A           12           16  hello.txt
+------------------- ----- ------------ ------------  ------------------------
+2026-12-28 12:56:39                 12           16  1 files

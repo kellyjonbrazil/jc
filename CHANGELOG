@@ -1,6 +1,7 @@
 jc changelog
 
 20261224 v1.27.1
+- Add `sevenzip` command parser for `7z l -slt`
 - Enhance CLI to report unrecognized short options (e.g. `-x`) as an error
   instead of ignoring them, in standard and magic syntax
 - Enhance `amixer` parser to support the rear, center, side, and woofer channels
