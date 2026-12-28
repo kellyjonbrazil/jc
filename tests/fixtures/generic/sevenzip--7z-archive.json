@@ -1,0 +1,24 @@
+[
+  {
+    "archive": "hello.7z",
+    "type": "7z",
+    "physical_size": 138,
+    "headers_size": 122,
+    "method": "LZMA2:12",
+    "solid": false,
+    "blocks": 1,
+    "files": [
+      {
+        "path": "hello.txt",
+        "size": 12,
+        "packed_size": 16,
+        "modified": "2026-12-28 12:56:39",
+        "attributes": "A_ -rw-r--r--",
+        "crc": "AF083B2D",
+        "encrypted": false,
+        "method": "LZMA2:12",
+        "block": 0
+      }
+    ]
+  }
+]

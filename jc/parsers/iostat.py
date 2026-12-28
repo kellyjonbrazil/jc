@@ -20,6 +20,7 @@ Schema:
     [
       {
         "type":             string,
+        "timestamp":        string,     # exists if -t is used
         "percent_user":     float,
         "percent_nice":     float,
         "percent_system":   float,
@@ -154,6 +155,7 @@ Examples:
       }
     ]
 """
+import re
 import jc.utils
 import jc.parsers.universal
 from jc.exceptions import ParseError
@@ -161,7 +163,7 @@ from jc.exceptions import ParseError
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.2'
+    version = '1.3'
     description = '`iostat` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -208,14 +210,20 @@ def _process(proc_data):
     return proc_data
 
 
+# `iostat -t` prints the date and time on a line of its own above each report
+_TIMESTAMP = re.compile(r'\d+[/.-]\d+[/.-]\d+(?:T| +)\d+:\d\d:\d\d')
+
+
 def _normalize_headers(line):
     return line.replace('%', 'percent_').replace('/', '_').replace('-', '_').lower()
 
 
-def _create_obj_list(section_list, section_name):
+def _create_obj_list(section_list, section_name, timestamp=None):
     output_list = jc.parsers.universal.simple_table_parse(section_list)
     for item in output_list:
         item['type'] = section_name
+        if timestamp:
+            item['timestamp'] = timestamp
     return output_list
 
 
@@ -247,6 +255,7 @@ def parse(data, raw=False, quiet=False):
     if jc.utils.has_data(data):
         section = ''  # either 'cpu' or 'device'
         headers = ''
+        timestamp = None
         cpu_list = []
         device_list = []
 
@@ -255,13 +264,25 @@ def parse(data, raw=False, quiet=False):
             if not line.strip():
                 continue
 
-            if line.startswith('avg-cpu:'):
+            if _TIMESTAMP.match(line):
                 if cpu_list:
-                    raw_output.extend(_create_obj_list(cpu_list, 'cpu'))
+                    raw_output.extend(_create_obj_list(cpu_list, 'cpu', timestamp))
                     cpu_list = []
 
                 if device_list:
-                    raw_output.extend(_create_obj_list(device_list, 'device'))
+                    raw_output.extend(_create_obj_list(device_list, 'device', timestamp))
+                    device_list = []
+
+                timestamp = line.strip()
+                continue
+
+            if line.startswith('avg-cpu:'):
+                if cpu_list:
+                    raw_output.extend(_create_obj_list(cpu_list, 'cpu', timestamp))
+                    cpu_list = []
+
+                if device_list:
+                    raw_output.extend(_create_obj_list(device_list, 'device', timestamp))
                     device_list = []
 
                 section = 'cpu'
@@ -273,11 +294,11 @@ def parse(data, raw=False, quiet=False):
 
             if line.startswith('Device'):
                 if cpu_list:
-                    raw_output.extend(_create_obj_list(cpu_list, 'cpu'))
+                    raw_output.extend(_create_obj_list(cpu_list, 'cpu', timestamp))
                     cpu_list = []
 
                 if device_list:
-                    raw_output.extend(_create_obj_list(device_list, 'device'))
+                    raw_output.extend(_create_obj_list(device_list, 'device', timestamp))
                     device_list = []
 
                 section = 'device'
@@ -295,9 +316,9 @@ def parse(data, raw=False, quiet=False):
                 device_list.append(line)
 
         if cpu_list:
-            raw_output.extend(_create_obj_list(cpu_list, 'cpu'))
+            raw_output.extend(_create_obj_list(cpu_list, 'cpu', timestamp))
 
         if device_list:
-            raw_output.extend(_create_obj_list(device_list, 'device'))
+            raw_output.extend(_create_obj_list(device_list, 'device', timestamp))
 
     return raw_output if raw else _process(raw_output)

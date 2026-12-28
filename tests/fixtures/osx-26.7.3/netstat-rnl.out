@@ -1,0 +1,13 @@
+Routing tables
+
+Internet:
+Destination        Gateway            RT_IFA             Flags        Refs      Use    Mtu          Netif Expire
+default            192.0.2.1          192.0.2.10         UGScg          85       31   1500            en0       
+127.0.0.1          127.0.0.1          127.0.0.1          UH              3    52731  16384            lo0       
+192.0.2            link#14            192.0.2.10         UCS             2        0   1500            en0      !
+192.0.2.1          0:0:5e:0:53:1      192.0.2.10         UHLWIir        32      407   1500            en0   1187
+
+Internet6:
+Destination                             Gateway                                 RT_IFA                                  Flags        Refs      Use    Mtu          Netif Expire
+default                                 fe80::%utun0                            fe80::1234:5678:9abc:def0%utun0         UGcIg           0        0   1380          utun0       
+2001:db8:0:1::/64                       link#14                                 2001:db8:0:1:1c2d:3e4f:5a6b:7c8d        UC              4        0   1500            en0       

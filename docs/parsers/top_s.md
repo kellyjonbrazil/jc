@@ -10,6 +10,9 @@ jc - JSON Convert `top -b` command output streaming parser
 
 Requires batch mode (`-b`).
 
+> Note: Only the `top` command of procps is supported, not the one of
+> BusyBox.
+
 Warning messages will be printed to `STDERR` if truncated fields are
 detected. These warnings can be suppressed with the `-q` or `quiet=True`
 option.
@@ -39,11 +42,12 @@ Schema:
       "load_1m":                                      float,
       "load_5m":                                      float,
       "load_15m":                                     float,
-      "tasks_total":                                  integer,
-      "tasks_running":                                integer,
-      "tasks_sleeping":                               integer,
-      "tasks_stopped":                                integer,
-      "tasks_zombie":                                 integer,
+      "tasks_total":                                  integer,  # [3]
+      "tasks_running":                                integer,  # [3]
+      "tasks_sleeping":                               integer,  # [3]
+      "tasks_uninterruptible_sleeping":               integer,  # [3] [4]
+      "tasks_stopped":                                integer,  # [3]
+      "tasks_zombie":                                 integer,  # [3]
       "cpu_user":                                     float,
       "cpu_sys":                                      float,
       "cpu_nice":                                     float,
@@ -167,6 +171,9 @@ Schema:
         resident_*_mem integer fields are in KiB
     [2] a column not listed above (e.g. RSS or ioR in procps 4) keeps the
         column header as its key
+    [3] threads if the `-H` option is used
+    [4] only exists if top shows this count (procps 4.0.5 and later).
+        Otherwise these are part of tasks_sleeping
 
 Examples:
 
@@ -210,4 +217,4 @@ Compatibility:  linux
 
 Source: [`jc/parsers/top_s.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/top_s.py)
 
-Version 1.6 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.7 by Kelly Brazil (kellyjonbrazil@gmail.com)

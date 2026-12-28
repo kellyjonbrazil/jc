@@ -1,0 +1,58 @@
+/var:
+total 36K    
+drwxr-xr-x    4 root     root        4.0K Dec 15 11:44 cache
+dr-xr-xr-x    2 root     root        4.0K Dec 15 11:44 empty
+drwxr-xr-x    3 root     root        4.0K Dec 15 11:44 lib
+drwxr-xr-x    2 root     root        4.0K Dec 15 11:44 local
+lrwxrwxrwx    1 root     root          11 Dec 15 11:44 lock -> ../run/lock
+drwxr-xr-x    2 root     root        4.0K Dec 15 11:44 log
+drwxr-xr-x    2 root     root        4.0K Dec 15 11:44 mail
+drwxr-xr-x    2 root     root        4.0K Dec 15 11:44 opt
+lrwxrwxrwx    1 root     root           6 Dec 15 11:44 run -> ../run
+drwxr-xr-x    3 root     root        4.0K Dec 15 11:44 spool
+drwxrwxrwt    2 root     root        4.0K Dec 15 11:44 tmp
+
+/var/cache:
+total 8K     
+drwxr-xr-x    2 root     root        4.0K Dec 15 11:44 apk
+drwxr-xr-x    2 root     root        4.0K Dec 15 11:44 misc
+
+/var/cache/apk:
+total 0      
+
+/var/cache/misc:
+total 0      
+
+/var/empty:
+total 0      
+
+/var/lib:
+total 4K     
+drwxr-xr-x    2 root     root        4.0K Dec 15 11:44 misc
+
+/var/lib/misc:
+total 0      
+
+/var/local:
+total 0      
+
+/var/log:
+total 0      
+
+/var/mail:
+total 0      
+
+/var/opt:
+total 0      
+
+/var/spool:
+total 4K     
+drwxr-xr-x    2 root     root        4.0K Dec 15 11:44 cron
+lrwxrwxrwx    1 root     root           7 Dec 15 11:44 mail -> ../mail
+
+/var/spool/cron:
+total 0      
+lrwxrwxrwx    1 root     root          21 Dec 15 11:44 crontabs -> ../../../etc/crontabs
+
+/var/tmp:
+total 0      

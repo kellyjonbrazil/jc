@@ -28,6 +28,7 @@ Schema:
 
     {
       "type":             string,
+      "timestamp":        string,     # exists if -t is used
       "percent_user":     float,
       "percent_nice":     float,
       "percent_system":   float,
@@ -98,6 +99,7 @@ Examples:
     {"device":"sda","tps":"0.24","kb_read_s":"5.28","kb_wrtn_s":"1.10"...}
     ...
 """
+import re
 import jc.utils
 from jc.streaming import (
     add_jc_meta, streaming_input_type_check, streaming_line_input_type_check, raise_or_yield
@@ -107,7 +109,7 @@ from jc.exceptions import ParseError
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.4'
+    version = '1.5'
     description = '`iostat` command streaming parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -153,11 +155,15 @@ def _process(proc_data):
     return proc_data
 
 
+# `iostat -t` prints the date and time on a line of its own above each report
+_TIMESTAMP = re.compile(r'\d+[/.-]\d+[/.-]\d+(?:T| +)\d+:\d\d:\d\d')
+
+
 def _normalize_headers(line):
     return line.replace('%', 'percent_').replace('/', '_').replace('-', '_').lower()
 
 
-def _create_obj(header_list, line, section_name):
+def _create_obj(header_list, line, section_name, timestamp=None):
     # same result as simple_table_parse([header, line])[0], but the header is
     # split only once per header line instead of once per data line
     # iostat values never contain spaces: one value per header column
@@ -167,6 +173,8 @@ def _create_obj(header_list, line, section_name):
 
     item = dict(zip(header_list, row))
     item['type'] = section_name
+    if timestamp:
+        item['timestamp'] = timestamp
     return item
 
 
@@ -193,6 +201,7 @@ def parse(data, raw=False, quiet=False, ignore_exceptions=False):
 
     section = ''  # either 'cpu' or 'device'
     headers = []
+    timestamp = None
 
     for line in data:
         try:
@@ -201,6 +210,10 @@ def parse(data, raw=False, quiet=False, ignore_exceptions=False):
 
             # ignore blank lines and header line
             if not line.strip() or line.startswith('Linux'):
+                continue
+
+            if _TIMESTAMP.match(line):
+                timestamp = line.strip()
                 continue
 
             if line.startswith('avg-cpu:'):
@@ -217,10 +230,10 @@ def parse(data, raw=False, quiet=False, ignore_exceptions=False):
                 continue
 
             if section == 'cpu':
-                output_line = _create_obj(headers, line, 'cpu')
+                output_line = _create_obj(headers, line, 'cpu', timestamp)
 
             if section == 'device':
-                output_line = _create_obj(headers, line, 'device')
+                output_line = _create_obj(headers, line, 'device', timestamp)
 
             if output_line:
                 yield output_line if raw else _process(output_line)

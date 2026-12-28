@@ -1,6 +1,7 @@
 import os
 import json
 import unittest
+from jc.exceptions import ParseError
 import jc.parsers.time
 
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -175,6 +176,65 @@ class MyTests(unittest.TestCase):
         data = self.ubuntu_18_4_time_verbose.replace('"echo"', '"./elapsed 2.5"')
         self.assertIn('./elapsed', data)
         expected = dict(self.ubuntu_18_4_time_verbose_json, command_being_timed='./elapsed 2.5')
+        self.assertEqual(jc.parsers.time.parse(data, quiet=True), expected)
+
+    def test_time_failed_command_debian_12(self):
+        """
+        Test GNU 'time' output of a command that failed, which starts with a
+        line for the exit status or signal
+        """
+        for name in ('time-exit-status', 'time-verbose-exit-status', 'time-signal', 'time-verbose-signal'):
+            with self.subTest(name):
+                path = os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/debian-12/' + name)
+                with open(path + '.out', 'r', encoding='utf-8') as f:
+                    data = f.read()
+                with open(path + '.json', 'r', encoding='utf-8') as f:
+                    expected = json.loads(f.read())
+                self.assertEqual(jc.parsers.time.parse(data, quiet=True), expected)
+
+    def test_time_bash_builtin(self):
+        """
+        Test the output of the Bash 'time' builtin
+        """
+        data = '\nreal\t1m2.500s\nuser\t0m0.015s\nsys\t0m0.004s\n'
+        expected = {'real_time': 62.5, 'user_time': 0.015, 'system_time': 0.004}
+        self.assertEqual(jc.parsers.time.parse(data, quiet=True), expected)
+
+    def test_time_ksh_builtin(self):
+        """
+        Test the output of the 'time' builtin of ksh93u+m and mksh
+        """
+        expected = {'real_time': 62.0, 'user_time': 0.01, 'system_time': 0.0}
+        for data in (
+            '\nreal\t1m02.00s\nuser\t0m00.01s\nsys\t0m00.00s\n',
+            '    1m02.00s real     0m00.01s user     0m00.00s system\n'
+        ):
+            with self.subTest(data=data):
+                self.assertEqual(jc.parsers.time.parse(data, quiet=True), expected)
+
+    def test_time_zsh_builtin_pipeline(self):
+        """
+        Test the output of the Zsh 'time' builtin for a pipeline, which has a line for each command. Should raise ParseError
+        """
+        data = (
+            'sleep 1.2  0.00s user 0.00s system 0% cpu 1.202 total\n'
+            'cat  0.00s user 0.00s system 0% cpu 1.202 total\n'
+        )
+        with self.assertRaises(ParseError):
+            jc.parsers.time.parse(data, quiet=True)
+
+    def test_time_zsh_builtin(self):
+        """
+        Test the output of the Zsh 'time' builtin
+        """
+        data = 'make -j 4  1.23s user 0.10s system 99% cpu 1:02.30 total\n'
+        expected = {
+            'command_being_timed': 'make -j 4',
+            'real_time': 62.3,
+            'user_time': 1.23,
+            'system_time': 0.1,
+            'cpu_percent': 99
+        }
         self.assertEqual(jc.parsers.time.parse(data, quiet=True), expected)
 
 

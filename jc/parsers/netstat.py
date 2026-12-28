@@ -63,6 +63,7 @@ Schema:
         "txbytes":                integer,
         "destination":            string,
         "gateway":                string,
+        "rt_ifa":                 string,
         "route_flags":            string,
         "route_flags_pretty": [
                                   string,
@@ -357,7 +358,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.19'
+    version = '1.20'
     description = '`netstat` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'

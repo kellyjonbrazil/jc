@@ -13,6 +13,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/iostat-linux-stray-line.out'), 'r', encoding='utf-8') as f:
         generic_iostat_stray_line = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/iostat-t.out'), 'r', encoding='utf-8') as f:
+        generic_iostat_t = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/iostat-t.json'), 'r', encoding='utf-8') as f:
+        generic_iostat_t_json = json.loads(f.read())
+
     # input
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/centos-7.7/iostat.out'), 'r', encoding='utf-8') as f:
         centos_7_7_iostat = f.read()
@@ -210,6 +216,28 @@ class MyTests(unittest.TestCase):
         """
         data = 'Device: r/s w/s\nsda 1.5 2.5\n   \n\t\nsdb 3.5 4.5\n'
         self.assertEqual([d['device'] for d in jc.parsers.iostat.parse(data, quiet=True)], ['sda', 'sdb'])
+
+    def test_iostat_t(self):
+        """
+        Test 'iostat -t 1 2'
+        """
+        self.assertEqual(jc.parsers.iostat.parse(self.generic_iostat_t, quiet=True), self.generic_iostat_t_json)
+
+    def test_iostat_t_formats(self):
+        """
+        Test the 'iostat -t' timestamps of the en_US locale and of S_TIME_FORMAT=ISO, with and without the CPU report
+        """
+        for first, second in (
+            ('12/25/2026 01:38:56 PM', '12/25/2026 01:38:57 PM'),
+            ('2026-12-25T13:38:56+0000', '2026-12-25T13:38:57+0000')
+        ):
+            for cpu in ('', 'avg-cpu:  %user   %idle\n           1.00   99.00\n\n'):
+                report = cpu + 'Device             tps\nsda               1.50\n\n\n'
+                data = first + '\n' + report + second + '\n' + report
+                result = jc.parsers.iostat.parse(data, quiet=True)
+                rows = len(result) // 2
+                self.assertEqual([r['timestamp'] for r in result], [first] * rows + [second] * rows)
+                self.assertEqual([r['device'] for r in result if r['type'] == 'device'], ['sda', 'sda'])
 
 
 if __name__ == '__main__':

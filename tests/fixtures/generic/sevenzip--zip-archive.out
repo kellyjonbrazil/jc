@@ -1,0 +1,47 @@
+
+7-Zip [64] 16.02 : Copyright (c) 1999-2016 Igor Pavlov : 2016-05-21
+p7zip Version 16.02 (locale=C,Utf16=off,HugeFiles=on,64 bits,1 CPU AMD EPYC 9655 96-Core Processor                 (B00F21),ASM,AES-NI)
+
+Scanning the drive for archives:
+1 file, 322 bytes (1 KiB)
+
+Listing archive: mixed.zip
+
+--
+Path = mixed.zip
+Type = zip
+Physical Size = 322
+
+----------
+Path = docs/config.json
+Folder = -
+Size = 14
+Packed Size = 14
+Modified = 2026-12-28 12:55:14
+Created = 2026-12-28 12:55:14
+Accessed = 2026-12-28 12:55:14
+Attributes = _ -rw-r--r--
+Encrypted = -
+Comment = 
+CRC = 83A2C234
+Method = Store
+Host OS = Unix
+Version = 10
+Volume Index = 0
+
+Path = hello.txt
+Folder = -
+Size = 12
+Packed Size = 12
+Modified = 2026-12-28 12:56:39
+Created = 2026-12-28 12:56:39
+Accessed = 2026-12-28 12:55:14
+Attributes = _ -rw-r--r--
+Encrypted = -
+Comment = 
+CRC = AF083B2D
+Method = Store
+Host OS = Unix
+Version = 10
+Volume Index = 0
+

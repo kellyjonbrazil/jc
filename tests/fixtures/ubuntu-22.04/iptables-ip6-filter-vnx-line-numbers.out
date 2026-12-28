@@ -1,0 +1,23 @@
+Chain INPUT (policy ACCEPT 0 packets, 0 bytes)
+num      pkts      bytes target     prot opt in     out     source               destination         
+1           0        0 ACCEPT     tcp      *      *       2001:db8::/32        ::/0                 tcp dpt:22
+2           0        0 DROP       icmpv6    lo     *       ::/0                 ::/0                
+3           0        0 DROP       all      *      *       ::/0                 ::/0                 frag  first
+4           0        0            all      *      *      !2001:db8::1          fe80::/64           
+5           0        0            udp      *      *       ::/0                 ::/0                
+6           0        0 ACCEPT    !udp      *      *       ::/0                 ::/0                
+7           0        0 LOGDROP    tcp      *      *       ::/0                 ::/0                [goto] 
+8           0        0 REJECT     all      *      *       2001:db8:1111:2222:3333:4444:5555:6666  ::/0                 reject-with icmp6-port-unreachable
+9           0        0 ACCEPT     all      lo     *       ::/0                 ::/0                
+10          0        0 LOGDROP    all      *      *       ::/0                 ::/0                
+11          0        0            all      *      *       ::/0                 ff00::/8            
+
+Chain FORWARD (policy ACCEPT 0 packets, 0 bytes)
+num      pkts      bytes target     prot opt in     out     source               destination         
+
+Chain OUTPUT (policy ACCEPT 0 packets, 0 bytes)
+num      pkts      bytes target     prot opt in     out     source               destination         
+
+Chain LOGDROP (2 references)
+num      pkts      bytes target     prot opt in     out     source               destination         
+1           0        0 DROP       all      *      *       ::/0                 ::/0                

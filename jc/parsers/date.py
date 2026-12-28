@@ -72,6 +72,7 @@ Examples:
       "timezone_aware": true
     }
 """
+import re
 from datetime import datetime, timezone
 import jc.utils
 from jc.exceptions import ParseError
@@ -79,7 +80,7 @@ from jc.exceptions import ParseError
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '2.7'
+    version = '2.8'
     description = '`date` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -161,6 +162,11 @@ def parse(data, raw=False, quiet=False):
         for term in data.replace('(', '').replace(')', '').split():
             if term in tz_abbr:
                 tz = term
+
+        # zones without an abbreviation print their offset instead: -03, +0545
+        offset = re.search(r'\d\d:\d\d(?: [AP]M)? ([+-]\d\d(?:\d\d)?) \d{4}\b', data)
+        if offset:
+            tz = offset.group(1)
 
         dt = None
         dt_utc = None

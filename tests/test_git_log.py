@@ -463,6 +463,65 @@ class MyTests(unittest.TestCase):
         result = jc.parsers.git_log.parse(data, quiet=True)
         self.assertEqual([(r['commit'], r['message']) for r in result], [(h1, 'first'), (h2, ''), ('b' * 40, 'last')])
 
+    def test_git_log_oneline_abbreviated_hash(self):
+        """
+        Test 'git log --oneline --stat', which abbreviates the hashes
+        """
+        data = (
+            '614849d Add logo | update README\n'
+            ' README.md |   1 +\n'
+            ' logo.bin  | Bin 0 -> 3 bytes\n'
+            ' 2 files changed, 1 insertion(+)\n'
+            '6a635da \n'
+            ' app.py | 1 +\n'
+            ' 1 file changed, 1 insertion(+)\n'
+        )
+        result = jc.parsers.git_log.parse(data, quiet=True)
+        self.assertEqual(
+            [(r['commit'], r['message'], r['stats']['files']) for r in result],
+            [('614849d', 'Add logo | update README', ['README.md', 'logo.bin']), ('6a635da', '', ['app.py'])]
+        )
+
+    def test_git_log_oneline_abbreviated_hash_numstat(self):
+        """
+        Test 'git log --oneline --numstat' with a line count that looks like
+        an abbreviated hash
+        """
+        data = (
+            '8fcebe9 Add 1200 lines of data\n'
+            '1200\t0\tdata.txt\n'
+            '7125db3 Add README\n'
+            '1\t0\tREADME.md\n'
+        )
+        result = jc.parsers.git_log.parse(data, quiet=True)
+        self.assertEqual(
+            [(r['commit'], r['message'], r['stats']['file_stats']) for r in result],
+            [
+                ('8fcebe9', 'Add 1200 lines of data', [{'name': 'data.txt', 'insertions': 1200, 'deletions': 0}]),
+                ('7125db3', 'Add README', [{'name': 'README.md', 'insertions': 1, 'deletions': 0}])
+            ]
+        )
+
+    def test_git_log_name_only_file_name_is_not_a_commit(self):
+        """
+        Test 'git log --abbrev-commit --name-only' and 'git log
+        --format=oneline --name-only' with a file name that starts like an
+        abbreviated hash
+        """
+        data = (
+            'commit aaaaaaa\n'
+            'Author: Jane <jane@example.com>\n'
+            'Date:   Tue Dec 1 10:00:00 2026 +0000\n\n'
+            '    Add report\n\n'
+            '2026 report.txt\n'
+        )
+        result = jc.parsers.git_log.parse(data, quiet=True)
+        self.assertEqual([(r['commit'], r['message']) for r in result], [('aaaaaaa', 'Add report')])
+
+        data = 'a' * 40 + ' Add report\n2026 report.txt\n'
+        result = jc.parsers.git_log.parse(data, quiet=True)
+        self.assertEqual([(r['commit'], r['message']) for r in result], [('a' * 40, 'Add report')])
+
     def test_git_log_author_email_forms(self):
         """
         Test names and emails that are not in the plain 'name <email>' form
@@ -539,6 +598,31 @@ class MyTests(unittest.TestCase):
         Test 'git log --stat' with file names that start with spaces
         """
         self.assertEqual(jc.parsers.git_log.parse(self.git_log_stat_leading_space, quiet=True), self.git_log_stat_leading_space_json)
+
+    def test_git_log_date_formats(self):
+        """
+        Test 'git log --date=rfc' and 'git log --date=iso'
+        """
+        commit = (
+            'commit 5fae8c354dd07725f594d4ce62b8a75910fb1c6d\n'
+            'Author: Jane Doe <jane@example.com>\n'
+            'Date:   {}\n'
+            '\n'
+            '    doc update\n'
+        )
+
+        for date, epoch, epoch_utc in (
+            ('Thu, 24 Dec 2026 16:05:14 -0800', 1798157114, None),
+            ('Fri, 25 Dec 2026 00:05:14 +0000', 1798185914, 1798157114),
+            ('2026-12-24 16:05:14 -0800', 1798157114, None),
+            ('2026-12-25 00:05:14 +0000', 1798185914, 1798157114)
+        ):
+            with self.subTest(date=date):
+                data = commit.format(date)
+                result = jc.parsers.git_log.parse(data, quiet=True)
+                self.assertEqual(result[0]['date'], date)
+                self.assertEqual(result[0]['epoch'], epoch)
+                self.assertEqual(result[0]['epoch_utc'], epoch_utc)
 
 
 if __name__ == '__main__':

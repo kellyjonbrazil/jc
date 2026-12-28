@@ -63,6 +63,18 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/top-b-n2-command-first.out'), 'r', encoding='utf-8') as f:
         generic_top_b_n2_command_first = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/top-b-n1-procps4-d-sleep.out'), 'r', encoding='utf-8') as f:
+        generic_top_b_n1_procps4_d_sleep = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/top-b-n1-procps4-d-sleep-streaming.json'), 'r', encoding='utf-8') as f:
+        generic_top_b_n1_procps4_d_sleep_streaming_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/top-b-n1-H-procps4-threads.out'), 'r', encoding='utf-8') as f:
+        generic_top_b_n1_h_procps4_threads = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/top-b-n1-H-procps4-threads-streaming.json'), 'r', encoding='utf-8') as f:
+        generic_top_b_n1_h_procps4_threads_streaming_json = json.loads(f.read())
+
     def test_top_s_nodata(self):
         """
         Test 'top' with no data
@@ -326,6 +338,32 @@ class MyTests(unittest.TestCase):
             (proc['major_page_fault_count'], proc['minor_page_fault_count'],
              proc['major_page_fault_count_delta'], proc['minor_page_fault_count_delta']),
             (1572864, 500736, 0, 12))
+
+    def test_top_s_d_sleep(self):
+        """
+        Test 'top -b -n1' (procps-ng 4.0.6), which counts uninterruptible sleep on its own
+        """
+        self.assertEqual(list(jc.parsers.top_s.parse(self.generic_top_b_n1_procps4_d_sleep.splitlines(), quiet=True)), self.generic_top_b_n1_procps4_d_sleep_streaming_json)
+
+    def test_top_s_threads(self):
+        """
+        Test 'top -b -n1 -H' (procps-ng 4.0.6), which counts threads instead of tasks
+        """
+        self.assertEqual(list(jc.parsers.top_s.parse(self.generic_top_b_n1_h_procps4_threads.splitlines(), quiet=True)), self.generic_top_b_n1_h_procps4_threads_streaming_json)
+
+    def test_top_s_busybox(self):
+        """
+        Test 'top -b -n1' from BusyBox, which is not supported. Should raise ParseError
+        """
+        data = (
+            'Mem: 7871464K used, 159712K free, 563548K shrd, 20K buff, 4062304K cached\n'
+            'CPU:  29% usr   8% sys   0% nic   7% idle  53% io   0% irq   1% sirq\n'
+            'Load average: 0.96 0.35 0.26 3/747 674\n'
+            '  PID  PPID USER     STAT   RSS %RSS CPU %CPU COMMAND\n'
+            '    1     0 root     S     1072   0%   7   0% sh\n'
+        )
+        with self.assertRaises(ParseError):
+            list(jc.parsers.top_s.parse(data.splitlines(), quiet=True))
 
     def test_top_s_procps4_columns(self):
         """

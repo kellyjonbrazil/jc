@@ -138,7 +138,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.4'
+    version = '1.5'
     description = '`certbot` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -224,7 +224,8 @@ def parse(
                 if line.startswith('    Key Type:'):
                     cert_dict['key_type'] = line.split(': ', maxsplit=1)[1]
 
-                if line.startswith('    Domains:'):
+                # certbot 5.2.0 renamed 'Domains' to 'Identifiers'
+                if line.startswith(('    Domains:', '    Identifiers:')):
                     splitline = line.split(': ', maxsplit=1)[1]
                     cert_dict['domains'] = splitline.split()
 

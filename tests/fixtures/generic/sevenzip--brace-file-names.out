@@ -1,0 +1,87 @@
+
+7-Zip (z) 26.06 (x64) : Copyright (c) 1999-2026 Igor Pavlov : 2026-11-06
+ 64-bit locale=C.UTF-8 Threads:8 OPEN_MAX:524288
+
+Scanning the drive for archives:
+1 file, 398 bytes (1 KiB)
+
+Listing archive: braces.zip
+
+--
+Path = braces.zip
+Type = zip
+Physical Size = 398
+
+----------
+Path = {
+Folder = -
+Size = 12
+Packed Size = 12
+Modified = 2026-12-28 10:00:00
+Created = 
+Accessed = 
+Attributes =  -rw-r--r--
+Encrypted = -
+Comment = 
+CRC = AF083B2D
+Method = Store
+Characteristics = 
+Host OS = Unix
+Version = 20
+Volume Index = 0
+Offset = 0
+
+Path = a.txt
+Folder = -
+Size = 12
+Packed Size = 12
+Modified = 2026-12-28 10:00:00
+Created = 
+Accessed = 
+Attributes =  -rw-r--r--
+Encrypted = -
+Comment = 
+CRC = AF083B2D
+Method = Store
+Characteristics = 
+Host OS = Unix
+Version = 20
+Volume Index = 0
+Offset = 43
+
+Path = }
+Folder = -
+Size = 12
+Packed Size = 12
+Modified = 2026-12-28 10:00:00
+Created = 
+Accessed = 
+Attributes =  -rw-r--r--
+Encrypted = -
+Comment = 
+CRC = AF083B2D
+Method = Store
+Characteristics = 
+Host OS = Unix
+Version = 20
+Volume Index = 0
+Offset = 90
+
+Path = z.txt
+Folder = -
+Size = 12
+Packed Size = 12
+Modified = 2026-12-28 10:00:00
+Created = 
+Accessed = 
+Attributes =  -rw-r--r--
+Encrypted = -
+Comment = 
+CRC = AF083B2D
+Method = Store
+Characteristics = 
+Host OS = Unix
+Version = 20
+Volume Index = 0
+Offset = 133
+

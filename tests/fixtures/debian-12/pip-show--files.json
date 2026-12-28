@@ -1,0 +1,52 @@
+[
+  {
+    "name": "six",
+    "version": "1.16.0",
+    "summary": "Python 2 and 3 compatibility utilities",
+    "home_page": "https://github.com/benjaminp/six",
+    "author": "Benjamin Peterson",
+    "author_email": "benjamin@python.org",
+    "license": "MIT",
+    "location": "/usr/lib/python3/dist-packages",
+    "requires": null,
+    "required_by": null,
+    "files": null
+  },
+  {
+    "name": "PyYAML",
+    "version": "6.0",
+    "summary": "YAML parser and emitter for Python",
+    "home_page": "https://pyyaml.org/",
+    "author": "Kirill Simonov",
+    "author_email": "xi@resolvent.net",
+    "license": "MIT",
+    "location": "/usr/lib/python3/dist-packages",
+    "requires": null,
+    "required_by": null,
+    "files": [
+      "PyYAML-6.0.dist-info/METADATA",
+      "PyYAML-6.0.dist-info/RECORD",
+      "PyYAML-6.0.dist-info/WHEEL",
+      "PyYAML-6.0.dist-info/top_level.txt",
+      "_yaml/__init__.py",
+      "yaml/__init__.py",
+      "yaml/_yaml.cpython-311-aarch64-linux-gnu.so",
+      "yaml/composer.py",
+      "yaml/constructor.py",
+      "yaml/cyaml.py",
+      "yaml/dumper.py",
+      "yaml/emitter.py",
+      "yaml/error.py",
+      "yaml/events.py",
+      "yaml/loader.py",
+      "yaml/nodes.py",
+      "yaml/parser.py",
+      "yaml/reader.py",
+      "yaml/representer.py",
+      "yaml/resolver.py",
+      "yaml/scanner.py",
+      "yaml/serializer.py",
+      "yaml/tokens.py"
+    ]
+  }
+]

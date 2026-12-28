@@ -1,6 +1,10 @@
 r"""jc - JSON Convert `zipinfo` command output parser
 
-> Note: No `zipinfo` options are supported.
+Options supported:
+- `-l` (adds the `compressed_filesize` field to each file)
+- `-m` (adds the `percent_compressed` field to each file)
+- `-T` (`date` and `time` are reported as printed, e.g. `20211212` and
+  `233500`)
 
 Usage (cli):
 
@@ -19,29 +23,34 @@ Schema:
 
     [
       {
-        "archive":              string,
-        "size":                 integer,
-        "size_unit":            string,
-        "number_entries":       integer,
-        "number_files":         integer/null,
-        "bytes_uncompressed":   integer/null,
-        "bytes_compressed":     integer/null,
-        "percent_compressed":   float/null,
+        "archive":                  string,
+        "size":                     integer,
+        "size_unit":                string,
+        "number_entries":           integer,
+        "number_files":             integer/null,
+        "bytes_uncompressed":       integer/null,
+        "bytes_compressed":         integer/null,
+        "percent_compressed":       float/null,
         "files": [
           {
-            "flags":            string,
-            "zipversion":       string,
-            "zipunder":         string,
-            "filesize":         integer,
-            "type":             string,
-            "method":           string,
-            "date":             string,
-            "time":             string,
-            "filename":         string
+            "flags":                string,
+            "zipversion":           string,
+            "zipunder":             string,
+            "filesize":             integer,
+            "type":                 string,
+            "compressed_filesize":  integer,  # [0]
+            "percent_compressed":   float,    # [1]
+            "method":               string,
+            "date":                 string,
+            "time":                 string,
+            "filename":             string
           }
         ]
       }
     ]
+
+    [0] only with the -l option
+    [1] only with the -m option
 
 Examples:
 
@@ -77,7 +86,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.4'
+    version = '1.5'
     description = '`zipinfo` command parser'
     author = 'Matt J'
     author_email = 'https://github.com/listuser'
@@ -91,8 +100,17 @@ __version__ = info.version
 _ENTRY_FIELDS = ('flags', 'zipversion', 'zipunder', 'filesize', 'type',
                  'method', 'date', 'time', 'filename')
 
-# eight columns separated by spaces, one space, then the filename
-_ENTRY_RE = re.compile(r' *' + r'([^ ]+) +' * 7 + r'([^ ]+) (.*)$')
+# columns separated by spaces, one space, then the filename. -l and -m print
+# one more column before the method, which can touch the two characters of the
+# type (e.g. `b-100%` or `b--99%`). -T prints the date and time as one column
+_ENTRY_RE = re.compile(
+    r' *(?P<flags>[^ ]+) +(?P<zipversion>[^ ]+) +(?P<zipunder>[^ ]+)'
+    r' +(?P<filesize>[^ ]+) +(?P<type>[^ ]{2})'
+    r'(?: *(?:(?P<compressed_filesize>\d+)|(?P<percent_compressed>-?\d+)%))?'
+    r' +(?P<method>[^ ]+)'
+    r' +(?P<date>[^ .]+)(?:\.| +)(?P<time>[^ ]+)'
+    r' (?P<filename>.*)$'
+)
 
 # summary lines unzip prints after the last archive when it lists several
 _FOOTER_RE = re.compile(
@@ -115,7 +133,7 @@ def _process(proc_data):
         List of Dictionaries. Structured data to conform to the schema.
     """
     int_list = {'bytes_compressed', 'bytes_uncompressed', 'number_entries',
-                'number_files', 'size', 'filesize'}
+                'number_files', 'size', 'filesize', 'compressed_filesize'}
 
     float_list = {'percent_compressed'}
 
@@ -132,6 +150,9 @@ def _process(proc_data):
                     for key in item:
                         if key in int_list:
                             item[key] = jc.utils.convert_to_int(item[key])
+
+                        if key in float_list:
+                            item[key] = jc.utils.convert_to_float(item[key])
     return proc_data
 
 
@@ -213,8 +234,12 @@ def parse(data, raw=False, quiet=False):
             file_list = []
             for row in archive_item:
                 entry = _ENTRY_RE.match(row)
-                values = entry.groups() if entry else row.split(None, 8)
-                file_list.append(dict(zip(_ENTRY_FIELDS, values)))
+                if entry:
+                    # the -l and -m columns are None if they are not printed
+                    file_list.append({k: v for k, v in entry.groupdict().items()
+                                      if v is not None})
+                else:
+                    file_list.append(dict(zip(_ENTRY_FIELDS, row.split(None, 8))))
 
             archive_info = {
                 'archive': archive,

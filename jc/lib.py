@@ -10,7 +10,7 @@ from jc import appdirs
 from jc import utils
 
 
-__version__ = '1.27.0'
+__version__ = '1.27.1'
 
 parsers: List[str] = [
     'acpi',
@@ -212,6 +212,7 @@ parsers: List[str] = [
     'rsync',
     'rsync-s',
     'semver',
+    'sevenzip',
     'sfdisk',
     'shadow',
     'srt',

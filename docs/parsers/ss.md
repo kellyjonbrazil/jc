@@ -5,6 +5,8 @@
 
 jc - JSON Convert `ss` command output parser
 
+> Note: The `-H` and `-s` options are not supported.
+
 Usage (cli):
 
     $ ss | jc --ss
@@ -319,4 +321,4 @@ Compatibility:  linux
 
 Source: [`jc/parsers/ss.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/ss.py)
 
-Version 1.12 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.13 by Kelly Brazil (kellyjonbrazil@gmail.com)

@@ -1,5 +1,8 @@
 r"""jc - JSON Convert `wc` command output parser
 
+> Note: Only the output of `wc` without options is supported, since the
+> columns are not labeled. Options such as `-l` give an error.
+
 Usage (cli):
 
     $ wc file.txt | jc --wc
@@ -50,13 +53,13 @@ Examples:
     ]
 """
 import re
-
 import jc.utils
+from jc.exceptions import ParseError
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.6'
+    version = '1.7'
     description = '`wc` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -66,6 +69,11 @@ class info():
 
 
 __version__ = info.version
+
+# only one blank after the last count is not part of the file name
+_LINE_RE = re.compile(
+    r'[ \t]*([0-9]+)[ \t]+([0-9]+)[ \t]+([0-9]+)(?:[ \t](.*))?\Z', re.DOTALL
+)
 
 
 def _process(proc_data):
@@ -112,16 +120,23 @@ def parse(data, raw=False, quiet=False):
     if jc.utils.has_data(data):
 
         for line in filter(None, jc.utils.splitlines(data)):
-            counts = re.split(r'[ \t]+', line.lstrip(' \t'), maxsplit=2)
-            # Consume only the delimiter after the final count.
-            characters, *filename = re.split(r'[ \t]', counts[2], maxsplit=1)
-            item = {
-                'filename': (filename[0] or None) if filename else None,
-                'lines': counts[0],
-                'words': counts[1],
-                'characters': characters
-            }
-            raw_output.append(item)
+            # e.g. `wc: dir: Is a directory` if STDERR is included
+            if line.startswith('wc: '):
+                continue
+
+            match = _LINE_RE.match(line)
+            if not match:
+                raise ParseError('Only the output of `wc` without options is supported.')
+
+            lines, words, characters, filename = match.groups()
+            raw_output.append(
+                {
+                    'filename': filename or None,
+                    'lines': lines,
+                    'words': words,
+                    'characters': characters
+                }
+            )
 
     if raw:
         return raw_output

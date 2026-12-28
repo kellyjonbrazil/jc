@@ -1,0 +1,98 @@
+[
+  {
+    "archive": "big.zip",
+    "size": 29414,
+    "size_unit": "bytes",
+    "number_entries": 2,
+    "number_files": 2,
+    "bytes_uncompressed": 30000003,
+    "bytes_compressed": 29212,
+    "percent_compressed": 99.9,
+    "files": [
+      {
+        "flags": "-rw-r--r--",
+        "zipversion": "2.0",
+        "zipunder": "unx",
+        "filesize": 30000000,
+        "type": "b-",
+        "percent_compressed": 100.0,
+        "method": "defN",
+        "date": "26-Dec-21",
+        "time": "10:00",
+        "filename": "zeros.bin"
+      },
+      {
+        "flags": "-rw-r--r--",
+        "zipversion": "4.6",
+        "zipunder": "unx",
+        "filesize": 3,
+        "type": "b-",
+        "percent_compressed": -1166.0,
+        "method": "bzp2",
+        "date": "26-Dec-21",
+        "time": "10:00",
+        "filename": "b.txt"
+      }
+    ]
+  },
+  {
+    "archive": "docs.zip",
+    "size": 712,
+    "size_unit": "bytes",
+    "number_entries": 4,
+    "number_files": 4,
+    "bytes_uncompressed": 3426,
+    "bytes_compressed": 294,
+    "percent_compressed": 91.4,
+    "files": [
+      {
+        "flags": "-rw-r--r--",
+        "zipversion": "2.0",
+        "zipunder": "unx",
+        "filesize": 2400,
+        "type": "b-",
+        "percent_compressed": 99.0,
+        "method": "defN",
+        "date": "26-Dec-21",
+        "time": "10:00",
+        "filename": "readme.txt"
+      },
+      {
+        "flags": "-rw-r--r--",
+        "zipversion": "2.0",
+        "zipunder": "unx",
+        "filesize": 0,
+        "type": "b-",
+        "percent_compressed": 0.0,
+        "method": "stor",
+        "date": "26-Dec-21",
+        "time": "10:00",
+        "filename": "empty.txt"
+      },
+      {
+        "flags": "-rw-r--r--",
+        "zipversion": "2.0",
+        "zipunder": "unx",
+        "filesize": 2,
+        "type": "b-",
+        "percent_compressed": -99.0,
+        "method": "defN",
+        "date": "26-Dec-21",
+        "time": "10:00",
+        "filename": "12 34% notes.txt"
+      },
+      {
+        "flags": "-rw-r--r--",
+        "zipversion": "6.3",
+        "zipunder": "unx",
+        "filesize": 1024,
+        "type": "b-",
+        "percent_compressed": 75.0,
+        "method": "lzma",
+        "date": "26-Dec-21",
+        "time": "10:00",
+        "filename": "photo 1.jpg"
+      }
+    ]
+  }
+]

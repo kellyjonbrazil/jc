@@ -1,5 +1,156 @@
 jc changelog
 
+20261228 v1.27.1
+- Add `sevenzip` command parser for `7z l -slt`
+- Enhance CLI to report unrecognized short options (e.g. `-x`) as an error
+  instead of ignoring them, in standard and magic syntax
+- Enhance `amixer` parser to support the rear, center, side, and woofer channels
+- Enhance `hashsum` parser to support `openssl dgst`, and `shasum --tag` with
+  the SHA-512/224 and SHA-512/256 algorithms
+- Enhance `iostat` and `iostat-s` parsers to support the timestamp lines of
+  `iostat -t` with a `timestamp` field. More than one report previously failed
+- Enhance `ip-route` parser to add an `mtu` field
+- Enhance `ipconfig` parser to support the DNS over HTTPS lines on Windows 11
+  with a `dns_over_https` field. Note: these lines were previously listed as
+  servers in `dns_servers`
+- Enhance `ls` and `ls-s` parsers to support `ls -lT` on macOS and BSD,
+  including the epoch timestamp fields, also with the day before the month (e.g.
+  in the `en_GB` locale). Note: the year was previously part of `filename`
+- Enhance `ls` and `ls-s` parsers to add a `size_bytes` field when the size is
+  printed with a unit (e.g. `ls -lh`)
+- Enhance `ls` and `ls-s` parsers to add `extended_attributes` and `acl` fields
+  for the extended attribute and access control list lines of `ls -l@` and
+  `ls -le` on macOS. Note: these lines were previously part of `filename`
+- Enhance `netstat` parser to support the `RT_IFA` column of `netstat -rnl` on
+  macOS with an `rt_ifa` field
+- Enhance `stat` and `stat-s` parsers to support `stat -x` on macOS and FreeBSD
+- Enhance `time` parser to support the output of the Bash, Ksh, and Zsh `time`
+  builtins. This previously gave an empty or incorrect result
+- Enhance `vmstat` and `vmstat-s` parsers to add a `guest_time` field for
+  the `gu` column of newer versions
+- Enhance `zipinfo` parser to support the `-l`, `-m`, and `-T` options, with
+  `compressed_filesize` (`-l`) and `percent_compressed` (`-m`) fields for each
+  file. Note: the values were previously shifted into the wrong fields
+- Fix CLI for short options that spell a parser name (e.g. `-ps` for `--pretty`
+  and `--slurp`). Note: parser documentation now needs the dashes (e.g.
+  `jc -h --ls`); `jc -h ls` shows the general help
+- Fix `acpi` parser to not crash on batteries that charge at zero rate (e.g.
+  with a charge limit) or have no remaining time, and to support the `Unknown`
+  state and the percentage of `Not charging` batteries with a message
+- Fix `amixer` parser to not crash on controls that only have a switch (e.g.
+  `IEC958`), a volume without a switch, or a volume common to playback and
+  capture, and to not merge the digits of separate playback and capture limits
+- Fix `certbot` parser to support the `Identifiers` line of certbot 5.2.0 and
+  later. Note: `domains` was previously missing for these versions, and can now
+  include IP addresses
+- Fix `date` parser to report the `timezone` of local timezones that print a UTC
+  offset instead of a name (e.g. `-03`). It was previously `null`
+- Fix `df` parser for long filesystem names in the output of BusyBox (e.g. on
+  Alpine) and older GNU versions. Note: these were previously reported as two
+  entries, or with shifted values for `df -P`
+- Fix `file` parser for descriptions that contain `: `, e.g. of gzip files that
+  store the original name, JPEG files with Exif data, MP3 files, older Office
+  files, Python bytecode files, and disk images. Note: part of the description
+  was previously in `filename`
+- Fix `free` parser for older versions that print a `-/+ buffers/cache` row
+  (e.g. on Ubuntu 14.04). Note: in v1.27.0 the sizes were divided by 1024
+- Fix `free` parser to report an error for `free -L`, which previously gave an
+  empty result
+- Fix `git-diff` parser to report an error for output other than
+  `git diff --name-status`. Note: other formats, such as plain `git diff`,
+  previously gave an incorrect result
+- Fix `git-log` and `git-log-s` parsers to support the abbreviated hashes of
+  `git log --oneline`
+- Fix `ip-route` parser to not report the `cache` line of `ip route get` as a
+  route
+- Fix `ipconfig` parser to report the interface number of link-local IPv6
+  addresses (e.g. `%5`) as the string `scope_id`. Note: this field was
+  previously the integer `prefix_length`
+- Fix `iptables` parser to support the blank `opt` column of `ip6tables`
+  before 1.8.9. Note: the source was previously reported in `opt`, which
+  shifted the later fields
+- Fix `last` parser to support the output of wtmpdb's `last` (e.g. on Debian
+  13). Note: `logout` was previously `still` for open sessions, and the
+  `wtmpdb begins` line was reported as a login
+- Fix `last` parser to support `last -y` on macOS and FreeBSD. Note: the time
+  was previously missing from `login`, and `logout` and `duration` had the
+  values of other fields
+- Fix `ls` and `ls-s` parsers to support the `total` line of `ls -lh` on
+  FreeBSD (e.g. `total 2.9 MB`)
+- Fix `ls` and `ls-s` parsers to support the `total` line of `ls -lh` on
+  BusyBox (e.g. on Alpine), which has trailing spaces. Note: in v1.27.0 `ls`
+  reported the whole line of each entry in `filename`
+- Fix `ls` and `ls-s` parsers to not be slow on long listings with the day
+  before the month (e.g. `6 Dec 05:20` in the `en_GB` locale on macOS)
+- Fix `ls` parser to not crash on `ls -l` output that was cut short in the last
+  line (e.g. when `ls` was killed). The incomplete entry is skipped
+- Fix `lsblk` parser to not crash on `lsblk -O` output with blank sizes
+- Fix `os-release` parser to remove the backslash from escaped characters (e.g.
+  `\$`), following the shell rules for quotes
+- Fix `pip-list` parser for the `Editable project location` column, paths with
+  spaces, and packages without an installer. Note: the path of an editable
+  package is now in `editable_project_location`; previously it was in
+  `editable`
+- Fix `pip-show` parser to not crash on `pip show -f` output when `pip` cannot
+  locate the list of files. `files` is `null` for these packages
+- Fix `proc` parser to identify `/proc/consoles` with the `N` flag of newer
+  kernels (e.g. on Ubuntu 26.04), `/proc/ioports` on systems without a PCI bus
+  (e.g. virtual machines), and `/proc/<pid>/smaps_rollup`, which crashed
+- Fix `proc-consoles` parser to support the `N` flag (`nbcon`) of newer kernels,
+  and consoles without a device number (e.g. `netconsole`)
+- Fix `proc-net-igmp` parser to not crash on device names with 10 or more
+  characters (e.g. `tailscale0`)
+- Fix `proc-slabinfo` parser to not crash on names that contain a colon
+- Fix `proc-version` parser to support the kernels of Ubuntu 24.04, Debian 13,
+  Alpine, and Proxmox, and kernels built with clang. These previously gave an
+  empty result
+- Fix `ps` parser to keep start times with spaces together in `started`: the
+  full time of `ps -o lstart`, and the date of `ps -o start` on Linux (e.g.
+  `Dec 04`). Note: the rest of the time was previously part of the next fields
+- Fix `ss` parser to keep the address and processes of raw sockets with an
+  unknown protocol (`???`, e.g. ICMP), and to report a clear error for `ss -H`
+  and `ss -s`. Note: the address was previously in `path`
+- Fix `sysctl` parser to not crash on macOS and BSD when the first value
+  contains ` = ` (e.g. `sysctl kern.boottime`)
+- Fix `time` parser to use the documented `average_shared_text_size` integer
+  field for the default GNU `time` output. Note: this field was previously the
+  string `average_shared_text`
+- Fix `time` parser to not crash on GNU `time` output of a command that failed,
+  and add a `terminated_by_signal` field
+- Fix `timedatectl` parser for `timesync-status` values in seconds, of one
+  minute or more, or of 0. Note: `offset_unit`, `delay_unit`, and `jitter_unit`
+  previously contained digits, and `offset` was wrong (e.g. `+1min 2.500000s`)
+- Fix `timestamp` parser for negative timestamps, surrounding whitespace, and
+  millisecond, microsecond, and nanosecond values with fewer digits than
+  current ones (e.g. `946684800000`)
+- Fix the timestamp utility for timezones that contain a `Z` (e.g. `NZDT`).
+  `jc date` previously failed in New Zealand, and calculated epoch fields of
+  other parsers were `null`
+- Fix the timestamp utility to support the dates of `date -R`,
+  `git log --date=rfc`, and `git log --date=iso`. `jc date -R` previously
+  failed, and the epoch fields of `git-log` and `git-log-s` were `null`
+- Fix `top` and `top-s` parsers for the separate count of uninterruptible sleep
+  in procps 4.0.5 and later, with a `tasks_uninterruptible_sleeping` field.
+  Note: this count was previously in `tasks_stopped`, and the count of stopped
+  tasks in `tasks_zombie`
+- Fix `top` and `top-s` parsers to support the thread counts of `top -H`.
+  `top-s` previously failed
+- Fix `top` parser to report an error for output other than that of procps
+  (e.g. BusyBox), which previously gave an empty result
+- Fix `url` parser to report port 0 as `0`, and an empty username or password
+  (e.g. `redis://:password@host`) as an empty string. Note: these were
+  previously `null`, like a URL without them
+- Fix `vmstat` and `vmstat-s` parsers to support the shortened counters of
+  BusyBox (e.g. `12k`)
+- Fix `wc` parser to report a clear error for the output of `wc` with options
+  such as `-l`. Note: `wc -lw` was previously parsed without the file name
+- Fix `wg-show` parser to report an error for output other than
+  `wg show all dump`. Note: `wg show <interface> dump` previously gave an empty
+  result
+- Fix `zpool-iostat` parser for sizes below 1024 and for `zpool iostat -p`,
+  which are printed without a unit. Note: the last digit was previously in the
+  unit field, and `0` was reported as `null`
+
 20261223 v1.27.0
 - Note: this release changes some existing output. Entries that can affect
   scripts are marked with "Note:"

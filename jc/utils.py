@@ -1429,7 +1429,8 @@ class timestamp:
         data = data.replace('Coordinated Universal Time', 'UTC')
 
         # UTC can also be indicated with 'Z' for Zulu time (ISO-8601). Convert to 'UTC'
-        data = data.replace('Z', 'UTC')
+        # but keep the 'Z' in timezones like NZDT
+        data = re.sub(r'(?<![A-Za-z])Z(?![A-Za-z])', 'UTC', data)
 
         # GMT and UTC are practically equivalent. Convert to 'UTC'
         data = data.replace('GMT', 'UTC')
@@ -1553,14 +1554,17 @@ class timestamp:
             {'id': 3000, 'format': '%a %d %b %Y %I:%M:%S %p', 'locale': None},  # en_US.UTF-8 local format with non-UTC tz (found in upower cli output): Tue 23 Mar 2021 04:12:11 PM IST
             {'id': 3100, 'format': '%a %d %b %Y %I:%M:%S %p %z', 'locale': None},  # pacman format - append 00 to end to make it work: # Sat 11 May 2024 06:14:19 AM +0800
             {'id': 3500, 'format': '%a, %d %b %Y %H:%M:%S %Z', 'locale': None},  # HTTP header time format (always GMT so assume UTC): Wed, 31 Jan 2024 00:39:28 GMT
+            {'id': 3510, 'format': '%a, %d %b %Y %H:%M:%S %z', 'locale': None},  # RFC 5322 format with UTC offset (found in date -R and git log --date=rfc cli output): Fri, 25 Dec 2026 18:17:30 +0530
             {'id': 4000, 'format': '%A %d %B %Y %I:%M:%S %p %Z', 'locale': None},  # European-style local format (found in upower cli output): Tuesday 01 October 2019 12:50:41 PM UTC
             {'id': 5000, 'format': '%A %d %B %Y %I:%M:%S %p', 'locale': None},  # European-style local format with non-UTC tz (found in upower cli output): Tuesday 01 October 2019 12:50:41 PM IST
             {'id': 6000, 'format': '%a %b %d %I:%M:%S %p %Z %Y', 'locale': None},  # en_US.UTF-8 format (found in date cli): Wed Mar 24 06:16:19 PM UTC 2021
             {'id': 7000, 'format': '%a %b %d %H:%M:%S %Z %Y', 'locale': None},  # C locale format (found in date cli): Wed Mar 24 11:11:30 UTC 2021
             {'id': 7100, 'format': '%b %d %H:%M:%S %Y', 'locale': None},  # C locale format (found in stat cli output - osx): # Mar 29 11:49:05 2021
+            {'id': 7110, 'format': '%d %b %H:%M:%S %Y', 'locale': None},  # en_GB.UTF-8 format (found in ls -lT cli output - osx): # 29 Mar 11:49:05 2021
             {'id': 7200, 'format': '%Y-%m-%d %H:%M:%S.%f %z', 'locale': None},  # C locale format (found in stat cli output - linux): 2019-08-13 18:13:43.555604315 -0400
             {'id': 7250, 'format': '%Y-%m-%d %H:%M:%S', 'locale': None},  # C locale format with non-UTC tz (found in modified vmstat cli output): # 2021-09-16 20:32:28 PDT
             {'id': 7255, 'format': '%Y-%m-%d %H:%M:%S %Z', 'locale': None},  # C locale format (found in modified vmstat cli output): # 2021-09-16 20:32:28 UTC
+            {'id': 7260, 'format': '%Y-%m-%d %H:%M:%S %z', 'locale': None},  # git log --date=iso format: 2026-12-24 16:05:14 -0800
             {'id': 7300, 'format': '%a %Y-%m-%d %H:%M:%S %Z', 'locale': None},  # C locale format (found in timedatectl cli output): # Wed 2020-03-11 00:53:21 UTC
             # attempt locale changes last
             {'id': 8000, 'format': '%a %d %b %Y %H:%M:%S %Z', 'locale': ''},  # current locale format (found in upower cli output): # mar. 23 mars 2021 23:12:11 UTC

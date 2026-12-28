@@ -1,0 +1,47 @@
+Name: six
+Version: 1.16.0
+Summary: Python 2 and 3 compatibility utilities
+Home-page: https://github.com/benjaminp/six
+Author: Benjamin Peterson
+Author-email: benjamin@python.org
+License: MIT
+Location: /usr/lib/python3/dist-packages
+Requires: 
+Required-by: 
+Files:
+Cannot locate RECORD or installed-files.txt
+---
+Name: PyYAML
+Version: 6.0
+Summary: YAML parser and emitter for Python
+Home-page: https://pyyaml.org/
+Author: Kirill Simonov
+Author-email: xi@resolvent.net
+License: MIT
+Location: /usr/lib/python3/dist-packages
+Requires: 
+Required-by: 
+Files:
+  PyYAML-6.0.dist-info/METADATA
+  PyYAML-6.0.dist-info/RECORD
+  PyYAML-6.0.dist-info/WHEEL
+  PyYAML-6.0.dist-info/top_level.txt
+  _yaml/__init__.py
+  yaml/__init__.py
+  yaml/_yaml.cpython-311-aarch64-linux-gnu.so
+  yaml/composer.py
+  yaml/constructor.py
+  yaml/cyaml.py
+  yaml/dumper.py
+  yaml/emitter.py
+  yaml/error.py
+  yaml/events.py
+  yaml/loader.py
+  yaml/nodes.py
+  yaml/parser.py
+  yaml/reader.py
+  yaml/representer.py
+  yaml/resolver.py
+  yaml/scanner.py
+  yaml/serializer.py
+  yaml/tokens.py

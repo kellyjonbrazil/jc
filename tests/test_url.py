@@ -251,6 +251,47 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result['encoded']['port'], 80)
         self.assertEqual(result['decoded']['port'], 80)
 
+    def test_url_port_zero(self):
+        """
+        Test that port 0 is reported as 0, not null, including when it is
+        percent-encoded
+        """
+        for url in (r'http://example.com:0/', r'http://[::1]:0/',
+                    r'http://example.com:%30/'):
+            result = jc.parsers.url.parse(url, quiet=True)
+            self.assertEqual(result['port'], 0, url)
+            self.assertEqual(result['encoded']['port'], 0, url)
+            self.assertEqual(result['decoded']['port'], 0, url)
+
+        result = jc.parsers.url.parse(r'http://example.com/', quiet=True)
+        self.assertIsNone(result['port'])
+
+    def test_url_empty_username_password(self):
+        """
+        Test that an explicit empty username or password is reported
+        as an empty string, not null, while an absent one stays null
+        """
+        result = jc.parsers.url.parse(r'http://user:@example.com/', quiet=True)
+        self.assertEqual(result['username'], 'user')
+        self.assertEqual(result['password'], '')
+        self.assertEqual(result['encoded']['password'], '')
+        self.assertEqual(result['decoded']['password'], '')
+
+        result = jc.parsers.url.parse(r'http://:pass@example.com/', quiet=True)
+        self.assertEqual(result['username'], '')
+        self.assertEqual(result['encoded']['username'], '')
+        self.assertEqual(result['decoded']['username'], '')
+        self.assertEqual(result['password'], 'pass')
+
+        result = jc.parsers.url.parse(r'http://user@example.com/', quiet=True)
+        self.assertIsNone(result['password'])
+        self.assertIsNone(result['encoded']['password'])
+        self.assertIsNone(result['decoded']['password'])
+
+        result = jc.parsers.url.parse(r'http://example.com/', quiet=True)
+        self.assertIsNone(result['username'])
+        self.assertIsNone(result['password'])
+
     def test_url_empty_netloc_double_slash_path(self):
         """
         Test URL with an empty netloc and a path that starts with '//' does not

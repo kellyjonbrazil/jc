@@ -25,6 +25,7 @@ Schema:
     [
       {
         "type":             string,
+        "timestamp":        string,     # exists if -t is used
         "percent_user":     float,
         "percent_nice":     float,
         "percent_system":   float,
@@ -184,4 +185,4 @@ Compatibility:  linux
 
 Source: [`jc/parsers/iostat.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/iostat.py)
 
-Version 1.2 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.3 by Kelly Brazil (kellyjonbrazil@gmail.com)

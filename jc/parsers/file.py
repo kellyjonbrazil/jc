@@ -1,10 +1,11 @@
 r"""jc - JSON Convert `file` command output parser
 
 > Note: `file` output does not mark where the file name ends, so each
-> line is split at the last `: ` (at the first `: ` for gzip files, whose
-> description includes `last modified: `). A description that contains
-> `: `, for example a symbolic link whose target contains it, puts part
-> of the description in `filename`.
+> line is split at the last `: `. Common descriptions that contain `: `
+> (e.g. of gzip, JPEG, MP3, and older Office files) are found by their first
+> words instead. Any other description that contains `: `, for example a
+> symbolic link whose target contains it, puts part of the description in
+> `filename`.
 >
 > The `(for architecture ...)` lines that macOS prints after a universal
 > binary are skipped.
@@ -73,7 +74,7 @@ import jc.parsers.universal
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.7'
+    version = '1.8'
     description = '`file` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -88,6 +89,30 @@ __version__ = info.version
 # /bin/ls: Mach-O universal binary with 2 architectures: [x86_64:Mach-O ...
 _UNIVERSAL_BINARY = re.compile(
     r'(.*): +(Mach-O universal binary with ([0-9]+) architectures?: .*)', re.DOTALL
+)
+
+# other descriptions that can contain ': ', e.g.
+# a.tar.gz: gzip compressed data, was "a.tar", last modified: Tue Nov 14 ...
+_COLON_DESCRIPTION = re.compile(
+    r'''
+        (.*?):[ ]+
+        ((?:
+            Audio[ ]file[ ]with[ ]ID3[ ]version |
+            Byte-compiled[ ]Python[ ]module |
+            Composite[ ]Document[ ]File[ ]V2[ ]Document |
+            DOS/MBR[ ]boot[ ]sector |
+            ELF[ ](?:32|64)-bit[ ][LM]SB[ ]core[ ]file |
+            GNU[ ]message[ ]catalog |
+            JPEG[ ]image[ ]data |
+            LUKS[ ]encrypted[ ]file |
+            OpenEXR[ ]image[ ]data |
+            RIFF[ ]\(little-endian\)[ ]data,[ ]Web/?P[ ]image |
+            Squashfs[ ]filesystem |
+            TIFF[ ]image[ ]data |
+            Zstandard[ ]compressed[ ]data |
+            gzip[ ]compressed[ ]data
+        )\b.*)
+    ''', re.DOTALL | re.VERBOSE
 )
 
 
@@ -141,15 +166,15 @@ def parse(data, raw=False, quiet=False):
             arch_lines = 0
 
             universal_binary = _UNIVERSAL_BINARY.fullmatch(line)
+            colon_description = _COLON_DESCRIPTION.fullmatch(line)
 
             # the description of a universal binary contains ': '
             if universal_binary:
                 linedata = universal_binary.group(1, 2)
                 arch_lines = int(universal_binary.group(3))
 
-            # fix case for gzip files where description contains ': ' delimiter
-            elif 'gzip compressed data, last modified: ' in line:
-                linedata = line.split(': ', maxsplit=1)
+            elif colon_description:
+                linedata = colon_description.groups()
 
             # use rsplit to correctly grab filenames containing ': ' delimiter text
             else:

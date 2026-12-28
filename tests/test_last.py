@@ -48,6 +48,9 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/centos-7.7/last-wixF.out'), 'r', encoding='utf-8') as f:
         centos_7_7_last_wixF = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/osx-27.2.1/last--y.out'), 'r', encoding='utf-8') as f:
+        osx_27_2_1_last_y = f.read()
+
     # output
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/centos-7.7/last.json'), 'r', encoding='utf-8') as f:
         centos_7_7_last_json = json.loads(f.read())
@@ -101,6 +104,9 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/last-linux-boot-time-user.json'), 'r', encoding='utf-8') as f:
         generic_last_linux_boot_time_user_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/osx-27.2.1/last--y.json'), 'r', encoding='utf-8') as f:
+        osx_27_2_1_last_y_json = json.loads(f.read())
+
     def test_last_nodata(self):
         """
         Test plain 'last' with no data
@@ -124,6 +130,12 @@ class MyTests(unittest.TestCase):
         Test plain 'last' on OSX 10.14.6
         """
         self.assertEqual(jc.parsers.last.parse(self.osx_10_14_6_last, quiet=True), self.osx_10_14_6_last_json)
+
+    def test_last_y_osx_27_2_1(self):
+        """
+        Test 'last -y' on OSX 27.2.1
+        """
+        self.assertEqual(jc.parsers.last.parse(self.osx_27_2_1_last_y, quiet=True), self.osx_27_2_1_last_y_json)
 
     def test_lastb_centos_7_7(self):
         """
@@ -406,6 +418,40 @@ btmp begins Tue Nov 14 22:11:20 2023
                 {'user': 'shutdown time', 'tty': None, 'hostname': None, 'login': 'Sat Dec 19 21:15'}
             ]
         )
+
+    def test_last_wtmpdb(self):
+        """
+        Test the output of wtmpdb's 'last', captured on Debian 13
+        """
+        data = (
+            'alice    pts/0                         Sat Dec 26 22:20 - still logged in\n'
+            'alice    pts/0                         Sat Dec 26 22:19 - 22:20  (00:01)\n'
+            's-reboot system boot  6.18.60-railway  Sat Dec 26 22:19 - still running\n'
+            '\n'
+            'wtmpdb begins Sat Dec 26 22:19:47 2026\n'
+        )
+        self.assertEqual(
+            jc.parsers.last.parse(data, quiet=True),
+            [
+                {'user': 'alice', 'tty': 'pts/0', 'hostname': None, 'login': 'Sat Dec 26 22:20', 'logout': 'still logged in'},
+                {'user': 'alice', 'tty': 'pts/0', 'hostname': None, 'login': 'Sat Dec 26 22:19', 'logout': '22:20', 'duration': '00:01'},
+                {'user': 's-reboot', 'tty': 'system boot', 'hostname': '6.18.60-railway', 'login': 'Sat Dec 26 22:19', 'logout': 'running'}
+            ]
+        )
+
+    def test_last_wtmpdb_fixtures(self):
+        """
+        Test 'last -x' and 'last -w -F' of wtmpdb 0.73.0 on Debian 13
+        """
+        for name in ('last-linux-wtmpdb-x', 'last-linux-wtmpdb-wF'):
+            with self.subTest(name=name):
+                path = os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic', name)
+                with open(f'{path}.out', 'r', encoding='utf-8') as f:
+                    data = f.read()
+                with open(f'{path}.json', 'r', encoding='utf-8') as f:
+                    expected = json.loads(f.read())
+                self.assertEqual(jc.parsers.last.parse(data, quiet=True), expected)
+
 
 
 if __name__ == '__main__':

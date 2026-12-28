@@ -1,0 +1,42 @@
+[
+  {
+    "filesystem": "/dev/mapper/ubuntu--vg-ubuntu--lv",
+    "size": 104857600,
+    "used": 38797312,
+    "available": 66060288,
+    "mounted_on": "/mnt/a",
+    "use_percent": 37
+  },
+  {
+    "filesystem": "nas.example.com:/export/home/projects/2024",
+    "size": 3078632557772,
+    "used": 0,
+    "available": 3078632557772,
+    "mounted_on": "/mnt/n",
+    "use_percent": 0
+  },
+  {
+    "filesystem": "short",
+    "size": 10485760,
+    "used": 0,
+    "available": 10485760,
+    "mounted_on": "/mnt/s",
+    "use_percent": 0
+  },
+  {
+    "filesystem": "exactly-20-chars-long",
+    "size": 10485760,
+    "used": 0,
+    "available": 10485760,
+    "mounted_on": "/mnt/e",
+    "use_percent": 0
+  },
+  {
+    "filesystem": "//nas/Team Photos 2024 archive",
+    "size": 209715200,
+    "used": 0,
+    "available": 209715200,
+    "mounted_on": "/mnt/My Share",
+    "use_percent": 0
+  }
+]

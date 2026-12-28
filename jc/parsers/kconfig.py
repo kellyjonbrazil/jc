@@ -116,7 +116,7 @@ class info():
     version = '1.0'
     description = 'KDE KConfig file parser'
     author = 'mayoka0'
-    author_email = '207376648+mayoka0@users.noreply.github.com'
+    author_email = 'john@mayoka.dev'
     compatible = ['linux', 'darwin', 'cygwin', 'win32', 'aix', 'freebsd']
     tags = ['standard', 'file', 'string']
 

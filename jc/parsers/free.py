@@ -1,5 +1,7 @@
 r"""jc - JSON Convert `free` command output parser
 
+> Note: The `-L` option is not supported.
+
 Usage (cli):
 
     $ free | jc --free
@@ -106,11 +108,12 @@ Examples:
 """
 import jc.utils
 import jc.parsers.universal
+from jc.exceptions import ParseError
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.11'
+    version = '1.12'
     description = '`free` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -140,7 +143,8 @@ def _process(proc_data):
 
     # `free -h` sizes have a unit (e.g. `7.7Gi` or `0B`). Plain numbers have
     # no unit: they are KiB by default, or the unit chosen with `-b`, `-m`, etc.
-    human = any(not value.isdigit() for value in values)
+    # Older versions print a `-/+ buffers/cache:` row, whose text is not a size.
+    human = any(value[0].isdigit() and not value.isdigit() for value in values)
 
     # procps-ng 3.3.15 and later write binary units as `Gi` and decimal units
     # (`--si`) as `G`. Older versions write binary units as `G`.
@@ -189,6 +193,11 @@ def parse(data, raw=False, quiet=False):
         # `free -s` repeats the table (separated by blank lines). Keep the
         # first header and drop the repeated ones.
         header = cleandata[0].split()
+
+        # `free -L` prints names and values on a single line
+        if header[0] == 'SwapUse':
+            raise ParseError('The -L option of free is not supported.')
+
         cleandata = [cleandata[0]] + [line for line in cleandata[1:] if line.split() != header]
 
         cleandata[0] = cleandata[0].lower()

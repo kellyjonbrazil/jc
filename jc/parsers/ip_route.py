@@ -27,6 +27,7 @@ Schema:
         "src":           string,
         "table":         string,
         "pref":          string,
+        "mtu":           integer,
         "status":        string,
         "nexthops": [                 # [1]
           {
@@ -64,7 +65,7 @@ import jc.utils
 
 class info:
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.3'
+    version = '1.4'
     description = '`ip route` command parser'
     author = 'Julian Jackson'
     author_email = 'jackson.julian55@yahoo.com'
@@ -98,7 +99,7 @@ _SKIP_KEYWORDS = {
     'used': 1, 'age': 1, 'ipid': 1, 'ts': 1, 'tsage': 1, 'ttl-propogate': 1
 }
 
-# route metrics, printed as '<name> [lock] <value>'
+# route metrics, printed as '<name> [lock] <value>'. Only the mtu is kept
 _METRICS = frozenset((
     'mtu', 'window', 'rtt', 'rttvar', 'ssthresh', 'cwnd', 'advmss',
     'reordering', 'hoplimit', 'initcwnd', 'features', 'rto_min', 'initrwnd',
@@ -137,7 +138,11 @@ def parse(data, raw=False, quiet=False):
             continue
 
         i = 0
-        if line[0] in ' \t' and words[0] == 'nexthop':
+        if line[0] in ' \t' and words[0] == 'cache' and items:
+            # more details of the route above, printed by `ip route get`
+            route = items[-1]
+            i = 1
+        elif line[0] in ' \t' and words[0] == 'nexthop':
             # next hop of the multipath route on the line above
             if not items:
                 items.append({})
@@ -183,6 +188,8 @@ def parse(data, raw=False, quiet=False):
             elif word in _METRICS:
                 if i < len(words) and words[i] == 'lock':
                     i += 1
+                if word == 'mtu' and i < len(words):
+                    route['mtu'] = words[i] if raw else jc.utils.convert_to_int(words[i])
                 i += 1
 
             elif word in _SKIP_KEYWORDS:

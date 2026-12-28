@@ -1,0 +1,97 @@
+[
+  {
+    "user": "gdm",
+    "tty": "seat0",
+    "hostname": "login screen",
+    "login": "Sat Dec 26 05:03:20 2026",
+    "logout": "Sat Dec 26 05:03:25 2026",
+    "duration": "00:00",
+    "login_epoch": 1798290200,
+    "logout_epoch": 1798290205,
+    "duration_seconds": 5
+  },
+  {
+    "user": "john",
+    "tty": "pts/3",
+    "hostname": "192.0.2.11",
+    "login": "Sat Dec 26 05:01:40 2026",
+    "logout": "still logged in",
+    "login_epoch": 1798290100
+  },
+  {
+    "user": "jane",
+    "tty": "tty2",
+    "hostname": null,
+    "login": "Sat Dec 26 05:00:00 2026",
+    "logout": "still logged in",
+    "login_epoch": 1798290000
+  },
+  {
+    "user": "averylongusername",
+    "tty": "pts/0",
+    "hostname": "2001:db8::1",
+    "login": "Sat Dec 26 02:15:00 2026",
+    "logout": "Mon Dec 28 01:28:20 2026",
+    "duration": "47:13",
+    "login_epoch": 1798280100,
+    "logout_epoch": 1798450100,
+    "duration_seconds": 170000
+  },
+  {
+    "user": "reboot",
+    "tty": "system boot",
+    "hostname": "6.12.122+deb13-amd64",
+    "login": "Sat Dec 26 02:13:20 2026",
+    "logout": "running",
+    "login_epoch": 1798280000
+  },
+  {
+    "user": "john",
+    "tty": "pts/1",
+    "hostname": "a-very-long-host-name.example.com",
+    "login": "Fri Dec 25 01:23:20 2026",
+    "logout": "crash",
+    "login_epoch": 1798190600
+  },
+  {
+    "user": "reboot",
+    "tty": "system boot",
+    "hostname": "6.12.122+deb13-amd64",
+    "login": "Fri Dec 25 01:13:20 2026",
+    "logout": "crash",
+    "login_epoch": 1798190000
+  },
+  {
+    "user": "jane",
+    "tty": "tty1",
+    "hostname": null,
+    "login": "Thu Dec 24 00:25:00 2026",
+    "logout": "Thu Dec 24 02:13:20 2026",
+    "duration": "01:48",
+    "login_epoch": 1798100700,
+    "logout_epoch": 1798107200,
+    "duration_seconds": 6500
+  },
+  {
+    "user": "jane",
+    "tty": "pts/0",
+    "hostname": "192.0.2.10",
+    "login": "Thu Dec 24 00:23:20 2026",
+    "logout": "Thu Dec 24 01:23:20 2026",
+    "duration": "01:00",
+    "login_epoch": 1798100600,
+    "logout_epoch": 1798104200,
+    "duration_seconds": 3600
+  },
+  {
+    "user": "reboot",
+    "tty": "system boot",
+    "hostname": "6.12.122+deb13-amd64",
+    "login": "Thu Dec 24 00:13:20 2026",
+    "logout": "Thu Dec 24 02:13:20 2026",
+    "duration": "02:00",
+    "login_epoch": 1798100000,
+    "logout_epoch": 1798107200,
+    "duration_seconds": 7200
+  }
+]

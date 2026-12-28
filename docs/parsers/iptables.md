@@ -35,7 +35,7 @@ Schema:
             "bytes":            integer,  # converted based on suffix
             "target":           string,   # Null if blank
             "prot":             string,
-            "opt":              string,   # "--" = Null
+            "opt":              string,   # "--" or blank = Null
             "in":               string,
             "out":              string,
             "source":           string,
@@ -197,4 +197,4 @@ Compatibility:  linux
 
 Source: [`jc/parsers/iptables.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/iptables.py)
 
-Version 1.15 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.16 by Kelly Brazil (kellyjonbrazil@gmail.com)
