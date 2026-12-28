@@ -11,6 +11,8 @@ so `jc` can receive it.
 > supported (e.g. `{ time sleep 2; } 2>&1 | jc --time`). Zsh prints a line for
 > each command of a pipeline, which is not supported.
 
+The output of the BusyBox `time` command is supported, too.
+
 Usage (cli):
 
     $ /usr/bin/time -o timefile.out sleep 2; cat timefile.out | \\
@@ -141,7 +143,8 @@ import jc.utils
 from jc.exceptions import ParseError
 
 # Bash and Ksh builtin: `real 0m1.500s`
-_SHELL_RE = re.compile(r'(real|user|sys)\s+(\d+m\d+\.\d+s)\Z')
+# BusyBox: `real 0m 1.50s`, or `real 1h 0m 01s` from one hour on
+_SHELL_RE = re.compile(r'(real|user|sys)\s+(\d+m ?\d+\.\d+s|\d+h \d+m \d+s)\Z')
 
 # Zsh builtin: `sleep 2  0.00s user 0.01s system 0% cpu 2.003 total`
 _ZSH_RE = re.compile(r'(.*)  (\d+\.\d+)s user (\d+\.\d+)s system (\d+)% cpu ([\d:]+\.\d+) total\Z')
@@ -152,7 +155,7 @@ _FAILED_RE = re.compile(r'Command (exited with non-zero status|terminated by sig
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.8'
+    version = '1.9'
     description = '`/usr/bin/time` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -163,10 +166,15 @@ class info():
 __version__ = info.version
 
 
+def _split_time(value):
+    """Split `1:02.50`, `1m2.500s`, or `1h 2m 03s` at the units"""
+    return re.split(r'[hm:] ?', value.rstrip('s'))
+
+
 def _to_seconds(value):
-    """Convert `1m2.500s` or `1:02.50` to seconds"""
+    """Convert `1m2.500s`, `1h 2m 03s`, or `1:02.50` to seconds"""
     seconds = 0.0
-    for part in value.rstrip('s').replace('m', ':').split(':'):
+    for part in _split_time(value):
         seconds = seconds * 60 + float(part)
 
     return round(seconds, 3)
@@ -201,7 +209,7 @@ def _process(proc_data):
         proc_data['command_being_timed'] = proc_data['command_being_timed'][1:-1]
 
     if 'elapsed_time' in proc_data:
-        *hours, minutes, ss = proc_data['elapsed_time'].split(':')
+        *hours, minutes, ss = _split_time(proc_data['elapsed_time'])
         if '.' in ss:
             seconds, centiseconds = ss.split('.')
         else:
@@ -227,7 +235,7 @@ def _process(proc_data):
             proc_data[key] = jc.utils.convert_to_int(proc_data[key])
 
         if key in float_list:
-            if re.search(r'\d[m:]\d', proc_data[key]):
+            if re.search(r'\d[hm:] ?\d', proc_data[key]):
                 proc_data[key] = _to_seconds(proc_data[key])
             else:
                 proc_data[key] = jc.utils.convert_to_float(proc_data[key])

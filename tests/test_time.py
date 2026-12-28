@@ -212,6 +212,34 @@ class MyTests(unittest.TestCase):
             with self.subTest(data=data):
                 self.assertEqual(jc.parsers.time.parse(data, quiet=True), expected)
 
+    def test_time_busybox(self):
+        """
+        Test BusyBox 'time' and 'time -v', which print a space after the minutes
+        """
+        for name in ('time-busybox', 'time-busybox-verbose'):
+            with self.subTest(name):
+                path = os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/' + name)
+                with open(path + '.out', 'r', encoding='utf-8') as f:
+                    data = f.read()
+                with open(path + '.json', 'r', encoding='utf-8') as f:
+                    expected = json.loads(f.read())
+                self.assertEqual(jc.parsers.time.parse(data, quiet=True), expected)
+
+    def test_time_busybox_hours(self):
+        """
+        Test BusyBox 'time', which prints no hundredths from one hour on
+        """
+        data = 'real\t1h 2m 03s\nuser\t0m 0.52s\nsys\t0m 0.00s\n'
+        expected = {'real_time': 3723.0, 'user_time': 0.52, 'system_time': 0.0}
+        self.assertEqual(jc.parsers.time.parse(data, quiet=True), expected)
+
+        data = self.ubuntu_18_4_time_verbose.replace('0:00.00', '1h 2m 03s')
+        self.assertIn('1h 2m 03s', data)
+        result = jc.parsers.time.parse(data, quiet=True)
+        self.assertEqual(result['elapsed_time'], '1h 2m 03s')
+        self.assertEqual(result['elapsed_time_hours'], 1)
+        self.assertEqual(result['elapsed_time_total_seconds'], 3723.0)
+
     def test_time_zsh_builtin_pipeline(self):
         """
         Test the output of the Zsh 'time' builtin for a pipeline, which has a line for each command. Should raise ParseError
