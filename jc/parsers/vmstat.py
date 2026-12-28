@@ -44,6 +44,7 @@ Schema:
         "idle_time":                         integer,
         "io_wait_time":                      integer,
         "stolen_time":                       integer,
+        "guest_time":                        integer,     # [2]
         "disk":                              string,
         "total_reads":                       integer,
         "merged_reads":                      integer,
@@ -64,6 +65,7 @@ Schema:
 
     [0] naive timestamp if -t flag is used
     [1] aware timestamp if -t flag is used and UTC TZ
+    [2] only exists if the `gu` column is printed
 
 Examples:
 
@@ -127,12 +129,13 @@ from jc.exceptions import ParseError
 
 PROCS_HEADER_RE = re.compile(r'^-*procs-* ')
 DISK_HEADER_RE = re.compile(r'^-*disk-* ')
-COUNTER_RE = re.compile(r'-?[0-9]+$')
+# BusyBox shortens large counters (e.g. 12k)
+COUNTER_RE = re.compile(r'(-?[0-9]+|[0-9]+(\.[0-9]+)?[kmgtpe])$')
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.6'
+    version = '1.7'
     description = '`vmstat` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -160,16 +163,18 @@ def _process(proc_data):
         'runnable_procs', 'uninterruptible_sleeping_procs', 'virtual_mem_used', 'free_mem',
         'buffer_mem', 'cache_mem', 'inactive_mem', 'active_mem', 'swap_in', 'swap_out', 'blocks_in',
         'blocks_out', 'interrupts', 'context_switches', 'user_time', 'system_time', 'idle_time',
-        'io_wait_time', 'stolen_time', 'total_reads', 'merged_reads', 'sectors_read', 'reading_ms',
-        'total_writes', 'merged_writes', 'sectors_written', 'writing_ms', 'current_io', 'io_seconds'
+        'io_wait_time', 'stolen_time', 'guest_time', 'total_reads', 'merged_reads', 'sectors_read',
+        'reading_ms', 'total_writes', 'merged_writes', 'sectors_written', 'writing_ms', 'current_io',
+        'io_seconds'
     }
 
     fmt_hint = (7250, 7255)
 
     for entry in proc_data:
         for key in entry:
-            if key in int_list:
-                entry[key] = jc.utils.convert_to_int(entry[key])
+            if key in int_list and entry[key] is not None:
+                # BusyBox prints the unit of large counters in lowercase
+                entry[key] = jc.utils.convert_count_to_int(entry[key].upper())
 
         if entry['timestamp']:
             ts = jc.utils.timestamp(f'{entry["timestamp"]} {entry["timezone"]}', format_hint=fmt_hint)
@@ -216,6 +221,7 @@ def parse(data, raw=False, quiet=False):
     disk = None
     tstamp = None
     tz = None
+    guest = False
     columns = 17    # newer vmstat versions print more cpu columns (gu)
 
     if jc.utils.has_data(data):
@@ -241,12 +247,14 @@ def parse(data, raw=False, quiet=False):
                 buff_cache = True
                 tz = line.strip().split()[-1] if tstamp else None
                 columns = max(17, len(line.split()) - (1 if tstamp else 0))
+                guest = line.split()[17:18] == ['gu']
                 continue
 
             if 'swpd' in line and 'free' in line and 'inact' in line and 'active' in line:
                 buff_cache = False
                 tz = line.strip().split()[-1] if tstamp else None
                 columns = max(17, len(line.split()) - (1 if tstamp else 0))
+                guest = line.split()[17:18] == ['gu']
                 continue
 
             if 'total' in line and 'merged' in line and 'sectors' in line:
@@ -276,10 +284,14 @@ def parse(data, raw=False, quiet=False):
                     'system_time': line_list[13],
                     'idle_time': line_list[14],
                     'io_wait_time': line_list[15],
-                    'stolen_time': line_list[16],
-                    'timestamp': ' '.join(line_list[-2:]) if tstamp else None,
-                    'timezone': tz or None
+                    'stolen_time': line_list[16]
                 }
+
+                if guest:
+                    output_line['guest_time'] = line_list[17]
+
+                output_line['timestamp'] = ' '.join(line_list[-2:]) if tstamp else None
+                output_line['timezone'] = tz or None
 
                 raw_output.append(output_line)
 

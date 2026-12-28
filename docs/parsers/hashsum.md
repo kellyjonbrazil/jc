@@ -14,6 +14,7 @@ This parser works with the following hash calculation utilities:
 - `sha256sum`
 - `sha384sum`
 - `sha512sum`
+- `openssl dgst`
 
 Usage (cli):
 
@@ -100,4 +101,4 @@ Compatibility:  linux, darwin, cygwin, aix, freebsd
 
 Source: [`jc/parsers/hashsum.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/hashsum.py)
 
-Version 1.5 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.6 by Kelly Brazil (kellyjonbrazil@gmail.com)

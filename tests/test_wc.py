@@ -2,6 +2,7 @@ import os
 import unittest
 import json
 import jc.parsers.wc
+from jc.exceptions import ParseError
 
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -85,6 +86,28 @@ class MyTests(unittest.TestCase):
                 {'filename': 'total', 'lines': 4, 'words': 8, 'characters': 16},
             ],
         )
+
+    def test_wc_with_options(self):
+        """
+        Test 'wc -l', 'wc -lw', and 'wc -l' of standard input, which do not
+        print all three counts
+        """
+        for data in ('2 file.txt\n', ' 2  3 file.txt\n', '2\n'):
+            with self.subTest(data=data):
+                self.assertRaises(ParseError, jc.parsers.wc.parse, data, quiet=True)
+
+    def test_wc_error_line(self):
+        """
+        Test 'wc . file.txt 2>&1'
+        """
+        data = (
+            'wc: .: Is a directory\n'
+            '      0       0       0 .\n'
+            '      2       3       6 file.txt\n'
+            '      2       3       6 total\n'
+        )
+        result = jc.parsers.wc.parse(data, quiet=True)
+        self.assertEqual([r['filename'] for r in result], ['.', 'file.txt', 'total'])
 
 
 if __name__ == '__main__':

@@ -1,0 +1,39 @@
+
+7-Zip [64] 16.02 : Copyright (c) 1999-2016 Igor Pavlov : 2016-05-21
+p7zip Version 16.02 (locale=C,Utf16=off,HugeFiles=on,64 bits,1 CPU AMD EPYC 9655 96-Core Processor                 (B00F21),ASM,AES-NI)
+
+Scanning the drive for archives:
+1 file, 204 bytes (1 KiB)
+
+Listing archive: spaces.7z
+
+--
+Path = spaces.7z
+Type = 7z
+Physical Size = 204
+Headers Size = 177
+Method = LZMA2:12
+Solid = +
+Blocks = 1
+
+----------
+Path =  leading.txt
+Size = 11
+Packed Size = 27
+Modified = 2026-12-28 12:55:14
+Attributes = A_ -rw-r--r--
+CRC = C93B2F9A
+Encrypted = -
+Method = LZMA2:12
+Block = 0
+
+Path = trailing .txt
+Size = 12
+Packed Size = 
+Modified = 2026-12-28 12:55:14
+Attributes = A_ -rw-r--r--
+CRC = 24FED3F0
+Encrypted = -
+Method = LZMA2:12
+Block = 0
+

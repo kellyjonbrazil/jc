@@ -40,14 +40,15 @@ Schema:
         "flags_list": [
                                       string  # [1]
         ],
-        "major":                      integer,
-        "minor":                      integer
+        "major":                      integer/null,  # [2]
+        "minor":                      integer/null   # [2]
       }
     ]
 
     [0] Values: read, write, unblank
-    [1] Values: enabled, preferred, primary boot, prink buffer,
+    [1] Values: enabled, preferred, primary boot, nbcon, printk buffer,
                 braille device, safe when CPU offline
+    [2] null for a console without a terminal device (e.g. netconsole)
 
 Examples:
 
@@ -110,4 +111,4 @@ Compatibility:  linux
 
 Source: [`jc/parsers/proc_consoles.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/proc_consoles.py)
 
-Version 1.1 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.2 by Kelly Brazil (kellyjonbrazil@gmail.com)

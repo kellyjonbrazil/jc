@@ -116,6 +116,19 @@ class MyTests(unittest.TestCase):
                 data = self.rhel_8_zipinfo + '\n' + footer
                 self.assertEqual(jc.parsers.zipinfo.parse(data, quiet=True), self.rhel_8_zipinfo_json)
 
+    def test_zipinfo_long_and_medium_formats(self):
+        """
+        Test 'zipinfo' with the additional column of -l and -m, and with -T
+        """
+        for name in ['zipinfo-long', 'zipinfo-medium', 'zipinfo-medium-sortable-time']:
+            with self.subTest(fixture=name):
+                path = os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic', name)
+                with open(path + '.out', 'r', encoding='utf-8') as f:
+                    data = f.read()
+                with open(path + '.json', 'r', encoding='utf-8') as f:
+                    expected = json.loads(f.read())
+                self.assertEqual(jc.parsers.zipinfo.parse(data, quiet=True), expected)
+
 
 if __name__ == '__main__':
     unittest.main()

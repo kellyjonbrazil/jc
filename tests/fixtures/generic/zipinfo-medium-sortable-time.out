@@ -1,0 +1,7 @@
+Archive:  docs.zip
+Zip file size: 712 bytes, number of entries: 4
+-rw-r--r--  2.0 unx     2400 b- 99% defN 20261221.100000 readme.txt
+-rw-r--r--  2.0 unx        0 b-  0% stor 20261221.100000 empty.txt
+-rw-r--r--  2.0 unx        2 b--99% defN 20261221.100000 12 34% notes.txt
+-rw-r--r--  6.3 unx     1024 b- 75% lzma 20261221.100000 photo 1.jpg
+4 files, 3426 bytes uncompressed, 294 bytes compressed:  91.4%

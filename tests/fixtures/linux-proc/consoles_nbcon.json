@@ -1,0 +1,1 @@
+[{"device":"ttyS0","operations":"-W-","operations_list":["write"],"flags":"EC N  a","flags_list":["enabled","preferred","nbcon","safe when CPU offline"],"major":4,"minor":64},{"device":"tty1","operations":"-WU","operations_list":["write","unblank"],"flags":"E   p  ","flags_list":["enabled","printk buffer"],"major":4,"minor":1}]

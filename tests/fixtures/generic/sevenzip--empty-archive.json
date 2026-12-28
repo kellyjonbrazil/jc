@@ -1,0 +1,11 @@
+[
+  {
+    "archive": "empty.7z",
+    "type": "7z",
+    "physical_size": 32,
+    "headers_size": 0,
+    "solid": false,
+    "blocks": 0,
+    "files": []
+  }
+]

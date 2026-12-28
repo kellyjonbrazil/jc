@@ -1,0 +1,35 @@
+[
+  {
+    "archive": "secret.7z",
+    "type": "7z",
+    "physical_size": 235,
+    "headers_size": 203,
+    "method": "LZMA2:12 7zAES",
+    "solid": true,
+    "blocks": 1,
+    "files": [
+      {
+        "path": "docs/config.json",
+        "size": 14,
+        "packed_size": 32,
+        "modified": "2026-12-28 12:55:14",
+        "attributes": "A_ -rw-r--r--",
+        "crc": "83A2C234",
+        "encrypted": true,
+        "method": "LZMA2:12 7zAES:19",
+        "block": 0
+      },
+      {
+        "path": "hello.txt",
+        "size": 12,
+        "packed_size": null,
+        "modified": "2026-12-28 12:56:39",
+        "attributes": "A_ -rw-r--r--",
+        "crc": "AF083B2D",
+        "encrypted": true,
+        "method": "LZMA2:12 7zAES:19",
+        "block": 0
+      }
+    ]
+  }
+]

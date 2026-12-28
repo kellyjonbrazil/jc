@@ -212,6 +212,7 @@ parsers: List[str] = [
     'rsync',
     'rsync-s',
     'semver',
+    'sevenzip',
     'sfdisk',
     'shadow',
     'srt',

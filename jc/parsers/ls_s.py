@@ -134,7 +134,9 @@ from jc.streaming import (
     add_jc_meta, streaming_input_type_check, streaming_line_input_type_check, raise_or_yield
 )
 from jc.exceptions import ParseError
-from jc.parsers.ls import _add_attribute_line, _is_attribute_line, _normalize_entry, _process_sizes
+from jc.parsers.ls import (
+    _add_attribute_line, _is_attribute_line, _normalize_entry, _process_date, _process_sizes
+)
 
 _PERM_RE = re.compile(r'[-dclpsbDCMnP?](([-r][-w][-xsS]){2}([-r][-w][-xtT])|\?{9})[+]?')
 # entries `ls` cannot stat print '?' for the permissions and every field
@@ -318,12 +320,7 @@ def _process(proc_data):
     if 'file_flags' in proc_data:
         proc_data['file_flags'] = [] if proc_data['file_flags'] == '-' else proc_data['file_flags'].split(',')
 
-    if proc_data.get('date') is not None:
-        # to speed up processing only try to convert the date if it's not the default format
-        if not re.match(r'[a-zA-Z]{3}\s{1,2}\d{1,2}\s{1,2}[0-9:]{4,5}(?!\d?:)', proc_data['date']):
-            ts = jc.utils.timestamp(proc_data['date'], format_hint=(7200, 7100))
-            proc_data['epoch'] = ts.naive
-            proc_data['epoch_utc'] = ts.utc
+    _process_date(proc_data)
 
     return proc_data
 

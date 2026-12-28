@@ -109,6 +109,8 @@ class MyTests(unittest.TestCase):
             'Wed Mar 24 11:11:30 UTC 2021': {'string': 'Wed Mar 24 11:11:30 UTC 2021', 'format': 7000, 'naive': 1616609490, 'utc': 1616584290},
             # C locale format (found in stat cli output - OSX)
             'Mar 29 11:49:05 2021': {'string': 'Mar 29 11:49:05 2021', 'format': 7100, 'naive': 1617043745, 'utc': None},
+            # en_GB.UTF-8 format (found in ls -lT cli output - OSX)
+            '29 Mar 11:49:05 2021': {'string': '29 Mar 11:49:05 2021', 'format': 7110, 'naive': 1617043745, 'utc': None},
             # C local format (found in stat cli output - linux) non-UTC tz
             '2019-08-13 18:13:43.555604315 -0400': {'string': '2019-08-13 18:13:43.555604315 -0400', 'format': 7200, 'naive': 1565745223, 'utc': None},
             # C local format (found in stat cli output - linux) UTC

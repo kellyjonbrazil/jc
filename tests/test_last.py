@@ -48,6 +48,9 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/centos-7.7/last-wixF.out'), 'r', encoding='utf-8') as f:
         centos_7_7_last_wixF = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/osx-27.2.1/last--y.out'), 'r', encoding='utf-8') as f:
+        osx_27_2_1_last_y = f.read()
+
     # output
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/centos-7.7/last.json'), 'r', encoding='utf-8') as f:
         centos_7_7_last_json = json.loads(f.read())
@@ -101,6 +104,9 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/last-linux-boot-time-user.json'), 'r', encoding='utf-8') as f:
         generic_last_linux_boot_time_user_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/osx-27.2.1/last--y.json'), 'r', encoding='utf-8') as f:
+        osx_27_2_1_last_y_json = json.loads(f.read())
+
     def test_last_nodata(self):
         """
         Test plain 'last' with no data
@@ -124,6 +130,12 @@ class MyTests(unittest.TestCase):
         Test plain 'last' on OSX 10.14.6
         """
         self.assertEqual(jc.parsers.last.parse(self.osx_10_14_6_last, quiet=True), self.osx_10_14_6_last_json)
+
+    def test_last_y_osx_27_2_1(self):
+        """
+        Test 'last -y' on OSX 27.2.1
+        """
+        self.assertEqual(jc.parsers.last.parse(self.osx_27_2_1_last_y, quiet=True), self.osx_27_2_1_last_y_json)
 
     def test_lastb_centos_7_7(self):
         """

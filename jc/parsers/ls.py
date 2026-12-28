@@ -201,6 +201,11 @@ _LONG_ISO_TIME_RE = re.compile(r'^\d{2}:\d{2}$')
 # 'Dec 26 05:20:00 2020')
 _FULL_TIME_RE = re.compile(r'^\d{2}:\d{2}:\d{2}$')
 _YEAR_RE = re.compile(r'^-?\d{4,}$')
+# the default date formats, which have either a time or a year (e.g.
+# 'Dec 6 05:20' or 'Dec 6 2020'), and the same with the day first (e.g. in the
+# en_GB locale on macOS)
+_DEFAULT_DATE_RE = re.compile(r'[a-zA-Z]{3}\s{1,2}\d{1,2}\s{1,2}[0-9:]{4,5}(?!\d?:)')
+_DAY_FIRST_DATE_RE = re.compile(r'\d{1,2} [a-zA-Z]{3} (?:\d{2}:\d{2}|\d{4})\Z')
 # a time `ls` cannot convert to a date (the year does not fit in an int) is
 # printed as a number of seconds, which then has at least 17 digits. It
 # follows the size, or the major and minor numbers of a device entry
@@ -418,6 +423,27 @@ def _process_sizes(entry):
         entry['size_bytes'] = size_bytes
 
 
+def _process_date(entry):
+    """
+    Add the `epoch` and `epoch_utc` fields of a date that is not in the
+    default format. The default formats have no epoch, and trying to convert
+    them is slow.
+    """
+    date = entry.get('date')
+
+    if date is None or _DEFAULT_DATE_RE.match(date):
+        return
+
+    if _DAY_FIRST_DATE_RE.match(date):
+        entry['epoch'] = None
+        entry['epoch_utc'] = None
+        return
+
+    ts = jc.utils.timestamp(date, format_hint=(7200, 7100, 7110))
+    entry['epoch'] = ts.naive
+    entry['epoch_utc'] = ts.utc
+
+
 def _is_cut_line(line, prev_line, last_entry):
     """
     Return True if `line`, the last line of output that does not end with
@@ -535,12 +561,7 @@ def _process(proc_data):
         if 'file_flags' in entry:
             entry['file_flags'] = [] if entry['file_flags'] == '-' else entry['file_flags'].split(',')
 
-        if entry.get('date') is not None:
-            # to speed up processing only try to convert the date if it's not the default format
-            if not re.match(r'[a-zA-Z]{3}\s{1,2}\d{1,2}\s{1,2}[0-9:]{4,5}(?!\d?:)', entry['date']):
-                ts = jc.utils.timestamp(entry['date'], format_hint=(7200, 7100))
-                entry['epoch'] = ts.naive
-                entry['epoch_utc'] = ts.utc
+        _process_date(entry)
 
     return proc_data
 
