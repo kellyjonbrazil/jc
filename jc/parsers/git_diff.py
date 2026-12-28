@@ -79,12 +79,14 @@ Examples:
       }
     ]
 """
+import re
 import jc.utils
+from jc.exceptions import ParseError
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.1'
+    version = '1.2'
     description = '`git diff --name-status` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -106,6 +108,13 @@ _STATUS_DESCRIPTIONS = {
     'X': 'Unknown',
     'B': 'Pairing broken',
 }
+
+# one letter, with a score if -B is used (e.g. M087), or one letter for each
+# parent in the diff of a merge (e.g. MM)
+_SINGLE_PATH_STATUS_RE = re.compile(r'[ADMTUXB][0-9]{0,3}|[ACDMRTUXB]{2,}')
+# renamed and copied files, with the similarity
+_TWO_PATH_STATUS_RE = re.compile(r'[RC][0-9]{1,3}')
+_NOT_NAME_STATUS_MESSAGE = 'Only the output of `git diff --name-status` is supported.'
 
 
 def _process(proc_data):
@@ -154,22 +163,25 @@ def parse(data, raw=False, quiet=False):
 
             fields = line.split('\t')
             status = fields[0]
-            paths = [jc.utils.unquote_git_path(x) for x in fields[1:]]
-
-            entry = {
-                'status': status,
-                'similarity': None,
-                'old_path': None,
-                'path': None,
-            }
+            raw_paths = fields[1:]
 
             # renamed (R###) and copied (C###) entries have an old and new path
-            if status[0] in ('R', 'C') and len(paths) == 2:
-                entry['similarity'] = status[1:]
-                entry['old_path'] = paths[0]
-                entry['path'] = paths[1]
-            elif paths:
-                entry['path'] = paths[0]
+            if _TWO_PATH_STATUS_RE.fullmatch(status) and len(raw_paths) == 2 and all(raw_paths):
+                entry = {
+                    'status': status,
+                    'similarity': status[1:],
+                    'old_path': jc.utils.unquote_git_path(raw_paths[0]),
+                    'path': jc.utils.unquote_git_path(raw_paths[1]),
+                }
+            elif _SINGLE_PATH_STATUS_RE.fullmatch(status) and len(raw_paths) == 1 and raw_paths[0]:
+                entry = {
+                    'status': status,
+                    'similarity': None,
+                    'old_path': None,
+                    'path': jc.utils.unquote_git_path(raw_paths[0]),
+                }
+            else:
+                raise ParseError(_NOT_NAME_STATUS_MESSAGE)
 
             raw_output.append(entry)
 

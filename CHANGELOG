@@ -51,6 +51,9 @@ jc changelog
   store the original name, JPEG files with Exif data, MP3 files, older Office
   files, Python bytecode files, and disk images. Note: part of the description
   was previously in `filename`
+- Fix `git-diff` parser to report an error for output other than
+  `git diff --name-status`. Note: other formats, such as plain `git diff`,
+  previously gave an incorrect result
 - Fix `git-log` and `git-log-s` parsers to support the abbreviated hashes of
   `git log --oneline`
 - Fix `ipconfig` parser to report the interface number of link-local IPv6
