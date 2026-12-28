@@ -120,23 +120,29 @@ def parse(data, raw=False, quiet=False):
 
         # linux uses = and bsd uses :
         # the first one in the line counts, since values can contain the other one
-        if ' = ' in data[0].split(': ', maxsplit=1)[0]:
+        first_before_colon = data[0].split(': ', maxsplit=1)[0]
+        if ' = ' in first_before_colon or first_before_colon.endswith(' ='):
             delim = ' = '
         else:
             delim = ': '
+        delim_bare = delim.rstrip()
 
         # values are collected as lists of lines and joined once at the end
         parts = {}
         last_key = None
 
         for line in data:
-            linedata = line.split(delim, maxsplit=1)
+            if delim in line:
+                key, value = line.split(delim, maxsplit=1)
+                has_delim = True
+            elif line.endswith(delim_bare):
+                key, value = line[:-len(delim_bare)], ''
+                has_delim = True
+            else:
+                has_delim = False
 
-            # bsd adds values to newlines, which need to be fixed up with this try/except block
-            try:
-                key = linedata[0]
-                value = linedata[1]
-
+            # bsd adds values to newlines, which need to be fixed up with this else block
+            if has_delim:
                 # syctl -a repeats some keys on linux. Append values from repeating keys
                 # to the previous key value
                 if key in parts:
@@ -158,9 +164,8 @@ def parse(data, raw=False, quiet=False):
                     last_key = key
                     continue
 
-            # if there is an IndexError exception, then there was no delimiter in the line.
-            # In this case just append the data line as a value to the previous key.
-            except IndexError:
+            # if there was no delimiter in the line, append the line as a value to the previous key.
+            else:
                 if last_key is None:
                     raise IndexError('list index out of range')
                 parts[last_key].append(line)

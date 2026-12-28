@@ -122,6 +122,32 @@ class MyTests(unittest.TestCase):
         expected = {'kernel.core_pattern': '|/bin/handler: %p = %e', 'kernel.pid_max': 32768}
         self.assertEqual(jc.parsers.sysctl.parse(data, quiet=True), expected)
 
+    def test_sysctl_empty_value_without_trailing_space(self):
+        """
+        Test 'sysctl' empty values when trailing whitespace after '=' or ':' is stripped
+        """
+        linux = 'kernel.domainname =\nkernel.hostname = myhost\nkernel.hotplug =\nkernel.ostype = Linux\n'
+        self.assertEqual(
+            jc.parsers.sysctl.parse(linux, quiet=True),
+            {'kernel.domainname': '', 'kernel.hostname': 'myhost', 'kernel.hotplug': '', 'kernel.ostype': 'Linux'}
+        )
+
+        bsd = 'kern.domainname:\nkern.hostname: myhost\nkern.bootargs:\nkern.ostype: FreeBSD\n'
+        self.assertEqual(
+            jc.parsers.sysctl.parse(bsd, quiet=True),
+            {'kern.domainname': '', 'kern.hostname': 'myhost', 'kern.bootargs': '', 'kern.ostype': 'FreeBSD'}
+        )
+
+    def test_sysctl_bsd_continuation_ending_with_colon(self):
+        """
+        Test 'sysctl' continuation lines ending with ':' still append to the previous key
+        """
+        data = 'kern.desc: summary\nDetails:\nmore info\nkern.ostype: FreeBSD\n'
+        self.assertEqual(
+            jc.parsers.sysctl.parse(data, quiet=True),
+            {'kern.desc': 'summary\nDetails:\nmore info', 'kern.ostype': 'FreeBSD'}
+        )
+
 
 if __name__ == '__main__':
     unittest.main()
