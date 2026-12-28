@@ -52,6 +52,8 @@ jc changelog
   store the original name, JPEG files with Exif data, MP3 files, older Office
   files, Python bytecode files, and disk images. Note: part of the description
   was previously in `filename`
+- Fix `free` parser for older versions that print a `-/+ buffers/cache` row
+  (e.g. on Ubuntu 14.04). Note: in v1.27.0 the sizes were divided by 1024
 - Fix `free` parser to report an error for `free -L`, which previously gave an
   empty result
 - Fix `git-diff` parser to report an error for output other than
