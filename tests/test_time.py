@@ -1,6 +1,7 @@
 import os
 import json
 import unittest
+from jc.exceptions import ParseError
 import jc.parsers.time
 
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -198,6 +199,29 @@ class MyTests(unittest.TestCase):
         data = '\nreal\t1m2.500s\nuser\t0m0.015s\nsys\t0m0.004s\n'
         expected = {'real_time': 62.5, 'user_time': 0.015, 'system_time': 0.004}
         self.assertEqual(jc.parsers.time.parse(data, quiet=True), expected)
+
+    def test_time_ksh_builtin(self):
+        """
+        Test the output of the 'time' builtin of ksh93u+m and mksh
+        """
+        expected = {'real_time': 62.0, 'user_time': 0.01, 'system_time': 0.0}
+        for data in (
+            '\nreal\t1m02.00s\nuser\t0m00.01s\nsys\t0m00.00s\n',
+            '    1m02.00s real     0m00.01s user     0m00.00s system\n'
+        ):
+            with self.subTest(data=data):
+                self.assertEqual(jc.parsers.time.parse(data, quiet=True), expected)
+
+    def test_time_zsh_builtin_pipeline(self):
+        """
+        Test the output of the Zsh 'time' builtin for a pipeline, which has a line for each command. Should raise ParseError
+        """
+        data = (
+            'sleep 1.2  0.00s user 0.00s system 0% cpu 1.202 total\n'
+            'cat  0.00s user 0.00s system 0% cpu 1.202 total\n'
+        )
+        with self.assertRaises(ParseError):
+            jc.parsers.time.parse(data, quiet=True)
 
     def test_time_zsh_builtin(self):
         """

@@ -8,7 +8,8 @@ so `jc` can receive it.
 
 > Note: `/usr/bin/time` is similar but different from the `time` builtin of
 > the shell. The default output of the Bash, Ksh, and Zsh builtins is also
-> supported.
+> supported (e.g. `{ time sleep 2; } 2>&1 | jc --time`). Zsh prints a line for
+> each command of a pipeline, which is not supported.
 
 Usage (cli):
 
@@ -137,12 +138,13 @@ Examples:
 """
 import re
 import jc.utils
+from jc.exceptions import ParseError
 
 # Bash and Ksh builtin: `real 0m1.500s`
 _SHELL_RE = re.compile(r'(real|user|sys)\s+(\d+m\d+\.\d+s)\Z')
 
 # Zsh builtin: `sleep 2  0.00s user 0.01s system 0% cpu 2.003 total`
-_ZSH_RE = re.compile(r'(.*?) *(\d+\.\d+)s user (\d+\.\d+)s system (\d+)% cpu ([\d:]+\.\d+) total\Z')
+_ZSH_RE = re.compile(r'(.*)  (\d+\.\d+)s user (\d+\.\d+)s system (\d+)% cpu ([\d:]+\.\d+) total\Z')
 
 # GNU `time` prints this line first if the command fails
 _FAILED_RE = re.compile(r'Command (exited with non-zero status|terminated by signal) (\d+)\Z')
@@ -271,6 +273,9 @@ def parse(data, raw=False, quiet=False):
 
             zsh = _ZSH_RE.match(line)
             if zsh:
+                if 'command_being_timed' in raw_output:
+                    raise ParseError('Only the time of a single command is supported.')
+
                 raw_output['command_being_timed'] = f'"{zsh.group(1)}"'
                 raw_output['user_time'] = zsh.group(2)
                 raw_output['system_time'] = zsh.group(3)
