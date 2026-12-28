@@ -45,16 +45,19 @@ Schema:
       "reference":                         string,
       "precision":                         string,
       "root_distance":                     string,
-      "offset":                            float,
-      "offset_unit":                       string,
-      "delay":                             float,
-      "delay_unit":                        string,
-      "jitter":                            float,
-      "jitter_unit":                       string,
+      "offset":                            float,       # [0]
+      "offset_unit":                       string/null, # [1]
+      "delay":                             float,       # [0]
+      "delay_unit":                        string/null, # [1]
+      "jitter":                            float,       # [0]
+      "jitter_unit":                       string/null, # [1]
       "packet_count":                      integer,
       "frequency":                         float,
       "frequency_unit":                    string
     }
+
+    [0] converted to seconds if one minute or more (e.g. 1min 2.500000s)
+    [1] us, ms, or s. null if the value is 0, which has no unit
 
 Examples:
 
@@ -108,4 +111,4 @@ Compatibility:  linux
 
 Source: [`jc/parsers/timedatectl.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/timedatectl.py)
 
-Version 1.9 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.10 by Kelly Brazil (kellyjonbrazil@gmail.com)

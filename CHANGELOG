@@ -1,6 +1,7 @@
 jc changelog
 
 20261224 v1.27.1
+- Add `sevenzip` command parser for `7z l -slt`
 - Enhance CLI to report unrecognized short options (e.g. `-x`) as an error
   instead of ignoring them, in standard and magic syntax
 - Enhance `amixer` parser to support the rear, center, side, and woofer channels
@@ -22,8 +23,13 @@ jc changelog
 - Enhance `netstat` parser to support the `RT_IFA` column of `netstat -rnl` on
   macOS with an `rt_ifa` field
 - Enhance `stat` and `stat-s` parsers to support `stat -x` on macOS and FreeBSD
+- Enhance `time` parser to support the output of the Bash, Ksh, and Zsh `time`
+  builtins. This previously gave an empty or incorrect result
 - Enhance `vmstat` and `vmstat-s` parsers to add a `guest_time` field for
   the `gu` column of newer versions
+- Enhance `zipinfo` parser to support the `-l`, `-m`, and `-T` options, with
+  `compressed_filesize` (`-l`) and `percent_compressed` (`-m`) fields for each
+  file. Note: the values were previously shifted into the wrong fields
 - Fix CLI for short options that spell a parser name (e.g. `-ps` for `--pretty`
   and `--slurp`). Note: parser documentation now needs the dashes (e.g.
   `jc -h --ls`); `jc -h ls` shows the general help
@@ -94,6 +100,9 @@ jc changelog
   string `average_shared_text`
 - Fix `time` parser to not crash on GNU `time` output of a command that failed,
   and add a `terminated_by_signal` field
+- Fix `timedatectl` parser for `timesync-status` values in seconds, of one
+  minute or more, or of 0. Note: `offset_unit`, `delay_unit`, and `jitter_unit`
+  previously contained digits, and `offset` was wrong (e.g. `+1min 2.500000s`)
 - Fix `timestamp` parser for negative timestamps, surrounding whitespace, and
   millisecond, microsecond, and nanosecond values with fewer digits than
   current ones (e.g. `946684800000`)
@@ -121,6 +130,9 @@ jc changelog
 - Fix `wg-show` parser to report an error for output other than
   `wg show all dump`. Note: `wg show <interface> dump` previously gave an empty
   result
+- Fix `zpool-iostat` parser for sizes below 1024 and for `zpool iostat -p`,
+  which are printed without a unit. Note: the last digit was previously in the
+  unit field, and `0` was reported as `null`
 
 20261223 v1.27.0
 - Note: this release changes some existing output. Entries that can affect

@@ -137,6 +137,7 @@ Use a parser by piping text into it (`COMMAND | jc --FLAG`) or, for the commands
 - [--rpm-qi](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/rpm_qi.md): `rpm -qi` command parser (magic: `rpm -qi`, `rpm -qia`, `rpm -qai`; platforms: linux)
 - [--rsync](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/rsync.md): `rsync` command parser (magic: `rsync -i`, `rsync --itemize-changes`; platforms: linux, darwin, freebsd)
 - [--semver](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/semver.md): Semantic Version string parser (supports `--slurp`)
+- [--sevenzip](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/sevenzip.md): `7z l -slt` command parser (magic: `7z l`, `7za l`, `7zr l`, `7zz l`)
 - [--sfdisk](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/sfdisk.md): `sfdisk` command parser (magic: `sfdisk`; platforms: linux)
 - [--shadow](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/shadow.md): `/etc/shadow` file parser (platforms: linux, darwin, aix, freebsd)
 - [--srt](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/srt.md): SRT file parser

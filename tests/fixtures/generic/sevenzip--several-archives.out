@@ -1,0 +1,84 @@
+
+7-Zip (z) 26.06 (x64) : Copyright (c) 1999-2026 Igor Pavlov : 2026-11-06
+ 64-bit locale=C.UTF-8 Threads:8 OPEN_MAX:524288
+
+Scanning the drive for archives:
+3 files, 367 bytes (1 KiB)
+
+Listing archive: m/one.zip
+
+--
+Path = m/one.zip
+Type = zip
+Physical Size = 132
+Comment = one line
+
+----------
+Path = one.txt
+Folder = -
+Size = 12
+Packed Size = 12
+Modified = 2026-12-28 10:00:00
+Created = 
+Accessed = 
+Attributes =  -rw-r--r--
+Encrypted = -
+Comment = 
+CRC = AF083B2D
+Method = Store
+Characteristics = 
+Host OS = Unix
+Version = 20
+Volume Index = 0
+Offset = 0
+
+
+Listing archive: m/p.txt
+
+
+Listing archive: m/two.zip
+
+--
+Path = m/two.zip
+Type = zip
+Physical Size = 230
+
+----------
+Path = two.txt
+Folder = -
+Size = 12
+Packed Size = 12
+Modified = 2026-12-28 10:00:00
+Created = 
+Accessed = 
+Attributes =  -rw-r--r--
+Encrypted = -
+Comment = 
+CRC = AF083B2D
+Method = Store
+Characteristics = 
+Host OS = Unix
+Version = 20
+Volume Index = 0
+Offset = 0
+
+Path = three.txt
+Folder = -
+Size = 12
+Packed Size = 12
+Modified = 2026-12-28 10:00:00
+Created = 
+Accessed = 
+Attributes =  -rw-r--r--
+Encrypted = -
+Comment = 
+CRC = AF083B2D
+Method = Store
+Characteristics = 
+Host OS = Unix
+Version = 20
+Volume Index = 0
+Offset = 49
+
+
+Errors: 1

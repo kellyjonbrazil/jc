@@ -1,0 +1,35 @@
+[
+  {
+    "archive": "docs.tar",
+    "type": "tar",
+    "physical_size": 3072,
+    "headers_size": 2048,
+    "code_page": "UTF-8",
+    "files": [
+      {
+        "path": "docs/config.json",
+        "folder": false,
+        "size": 14,
+        "packed_size": 512,
+        "modified": "2026-12-28 12:55:14",
+        "mode": "-rwxrwxrwx",
+        "user": null,
+        "group": null,
+        "symbolic_link": null,
+        "hard_link": null
+      },
+      {
+        "path": "hello.txt",
+        "folder": false,
+        "size": 12,
+        "packed_size": 512,
+        "modified": "2026-12-28 12:56:39",
+        "mode": "-rwxrwxrwx",
+        "user": null,
+        "group": null,
+        "symbolic_link": null,
+        "hard_link": null
+      }
+    ]
+  }
+]
