@@ -28,6 +28,9 @@ jc changelog
   builtins. This previously gave an empty or incorrect result
 - Enhance `vmstat` and `vmstat-s` parsers to add a `guest_time` field for
   the `gu` column of newer versions
+- Enhance `x509-crl` parser to add the `user_certificate_hex` and
+  `user_certificate_str` fields, since many JSON readers round the serial
+  numbers in `user_certificate`
 - Enhance `zipinfo` parser to support the `-l`, `-m`, and `-T` options, with
   `compressed_filesize` (`-l`) and `percent_compressed` (`-m`) fields for each
   file. Note: the values were previously shifted into the wrong fields
@@ -147,6 +150,9 @@ jc changelog
 - Fix `wg-show` parser to report an error for output other than
   `wg show all dump`. Note: `wg show <interface> dump` previously gave an empty
   result
+- Fix `x509-cert`, `x509-crl`, and `x509-csr` parsers to report
+  `authority_cert_serial_number` as a string in hex, as documented, and to add
+  `authority_cert_serial_number_str`. Note: this field was previously an integer
 - Fix `zpool-iostat` parser for sizes below 1024 and for `zpool iostat -p`,
   which are printed without a unit. Note: the last digit was previously in the
   unit field, and `0` was reported as `null`

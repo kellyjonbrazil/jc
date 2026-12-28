@@ -121,18 +121,19 @@ Schema:
 
         Authority Key Identifier:
         {
-          "extn_id":                          "authority_key_identifier",
-          "critical":                         boolean,
+          "extn_id":                             "authority_key_identifier",
+          "critical":                            boolean,
           "extn_value": {
-            "key_identifier":                 string,  # [0]
-            "authority_cert_issuer":          array/null,
+            "key_identifier":                    string,       # [0]
+            "authority_cert_issuer":             array/null,
             "authority_cert_issuer_general_names": [  # [3]
               {
-                "type":                       string,  # [4]
-                "value":                      string/object
+                "type":                          string,       # [4]
+                "value":                         string/object
               }
             ],
-            "authority_cert_serial_number":   string/null
+            "authority_cert_serial_number":      string/null,  # [0]
+            "authority_cert_serial_number_str":  string
           }
         }
 
@@ -558,7 +559,7 @@ from jc.parsers.asn1crypto.util import extended_datetime
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.6'
+    version = '1.7'
     description = 'X.509 PEM and DER certificate file parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -642,6 +643,15 @@ def _serial_number(value) -> Tuple[str, str]:
     return v_hex, v_str
 
 
+# Keys that hold a certificate serial number. These can have 20 octets, which
+# many JSON readers round, so they are written in hex with the decimal form
+# next to them.
+_SERIAL_NUMBER_KEYS = {
+    'serial_number',                  # a certificate, and the X.520 name attribute
+    'authority_cert_serial_number'    # authorityKeyIdentifier
+}
+
+
 def _general_names(names: List) -> List[Dict]:
     """
     Convert the native value of a GeneralNames into a list of objects that
@@ -688,7 +698,8 @@ def _fix_objects(obj):
             elif isinstance(v, (x509.TypedGeneralNameStr, x509.TypedGeneralNameDict)):
                 added[k] = {f'{k}_type': v.general_name_type}
 
-            if k == 'serial_number':
+            # an optional serial number that the object does not have stays None
+            if k in _SERIAL_NUMBER_KEYS and v is not None:
                 # a name that holds the attribute more than once gives a list
                 if isinstance(v, list):
                     serials = [_serial_number(i) for i in v]
@@ -702,6 +713,12 @@ def _fix_objects(obj):
                         f'{k}_str': v_str
                     }
                 )
+                continue
+
+            # a revoked certificate in a CRL, which is also kept as an integer
+            if k == 'user_certificate':
+                v_hex, v_str = _serial_number(v)
+                added[k] = {f'{k}_hex': v_hex, f'{k}_str': v_str}
                 continue
 
             if k == 'modulus':
