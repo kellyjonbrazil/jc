@@ -47,11 +47,12 @@ import binascii
 import json
 from typing import Dict
 import jc.utils
+from jc.exceptions import ParseError
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.1'
+    version = '1.2'
     description = 'JWT string parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -75,6 +76,27 @@ def _process(proc_data: Dict) -> Dict:
         Dictionary. Structured to conform to the schema.
     """
     return proc_data
+
+
+def object_no_duplicate_keys(pairs):
+    obj = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ParseError(f'Duplicate key in JWT JSON object: {key}')
+        obj[key] = value
+    return obj
+
+
+def loads_object(data: str, part: str) -> Dict:
+    try:
+        obj = json.loads(data, object_pairs_hook=object_no_duplicate_keys)
+    except ParseError:
+        raise
+    except ValueError as e:
+        raise ParseError(f'Invalid JWT {part}: {e}') from e
+    if not isinstance(obj, dict):
+        raise ParseError(f'JWT {part} must be a JSON object')
+    return obj
 
 
 def _b2a(byte_string: bytes) -> str:
@@ -120,8 +142,8 @@ def parse(
         payload = urlsafe_b64decode(payload + '==').decode('utf-8')
         signature_bytes = urlsafe_b64decode(signature + '==')
 
-        header = json.loads(header)
-        payload = json.loads(payload)
+        header = loads_object(header, 'header')
+        payload = loads_object(payload, 'payload')
         signature = _b2a(signature_bytes)
 
         raw_output = {
