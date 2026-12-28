@@ -113,8 +113,16 @@ def parse(data, raw=False, quiet=False):
 
         for line in filter(None, jc.utils.splitlines(data)):
             counts = re.split(r'[ \t]+', line.lstrip(' \t'), maxsplit=2)
+            # A line cut short in the counts has no third count (or has
+            # the filename where it belongs); skip it rather than crash
+            # or misread it as a complete record.
+            if len(counts) < 3:
+                continue
             # Consume only the delimiter after the final count.
             characters, *filename = re.split(r'[ \t]', counts[2], maxsplit=1)
+            if not (counts[0].isdigit() and counts[1].isdigit()
+                    and characters.isdigit()):
+                continue
             item = {
                 'filename': (filename[0] or None) if filename else None,
                 'lines': counts[0],

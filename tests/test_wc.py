@@ -86,6 +86,16 @@ class MyTests(unittest.TestCase):
             ],
         )
 
+    def test_wc_truncated_last_line(self):
+        """Test 'wc' output cut short in the counts of the last line:
+        the incomplete line is skipped instead of raising IndexError
+        or being misread as a complete record"""
+        data = ' 1  2  4 first.txt\n 10 20 second.txt\n 5\n'
+        self.assertEqual(
+            jc.parsers.wc.parse(data, quiet=True),
+            [{'filename': 'first.txt', 'lines': 1, 'words': 2, 'characters': 4}],
+        )
+
 
 if __name__ == '__main__':
     unittest.main()
