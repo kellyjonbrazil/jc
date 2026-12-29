@@ -26,6 +26,9 @@ jc changelog
   `git log` prints more on that line (`--decorate`, `--parents`, `--children`,
   `--source`, `-m`), and add the ref names of `--decorate` as the new `refs`
   field. Note: `commit` previously included this text
+- Fix `hash` parser to report an error for `hash -l`, `hash -t`, and the `hash`
+  output of other shells than bash, which previously used the first line as
+  the field names
 - Fix `id` parser to report an error for output without a `uid`, `gid`, or
   `groups` field (e.g. `id -p` on macOS, `id -u`, `id -Gn`). Note: this
   previously gave an empty result
@@ -65,6 +68,8 @@ jc changelog
 - Fix `ping` and `ping-s` parsers for replies without `time=` (e.g. `ping -s 8`
   on macOS and BusyBox) and for `ping --apple-time` on macOS. These were
   previously unparsable lines, or an error in `ping-s`
+- Fix `pip-list` parser to report an error for `pip list --format=freeze` and
+  `--format=json`, which previously gave wrong records or an empty result
 - Fix `ps` parser for process names with spaces when other columns follow the
   name (e.g. `Web Content` with `ps -eo pid,comm,pcpu,pmem`). The later fields
   were previously shifted or null
@@ -79,6 +84,8 @@ jc changelog
   util-linux 2.26 and later, which previously gave an empty result
 - Fix `stat` and `stat-s` parsers to support the output of uutils `stat` (e.g.
   on Ubuntu 25.10). This previously gave the whole record in `file`
+- Fix `swapon` parser to report an error for output without the header line
+  (`swapon --noheadings`)
 - Fix `time` parser to support `time -h` on macOS and FreeBSD (e.g.
   `1m1.00s real`), which previously gave an empty result
 - Fix `time` parser to support the output of BusyBox `time` (e.g. on Alpine).
