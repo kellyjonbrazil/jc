@@ -219,7 +219,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '2.7'
+    version = '2.8'
     description = '`ifconfig` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -598,7 +598,7 @@ def parse(
     )
     re_freebsd_ipv6 = re.compile(r'''
         ^\s*inet6\s(?P<address>.*?)
-        (?:\%(?P<scope_id>\w+\d))?\s
+        (?:\%(?P<scope_id>[^\s/]+))?\s
         prefixlen\s(?P<mask>\d+).*?(?=scopeid|$)  # positive lookahead for scopeid or end of line
         (?:scopeid\s(?P<scope>0x\w+))?
         ''', re.IGNORECASE | re.VERBOSE

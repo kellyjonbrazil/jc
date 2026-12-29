@@ -94,6 +94,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ifconfig-free-text.json'), 'r', encoding='utf-8') as f:
         generic_ifconfig_free_text_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd15/ifconfig-a.out'), 'r', encoding='utf-8') as f:
+        freebsd15_ifconfig_a = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd15/ifconfig-a.json'), 'r', encoding='utf-8') as f:
+        freebsd15_ifconfig_a_json = json.loads(f.read())
+
     def test_ifconfig_nodata(self):
         """
         Test 'ifconfig' with no data
@@ -310,6 +316,41 @@ class MyTests(unittest.TestCase):
         self.assertEqual([x['name'] for x in result], ['em0', 'enc0'])
         self.assertEqual([x['nd6_options'] for x in result], [41, 33])
         self.assertEqual(result[1]['mtu'], 1536)
+
+
+    def test_ifconfig_a_freebsd15(self):
+        """
+        Test 'ifconfig -a' on FreeBSD 15.2 with an epair interface
+        """
+        self.assertEqual(jc.parsers.ifconfig.parse(self.freebsd15_ifconfig_a, quiet=True), self.freebsd15_ifconfig_a_json)
+
+    def test_ifconfig_a_freebsd15_scope_id(self):
+        """
+        Test 'ifconfig -a' on FreeBSD 15.2: the scope id of a link-local address is split off also when the interface name ends in a letter
+        """
+        result = jc.parsers.ifconfig.parse(self.freebsd15_ifconfig_a, quiet=True)
+        self.assertEqual(result[2]['name'], 'epair0a')
+        self.assertEqual(result[2]['ipv6'][0]['address'], 'fe80::5a9c:fcff:fe10:48c2')
+        self.assertEqual(result[2]['ipv6'][0]['scope_id'], 'epair0a')
+        self.assertEqual(result[0]['ipv6'][0]['scope_id'], 'vtnet0')
+
+    def test_ifconfig_freebsd_vlan_scope_id(self):
+        """
+        Test a FreeBSD VLAN interface name with a dot in the scope id (hand-made from 'ifconfig -a' on FreeBSD 15.2)
+        """
+        data = (
+            'vtnet0.100: flags=1008843<UP,BROADCAST,RUNNING,SIMPLEX,MULTICAST,LOWER_UP> metric 0 mtu 1500\n'
+            '\toptions=80000<LINKSTATE>\n'
+            '\tether 52:54:00:12:34:56\n'
+            '\tinet6 fe80::5054:ff:fe12:3456%vtnet0.100 prefixlen 64 scopeid 0x5\n'
+            '\tgroups: vlan\n'
+            '\tnd6 options=21<PERFORMNUD,AUTO_LINKLOCAL>\n'
+        )
+        result = jc.parsers.ifconfig.parse(data, quiet=True)
+        self.assertEqual(result[0]['name'], 'vtnet0.100')
+        self.assertEqual(result[0]['ipv6'], [{'address': 'fe80::5054:ff:fe12:3456', 'scope_id': 'vtnet0.100', 'mask': 64, 'scope': '0x5'}])
+        self.assertEqual(result[0]['ipv6_addr'], 'fe80::5054:ff:fe12:3456')
+        self.assertEqual(result[0]['ipv6_scope_id'], 'vtnet0.100')
 
 
 if __name__ == '__main__':
