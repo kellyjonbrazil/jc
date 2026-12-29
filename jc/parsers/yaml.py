@@ -86,6 +86,7 @@ Examples:
     ]
 """
 import math
+import warnings
 from collections.abc import Hashable
 import jc.utils
 from jc.exceptions import LibraryNotInstalled, ParseError
@@ -93,7 +94,7 @@ from jc.exceptions import LibraryNotInstalled, ParseError
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.10'
+    version = '1.11'
     description = 'YAML file parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -159,6 +160,7 @@ def parse(data, raw=False, quiet=False):
     """
     # check if yaml library is installed and fail gracefully if it is not
     try:
+        import ruamel.yaml
         from ruamel.yaml import YAML
         from ruamel.yaml.constructor import SafeConstructor, ConstructorError, DuplicateKeyError
         from ruamel.yaml.composer import Composer
@@ -404,8 +406,18 @@ def parse(data, raw=False, quiet=False):
         yaml.Constructor = JcConstructor
         yaml.Composer = JcComposer
 
-        for document in yaml.load_all(data):
-            raw_output.append(document)
+        def load_documents():
+            for document in yaml.load_all(data):
+                raw_output.append(document)
+
+        # ruamel.yaml versions prior to 0.17.29 ignore the setting above and
+        # always write the warning, so it is filtered out for them
+        if getattr(ruamel.yaml, 'version_info', (0,)) < (0, 17, 29):
+            with warnings.catch_warnings():
+                warnings.filterwarnings('ignore', category=ruamel.yaml.error.ReusedAnchorWarning)
+                load_documents()
+        else:
+            load_documents()
 
         # aliases load as shared objects that are written out in full for
         # each reference, so limit how much the output can grow from them
