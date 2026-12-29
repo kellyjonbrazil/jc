@@ -44,6 +44,7 @@ Schema:
 
     {
       "commit":               string,
+      "refs":                 string,        # [8]
       "author":               string/null,
       "author_email":         string/null,
       "date":                 string,
@@ -98,6 +99,9 @@ Schema:
         shown in `Notes (<ref>):`
     [7] with `--stat`, a name that starts with three or more spaces or
         ends with spaces is not shown exactly
+    [8] ref names of the commit as shown with `--decorate`. Only available
+        if git printed them. With the `oneline` formats they stay at the
+        start of "message"
 
 Examples:
 
@@ -110,7 +114,8 @@ import re
 from typing import List, Dict, Any, Iterable, Union
 import jc.utils
 from jc.parsers.git_log import (
-    _is_short_oneline, _parse_name_email, _notes_header, _notes_output
+    _is_short_oneline, _parse_name_email, _notes_header, _notes_output,
+    _commit_line
 )
 from jc.streaming import (
     add_jc_meta, streaming_input_type_check, streaming_line_input_type_check, raise_or_yield
@@ -298,9 +303,7 @@ def parse(
                         yield _finish_record(*finished, use_message=True, raw=raw)
                     except Exception as e:
                         yield raise_or_yield(ignore_exceptions, e, line)
-                # with `--decorate` (or `log.decorate` in the git config) the ref
-                # names follow the hash: `commit <hash> (HEAD -> main, tag: v1)`
-                output_line['commit'] = line_list[1].split(' (', maxsplit=1)[0]
+                output_line.update(_commit_line(line_list[1]))
                 continue
 
             if line.startswith('Merge: '):
