@@ -8,6 +8,8 @@ jc changelog
 - Fix `df` parser for a filesystem name that contains a percent value followed
   by a path (e.g. `data 9000 100 8900 2% /mnt/b`). The values of the row were
   taken from the name since v1.27.1
+- Fix `df` parser for the sizes of BusyBox `df -Ph`, which were read as powers
+  of 1000 and were about 7% too low
 - Fix `file` parser for `file -0`, which left the NUL character at the end of
   `filename`, and support `file -00`
 - Fix `file` parser for descriptions that start with `setuid`, `setgid`, or
@@ -41,9 +43,14 @@ jc changelog
   row printed after the `Active Multipath Internet connections` title
 - Fix `netstat` parser to report an error for the listen queue sizes of
   `netstat -L` on macOS and FreeBSD, which previously gave an empty result
+- Fix `netstat` parser to add the `g` (`GLOBAL`) and `d` (`DONE`) route flags of
+  macOS to `route_flags_pretty`
 - Fix `nftables` parser for the size of a set or map that `nft` 1.1.6 and later
   print with the number of elements (`size 65535 # count 2`). Note: `size` was
   previously `655352`
+- Enhance `pidstat` and `pidstat-s` parsers to support `pidstat --human`. Sizes
+  with a unit (e.g. `1.0M`) are converted to kB, with the bytes in new
+  `<field>_bytes` fields. Previously `1.0M` gave a `vsz` of 1
 - Fix `ping` and `ping-s` parsers for the IPv6 output of BusyBox `ping` (e.g. on
   Alpine). Note: `response_ip` was previously `1` for `::1`, other replies were
   unparsable lines, and `ping-s` had a wrong `destination_ip` and summary
