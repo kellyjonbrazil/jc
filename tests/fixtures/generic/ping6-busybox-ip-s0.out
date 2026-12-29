@@ -1,0 +1,6 @@
+PING ::1 (::1): 0 data bytes
+8 bytes from ::1: seq=0 ttl=64
+8 bytes from ::1: seq=1 ttl=64
+
+--- ::1 ping statistics ---
+2 packets transmitted, 2 packets received, 0% packet loss

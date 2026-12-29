@@ -1,0 +1,7 @@
+PING ::1 (::1): 56 data bytes
+64 bytes from ::1: seq=0 ttl=64 time=0.072 ms
+64 bytes from ::1: seq=1 ttl=64 time=0.103 ms
+
+--- ::1 ping statistics ---
+2 packets transmitted, 2 packets received, 0% packet loss
+round-trip min/avg/max = 0.072/0.087/0.103 ms

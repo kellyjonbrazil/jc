@@ -152,6 +152,17 @@ _BSD_HEADER_RE = re.compile(
 _BSD_CLOCK_RE = re.compile(r'^\d\d:\d\d:\d\d\.\d{6} (?=\d+ bytes from |Request timeout for )')
 
 
+# BusyBox IPv6 reply line: '<bytes> bytes from <ip>: seq=N ttl=N[ time=X ms]'.
+# The address is followed by ':' as for IPv4 (BSD ping6 prints ','), so it is
+# everything between 'from ' and ': seq='.
+_BUSYBOX_IPV6_REPLY_RE = re.compile(
+    r'^(?P<bytes>\d+) bytes from (?P<ip>[^ ]*:[^ ]*): (?:icmp_seq|seq)=(?P<icmp_seq>\d+)'
+    r' (?:ttl|hlim)=(?P<ttl>\d+)'
+    r'(?: time=(?P<time_ms>[0-9.]+) ms)?'
+    r'(?: .*)?$'
+)
+
+
 def _process(proc_data):
     """
     Final processing to conform to the schema.
@@ -419,6 +430,20 @@ def _bsd_parse(line, s):
 
     # ping response lines
     line = _BSD_CLOCK_RE.sub('', line)
+
+    busybox_ipv6 = _BUSYBOX_IPV6_REPLY_RE.match(line)
+    if busybox_ipv6:
+        return {
+            'type': 'reply',
+            'destination_ip': s.destination_ip or None,
+            'sent_bytes': s.sent_bytes or None,
+            'pattern': s.pattern or None,
+            'response_bytes': busybox_ipv6.group('bytes'),
+            'response_ip': busybox_ipv6.group('ip'),
+            'icmp_seq': busybox_ipv6.group('icmp_seq'),
+            'ttl': busybox_ipv6.group('ttl'),
+            'time_ms': busybox_ipv6.group('time_ms')
+        }
 
     # ipv6 error lines. ipv4 error lines are matched below, so an ipv4
     # 'Parameter problem: ...' is not taken for the ipv6 message.
@@ -748,6 +773,12 @@ def parse(data, raw=False, quiet=False, ignore_exceptions=False):
             if not s.os_detected and line.strip().endswith('bytes of data.'):
                 s.os_detected = True
                 s.linux = True
+
+            # BusyBox prints the BSD header for IPv6, too:
+            # 'PING <host> (<ipv6>): <n> data bytes'
+            elif not s.os_detected and _BSD_HEADER_RE.match(line.strip()):
+                s.os_detected = True
+                s.bsd = True
 
             elif not s.os_detected and '-->' in line:
                 s.os_detected = True
