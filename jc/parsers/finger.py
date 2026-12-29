@@ -92,7 +92,7 @@ import jc.parsers.universal
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.4'
+    version = '1.5'
     description = '`finger` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -194,7 +194,13 @@ def parse(data, raw=False, quiet=False):
         raw_output =  jc.parsers.universal.sparse_table_parse(first_half)
 
         # use regex to get login datetime and 'other' data
-        pattern = re.compile(r'^\s*([A-Z][a-z]{2}\s+\d{1,2}\s+)(\d\d:\d\d|\d{4})(\s?.+)?$')
+        # the login is a month and day with a time or a year (Nov 27 17:43,
+        # Jun 12  2026) or, for the last six days on BSD/macOS, a weekday
+        # with a time (Mon    18:18)
+        pattern = re.compile(
+            r'^\s*([A-Z][a-z]{2}\s+\d{1,2}\s+|[A-Z][a-z]{2}\s+(?=\d\d:\d\d))'
+            r'(\d\d:\d\d|\d{4})(\s?.+)?$'
+        )
 
         # remove header row from list
         second_half.pop(0)
