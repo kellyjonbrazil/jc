@@ -8,12 +8,19 @@ jc changelog
 - Fix `df` parser for a filesystem name that contains a percent value followed
   by a path (e.g. `data 9000 100 8900 2% /mnt/b`). The values of the row were
   taken from the name since v1.27.1
+- Fix `file` parser for `file -0`, which left the NUL character at the end of
+  `filename`, and support `file -00`
+- Fix `file` parser to report an error for `file -b`, which prints no file
+  names and previously gave an empty result
 - Fix `finger` parser for logins of the last six days, which are printed with
   the weekday (e.g. `Mon    18:18`). `login_time` was previously missing
 - Fix `git-log` and `git-log-s` parsers to keep only the hash in `commit` when
   `git log` prints more on that line (`--decorate`, `--parents`, `--children`,
   `--source`, `-m`), and add the ref names of `--decorate` as the new `refs`
   field. Note: `commit` previously included this text
+- Fix `id` parser to report an error for output without a `uid`, `gid`, or
+  `groups` field (e.g. `id -p` on macOS, `id -u`, `id -Gn`). Note: this
+  previously gave an empty result
 - Enhance `iostat` and `iostat-s` parsers to support `iostat -h`, and to convert
   the sizes of `iostat --human` to the unit in the field name, with new
   `<field>_bytes` fields. Note: `28.4G` in `kb_read` was previously `28`, and
