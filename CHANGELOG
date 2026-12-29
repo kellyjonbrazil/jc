@@ -70,6 +70,8 @@ jc changelog
   This previously gave an empty result, or an error for `time -v`
 - Fix `traceroute` and `traceroute-s` parsers for `traceroute6` on macOS without
   `-n`, which prints only the name of a hop. `name` was previously `null`
+- Fix `w` parser to report an error for output without a header line (e.g.
+  `w -h`, BusyBox `w`). Note: a session was previously used as the field names
 - Fix `w` parser for sessions without a terminal, which have a blank TTY column
   (e.g. SSH connections on Ubuntu 24.04). Note: the values were previously
   shifted, with the address in `tty`
