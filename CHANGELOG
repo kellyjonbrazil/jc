@@ -70,6 +70,8 @@ jc changelog
   This previously gave an empty result, or an error for `time -v`
 - Fix `traceroute` and `traceroute-s` parsers for `traceroute6` on macOS without
   `-n`, which prints only the name of a hop. `name` was previously `null`
+- Fix `w` parser to report an error for output without a header line (e.g.
+  `w -h`, BusyBox `w`). Note: a session was previously used as the field names
 - Fix `who` parser for `who -a`, `who -Tu`, and `who am i` on macOS and FreeBSD,
   which leave out the pid or the terminal in some rows. Note: `pid` was
   previously `0` for closed sessions, and the idle time of `who -Tu` was in
