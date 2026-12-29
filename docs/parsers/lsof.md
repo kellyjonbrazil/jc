@@ -5,6 +5,9 @@
 
 jc - JSON Convert `lsof` command output parser
 
+> Note: The `lsof` command of BusyBox (e.g. on Alpine) is not supported since
+> it does not print a header row.
+
 Usage (cli):
 
     $ lsof | jc --lsof
@@ -24,16 +27,19 @@ Schema:
       {
         "command":    string,
         "pid":        integer,
-        "tid":        integer,
-        "taskcmd":    string,
+        "tid":        integer/null,
+        "taskcmd":    string/null,
         "ppid":       integer,
         "pgid":       integer,
         "user":       string,
         "fd":         string,
-        "type":       string,
-        "device":     string,
-        "size_off":   integer,
-        "node":       integer,
+        "type":       string/null,
+        "device":     string/null,
+        "size_off":   integer/null,
+        "node":       integer/null,
+        "size":       string/null,    # -s option
+        "offset":     string/null,    # -o option
+        "nlink":      string/null,    # +L option
         "name":       string
       }
     ]
@@ -147,4 +153,4 @@ Compatibility:  linux, darwin, aix, freebsd
 
 Source: [`jc/parsers/lsof.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/lsof.py)
 
-Version 1.8 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.9 by Kelly Brazil (kellyjonbrazil@gmail.com)
