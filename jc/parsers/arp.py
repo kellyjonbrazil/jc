@@ -119,7 +119,7 @@ import jc.parsers.universal
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.14'
+    version = '1.15'
     description = '`arp` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -205,6 +205,10 @@ def parse(
                     'hwaddress': splitline[3],
                     'iface': splitline[5]
                 }
+
+                # incomplete entries have no hwaddress, as on linux and AIX
+                if splitline[3] == '(incomplete)':
+                    output_line['hwaddress'] = None
 
                 # only look for flags after the interface, since the host
                 # name in the first column can be any word
