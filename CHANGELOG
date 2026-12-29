@@ -1,6 +1,10 @@
 jc changelog
 
 20261228 v1.27.2
+- Fix `apt-cache-show` and `pkg-index-deb` parsers to keep the long text of a
+  `Description` field (e.g. `apt-cache show` before `apt-get update`). Note:
+  `description` previously had only the first line, so it is now longer for
+  most records of `pkg-index-deb`
 - Fix `df` parser for a filesystem name that contains a percent value followed
   by a path (e.g. `data 9000 100 8900 2% /mnt/b`). The values of the row were
   taken from the name since v1.27.1
@@ -18,6 +22,9 @@ jc changelog
 - Fix `lsof` parser to report an error for output without a header row (e.g. of
   BusyBox on Alpine). Note: the first file was previously used as the field
   names
+- Fix `nftables` parser for the size of a set or map that `nft` 1.1.6 and later
+  print with the number of elements (`size 65535 # count 2`). Note: `size` was
+  previously `655352`
 - Fix `ping` and `ping-s` parsers to support the output of `ping -v` (iputils).
   `ttl` and `time_ms` were previously null, and `ping-s` gave an error
 - Fix `ps` parser for process names with spaces when other columns follow the
