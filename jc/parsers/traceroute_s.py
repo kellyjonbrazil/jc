@@ -143,7 +143,7 @@ from .traceroute import RE_HEADER, RE_HOP, RE_HEADER_HOPS_BYTES, _Hop, _loads, _
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.1'
+    version = '1.2'
     description = '`traceroute` and `traceroute6` command streaming parser'
     author = 'Shintaro Kojima'
     author_email = 'goodies@codeout.net'

@@ -9,7 +9,8 @@ jc - JSON Convert `7z l -slt` command output parser
 > command is supported.
 >
 > 7-Zip 16.02 prints line breaks in file names and comments as they are, so
-> these cannot be read reliably. Newer versions do not have this problem.
+> these cannot be read reliably. Newer versions do not have this problem,
+> except for an archive comment that contains a `Listing archive: ` line.
 
 Usage (cli):
 
@@ -162,4 +163,4 @@ Compatibility:  linux, darwin, cygwin, win32, aix, freebsd
 
 Source: [`jc/parsers/sevenzip.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/sevenzip.py)
 
-Version 1.0 by aakashkamdi (https://github.com/aakashkamdi)
+Version 1.1 by aakashkamdi (https://github.com/aakashkamdi)

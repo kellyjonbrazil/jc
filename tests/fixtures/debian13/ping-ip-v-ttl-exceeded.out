@@ -1,0 +1,10 @@
+ping: sock4.fd: 3 (socktype: SOCK_RAW), sock6.fd: 4 (socktype: SOCK_RAW), hints.ai_family: AF_UNSPEC
+
+ai->ai_family: AF_INET, ai->ai_canonname: '198.51.100.2'
+PING 198.51.100.2 (198.51.100.2) 56(84) bytes of data.
+From 192.0.2.1 icmp_seq=1 Time to live exceeded
+From 192.0.2.1 icmp_seq=2 Time to live exceeded
+
+--- 198.51.100.2 ping statistics ---
+2 packets transmitted, 0 received, +2 errors, 100% packet loss, time 1050ms
+

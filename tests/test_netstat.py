@@ -2,6 +2,7 @@ import os
 import json
 import unittest
 import jc.parsers.netstat
+from jc.exceptions import ParseError
 
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -466,6 +467,18 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-windows-cut-short-mid-address.json'), 'r', encoding='utf-8') as f:
         generic_netstat_windows_cut_short_mid_address_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/osx-26.7.3/netstat-an-icm6.out'), 'r', encoding='utf-8') as f:
+        osx_26_7_3_netstat_an_icm6 = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/osx-26.7.3/netstat-an-icm6.json'), 'r', encoding='utf-8') as f:
+        osx_26_7_3_netstat_an_icm6_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/osx-26.7.3/netstat-anv-icm6.out'), 'r', encoding='utf-8') as f:
+        osx_26_7_3_netstat_anv_icm6 = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/osx-26.7.3/netstat-anv-icm6.json'), 'r', encoding='utf-8') as f:
+        osx_26_7_3_netstat_anv_icm6_json = json.loads(f.read())
 
     def test_netstat_nodata(self):
         """
@@ -1364,6 +1377,81 @@ class MyTests(unittest.TestCase):
             {"proto":"unspec","recv_q":166,"send_q":0,"local_address":None,"foreign_address":None,"kind":"Active routing socket"}
         ]
         self.assertEqual(jc.parsers.netstat.parse(data, quiet=True), expected)
+
+    def test_netstat_an_osx_26_7_3_icm6(self):
+        """
+        Test 'netstat -an' and 'netstat -anv' on macOS 26.7.3, where the icm6 row of the Internet connections follows the Multipath header
+        """
+        self.assertEqual(jc.parsers.netstat.parse(self.osx_26_7_3_netstat_an_icm6, quiet=True), self.osx_26_7_3_netstat_an_icm6_json)
+        self.assertEqual(jc.parsers.netstat.parse(self.osx_26_7_3_netstat_anv_icm6, quiet=True), self.osx_26_7_3_netstat_anv_icm6_json)
+
+        for fixture in (self.osx_26_7_3_netstat_an_icm6, self.osx_26_7_3_netstat_anv_icm6):
+            result = jc.parsers.netstat.parse(fixture, quiet=True)
+            self.assertEqual([x.get('proto') for x in result], ['tcp4', 'tcp6', 'udp46', 'icm6', None])
+            self.assertEqual(result[3]['kind'], 'network')
+            self.assertEqual(result[3]['local_address'], '*')
+            self.assertEqual(result[3]['network_protocol'], 'ipv6')
+            self.assertEqual(result[4]['addr'], '/var/run/mDNSResponder')
+
+        self.assertEqual(jc.parsers.netstat.parse(self.osx_26_7_3_netstat_anv_icm6, quiet=True)[3]['process:pid'], 'configd:544')
+
+    def test_netstat_osx_icm6_same_as_before_multipath_title(self):
+        """
+        Test that the icm6 row after the Multipath header gives the same record as before it ('netstat -anf inet6')
+        """
+        lines = self.osx_26_7_3_netstat_an_icm6.splitlines()
+        row = lines.index('icm6       0      0  *.*                    *.*                               ')
+        before = lines[:row - 2] + [lines[row]] + lines[row - 2:row] + lines[row + 1:]
+        self.assertEqual(
+            jc.parsers.netstat.parse('\n'.join(before), quiet=True),
+            self.osx_26_7_3_netstat_an_icm6_json
+        )
+
+    def test_netstat_osx_multipath_rows(self):
+        """
+        Test that the rows of the Multipath connections on macOS are still skipped (layout from mptcp.c of netstat)
+        """
+        data = (
+            'Active Internet connections (including servers)\n'
+            'Proto Recv-Q Send-Q  Local Address          Foreign Address        (state)    \n'
+            'tcp4       0      0  192.0.2.10.49152       192.0.2.20.443         ESTABLISHED\n'
+            'Active Multipath Internet connections\n'
+            'Proto/ID  Flags      Local Address          Foreign Address        (state)    \n'
+            'mptcp/00  00000001/00000002                                        ESTABLISHED \n'
+            '      [tok(0x1234abcd) snd(0x1234) rcv(0x5678) aid(0)]\n'
+            ' tcp4/01  00000001   192.0.2.10.49160       192.0.2.20.443         ESTABLISHED \n'
+            '      [relseq(0001), err(0)]\n'
+            ' tcp6/02  00000001   2001:db8::10.49161     2001:db8::20.443       ESTABLISHED \n'
+            '      [relseq(0002), err(0)]\n'
+            'ip6        0      0  *.*                    *.*                               \n'
+            'icm6       0      0  *.*                    *.*                               \n'
+        )
+        result = jc.parsers.netstat.parse(data, quiet=True)
+        self.assertEqual([x['proto'] for x in result], ['tcp4', 'ip6', 'icm6'])
+        self.assertEqual(result[1]['state'], None)
+        self.assertEqual(result[2]['transport_protocol'], 'icmp')
+
+    def test_netstat_osx_listen_queue_sizes(self):
+        """
+        Test 'netstat -aLn' on macOS 26.7.3 (listen queue sizes), which is not supported and raises an error
+        """
+        data = (
+            'Current listen queue sizes (qlen/incqlen/maxqlen)\n'
+            'Listen         Local Address                          \n'
+            '0/0/128        *.5000                 \n'
+            '0/0/128        192.0.2.10.8021        \n'
+            '0/0/128        ::1.8021               \n'
+            'Active pfkey sockets\n'
+            'Proto  Recv-Q Send-Q Local Address      Foreign Address    \n'
+            'Active routing sockets\n'
+            'Proto  Recv-Q Send-Q Local Address      Foreign Address    \n'
+            'unspec      0      0                                       \n'
+        )
+        with self.assertRaises(ParseError) as context:
+            jc.parsers.netstat.parse(data, quiet=True)
+
+        self.assertIn('netstat -L', str(context.exception))
+        self.assertRaises(ParseError, jc.parsers.netstat.parse, data, raw=True, quiet=True)
 
 
 if __name__ == '__main__':

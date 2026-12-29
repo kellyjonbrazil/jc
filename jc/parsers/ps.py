@@ -210,7 +210,7 @@ import jc.parsers.universal
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.10'
+    version = '1.11'
     description = '`ps` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -231,6 +231,10 @@ _STARTED = re.compile(
     r'(?:[^\W\d]+ (?:[^\W\d]+ {1,2}\d{1,2}|\d{1,2} [^\W\d]+) \d\d:\d\d:\d\d \d{4}'
     r'|[^\W\d]+ \d{1,2})(?= |$)'
 )
+
+# headers of the columns that hold a process name or command line, which can
+# contain spaces (procps prints COMMAND or CMD for comm, ucmd, args and cmd)
+_NAME_HEADERS = {'command', 'cmd', 'comm', 'ucomm', 'args'}
 
 
 def _process(proc_data):
@@ -295,9 +299,40 @@ def _split_fields(text, headers):
             headers = headers[before + 1:]
 
     if text and headers:
-        fields.extend(text.split(None, len(headers) - 1))
+        fields.extend(_name_fields(text, headers) or text.split(None, len(headers) - 1))
 
     return fields
+
+
+def _name_column(headers):
+    """
+    Returns the index of the name column (e.g. COMMAND for `comm`) if other
+    columns follow it. Returns None if the columns after it cannot be told
+    from the name: a second name column, or a start time with spaces.
+    """
+    found = [i for i, header in enumerate(headers) if header in _NAME_HEADERS]
+
+    if len(found) != 1 or found[0] == len(headers) - 1 or 'started' in headers:
+        return None
+
+    return found[0]
+
+
+def _name_fields(text, headers):
+    """
+    Split a row that has more words than headers because of spaces in its
+    process name (`Web Content`), when the name is not the last column. The
+    columns after the name are single words, so they are taken from the
+    right end of the row and the name is the text left in between. Returns
+    None for other rows.
+    """
+    name = _name_column(headers)
+
+    if name is None or len(text.split()) <= len(headers):
+        return None
+
+    parts = text.split(None, name)
+    return parts[:name] + parts[name].rsplit(None, len(headers) - name - 1)
 
 
 def _user_pid_row(row, pid_end, headers):
@@ -365,6 +400,12 @@ def parse(data, raw=False, quiet=False):
         headers = cleandata[0].split()
         if 'started' in headers:
             raw_output = [dict(zip(headers, _split_fields(row, headers))) for row in cleandata[1:]]
+
+        if _name_column(headers) is not None:
+            for i, row in enumerate(cleandata[1:]):
+                fields = _name_fields(row, headers)
+                if fields:
+                    raw_output[i] = dict(zip(headers, fields))
 
         header_match = _USER_PID_HEADER.match(cleandata[0])
         if header_match:

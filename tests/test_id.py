@@ -2,6 +2,7 @@ import os
 import json
 import unittest
 import jc.parsers.id
+from jc.exceptions import ParseError
 
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -28,6 +29,27 @@ class MyTests(unittest.TestCase):
         Test 'id' with no data
         """
         self.assertEqual(jc.parsers.id.parse('', quiet=True), {})
+
+    def test_id_unsupported_options(self):
+        """
+        Test 'id' output of options that print another form (macOS 26.7.3
+        'id -p', and 'id -u', '-un', '-G', '-Gn', '-P', '-A', '-F', '-Z'): not supported
+        """
+        unsupported = (
+            'uid\tjoeuser\ngroups\tstaff everyone localaccounts\n',
+            'login\tjoeuser\nuid\troot\neuid\tdaemon\nrgid\tstaff\ngroups\twheel daemon\n',
+            '501\n',
+            'joeuser\n',
+            '501 20 12 61\n',
+            'staff everyone localaccounts\n',
+            'joeuser:********:501:20::0:0:Joe User:/Users/joeuser:/bin/zsh\n',
+            'auid=501\nmask.success=0x00003000\nmask.failure=0x00003000\nasid=100005\ntermid_addr.port=0x00000000\ntermid_addr.addr[0]=0x00000000\n',
+            'Joe User\n',
+            'unconfined_u:unconfined_r:unconfined_t:s0-s0:c0.c1023\n'
+        )
+        for data in unsupported:
+            with self.assertRaisesRegex(ParseError, 'Only the default `id` output'):
+                jc.parsers.id.parse(data, quiet=True)
 
     def test_id_no_name(self):
         """

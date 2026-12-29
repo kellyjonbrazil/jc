@@ -4,6 +4,8 @@ Caveats:
 - Use of multiple `l` options is not supported on OSX (e.g. `netstat -rlll`)
 - Use of the `A` option is not supported on OSX when using the `r` option
   (e.g. `netstat -rA`)
+- The `L` option (listen queue sizes) is not supported on OSX and FreeBSD
+  (e.g. `netstat -aL`)
 
 Usage (cli):
 
@@ -354,11 +356,12 @@ Examples:
 """
 import re
 import jc.utils
+from jc.exceptions import ParseError
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.20'
+    version = '1.21'
     description = '`netstat` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -370,6 +373,7 @@ class info():
 __version__ = info.version
 
 WINDOWS_NETSTAT_HEADER = "Active Connections"
+LISTEN_QUEUE_HEADER = "Current listen queue sizes"
 
 
 def _is_port_number(value):
@@ -447,6 +451,10 @@ def parse(data, raw=False, quiet=False):
     raw_output = []
 
     if jc.utils.has_data(data):
+
+        # the listen queue table of `netstat -L` on FreeBSD/OSX has no parser
+        if cleandata[0].startswith(LISTEN_QUEUE_HEADER):
+            raise ParseError('The output of `netstat -L` (listen queue sizes) is not supported.')
 
         # check for FreeBSD/OSX vs Linux
         # is this from FreeBSD/OSX?

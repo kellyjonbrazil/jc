@@ -1,0 +1,8 @@
+ai->ai_family: AF_INET6, ai->ai_canonname: 'localhost'
+PING localhost (::1) 56 data bytes
+64 bytes from localhost (::1): icmp_seq=1 ident=312 ttl=64 time=0.067 ms
+64 bytes from localhost (::1): icmp_seq=2 ident=312 ttl=64 time=0.062 ms
+
+--- localhost ping statistics ---
+2 packets transmitted, 2 received, 0% packet loss, time 1021ms
+rtt min/avg/max/mdev = 0.062/0.064/0.067/0.002 ms

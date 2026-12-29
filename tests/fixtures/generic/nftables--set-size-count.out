@@ -1,0 +1,44 @@
+table inet filter {
+	set denylist4 {
+		type ipv4_addr
+		size 65535	# count 2
+		flags dynamic,timeout
+		timeout 1h
+		gc-interval 30s
+		elements = { 192.0.2.10 expires 59m59s996ms,
+			     192.0.2.11 timeout 2h expires 1h59m59s996ms }
+	}
+
+	set denylist6 {
+		type ipv6_addr
+		size 128	# count 3
+		flags dynamic
+		elements = { 2001:db8::10,
+			     2001:db8::11,
+			     2001:db8::12 }
+	}
+
+	set empty4 {
+		type ipv4_addr
+		size 1024
+		flags dynamic
+	}
+
+	set ports {
+		type inet_service
+		elements = { 22, 443 }
+	}
+
+	map portmap {
+		type ipv4_addr : inet_service
+		size 16	# count 1
+		elements = { 192.0.2.20 : 8080 }
+	}
+
+	chain input {
+		type filter hook input priority filter; policy accept;
+		ip saddr @denylist4 drop
+		ip6 saddr @denylist6 drop
+		tcp dport 22 ct state new add @denylist4 { ip saddr limit rate over 10/minute burst 5 packets } drop
+	}
+}

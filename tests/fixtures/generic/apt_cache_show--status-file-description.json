@@ -1,0 +1,42 @@
+[
+  {
+    "package": "hostname",
+    "essential": "yes",
+    "status": "install ok installed",
+    "priority": "required",
+    "section": "admin",
+    "installed_size": 50,
+    "maintainer": "Michael Meskes <meskes@debian.org>",
+    "architecture": "amd64",
+    "version": "3.25",
+    "replaces": [
+      "nis (<< 3.17-30)"
+    ],
+    "pre_depends": [
+      "libc6 (>= 2.34)"
+    ],
+    "breaks": [
+      "nis (<< 3.17-30)"
+    ],
+    "description": "utility to set/show the host name or domain name  This package provides commands which can be used to display the system's  DNS name, and to display or set its hostname or NIS domain name.",
+    "description_md5": ""
+  },
+  {
+    "package": "mawk",
+    "status": "install ok installed",
+    "priority": "required",
+    "section": "interpreters",
+    "installed_size": 292,
+    "maintainer": "Boyuan Yang <byang@debian.org>",
+    "architecture": "amd64",
+    "multi_arch": "foreign",
+    "version": "1.3.4.20250131-1",
+    "provides": "awk",
+    "depends": [
+      "libc6 (>= 2.38)"
+    ],
+    "description": "Pattern scanning and text processing language  Mawk is an interpreter for the AWK Programming Language. The AWK  language is useful for manipulation of data files, text retrieval and  processing, and for prototyping and experimenting with algorithms. Mawk  is a new awk meaning it implements the AWK language as defined in Aho,  Kernighan and Weinberger, The AWK Programming Language, Addison-Wesley  Publishing, 1988. (Hereafter referred to as the AWK book.) Mawk conforms  to the POSIX 1003.2 (draft 11.3) definition of the AWK language  which contains a few features not described in the AWK book, and mawk  provides a small number of extensions.  .  Mawk is smaller and much faster than gawk. It has some compile-time  limits such as NF = 32767 and sprintf buffer = 1020.",
+    "description_md5": "",
+    "homepage": "https://invisible-island.net/mawk/"
+  }
+]

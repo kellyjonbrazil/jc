@@ -64,6 +64,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/stat-linux-arrows-streaming.json'), 'r', encoding='utf-8') as f:
         generic_stat_linux_arrows_streaming_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/stat-linux-uutils.out'), 'r', encoding='utf-8') as f:
+        generic_stat_linux_uutils = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/stat-linux-uutils-streaming.json'), 'r', encoding='utf-8') as f:
+        generic_stat_linux_uutils_streaming_json = json.loads(f.read())
+
     def test_stat_s_nodata(self):
         """
         Test 'stat' with no data
@@ -119,6 +125,34 @@ class MyTests(unittest.TestCase):
         result = list(jc.parsers.stat_s.parse(self.generic_stat_linux_arrows.splitlines(), raw=True, quiet=True))
         self.assertEqual([(r['file'], r.get('link_to')) for r in result], [('arrowtarget', 'a -> b'), ('deploy.key', None), ('deploy.key -> old', None), ('dir -> y', None), ('lnk', 'x -> target'), ('normallnk', 'tgt')])
         self.assertEqual(result[2]['type'], 'regular empty file')
+
+    def test_stat_s_uutils(self):
+        """
+        Test 'stat' of uutils coreutils 0.2.2 (Ubuntu 25.10): a '  size:' label and '"name" -> "target"' for symbolic links
+        """
+        self.assertEqual(list(jc.parsers.stat_s.parse(self.generic_stat_linux_uutils.splitlines(True), quiet=True)), self.generic_stat_linux_uutils_streaming_json)
+
+        result, err = self._stderr(self.generic_stat_linux_uutils)
+        self.assertEqual([(r['file'], r.get('link_to')) for r in result],
+                         [('file.txt', None), ('link', 'file.txt'), ('dir', None), ('my file.txt', None),
+                          ('my link', 'my file.txt'), ('/dev/null', None)])
+        self.assertEqual(err, '')
+
+    def test_stat_s_uutils_link_quotes(self):
+        """
+        Test that the names of a uutils symbolic link are not unescaped and that GNU names keep their double quotes
+        """
+        uutils_size = '  size: 6         \tBlocks: 0          IO Block: 4096   symbolic link\n'
+        gnu_size = '  Size: 6         \tBlocks: 0          IO Block: 4096   symbolic link\n'
+        fields = {'size': '6', 'blocks': '0', 'io_blocks': '4096', 'type': 'symbolic link'}
+
+        data = '  File: "a"b" -> " -> "\n' + uutils_size
+        result = list(jc.parsers.stat_s.parse(data.splitlines(), raw=True, quiet=True))
+        self.assertEqual(result, [dict(file='a"b', link_to=' -> ', **fields)])
+
+        data = '  File: "lnk" -> "f"\n' + gnu_size
+        result = list(jc.parsers.stat_s.parse(data.splitlines(), raw=True, quiet=True))
+        self.assertEqual(result, [dict(file='"lnk"', link_to='"f"', **fields)])
 
     def test_stat_s_link_quoted(self):
         """

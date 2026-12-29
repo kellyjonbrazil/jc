@@ -44,6 +44,14 @@ _PROCESS_PID_RE = re.compile(
 
 # the sections that netstat prints after the UNIX domain sockets on macOS.
 # On FreeBSD the UNIX domain sockets are the last section.
+# a row of the Internet connections table: the protocol, Recv-Q, Send-Q and
+# the two addresses. macOS prints the title and the header of the Multipath
+# connections in the middle of the Internet table, after the protocols of the
+# IPv4 list, so the rows of the raw IPv6 sockets (icm6, ip6) follow them. The
+# rows of the Multipath table itself have a `/` in the first column
+# (`mptcp/00`, `tcp4/01`) or start with a bracket.
+_INTERNET_ROW_RE = re.compile(r'[a-z]+[0-9]* +[0-9]+ +[0-9]+ +\S+ +\S')
+
 _KERNEL_TITLES = (
     'Registered kernel control modules',
     'Active kernel event sockets',
@@ -316,6 +324,10 @@ def parse(cleandata):
     address_family = None
     routing_table = False
     interface_table = False
+    # the header of the Internet connections table, for its rows that are
+    # printed after the Multipath title
+    network_headers = None
+    network_flags = None
     # the lines that follow a socket row and belong to its path. None until
     # the first socket row is read. A path is joined once, after the loop.
     socket_path = None
@@ -464,6 +476,8 @@ def parse(cleandata):
             header_text = normalize_headers(line)
             headers = header_text.split()
             flags = header_flags(headers)
+            network_headers = headers
+            network_flags = flags
             continue
 
         if socket and line.startswith('Address '):
@@ -512,7 +526,10 @@ def parse(cleandata):
             continue
 
         if multipath:
-            # not implemented
+            # the Multipath connections are not implemented. Only the rows of
+            # the Internet table that follow its header are read.
+            if network_headers and _INTERNET_ROW_RE.match(line):
+                raw_output.append(parse_item(network_headers, line, 'network', network_flags))
             continue
 
         if socket:

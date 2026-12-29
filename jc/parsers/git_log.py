@@ -43,6 +43,7 @@ Schema:
     [
       {
         "commit":               string,
+        "refs":                 string,         # [8]
         "author":               string/null,
         "author_email":         string/null,
         "date":                 string,
@@ -91,6 +92,9 @@ Schema:
         shown in `Notes (<ref>):`
     [7] with `--stat`, a name that starts with three or more spaces or
         ends with spaces is not shown exactly
+    [8] ref names of the commit as shown with `--decorate`. Only available
+        if git printed them. With the `oneline` formats they stay at the
+        start of "message"
 
 Examples:
 
@@ -252,10 +256,12 @@ changes_pattern = re.compile(r'^\s*(?P<files>\d+) files? changed(?:, (?P<inserti
 numstat_pattern = re.compile(r'^(?P<insertions>\d+|-)\t(?P<deletions>\d+|-)\t(?P<name>.+)$')
 patch_start_pattern = re.compile(r'^diff --(?:git|cc|combined) ')
 notes_header_pattern = re.compile(r'Notes(?: \((?P<ref>.+)\))?:')
+hex_word_pattern = re.compile(r'[0-9a-f]+')
+commit_line_pattern = re.compile(r'(?P<commit>[0-9a-f]+)(?: [0-9a-f]+)*(?: \(from [0-9a-f]+\))?(?:\t\S+)?(?: \((?P<refs>.+)\))?')
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.10'
+    version = '1.11'
     description = '`git log` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -345,6 +351,29 @@ def _parse_name_email(line):
         email = None # covers '<>' case turning into null, not ''
 
     return name, email
+
+
+def _commit_line(text: str) -> Dict:
+    # git can print more after the hash of a `commit ` line, in this order:
+    # parent or child hashes (--parents, --children), ` (from <hash>)` (-m),
+    # a tab and a ref name (--source) and the ref names of the commit in
+    # parentheses (--decorate). Only the hash and the ref names are kept.
+    # A line with a mark before the hash (--left-right, --boundary) is kept
+    # as it is.
+    text = text.rstrip()
+    match = commit_line_pattern.fullmatch(text)
+
+    if match:
+        output_line = {'commit': match['commit']}
+        if match['refs']:
+            output_line['refs'] = match['refs']
+        return output_line
+
+    first_word = text.split(maxsplit=1)[0]
+    if hex_word_pattern.fullmatch(first_word):
+        return {'commit': first_word}
+
+    return {'commit': text}
 
 
 def _notes_header(line: str) -> Optional[Dict]:
@@ -453,7 +482,7 @@ def parse(
                     numstat_found = False
                     patch_lines = []
                     notes = []
-                output_line['commit'] = line_list[1]
+                output_line.update(_commit_line(line_list[1]))
                 continue
 
             if line.startswith('Merge: '):

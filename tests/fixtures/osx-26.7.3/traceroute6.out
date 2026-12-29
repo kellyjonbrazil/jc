@@ -1,0 +1,2 @@
+traceroute6 to ::1 (::1) from ::1, 2 hops max, 28 byte packets
+ 1  localhost  0.080 ms  0.068 ms  0.039 ms

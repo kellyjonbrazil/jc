@@ -217,10 +217,16 @@ _LINUX_ACCESS_RE = re.compile(
     r'\)[ \t]+Gid: \([ \t]*(\d+)/'
 )
 
+# The `File:` field of a symbolic link in uutils `stat`: "name" -> "target"
+_UUTILS_LINK_RE = re.compile(r'".*?" -> ".*"\Z', re.DOTALL)
+
+# The second line of the Linux format. uutils `stat` prints `  size:`.
+_SIZE_LABELS = ('  Size:', '  size:')
+
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.16'
+    version = '1.17'
     description = '`stat` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -243,18 +249,24 @@ def _strip_quotes(name):
     return name
 
 
-def _add_link_to(output_line, file_field):
+def _add_link_to(output_line, file_field, quoted=False):
     """
     Split the `File:` field of a symbolic link into `file` and `link_to`.
     `stat` prints 'name -> target'. A link name that contains ' -> ' is
-    ambiguous, so the field is split at the first ' -> '. Returns a new
-    dictionary with `link_to` directly after `file`.
+    ambiguous, so the field is split at the first ' -> '. uutils `stat`
+    prints '"name" -> "target"' (`quoted`) and does not escape the names.
+    Returns a new dictionary with `link_to` directly after `file`.
     """
-    if ' -> ' not in file_field:
-        return output_line
+    if quoted and _UUTILS_LINK_RE.match(file_field):
+        filename, link = file_field[1:-1].split('" -> "', 1)
+        new_line = {'file': filename, 'link_to': link}
 
-    filename, link = file_field.split(' -> ', 1)
-    new_line = {'file': _strip_quotes(filename), 'link_to': _strip_quotes(link)}
+    elif ' -> ' in file_field:
+        filename, link = file_field.split(' -> ', 1)
+        new_line = {'file': _strip_quotes(filename), 'link_to': _strip_quotes(link)}
+
+    else:
+        return output_line
 
     for key, value in output_line.items():
         if key != 'file':
@@ -421,7 +433,7 @@ def parse(data, raw=False, quiet=False):
             # stat prints nothing between the File: and Size: lines, so a
             # line there is the rest of a file name that contains a newline
             if in_name:
-                if not line.startswith('  Size:'):
+                if not line.startswith(_SIZE_LABELS):
                     name_lines.append(line)
                     changed = True
                     continue
@@ -430,7 +442,7 @@ def parse(data, raw=False, quiet=False):
                 in_name = False
 
             # line #2
-            if line.startswith('  Size:'):
+            if line.startswith(_SIZE_LABELS):
                 changed |= _add_label(labels, 'size')
                 line_list = line.split(maxsplit=7)
 
@@ -448,7 +460,8 @@ def parse(data, raw=False, quiet=False):
                 output_line['type'] = line_list[7]
 
                 if output_line['type'] == 'symbolic link':
-                    output_line = _add_link_to(output_line, file_field)
+                    uutils = line.startswith('  size:')
+                    output_line = _add_link_to(output_line, file_field, uutils)
 
                 continue
 

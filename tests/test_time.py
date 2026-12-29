@@ -169,6 +169,34 @@ class MyTests(unittest.TestCase):
         """
         self.assertEqual(jc.parsers.time.parse(self.osx_26_7_3_time_lp, quiet=True), self.osx_26_7_3_time_lp_json)
 
+    def test_time_h_osx_26_7_3(self):
+        """
+        Test 'time -h' and 'time -hl' on OSX 26.7.3 and 'time -h' on Chimera Linux (FreeBSD time), which print the times with units
+        """
+        for name in ('osx-26.7.3/time-h', 'osx-26.7.3/time-hl', 'generic/time-chimera-h-minutes'):
+            with self.subTest(name):
+                path = os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/' + name)
+                with open(path + '.out', 'r', encoding='utf-8') as f:
+                    data = f.read()
+                with open(path + '.json', 'r', encoding='utf-8') as f:
+                    expected = json.loads(f.read())
+                self.assertEqual(jc.parsers.time.parse(data, quiet=True), expected)
+
+    def test_time_h_long_forms(self):
+        """
+        Test the forms of 'time -h' for hours and days (units that are zero are left out) and for a decimal comma
+        """
+        data = '\t2h3m4.05s real\t\t1h5.00s user\t\t1d2h3m4.50s sys\n'
+        expected = {'real_time': 7384.05, 'user_time': 3605.0, 'system_time': 93784.5}
+        self.assertEqual(jc.parsers.time.parse(data, quiet=True), expected)
+
+        expected = {'real_time': '2h3m4.05s', 'user_time': '1h5.00s', 'system_time': '1d2h3m4.50s'}
+        self.assertEqual(jc.parsers.time.parse(data, raw=True, quiet=True), expected)
+
+        data = '\t1m0,07s real\t\t0,20s user\t\t0,00s sys\n'
+        expected = {'real_time': 60.07, 'user_time': 0.2, 'system_time': 0.0}
+        self.assertEqual(jc.parsers.time.parse(data, quiet=True), expected)
+
     def test_time_verbose_command_with_elapsed(self):
         """
         Test 'time --verbose' with a command that contains the word 'elapsed'

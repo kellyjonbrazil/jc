@@ -32,6 +32,7 @@ Schema:
         "device":     string/null,
         "size_off":   integer/null,
         "node":       integer/null,
+        "protocol":   string/null,
         "size":       string/null,    # -s option
         "offset":     string/null,    # -o option
         "nlink":      string/null,    # +L option
@@ -53,6 +54,7 @@ Examples:
         "device": "253,0",
         "size_off": 224,
         "node": 64,
+        "protocol": null,
         "name": "/"
       },
       {
@@ -65,6 +67,7 @@ Examples:
         "device": "253,0",
         "size_off": 224,
         "node": 64,
+        "protocol": null,
         "name": "/"
       },
       {
@@ -77,6 +80,7 @@ Examples:
         "device": "253,0",
         "size_off": 1624520,
         "node": 50360451,
+        "protocol": null,
         "name": "/usr/lib/systemd/systemd"
       },
       ...
@@ -149,6 +153,7 @@ _NUMBER_COLUMNS = {'pid', 'tid', 'ppid', 'pgid'}
 # the ASCII characters str.split() and str.strip() treat as whitespace
 _SPACE = ' \t\n\r\x0b\x0c\x1c\x1d\x1e\x1f'
 _WORD_RE = re.compile('[^' + _SPACE + ']+')
+_NUMBER_RE = re.compile('[0-9]+')
 
 
 def _process(proc_data):
@@ -166,9 +171,25 @@ def _process(proc_data):
     int_list = {'pid', 'tid', 'ppid', 'pgid', 'size_off', 'node'}
 
     for entry in proc_data:
+        # the NODE column of a network file holds its protocol (TCP, UDP)
+        # and not a number
+        protocol = None
+        if entry.get('node') and not _NUMBER_RE.fullmatch(entry['node']):
+            protocol = entry['node']
+            entry['node'] = None
+
         for key in entry:
             if key in int_list:
                 entry[key] = jc.utils.convert_to_int(entry[key])
+
+        # add the protocol field after the node field
+        if 'node' in entry:
+            fields = list(entry.items())
+            entry.clear()
+            for key, value in fields:
+                entry[key] = value
+                if key == 'node':
+                    entry['protocol'] = protocol
 
     return proc_data
 
