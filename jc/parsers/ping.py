@@ -45,7 +45,7 @@ Schema:
           "response_ip":             string,
           "icmp_seq":                integer,
           "ttl":                     integer,
-          "time_ms":                 float,
+          "time_ms":                 float,         # null if not set
           "duplicate":               boolean,
           "vr":                      integer,       # [2]
           "hl":                      integer,       # [2]
@@ -229,6 +229,11 @@ _BSD_HEADER_RE = re.compile(
 )
 
 
+# macOS `ping --apple-time` prints the time of day before each reply, error
+# and timeout line: '10:44:29.484511 64 bytes from <ip>: icmp_seq=0 ...'
+_BSD_CLOCK_RE = re.compile(r'^\d\d:\d\d:\d\d\.\d{6} (?=\d+ bytes from |Request timeout for )')
+
+
 def _process(proc_data):
     """
     Final processing to conform to the schema.
@@ -387,14 +392,24 @@ def _bsd_reply_fields(line):
     # '<bytes> bytes from <ip>, icmp_seq=N hlim=N time=X ms' (IPv6) once ':'
     # or ',' and '=' are replaced with spaces. BusyBox prints 'seq=' for
     # 'icmp_seq='. Error messages that are not in _error_type() also start
-    # with '<bytes> bytes from <ip>: ', so check the labels.
+    # with '<bytes> bytes from <ip>: ', so check the labels. 'time=X ms' is
+    # not there for a small payload; a 'time' label without a value is no reply.
     fields = line.split()
-    if (len(fields) < 10
+    if (len(fields) < 8
             or fields[4] not in ('icmp_seq', 'seq')
             or fields[6] not in ('ttl', 'hlim')
-            or fields[8] != 'time'):
+            or fields[8:] == ['time']):
         raise ValueError('not a reply line')
     return fields
+
+
+def _bsd_reply_time(fields):
+    # 'time=X ms' is missing when the payload is too small to hold the send
+    # time (e.g. `ping -s 8`)
+    if len(fields) > 8 and fields[8] == 'time':
+        return fields[9]
+
+    return None
 
 
 def _linux_parse(data):
@@ -683,6 +698,9 @@ def _bsd_parse(data):
 
         # ping response lines
         else:
+            full_line = line
+            line = _BSD_CLOCK_RE.sub('', line)
+
             # ipv6 error lines. The returned IPv6 header that follows them
             # is not read.
             if ipv6:
@@ -772,12 +790,12 @@ def _bsd_parse(data):
                             'response_ip': fields[3],
                             'icmp_seq': fields[5],
                             'ttl': fields[7],
-                            'time_ms': fields[9]
+                            'time_ms': _bsd_reply_time(fields)
                         }
                     except Exception:
                         response = {
                             'type': 'unparsable_line',
-                            'unparsed_line': line
+                            'unparsed_line': full_line
                         }
 
                     ping_responses.append(response)
@@ -794,12 +812,12 @@ def _bsd_parse(data):
                         'response_ip': fields[3],
                         'icmp_seq': fields[5],
                         'ttl': fields[7],
-                        'time_ms': fields[9]
+                        'time_ms': _bsd_reply_time(fields)
                     }
                 except Exception:
                     response = {
                         'type': 'unparsable_line',
-                        'unparsed_line': line
+                        'unparsed_line': full_line
                     }
 
                 ping_responses.append(response)
