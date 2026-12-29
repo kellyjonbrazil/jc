@@ -1,6 +1,9 @@
 r"""jc - JSON Convert `findmnt` command output parser
 
-Supports `-a`, `-l`, or no `findmnt` options.
+Supports `-a`, `-l`, `-r`, or no `findmnt` options.
+
+> Note: Only the output with the header line is supported. `findmnt -n`
+> (`--noheadings`) gives an error.
 
 > Note: Newer versions of `findmnt` have a JSON output option.
 
@@ -103,11 +106,12 @@ from jc.jc_types import JSONDictType
 from jc.parsers.universal import sparse_table_parse
 from jc.parsers.mount import _split_options
 import jc.utils
+from jc.exceptions import ParseError
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.3'
+    version = '1.4'
     description = '`findmnt` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -117,6 +121,9 @@ class info():
 
 
 __version__ = info.version
+
+# a column name in the header line, e.g. TARGET, FS-OPTIONS, MAJ:MIN, USE%
+_HEADER_WORD_RE = re.compile(r'[A-Z][A-Z0-9%:._-]*\Z')
 
 
 def _process(proc_data: List[JSONDictType]) -> List[JSONDictType]:
@@ -200,6 +207,10 @@ def parse(
     if jc.utils.has_data(data):
 
         table = list(filter(None, jc.utils.splitlines(data)))
+
+        if not all(_HEADER_WORD_RE.match(word) for word in table[0].split()):
+            raise ParseError('Missing the findmnt header line (TARGET SOURCE ...). The output of `findmnt -n` is not supported.')
+
         table[0] = table[0].lower()
 
         # `findmnt -r` separates the columns with exactly one space, escapes

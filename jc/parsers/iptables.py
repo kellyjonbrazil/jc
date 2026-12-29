@@ -2,6 +2,9 @@ r"""jc - JSON Convert `iptables` command output parser
 
 Supports `-vLnx` and `--line-numbers` for all tables.
 
+> Note: Only the `-L` (list) output is supported. The rule specifications
+> of `iptables -S` and `iptables-save` give an error.
+
 Usage (cli):
 
     $ sudo iptables -L -t nat | jc --iptables
@@ -169,11 +172,12 @@ Examples:
 """
 import re
 import jc.utils
+from jc.exceptions import ParseError
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.16'
+    version = '1.17'
     description = '`iptables` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -358,5 +362,8 @@ def parse(data, raw=False, quiet=False):
 
         if chain:
             raw_output.append(chain)
+
+        if not raw_output:
+            raise ParseError('No chain found. Only the `iptables -L` output is supported, not `iptables -S` or `iptables-save`.')
 
     return raw_output if raw else _process(raw_output)

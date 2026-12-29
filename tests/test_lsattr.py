@@ -2,6 +2,7 @@ import os
 import json
 import unittest
 import jc.parsers.lsattr
+from jc.exceptions import ParseError
 
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -120,6 +121,36 @@ class MyTests(unittest.TestCase):
             {'file': './huge file', 'extents': True}
         ]
         self.assertEqual(jc.parsers.lsattr.parse(data, quiet=True), expected)
+
+    def test_lsattr_unsupported_options(self):
+        """
+        Test 'lsattr -l' and 'lsattr -p' (e2fsprogs 1.44.1), 'lsattr -v' and
+        'lsattr -pv' (e2fsprogs 1.47.3), which are not supported and raise an error
+        """
+        unsupported = (
+            'f1                           No_Dump\n'
+            'sub/f2                       ---\n'
+            'file with spaces.txt         ---\n',
+
+            '    0 ------d----------- f1\n'
+            '    0 ------------------ sub/f2\n'
+            '    0 ------------------ file with spaces.txt\n',
+
+            '2924383783 ---------------------- f1\n'
+            '1501001873 ---------------------- f2\n',
+
+            '    0 2924383783 ---------------------- f1\n'
+            '    0 1501001873 ---------------------- f2\n',
+
+            'lsattr: Operation not supported While reading flags on /proc/1/fd\n'
+            'f1                           No_Dump\n'
+        )
+        for data in unsupported:
+            with self.assertRaisesRegex(ParseError, 'Only the default `lsattr` output is supported'):
+                jc.parsers.lsattr.parse(data, quiet=True)
+
+            with self.assertRaisesRegex(ParseError, 'Only the default `lsattr` output is supported'):
+                jc.parsers.lsattr.parse(data, raw=True, quiet=True)
 
 
 if __name__ == '__main__':

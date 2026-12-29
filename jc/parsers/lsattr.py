@@ -2,6 +2,9 @@ r"""jc - JSON Convert `lsattr` command output parser
 
 > Note: filenames with newlines are not supported.
 
+> Note: Only the default output is supported. The `-l`, `-p` and `-v`
+> options give an error.
+
 Usage (cli):
 
     $ lsattr | jc --lsattr
@@ -65,11 +68,12 @@ import re
 from typing import List, Dict
 from jc.jc_types import JSONDictType
 import jc.utils
+from jc.exceptions import ParseError
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.4'
+    version = '1.5'
     description = '`lsattr` command parser'
     author = 'Mark Rotner'
     author_email = 'rotner.mr@gmail.com'
@@ -86,6 +90,13 @@ __version__ = info.version
 # and 13 before extents were added (suSDiadAcjItT). The "h" (huge file)
 # letter of the older versions has no field.
 LINE_RE = re.compile(r'(?P<attributes>[BZXsuSDiadAcEjItTehCFNPVxm-]{13,}) (?P<filename>.*)')
+
+# `lsattr -p` and `-v` print numbers before the attributes, `-l` prints the
+# file name first and then `---` or long attribute names (No_Dump, Extents)
+UNSUPPORTED_LINE_RE = re.compile(
+    r' *[0-9]+ +(?:[0-9]+ +)?[BZXsuSDiadAcEjItTehCFNPVxm-]{13,} '
+    r'|.* (?:---|[A-Z][A-Za-z_]*(?:, [A-Z][A-Za-z_]*)*)\Z'
+)
 
 # https://github.com/mirror/busybox/blob/2d4a3d9e6c1493a9520b907e07a41aca90cdfd94/e2fsprogs/e2fs_lib.c#L40
 # https://git.kernel.org/pub/scm/fs/ext2/e2fsprogs.git/tree/lib/e2p/pf.c
@@ -162,6 +173,7 @@ def parse(
     jc.utils.input_type_check(data)
 
     output: List = []
+    unsupported_lines = False
 
     cleandata = list(filter(None, jc.utils.splitlines(data)))
 
@@ -182,5 +194,11 @@ def parse(
 
             if line_output:
                 output.append(line_output)
+
+        elif UNSUPPORTED_LINE_RE.match(line):
+            unsupported_lines = True
+
+    if unsupported_lines and not output:
+        raise ParseError('No attribute lines found. Only the default `lsattr` output is supported, not `lsattr -l`, `-p` or `-v`.')
 
     return output if raw else _process(output)
