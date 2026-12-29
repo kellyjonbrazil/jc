@@ -39,6 +39,9 @@ jc changelog
 - Fix `iostat` parser for `iostat -hd`, which previously gave an empty result
 - Fix `iptables` parser to report an error for the output of `iptables -S` and
   `iptables-save`, which previously gave an empty result
+- Fix `ls` and `ls-s` parsers to report an error for long listings without the
+  owner or group column (e.g. `ls -g`, `ls -o`, or `ls -lG` with GNU `ls`),
+  which previously gave shifted fields and an empty `filename`
 - Fix `ls` and `ls-s` parsers to not be slow with `ls -lh` since v1.27.1. `df`,
   `free`, `lsblk`, and `top` also convert sizes faster
 - Fix `lsattr` parser to report an error for `lsattr -l`, `-p`, and `-v`, which
