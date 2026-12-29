@@ -1,0 +1,11 @@
+Active Internet connections (including servers)
+Proto Recv-Q Send-Q  Local Address                                 Foreign Address                               (state)    
+tcp4       0      0  198.51.100.8.49152     198.51.100.23.22       ESTABLISHED
+tcp6       0      0  2001:db8:1234:5d.49153 2001:db8:20::168.443   ESTABLISHED
+udp46      0      0  *.49154                *.*                               
+Active Multipath Internet connections
+Proto/ID  Flags      Local Address          Foreign Address        (state)    
+icm6       0      0  *.*                    *.*                               
+Active LOCAL (UNIX) domain sockets
+Address          Type   Recv-Q Send-Q            Inode             Conn             Refs          Nextref Addr
+1c2d3e4f5a6b7c8d stream      0      0                0 1c2d3e4f5a6b7c8e                0                0 /var/run/mDNSResponder
