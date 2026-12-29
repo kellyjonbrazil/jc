@@ -1401,9 +1401,9 @@ class MyTests(unittest.TestCase):
 
     def test_ping_s_freebsd15(self):
         """
-        Test 'ping6 -v <ip>' on FreeBSD 15.2 ('dst=<addr>' before 'time=')
+        Test 'ping6 -v <ip>' on FreeBSD 15.2 ('dst=<addr>' before 'time=') and 'ping -H <ip>' (sender as '<name> (<ip>)')
         """
-        for name in ('ping6-ip-v',):
+        for name in ('ping6-ip-v', 'ping-ip-H'):
             with self.subTest(name):
                 path = os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd15/' + name)
                 with open(path + '.out', 'r', encoding='utf-8') as f:
