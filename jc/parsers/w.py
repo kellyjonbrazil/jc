@@ -105,7 +105,7 @@ from jc.exceptions import ParseError
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.8'
+    version = '1.9'
     description = '`w` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -162,7 +162,7 @@ def parse(data, raw=False, quiet=False):
 
     if jc.utils.has_data(data):
 
-        if not cleandata or not cleandata[0].strip():
+        if not cleandata or 'tty' not in cleandata[0].lower().split():
             raise ParseError('Missing the w header line (USER TTY ...)')
 
         header_text = cleandata[0].lower()
