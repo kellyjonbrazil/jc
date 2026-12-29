@@ -1,0 +1,1 @@
+{"destination_ip": "::1", "destination_name": "::1", "max_hops": 2, "data_bytes": 28, "hops": [{"hop": 1, "probes": [{"annotation": null, "asn": null, "ip": null, "name": "localhost", "rtt": 0.08}, {"annotation": null, "asn": null, "ip": null, "name": "localhost", "rtt": 0.068}, {"annotation": null, "asn": null, "ip": null, "name": "localhost", "rtt": 0.039}]}]}
