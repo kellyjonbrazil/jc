@@ -37,6 +37,7 @@ Schema:
         "device":     string/null,
         "size_off":   integer/null,
         "node":       integer/null,
+        "protocol":   string/null,
         "size":       string/null,    # -s option
         "offset":     string/null,    # -o option
         "nlink":      string/null,    # +L option
@@ -58,6 +59,7 @@ Examples:
         "device": "253,0",
         "size_off": 224,
         "node": 64,
+        "protocol": null,
         "name": "/"
       },
       {
@@ -70,6 +72,7 @@ Examples:
         "device": "253,0",
         "size_off": 224,
         "node": 64,
+        "protocol": null,
         "name": "/"
       },
       {
@@ -82,6 +85,7 @@ Examples:
         "device": "253,0",
         "size_off": 1624520,
         "node": 50360451,
+        "protocol": null,
         "name": "/usr/lib/systemd/systemd"
       },
       ...
