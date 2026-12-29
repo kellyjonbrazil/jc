@@ -3,6 +3,7 @@ import unittest
 import json
 from typing import Dict
 from jc.parsers.findmnt import parse
+from jc.exceptions import ParseError
 
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -206,6 +207,46 @@ class MyTests(unittest.TestCase):
                          {'lowerdir+': ['/mnt/layers/mid', '/mnt/layers/base']})
         self.assertNotIn('kv_options_repeated', result[0])
         self.assertNotIn('kv_options_repeated', result[3])
+
+    def test_findmnt_noheadings(self):
+        """
+        Test 'findmnt -n' (util-linux 2.42.4), 'findmnt -nr' (2.31.1) and
+        'findmnt -n' with a tree, which have no header line and raise an error
+        """
+        unsupported = (
+            '/     /dev/sda1 ext4  rw,relatime\n'
+            '/proc proc      proc  rw,nosuid,nodev,noexec,relatime\n'
+            '/run  tmpfs     tmpfs rw,nosuid,nodev,mode=755\n'
+            '/home /dev/sda2 ext4  rw,relatime\n',
+
+            '/ /dev/sda1 ext4 rw,relatime\n'
+            '/proc proc proc rw,nosuid,nodev,noexec,relatime\n'
+            '/run tmpfs tmpfs rw,nosuid,nodev,mode=755\n'
+            '/home /dev/sda2 ext4 rw,relatime\n',
+
+            '/        /dev/sda1 ext4   rw,relatime\n'
+            '|-/proc  proc      proc   rw,nosuid,nodev,noexec,relatime\n'
+            '`-/tmp   tmpfs     tmpfs  rw,nosuid,nodev\n'
+        )
+        for data in unsupported:
+            with self.assertRaisesRegex(ParseError, 'findmnt -n'):
+                parse(data, quiet=True)
+
+            with self.assertRaisesRegex(ParseError, 'findmnt -n'):
+                parse(data, raw=True, quiet=True)
+
+    def test_findmnt_other_column_names(self):
+        """
+        Test a 'findmnt -D' header line, whose column names are not the default ones
+        """
+        data = (
+            'SOURCE FSTYPE  SIZE USED AVAIL USE% TARGET\n'
+            'shm    tmpfs  62.5M    0 62.5M   0% /dev/shm\n'
+        )
+        expected = [
+            {'source': 'shm', 'fstype': 'tmpfs', 'size': '62.5M', 'used': '0', 'avail': '62.5M', 'use%': '0%', 'target': '/dev/shm'}
+        ]
+        self.assertEqual(parse(data, quiet=True), expected)
 
 
 if __name__ == '__main__':
