@@ -181,6 +181,12 @@ class MyTests(unittest.TestCase):
         generic_traceroute_multiple_traces_json = json.loads(f.read())
 
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/osx-26.7.3/traceroute6.out'), 'r', encoding='utf-8') as f:
+        osx_26_7_3_traceroute6 = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/osx-26.7.3/traceroute6-streaming.json'), 'r', encoding='utf-8') as f:
+        osx_26_7_3_traceroute6_json = json.loads(f.read())
+
     def test_traceroute_s_nodata(self):
         """
         Test 'traceroute' with no data
@@ -383,6 +389,42 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result[1]['probes'][-1]['ip'], '10.0.0.2')
         self.assertEqual(result[1]['probes'][-1]['name'], 'b')
         self.assertEqual(result[1]['probes'][-1]['rtt'], 2.0)
+
+    def test_traceroute6_s_osx_26_7_3(self):
+        """
+        Test 'traceroute6' on macOS 26.7.3, where a hop has a host name and no address
+        """
+        self.assertEqual(list(jc.parsers.traceroute_s.parse(self.osx_26_7_3_traceroute6.splitlines(), quiet=True)), self.osx_26_7_3_traceroute6_json)
+
+    def test_traceroute6_s_name_only_forms(self):
+        """
+        Test the hop lines 'traceroute6' prints on macOS with and without -n and -l (forms from traceroute6.c)
+        """
+        data = (
+            'traceroute6 to example.com (2001:db8::1) from 2001:db8::2, 30 hops max, 28 byte packets\n'
+            ' 1  router.example.com  0.080 ms  0.068 ms  0.039 ms\n'
+            ' 2  * * *\n'
+            ' 3  * host3.example.com  1.080 ms *\n'
+            ' 4  host4a  1.080 ms\n'
+            '    host4b.example.com  1.068 ms  1.039 ms\n'
+            ' 5  2001:db8::5  1.080 ms  1.068 ms  1.039 ms\n'
+            ' 6  host6.example.com (2001:db8::6)  1.080 ms  1.068 ms  1.039 ms\n'
+            ' 7  [AS64496] host7.example.com  1.080 ms !N  1.068 ms !P\n'
+            ' 8  192.0.2.8  1.080 ms  1.068 ms  1.039 ms\n'
+        )
+        expected = [
+            [('router.example.com', None, 0.08, None), ('router.example.com', None, 0.068, None), ('router.example.com', None, 0.039, None)],
+            [],
+            [('host3.example.com', None, 1.08, None)],
+            [('host4a', None, 1.08, None), ('host4b.example.com', None, 1.068, None), ('host4b.example.com', None, 1.039, None)],
+            [(None, '2001:db8::5', 1.08, None), (None, '2001:db8::5', 1.068, None), (None, '2001:db8::5', 1.039, None)],
+            [('host6.example.com', '2001:db8::6', 1.08, None), ('host6.example.com', '2001:db8::6', 1.068, None), ('host6.example.com', '2001:db8::6', 1.039, None)],
+            [('host7.example.com', None, 1.08, '!N'), ('host7.example.com', None, 1.068, '!P')],
+            [(None, '192.0.2.8', 1.08, None), (None, '192.0.2.8', 1.068, None), (None, '192.0.2.8', 1.039, None)]
+        ]
+        result = list(jc.parsers.traceroute_s.parse(data.splitlines(), quiet=True))
+        self.assertEqual([[(p['name'], p['ip'], p['rtt'], p['annotation']) for p in hop['probes']] for hop in result[1:]], expected)
+        self.assertEqual(result[7]['probes'][0]['asn'], 64496)
 
 
 if __name__ == '__main__':

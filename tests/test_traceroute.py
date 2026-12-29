@@ -176,6 +176,12 @@ class MyTests(unittest.TestCase):
         generic_traceroute_n_ipv6_trailing_colons_json = json.loads(f.read())
 
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/osx-26.7.3/traceroute6.out'), 'r', encoding='utf-8') as f:
+        osx_26_7_3_traceroute6 = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/osx-26.7.3/traceroute6.json'), 'r', encoding='utf-8') as f:
+        osx_26_7_3_traceroute6_json = json.loads(f.read())
+
     def test_traceroute_nodata(self):
         """
         Test 'traceroute' with no data
@@ -418,6 +424,59 @@ class MyTests(unittest.TestCase):
         )
         probes = [h['probes'] for h in jc.parsers.traceroute.parse(data, quiet=True)['hops']]
         self.assertEqual([[p['ip'] for p in ps] for ps in probes], [[None], [None], ['2001:DB8::1'], ['10.0.0.1', '10.0.0.1']])
+
+    def test_traceroute6_osx_26_7_3(self):
+        """
+        Test 'traceroute6' on macOS 26.7.3, where a hop has a host name and no address
+        """
+        self.assertEqual(jc.parsers.traceroute.parse(self.osx_26_7_3_traceroute6, quiet=True), self.osx_26_7_3_traceroute6_json)
+
+    def test_traceroute6_name_only_forms(self):
+        """
+        Test the hop lines 'traceroute6' prints on macOS with and without -n and -l (forms from traceroute6.c)
+        """
+        data = (
+            'traceroute6 to example.com (2001:db8::1) from 2001:db8::2, 30 hops max, 28 byte packets\n'
+            ' 1  router.example.com  0.080 ms  0.068 ms  0.039 ms\n'
+            ' 2  * * *\n'
+            ' 3  * host3.example.com  1.080 ms *\n'
+            ' 4  host4a  1.080 ms\n'
+            '    host4b.example.com  1.068 ms  1.039 ms\n'
+            ' 5  2001:db8::5  1.080 ms  1.068 ms  1.039 ms\n'
+            ' 6  host6.example.com (2001:db8::6)  1.080 ms  1.068 ms  1.039 ms\n'
+            ' 7  [AS64496] host7.example.com  1.080 ms !N  1.068 ms !P\n'
+            ' 8  192.0.2.8  1.080 ms  1.068 ms  1.039 ms\n'
+        )
+        expected = [
+            [('router.example.com', None, 0.08, None), ('router.example.com', None, 0.068, None), ('router.example.com', None, 0.039, None)],
+            [],
+            [('host3.example.com', None, 1.08, None)],
+            [('host4a', None, 1.08, None), ('host4b.example.com', None, 1.068, None), ('host4b.example.com', None, 1.039, None)],
+            [(None, '2001:db8::5', 1.08, None), (None, '2001:db8::5', 1.068, None), (None, '2001:db8::5', 1.039, None)],
+            [('host6.example.com', '2001:db8::6', 1.08, None), ('host6.example.com', '2001:db8::6', 1.068, None), ('host6.example.com', '2001:db8::6', 1.039, None)],
+            [('host7.example.com', None, 1.08, '!N'), ('host7.example.com', None, 1.068, '!P')],
+            [(None, '192.0.2.8', 1.08, None), (None, '192.0.2.8', 1.068, None), (None, '192.0.2.8', 1.039, None)]
+        ]
+        result = jc.parsers.traceroute.parse(data, quiet=True)
+        self.assertEqual([[(p['name'], p['ip'], p['rtt'], p['annotation']) for p in hop['probes']] for hop in result['hops']], expected)
+        self.assertEqual(result['hops'][6]['probes'][0]['asn'], 64496)
+
+    def test_traceroute_words_are_not_names(self):
+        """
+        Test that an address, an RTT and other words of a hop line are not read as a host name
+        """
+        data = (
+            'traceroute to 192.0.2.10 (192.0.2.10), 30 hops max, 60 byte packets\n'
+            ' 1  192.0.2.1  0.500 ms  0.400 ms  0.300 ms\n'
+            ' 2  192.0.2.2  0.500 ms F=1500  0.400 ms  0.300 ms\n'
+            ' 3  host3.example.com (192.0.2.3)  0.500 ms !N  0.400 ms !N  0.300 ms !N\n'
+        )
+        result = jc.parsers.traceroute.parse(data, quiet=True)
+        self.assertEqual([[(p['name'], p['ip']) for p in hop['probes']] for hop in result['hops']], [
+            [(None, '192.0.2.1')] * 3,
+            [(None, '192.0.2.2')] * 3,
+            [('host3.example.com', '192.0.2.3')] * 3
+        ])
 
 
 if __name__ == '__main__':
