@@ -9,6 +9,11 @@ jc changelog
 - Fix `lsof` parser to report an error for output without a header row (e.g. of
   BusyBox on Alpine). Note: the first file was previously used as the field
   names
+- Fix `rsync` and `rsync-s` parsers to report the size of the transferred files
+  in `transferred_file_size`. Note: this was previously the total size of all
+  files
+- Fix `rsync` and `rsync-s` parsers to support the `--stats` and `-h` output of
+  `rsync` on macOS, and the units of `rsync -hh` 3.5.2 (e.g. `3.34Mi`)
 - Fix `time` parser to support the output of BusyBox `time` (e.g. on Alpine).
   This previously gave an empty result, or an error for `time -v`
 - Fix `who` parser for `who -a`, `who -Tu`, and `who am i` on macOS and FreeBSD,
