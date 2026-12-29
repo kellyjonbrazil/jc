@@ -1,6 +1,9 @@
 jc changelog
 
 20261228 v1.27.2
+- Fix `df` parser for a filesystem name that contains a percent value followed
+  by a path (e.g. `data 9000 100 8900 2% /mnt/b`). The values of the row were
+  taken from the name since v1.27.1
 - Fix `git-log` and `git-log-s` parsers to keep only the hash in `commit` when
   `git log` prints more on that line (`--decorate`, `--parents`, `--children`,
   `--source`, `-m`), and add the ref names of `--decorate` as the new `refs`
@@ -10,6 +13,8 @@ jc changelog
   `<field>_bytes` fields. Note: `28.4G` in `kb_read` was previously `28`, and
   `iostat -h` gave wrong values with sysstat 12.0 (e.g. on Debian 10)
 - Fix `iostat` parser for `iostat -hd`, which previously gave an empty result
+- Fix `ls` and `ls-s` parsers to not be slow with `ls -lh` since v1.27.1. `df`,
+  `free`, `lsblk`, and `top` also convert sizes faster
 - Fix `lsof` parser to report an error for output without a header row (e.g. of
   BusyBox on Alpine). Note: the first file was previously used as the field
   names
@@ -18,6 +23,8 @@ jc changelog
   files
 - Fix `rsync` and `rsync-s` parsers to support the `--stats` and `-h` output of
   `rsync` on macOS, and the units of `rsync -hh` 3.5.2 (e.g. `3.34Mi`)
+- Fix `sevenzip` parser for an archive comment that contains a `}` line. The
+  rest of the comment was previously read as properties and files
 - Fix `time` parser to support the output of BusyBox `time` (e.g. on Alpine).
   This previously gave an empty result, or an error for `time -v`
 - Fix `who` parser for `who -a`, `who -Tu`, and `who am i` on macOS and FreeBSD,
