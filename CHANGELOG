@@ -72,6 +72,11 @@ jc changelog
   `-n`, which prints only the name of a hop. `name` was previously `null`
 - Fix `w` parser to report an error for output without a header line (e.g.
   `w -h`, BusyBox `w`). Note: a session was previously used as the field names
+- Fix `w` parser for sessions without a terminal, which have a blank TTY column
+  (e.g. SSH connections on Ubuntu 24.04). Note: the values were previously
+  shifted, with the address in `tty`
+- Fix `w` parser for rows with a blank FROM column, which left out the arguments
+  in `what`
 - Fix `who` parser for `who -a`, `who -Tu`, and `who am i` on macOS and FreeBSD,
   which leave out the pid or the terminal in some rows. Note: `pid` was
   previously `0` for closed sessions, and the idle time of `who -Tu` was in

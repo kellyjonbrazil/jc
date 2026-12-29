@@ -132,6 +132,68 @@ class MyTests(unittest.TestCase):
             'what': 'w'
         }])
 
+    def test_w_blank_tty(self):
+        """
+        Test 'w' with a session without a terminal, which has a blank TTY
+        """
+        data = (
+            ' 15:04:42 up 19 days, 17:29,  1 user,  load average: 0.00, 0.01, 0.05\n'
+            'USER     TTY      FROM             LOGIN@   IDLE   JCPU   PCPU  WHAT\n'
+            'kbrazil           192.168.1.5      14:48    1:18m  0.00s   ?    sshd: kbrazil [priv]\n'
+        )
+        self.assertEqual(jc.parsers.w.parse(data, quiet=True), [{
+            'user': 'kbrazil',
+            'tty': None,
+            'from': '192.168.1.5',
+            'login_at': '14:48',
+            'idle': '1:18m',
+            'jcpu': '0.00s',
+            'pcpu': '?',
+            'what': 'sshd: kbrazil [priv]'
+        }])
+
+    def test_w_blank_tty_without_from_column(self):
+        """
+        Test 'w -f' with a blank TTY
+        """
+        data = (
+            ' 15:04:42 up 19 days, 17:29,  1 user,  load average: 0.00, 0.01, 0.05\n'
+            'USER     TTY        LOGIN@   IDLE   JCPU   PCPU  WHAT\n'
+            'kbrazil            14:48    1:18m  0.00s  0.00s sshd: kbrazil [priv]\n'
+        )
+        result = jc.parsers.w.parse(data, quiet=True)[0]
+        self.assertEqual(result['tty'], None)
+        self.assertEqual(result['login_at'], '14:48')
+        self.assertEqual(result['what'], 'sshd: kbrazil [priv]')
+
+    def test_w_blank_tty_with_aligned_login_header(self):
+        """
+        Test 'w -f' with a blank TTY when LOGIN@ values start under the header
+        """
+        data = (
+            ' 15:46:00 up 19 days, 18:10,  1 user,  load average: 0.00, 0.01, 0.05\n'
+            'USER     TTY       LOGIN@   IDLE   JCPU   PCPU  WHAT\n'
+            'kbrazil  pts/8     15:44   12.00s  0.08s   ?    tmux new-session\n'
+            'kbrazil            15:44    1:59m  0.00s   ?    sshd: kbrazil [priv]\n'
+        )
+        result = jc.parsers.w.parse(data, quiet=True)
+        self.assertEqual([r['tty'] for r in result], ['pts/8', None])
+        self.assertEqual([r['login_at'] for r in result], ['15:44', '15:44'])
+        self.assertEqual(result[1]['what'], 'sshd: kbrazil [priv]')
+
+    def test_w_blank_from_keeps_whole_command(self):
+        """
+        Test 'w' with a blank FROM and a command with arguments
+        """
+        data = (
+            ' 10:25:20 up 16:03,  2 users,  load average: 0.00, 0.01, 0.05\n'
+            'USER     TTY      FROM             LOGIN@   IDLE   JCPU   PCPU WHAT\n'
+            'kbrazil  ttyS0                     Fri18   32:16   2.66s  2.66s vim notes about w.txt\n'
+        )
+        result = jc.parsers.w.parse(data, quiet=True)[0]
+        self.assertEqual(result['from'], None)
+        self.assertEqual(result['what'], 'vim notes about w.txt')
+
     def test_w_no_header(self):
         """
         Test 'w -h', which prints no uptime or header line, raises ParseError
