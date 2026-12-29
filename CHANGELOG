@@ -10,6 +10,10 @@ jc changelog
   taken from the name since v1.27.1
 - Fix `file` parser for `file -0`, which left the NUL character at the end of
   `filename`, and support `file -00`
+- Fix `file` parser for descriptions that start with `setuid`, `setgid`, or
+  `sticky` and contain `: ` (e.g. universal binaries on macOS, gzip files), and
+  for `cannot open: Permission denied` on macOS. The file name was previously
+  split at the wrong colon. The file name warning is also silent in quiet mode
 - Fix `file` parser to report an error for `file -b`, which prints no file
   names and previously gave an empty result
 - Fix `finger` parser for logins of the last six days, which are printed with
