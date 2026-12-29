@@ -74,13 +74,15 @@ Examples:
 import re
 import jc.utils
 
-_BSD_LINE_RE = re.compile(r'(?![0-9a-fA-F]+ )([\w/-]+) \((.*)\) = ([0-9a-fA-F]+)[ \t]*\Z')
+# re.DOTALL: with -z/--zero a file name can contain a newline
+_BSD_LINE_RE = re.compile(r'(?![0-9a-fA-F]+ )([\w/-]+) \((.*)\) = ([0-9a-fA-F]+)[ \t]*\Z', re.DOTALL)
 
 # `openssl dgst` prints `SHA2-256(file name)= hash`. OpenSSL 1.1 has no
 # algorithm for standard input: `(stdin)= hash`
-_OPENSSL_LINE_RE = re.compile(r'([\w/-]*)\((.*)\)= ([0-9a-fA-F]+)\Z')
+_OPENSSL_LINE_RE = re.compile(r'([\w/-]*)\((.*)\)= ([0-9a-fA-F]+)\Z', re.DOTALL)
 
-_PLAIN_LINE_RE = re.compile(r'([0-9a-f]+) (.+)$')
+_PLAIN_LINE_RE = re.compile(r'([0-9a-f]+) (.+)\Z', re.DOTALL)
+_MODE_LINE_RE = re.compile(r'([0-9a-f]+) (.)(.*)\Z', re.DOTALL)
 
 # mode characters of md5sum, sha*sum and Perl shasum
 _MODE_CHARS = ' *U^?'
@@ -203,7 +205,7 @@ def parse(data, raw=False, quiet=False):
                 file_hash, file_name = m.groups()
                 file_mode = None
             else:
-                m = re.match('([0-9a-f]+) (.)(.*)$', line)
+                m = _MODE_LINE_RE.match(line)
                 if not m:
                     raise ValueError(f'Invalid line format: "{original_line}"')
                 file_hash, file_mode, file_name = m.groups()

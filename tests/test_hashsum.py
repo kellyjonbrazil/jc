@@ -327,5 +327,28 @@ class MyTests(unittest.TestCase):
         ])
 
 
+    def test_hashsum_zero_terminated_newline_in_name(self):
+        """
+        Test `sha256sum -z` and `md5sum -z --tag` (coreutils 9.7) with a
+        newline in a file name, which is not escaped with -z
+        """
+        data = (
+            '87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c7  normal\0'
+            'a3a5e715f0cc574a73c3f9bebb6bc24f32ffd5b67b387244c2c909da779a1478  new\nline\0'
+            '8d74beec1be996322ad76813bafb92d40839895d6dd7ee808b17ca201eac98be  back\\slash\0'
+        )
+        self.assertEqual(jc.parsers.hashsum.parse(data, quiet=True), [
+            {'filename': 'normal', 'mode': 'text', 'hash': '87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c7'},
+            {'filename': 'new\nline', 'mode': 'text', 'hash': 'a3a5e715f0cc574a73c3f9bebb6bc24f32ffd5b67b387244c2c909da779a1478'},
+            {'filename': 'back\\slash', 'mode': 'text', 'hash': '8d74beec1be996322ad76813bafb92d40839895d6dd7ee808b17ca201eac98be'}
+        ])
+
+        data = 'MD5 (normal) = 60b725f10c9c85c70d97880dfe8191b3\0MD5 (new\nline) = 2cd6ee2c70b0bde53fbe6cac3c8b8bb1\0'
+        self.assertEqual(jc.parsers.hashsum.parse(data, quiet=True), [
+            {'filename': 'normal', 'mode': 'binary', 'hash': '60b725f10c9c85c70d97880dfe8191b3'},
+            {'filename': 'new\nline', 'mode': 'binary', 'hash': '2cd6ee2c70b0bde53fbe6cac3c8b8bb1'}
+        ])
+
+
 if __name__ == '__main__':
     unittest.main()
