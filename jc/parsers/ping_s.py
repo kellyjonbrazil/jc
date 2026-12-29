@@ -28,11 +28,9 @@ Schema:
 
     {
       "type":                       string,   # [0]
-      "source_ip":                  string,
       "destination_ip":             string,
       "sent_bytes":                 integer,
       "pattern":                    string,   # null if not set
-      "destination":                string,
       "timestamp":                  float,
       "response_bytes":             integer,
       "response_ip":                string,

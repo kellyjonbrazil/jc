@@ -24,7 +24,7 @@ Schema:
       {
         "name":                     string,
         "type":                     string,
-        "metric":                   integer
+        "metric":                   integer,
         "flags":                    integer,
         "state": [
                                     string
@@ -72,7 +72,7 @@ Schema:
         "vendor_sn":                string,
         "vendor_date":              string,
         "module_temperature":       string,
-        "module_voltage":           string
+        "module_voltage":           string,
         "ipv4": [
           {
             "address":              string,
@@ -80,7 +80,7 @@ Schema:
             "broadcast":            string
           }
         ],
-        "ipv6: [
+        "ipv6": [
           {
             "address":              string,
             "scope_id":             string,

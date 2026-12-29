@@ -50,7 +50,7 @@ Schema:
       "system_locale":                              string,
       "input_locale":                               string,
       "time_zone":                                  string,
-      "total_physical_memory_mb":                   string,
+      "total_physical_memory_mb":                   integer,
       "available_physical_memory_mb":               integer,
       "virtual_memory_max_size_mb":                 integer,
       "virtual_memory_available_mb":                integer,
