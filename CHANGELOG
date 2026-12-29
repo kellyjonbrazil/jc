@@ -18,6 +18,9 @@ jc changelog
 - Fix `lsof` parser to report an error for output without a header row (e.g. of
   BusyBox on Alpine). Note: the first file was previously used as the field
   names
+- Fix `ps` parser for process names with spaces when other columns follow the
+  name (e.g. `Web Content` with `ps -eo pid,comm,pcpu,pmem`). The later fields
+  were previously shifted or null
 - Fix `rsync` and `rsync-s` parsers to report the size of the transferred files
   in `transferred_file_size`. Note: this was previously the total size of all
   files
@@ -25,6 +28,8 @@ jc changelog
   `rsync` on macOS, and the units of `rsync -hh` 3.5.2 (e.g. `3.34Mi`)
 - Fix `sevenzip` parser for an archive comment that contains a `}` line. The
   rest of the comment was previously read as properties and files
+- Fix `stat` and `stat-s` parsers to support the output of uutils `stat` (e.g.
+  on Ubuntu 25.10). This previously gave the whole record in `file`
 - Fix `time` parser to support the output of BusyBox `time` (e.g. on Alpine).
   This previously gave an empty result, or an error for `time -v`
 - Fix `who` parser for `who -a`, `who -Tu`, and `who am i` on macOS and FreeBSD,
