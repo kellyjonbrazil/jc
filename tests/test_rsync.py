@@ -48,6 +48,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/rsync-i-stats.out'), 'r', encoding='utf-8') as f:
         generic_rsync_i_stats = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/rsync-ai-stats-openrsync.out'), 'r', encoding='utf-8') as f:
+        generic_rsync_ai_stats_openrsync = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/rsync-aih-stats-openrsync.out'), 'r', encoding='utf-8') as f:
+        generic_rsync_aih_stats_openrsync = f.read()
+
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/rsync-i-delete.out'), 'r', encoding='utf-8') as f:
         generic_rsync_i_delete = f.read()
 
@@ -105,6 +111,12 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/rsync-i-stats.json'), 'r', encoding='utf-8') as f:
         generic_rsync_i_stats_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/rsync-ai-stats-openrsync.json'), 'r', encoding='utf-8') as f:
+        generic_rsync_ai_stats_openrsync_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/rsync-aih-stats-openrsync.json'), 'r', encoding='utf-8') as f:
+        generic_rsync_aih_stats_openrsync_json = json.loads(f.read())
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/rsync-i-delete.json'), 'r', encoding='utf-8') as f:
         generic_rsync_i_delete_json = json.loads(f.read())
@@ -250,6 +262,18 @@ total size is 221.79G  speedup is 25,388.23
         Test 'rsync -i --stats' or 'rsync -i --info=stats[1-3]'
         """
         self.assertEqual(jc.parsers.rsync.parse(self.generic_rsync_i_stats, quiet=True), self.generic_rsync_i_stats_json)
+
+    def test_rsync_ai_stats_openrsync(self):
+        """
+        Test 'rsync -ai --stats' with the openrsync of macOS
+        """
+        self.assertEqual(jc.parsers.rsync.parse(self.generic_rsync_ai_stats_openrsync, quiet=True), self.generic_rsync_ai_stats_openrsync_json)
+
+    def test_rsync_aih_stats_openrsync(self):
+        """
+        Test 'rsync -aih --stats' with the openrsync of macOS
+        """
+        self.assertEqual(jc.parsers.rsync.parse(self.generic_rsync_aih_stats_openrsync, quiet=True), self.generic_rsync_aih_stats_openrsync_json)
 
     def test_rsync_i_delete(self):
         """
