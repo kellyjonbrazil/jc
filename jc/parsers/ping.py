@@ -168,7 +168,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.13'
+    version = '1.14'
     description = '`ping` and `ping6` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -183,11 +183,13 @@ __version__ = info.version
 # Linux reply line: '[<timestamp>] <bytes> bytes from <name> (<ip>): icmp_seq=N ttl=N time=X ms ...'
 # The sender is either '<name> (<ip>)' or a bare '<ip>'. The name branch is
 # greedy so the last '(<ip>): icmp_seq=' on the line is used.
+# With -v iputils prints ' ident=N' after the sequence number.
 _LINUX_REPLY_RE = re.compile(
     r'^(?:\[(?P<timestamp>[^\] ]+)\] )?'
     r'(?P<bytes>\d+) bytes from '
     r'(?:.* \((?P<paren_ip>[^ ()]+)\)|(?P<bare_ip>[^ ()]+))'
     r': (?:icmp_seq|icmp_req|seq)=(?P<icmp_seq>\d+)'
+    r'(?: ident=\d+)?'
     r'(?: (?:ttl|hlim)=(?P<ttl>\d+))?'
     r'(?: time=(?P<time_ms>[0-9.]+) ms)?'
     r'(?P<rest>(?:\D.*)?)$'

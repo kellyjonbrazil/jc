@@ -86,7 +86,7 @@ from jc.exceptions import ParseError
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.8'
+    version = '1.9'
     description = '`ping` and `ping6` command streaming parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -101,11 +101,13 @@ __version__ = info.version
 # Linux reply line: '[<timestamp>] <bytes> bytes from <name> (<ip>): icmp_seq=N ttl=N time=X ms ...'
 # The sender is either '<name> (<ip>)' or a bare '<ip>'. The name branch is
 # greedy so the last '(<ip>): icmp_seq=' on the line is used.
+# With -v iputils prints ' ident=N' after the sequence number.
 _LINUX_REPLY_RE = re.compile(
     r'^(?:\[(?P<timestamp>[^\] ]+)\] )?'
     r'(?P<bytes>\d+) bytes from '
     r'(?:.* \((?P<paren_ip>[^ ()]+)\)|(?P<bare_ip>[^ ()]+))'
     r': (?:icmp_seq|icmp_req|seq)=(?P<icmp_seq>\d+)'
+    r'(?: ident=\d+)?'
     r'(?: (?:ttl|hlim)=(?P<ttl>\d+))?'
     r'(?: time=(?P<time_ms>[0-9.]+) ms)?'
     r'(?P<rest>(?:\D.*)?)$'
@@ -715,6 +717,10 @@ def parse(data, raw=False, quiet=False, ignore_exceptions=False):
 
             # skip warning lines
             if line.startswith('WARNING: '):
+                continue
+
+            # skip the lines that iputils `ping -v` prints before the header
+            if line.startswith(('ai->ai_family: ', 'ping: ai->ai_family: ', 'ping: sock4.fd: ')):
                 continue
 
             # check for PATTERN

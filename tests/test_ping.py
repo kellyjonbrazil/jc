@@ -535,6 +535,42 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ping-linux-error-resolved-sender.json'), 'r', encoding='utf-8') as f:
         generic_ping_linux_error_resolved_sender_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/debian13/ping-ip-v.out'), 'r', encoding='utf-8') as f:
+        debian13_ping_ip_v = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/debian13/ping-ip-v.json'), 'r', encoding='utf-8') as f:
+        debian13_ping_ip_v_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/debian13/ping6-ip-v.out'), 'r', encoding='utf-8') as f:
+        debian13_ping6_ip_v = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/debian13/ping6-ip-v.json'), 'r', encoding='utf-8') as f:
+        debian13_ping6_ip_v_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/debian13/ping-ip-v-D.out'), 'r', encoding='utf-8') as f:
+        debian13_ping_ip_v_D = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/debian13/ping-ip-v-D.json'), 'r', encoding='utf-8') as f:
+        debian13_ping_ip_v_D_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/debian13/ping-ip-v-dup.out'), 'r', encoding='utf-8') as f:
+        debian13_ping_ip_v_dup = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/debian13/ping-ip-v-dup.json'), 'r', encoding='utf-8') as f:
+        debian13_ping_ip_v_dup_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/debian13/ping6-hostname-v.out'), 'r', encoding='utf-8') as f:
+        debian13_ping6_hostname_v = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/debian13/ping6-hostname-v.json'), 'r', encoding='utf-8') as f:
+        debian13_ping6_hostname_v_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/debian13/ping-ip-v-ttl-exceeded.out'), 'r', encoding='utf-8') as f:
+        debian13_ping_ip_v_ttl_exceeded = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/debian13/ping-ip-v-ttl-exceeded.json'), 'r', encoding='utf-8') as f:
+        debian13_ping_ip_v_ttl_exceeded_json = json.loads(f.read())
+
     def test_ping_nodata(self):
         """
         Test 'ping' with no data
@@ -1286,6 +1322,42 @@ class MyTests(unittest.TestCase):
                 '4 packets transmitted, 0 received, ' + text + '% packet loss, time 3ms\n'
             )
             self.assertEqual(jc.parsers.ping.parse(data, quiet=True)['packet_loss_percent'], expected, text)
+
+    def test_ping_ip_v_debian13(self):
+        """
+        Test 'ping -v <ip>' on Debian 13 (iputils 20240905)
+        """
+        self.assertEqual(jc.parsers.ping.parse(self.debian13_ping_ip_v, quiet=True), self.debian13_ping_ip_v_json)
+
+    def test_ping6_ip_v_debian13(self):
+        """
+        Test 'ping -6 -v <ip>' on Debian 13 (iputils 20240905)
+        """
+        self.assertEqual(jc.parsers.ping.parse(self.debian13_ping6_ip_v, quiet=True), self.debian13_ping6_ip_v_json)
+
+    def test_ping_ip_v_D_debian13(self):
+        """
+        Test 'ping -v -D <ip>' on Debian 13 (iputils 20240905)
+        """
+        self.assertEqual(jc.parsers.ping.parse(self.debian13_ping_ip_v_D, quiet=True), self.debian13_ping_ip_v_D_json)
+
+    def test_ping_ip_v_dup_debian13(self):
+        """
+        Test 'ping -v <ip>' with duplicate replies on Debian 13 (iputils 20240905)
+        """
+        self.assertEqual(jc.parsers.ping.parse(self.debian13_ping_ip_v_dup, quiet=True), self.debian13_ping_ip_v_dup_json)
+
+    def test_ping6_hostname_v_debian13(self):
+        """
+        Test 'ping -v <hostname>' on Debian 13 (iputils 20240905)
+        """
+        self.assertEqual(jc.parsers.ping.parse(self.debian13_ping6_hostname_v, quiet=True), self.debian13_ping6_hostname_v_json)
+
+    def test_ping_ip_v_ttl_exceeded_debian13(self):
+        """
+        Test 'ping -v -t 1 <ip> 2>&1' with error lines on Debian 13 (iputils 20240905)
+        """
+        self.assertEqual(jc.parsers.ping.parse(self.debian13_ping_ip_v_ttl_exceeded, quiet=True), self.debian13_ping_ip_v_ttl_exceeded_json)
 
 
 if __name__ == '__main__':
