@@ -158,6 +158,63 @@ class MyTests(unittest.TestCase):
         """
         self.assertEqual(jc.parsers.ps.parse(self.generic_ps_eo_user_pid_comm, quiet=True), self.generic_ps_eo_user_pid_comm_json)
 
+    def test_ps_eo_name_not_last(self):
+        """
+        Test 'ps -eo' (procps-ng 4.0.4) with process names that contain spaces in a column that is not the last one
+        """
+        for name in ('ps-eo-pid-comm-pcpu-pmem', 'ps-eo-comm-pid', 'ps-eo-pid-comm-ppid-user'):
+            with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic', name + '.out'), 'r', encoding='utf-8') as f:
+                data = f.read()
+            with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic', name + '.json'), 'r', encoding='utf-8') as f:
+                expected = json.loads(f.read())
+            result = jc.parsers.ps.parse(data, quiet=True)
+            self.assertEqual(result, expected)
+            self.assertEqual([r['command'] for r in result[2:7]],
+                             ['Web Content', 'Isolated Web Co', 'tmux: server', 'job 7 of 12', 'plainname'])
+            self.assertEqual([r['pid'] for r in result[2:7]], [4, 5, 6, 7, 8])
+
+    def test_ps_name_not_last_values(self):
+        """
+        Test that the columns after a process name with spaces keep their values
+        """
+        data = (
+            '    PID COMMAND         %CPU %MEM\n'
+            '      4 Web Content      1.5  0.1\n'
+            '      7 job 7 of 12      2.5  0.3\n'
+            '      8 plainname        1.0  0.2\n'
+        )
+        self.assertEqual(jc.parsers.ps.parse(data, quiet=True), [
+            {'pid': 4, 'command': 'Web Content', 'cpu_percent': 1.5, 'mem_percent': 0.1},
+            {'pid': 7, 'command': 'job 7 of 12', 'cpu_percent': 2.5, 'mem_percent': 0.3},
+            {'pid': 8, 'command': 'plainname', 'cpu_percent': 1.0, 'mem_percent': 0.2}
+        ])
+
+        data = (
+            'USER         PID CMD                         TT\n'
+            'jane doe       6 sleep 600 --name a b        ?\n'
+        )
+        self.assertEqual(jc.parsers.ps.parse(data, quiet=True), [
+            {'user': 'jane doe', 'pid': 6, 'cmd': 'sleep 600 --name a b', 'tt': '?'}
+        ])
+
+    def test_ps_name_not_last_kept(self):
+        """
+        Test that rows are split as before when a command line or a start time follows the process name
+        """
+        data = (
+            '    PID COMMAND         %CPU COMMAND\n'
+            '      4 Web Content      1.4 python3 /tmp/n.py Web Content\n'
+        )
+        self.assertEqual(jc.parsers.ps.parse(data, raw=True, quiet=True),
+                         [{'pid': '4', 'command': '1.4 python3 /tmp/n.py Web Content', '%cpu': 'Content'}])
+
+        data = (
+            '    PID COMMAND                          STARTED\n'
+            '      4 Web Content     Tue Dec 29 05:59:24 2026\n'
+        )
+        self.assertEqual(jc.parsers.ps.parse(data, raw=True, quiet=True),
+                         [{'pid': '4', 'command': 'Web', 'started': 'Content     Tue Dec 29 05:59:24 2026'}])
+
     def test_ps_user_space_pid_past_header(self):
         """
         Test 'ps -ef' with a user name that contains a space and a pid wider than the PID header
