@@ -46,6 +46,20 @@ Schema:
       "data":                           integer,
       "bytes_sec":                      float,
       "speedup":                        float,
+      "total_files":                    integer,
+      "regular_files":                  integer,
+      "dir_files":                      integer,
+      "total_created_files":            integer,
+      "created_regular_files":          integer,
+      "created_dir_files":              integer,
+      "deleted_files":                  integer,
+      "transferred_files":              integer,
+      "transferred_file_size":          integer,
+      "literal_data":                   integer,
+      "matched_data":                   integer,
+      "file_list_size":                 integer,
+      "file_list_generation_time":      float,
+      "file_list_transfer_time":        float,
       "filename":                       string,
       "date":                           string,
       "time":                           string,
@@ -119,4 +133,4 @@ Compatibility:  linux, darwin, freebsd
 
 Source: [`jc/parsers/rsync_s.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/rsync_s.py)
 
-Version 1.6 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.7 by Kelly Brazil (kellyjonbrazil@gmail.com)
