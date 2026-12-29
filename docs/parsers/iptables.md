@@ -7,6 +7,9 @@ jc - JSON Convert `iptables` command output parser
 
 Supports `-vLnx` and `--line-numbers` for all tables.
 
+> Note: Only the `-L` (list) output is supported. The rule specifications
+> of `iptables -S` and `iptables-save` give an error.
+
 Usage (cli):
 
     $ sudo iptables -L -t nat | jc --iptables
@@ -197,4 +200,4 @@ Compatibility:  linux
 
 Source: [`jc/parsers/iptables.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/iptables.py)
 
-Version 1.16 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.17 by Kelly Brazil (kellyjonbrazil@gmail.com)
