@@ -342,10 +342,14 @@ def _bsd_reply_fields(line):
     # with '<bytes> bytes from <ip>: ', so check the labels. 'time=X ms' is
     # not there for a small payload; a 'time' label without a value is no reply.
     # ping6 -v prints 'dst=<addr>' before 'time=X ms'. FreeBSD ping -H prints
-    # the sender as '<name> (<ip>)': the name is dropped as on Linux.
+    # the sender as '<name> (<ip>)': the name is dropped as on Linux. ping6 -H
+    # prints '<name>,', where the ',' is left when the line has no IPv6 address.
     fields = line.split()
     if len(fields) > 4 and fields[4].startswith('(') and fields[4].endswith(')'):
         fields[3:5] = [fields[4][1:-1]]
+
+    if len(fields) > 3 and fields[3].endswith(','):
+        fields[3] = fields[3][:-1]
 
     if (len(fields) < 8
             or fields[4] not in ('icmp_seq', 'seq')
