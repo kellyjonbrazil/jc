@@ -41,6 +41,20 @@ Schema:
       "data":                           integer,
       "bytes_sec":                      float,
       "speedup":                        float,
+      "total_files":                    integer,
+      "regular_files":                  integer,
+      "dir_files":                      integer,
+      "total_created_files":            integer,
+      "created_regular_files":          integer,
+      "created_dir_files":              integer,
+      "deleted_files":                  integer,
+      "transferred_files":              integer,
+      "transferred_file_size":          integer,
+      "literal_data":                   integer,
+      "matched_data":                   integer,
+      "file_list_size":                 integer,
+      "file_list_generation_time":      float,
+      "file_list_transfer_time":        float,
       "filename":                       string,
       "date":                           string,
       "time":                           string,
@@ -92,7 +106,7 @@ from jc.streaming import (
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.6'
+    version = '1.7'
     description = '`rsync` command streaming parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -138,6 +152,7 @@ def _process(proc_data: Dict) -> Dict:
             val = proc_data[key]
             if any([
                 'K' in val,
+                'k' in val,
                 'M' in val,
                 'G' in val,
                 'T' in val
@@ -312,8 +327,8 @@ def parse(
     stat1_line_re = re.compile(r'(sent)\s+(?P<sent>[0-9,]+)\s+(bytes)\s+(received)\s+(?P<received>[0-9,]+)\s+(bytes)\s+(?P<bytes_sec>[0-9,.]+)\s+(bytes/sec)$')
     stat2_line_re = re.compile(r'(total size is)\s+(?P<total_size>[0-9,]+)\s+(speedup is)\s+(?P<speedup>[0-9,.]+)(?:\s\((?:DRY RUN|BATCH ONLY)\))?$')
 
-    stat1_line_simple_re = re.compile(r'(sent)\s+(?P<sent>[0-9,.TGMK]+)\s+(bytes)\s+(received)\s+(?P<received>[0-9,.TGMK]+)\s+(bytes)\s+(?P<bytes_sec>[0-9,.TGMK]+)\s+(bytes/sec)$')
-    stat2_line_simple_re = re.compile(r'(total\s+size\s+is)\s+(?P<total_size>[0-9,.TGMK]+)\s+(speedup\s+is)\s+(?P<speedup>[0-9,.TGMK]+)(?:\s\((?:DRY RUN|BATCH ONLY)\))?$')
+    stat1_line_simple_re = re.compile(r'(sent)\s+(?P<sent>[0-9,.TGMKki]+)\s+(bytes)\s+(received)\s+(?P<received>[0-9,.TGMKki]+)\s+(bytes)\s+(?P<bytes_sec>[0-9,.TGMKki]+)\s+(bytes/sec)$')
+    stat2_line_simple_re = re.compile(r'(total\s+size\s+is)\s+(?P<total_size>[0-9,.TGMKki]+)\s+(speedup\s+is)\s+(?P<speedup>[0-9,.TGMKki]+)(?:\s\((?:DRY RUN|BATCH ONLY)\))?$')
 
     file_line_log_re = re.compile(r'(?P<date>\d\d\d\d/\d\d/\d\d)\s+(?P<time>\d\d:\d\d:\d\d)\s+\[(?P<process>\d+)\]\s+(?P<meta>[<>ch.*][fdLDS](?:[c.+?][s.+?][tT.+?][p.+?][o.+?][g.+?][uUnb.+?][a.+?][x.+?]|[ ]{9})) (?P<name>.+)')
     file_line_log_mac_re = re.compile(r'(?P<date>\d\d\d\d/\d\d/\d\d)\s+(?P<time>\d\d:\d\d:\d\d)\s+\[(?P<process>\d+)\]\s+(?P<meta>[<>ch.*][fdLDS](?:[c.+?][s.+?][tT.+?][p.+?][o.+?][g.+?][x.+?]|[ ]{7})) (?P<name>.+)')
@@ -322,11 +337,11 @@ def parse(
     # ("*deleting  ") and is not padded when the area is 9 characters (macOS),
     # so the padding is optional and is never taken from the start of the name.
     message_line_re = re.compile(r'(?:(?P<date>\d\d\d\d/\d\d/\d\d)\s+(?P<time>\d\d:\d\d:\d\d)\s+\[(?P<process>\d+)\]\s+)?(?P<meta>\*deleting(?:  )?) (?P<name>.+)')
-    stat_line_log_re = re.compile(r'(?P<date>\d\d\d\d/\d\d/\d\d)\s+(?P<time>\d\d:\d\d:\d\d)\s+\[(?P<process>\d+)\]\s+sent\s+(?P<sent>[\d,.TGMK]+)\s+bytes\s+received\s+(?P<received>[\d,.TGMK]+)\s+bytes\s+total\s+size\s+(?P<total_size>[\d,.TGMK]+)$')
+    stat_line_log_re = re.compile(r'(?P<date>\d\d\d\d/\d\d/\d\d)\s+(?P<time>\d\d:\d\d:\d\d)\s+\[(?P<process>\d+)\]\s+sent\s+(?P<sent>[\d,.TGMKki]+)\s+bytes\s+received\s+(?P<received>[\d,.TGMKki]+)\s+bytes\s+total\s+size\s+(?P<total_size>[\d,.TGMKki]+)$')
 
-    stat1_line_log_v_re = re.compile(r'(?P<date>\d\d\d\d/\d\d/\d\d)\s+(?P<time>\d\d:\d\d:\d\d)\s+\[(?P<process>\d+)]\s+total:\s+matches=(?P<matches>[\d,.TGMK]+)\s+hash_hits=(?P<hash_hits>[\d,.TGMK]+)\s+false_alarms=(?P<false_alarms>[\d,.TGMK]+)\s+data=(?P<data>[\d,.TGMK]+)$')
-    stat2_line_log_v_re = re.compile(r'(?P<date>\d\d\d\d/\d\d/\d\d)\s+(?P<time>\d\d:\d\d:\d\d)\s+\[(?P<process>\d+)\]\s+sent\s+(?P<sent>[\d,.TGMK]+)\s+bytes\s+received\s+(?P<received>[\d,.TGMK]+)\s+bytes\s+(?P<bytes_sec>[\d,.TGMK]+)\s+bytes/sec$')
-    stat3_line_log_v_re = re.compile(r'(?P<date>\d\d\d\d/\d\d/\d\d)\s+(?P<time>\d\d:\d\d:\d\d)\s+\[(?P<process>\d+)]\s+total\s+size\s+is\s+(?P<total_size>[\d,.TGMK]+)\s+speedup\s+is\s+(?P<speedup>[\d,.TGMK]+)(?:\s\((?:DRY RUN|BATCH ONLY)\))?$')
+    stat1_line_log_v_re = re.compile(r'(?P<date>\d\d\d\d/\d\d/\d\d)\s+(?P<time>\d\d:\d\d:\d\d)\s+\[(?P<process>\d+)]\s+total:\s+matches=(?P<matches>[\d,.TGMKki]+)\s+hash_hits=(?P<hash_hits>[\d,.TGMKki]+)\s+false_alarms=(?P<false_alarms>[\d,.TGMKki]+)\s+data=(?P<data>[\d,.TGMKki]+)$')
+    stat2_line_log_v_re = re.compile(r'(?P<date>\d\d\d\d/\d\d/\d\d)\s+(?P<time>\d\d:\d\d:\d\d)\s+\[(?P<process>\d+)\]\s+sent\s+(?P<sent>[\d,.TGMKki]+)\s+bytes\s+received\s+(?P<received>[\d,.TGMKki]+)\s+bytes\s+(?P<bytes_sec>[\d,.TGMKki]+)\s+bytes/sec$')
+    stat3_line_log_v_re = re.compile(r'(?P<date>\d\d\d\d/\d\d/\d\d)\s+(?P<time>\d\d:\d\d:\d\d)\s+\[(?P<process>\d+)]\s+total\s+size\s+is\s+(?P<total_size>[\d,.TGMKki]+)\s+speedup\s+is\s+(?P<speedup>[\d,.TGMKki]+)(?:\s\((?:DRY RUN|BATCH ONLY)\))?$')
 
     # the first recognized line decides if the input is STDOUT output or a
     # --log-file log (where every line starts with a date, time and process
@@ -349,11 +364,14 @@ def parse(
     stat_ex_files_number_re = re.compile(r'Number\sof\sfiles:\s(?P<files_total>[,0123456789]+)' + stat_ex_files_types)
     stat_ex_files_created_re = re.compile(r'Number\sof\screated\sfiles:\s(?P<files_created_total>[,0123456789]+)' + stat_ex_files_types)
     stat_ex_files_deleted_re = re.compile(r'Number\sof\sdeleted\sfiles:\s(?P<files_deleted>[,0123456789]+)' + stat_ex_files_types)
-    stat_ex_files_transferred_re = re.compile(r'Number\sof\sregular\sfiles\stransferred:\s(?P<files_transferred>[,0123456789]+)$')
-    stat_ex_files_transferred_size_re = re.compile(r'Total\sfile\ssize:\s(?P<files_transferred_size>[,.0123456789]+\S?)\sbytes$')
-    stat_ex_literal_data_re = re.compile(r'Literal\sdata:\s(?P<literal_data>[,.0123456789]+\S?)\sbytes$')
-    stat_ex_matched_data_re = re.compile(r'Matched\sdata:\s(?P<matched_data>[,.0123456789]+\S?)\sbytes$')
-    stat_ex_file_list_size_re = re.compile(r'File\slist\ssize:\s(?P<file_list_size>[,.0123456789]+\S?)$')
+    stat_ex_files_transferred_re = re.compile(r'Number\sof\s(?:regular\s)?files\stransferred:\s(?P<files_transferred>[,0123456789]+)$')
+    # sizes are followed by " bytes" (6.88T bytes, or 6.26Ti bytes with -hh) or on
+    # macOS by a unit (3500 kB, or 3418 KiB with -hh)
+    stat_ex_size = r'[,.0123456789]+(?:(?:\S|[KMGTPE]i)?(?=\sbytes$)|\s(?:[kMGTPE]|[KMGTPE]i)?B$)'
+    stat_ex_files_transferred_size_re = re.compile(r'Total\stransferred\sfile\ssize:\s(?P<files_transferred_size>' + stat_ex_size + r')')
+    stat_ex_literal_data_re = re.compile(r'(?:Literal|Unmatched)\sdata:\s(?P<literal_data>' + stat_ex_size + r')')
+    stat_ex_matched_data_re = re.compile(r'Matched\sdata:\s(?P<matched_data>' + stat_ex_size + r')')
+    stat_ex_file_list_size_re = re.compile(r'File\slist\ssize:\s(?P<file_list_size>[,.0123456789]+(?:\S?|\s(?:[kMGTPE]|[KMGTPE]i)?B))$')
     stat_ex_file_list_generation_time_re = re.compile(r'File\slist\sgeneration\stime:\s(?P<file_list_generation_time>[,.0123456789]+\S?)\sseconds$')
     stat_ex_file_list_transfer_time_re = re.compile(r'File\slist\stransfer\stime:\s(?P<file_list_transfer_time>[,.0123456789]+\S?)\sseconds$')
 
