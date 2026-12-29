@@ -1,5 +1,9 @@
 r"""jc - JSON Convert `pip-list` command output parser
 
+> Note: Only the `columns` and `legacy` formats of `pip list` are supported.
+> `--format=freeze` and `--format=json` give an error (the json format is
+> already JSON).
+
 Usage (cli):
 
     $ pip list | jc --pip-list
@@ -50,6 +54,7 @@ Examples:
 import re
 import jc.utils
 import jc.parsers.universal
+from jc.exceptions import ParseError
 
 
 _SEP_LINE_RE = re.compile(r'^\s*-+(?:\s+-+)*\s*$')
@@ -57,7 +62,7 @@ _SEP_LINE_RE = re.compile(r'^\s*-+(?:\s+-+)*\s*$')
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.7'
+    version = '1.8'
     description = '`pip list` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -154,6 +159,11 @@ def parse(data, raw=False, quiet=False):
 
         # otherwise normal table output without separator line
         else:
+            # e.g. `pip list --format=freeze` or `--format=json`
+            header_words = cleandata[0].lower().split()
+            if not header_words or header_words[0] != 'package':
+                raise ParseError('No Package header line found. Only the columns and legacy formats of `pip list` are supported (not --format=freeze or --format=json).')
+
             cleandata[0] = (
                 cleandata[0]
                 .lower()
