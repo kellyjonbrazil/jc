@@ -132,6 +132,17 @@ class MyTests(unittest.TestCase):
             'what': 'w'
         }])
 
+    def test_w_no_header(self):
+        """
+        Test 'w -h', which prints no uptime or header line, raises ParseError
+        instead of using the first entry as the header
+        """
+        data = (
+            'alice    console  -                Sun18   1day -\n'
+            'alice    s000     -                Mon14      3 -zsh\n'
+        )
+        self.assertRaises(ParseError, jc.parsers.w.parse, data, quiet=True)
+
 
 if __name__ == '__main__':
     unittest.main()
