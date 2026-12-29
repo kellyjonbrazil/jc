@@ -81,6 +81,10 @@ jc changelog
   which leave out the pid or the terminal in some rows. Note: `pid` was
   previously `0` for closed sessions, and the idle time of `who -Tu` was in
   `from`
+- Fix `yaml` parser to not write a warning for a reused anchor name with
+  `ruamel.yaml` versions older than 0.17.29
+- Fix the minimum `ruamel.yaml` version in the package requirements. It is now
+  0.15.60, the lowest version the `yaml` parser works with
 
 20261228 v1.27.1
 - Add `sevenzip` command parser for `7z l -slt`
