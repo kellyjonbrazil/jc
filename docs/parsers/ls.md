@@ -43,6 +43,10 @@ reliably. Use `--time-style=long-iso` or `--time-style=full-iso` instead.
 > output as `ls -l` output. Alternatively, `vdir` can be used, which is the
 > same as running `ls -lb`.
 
+> Note: Long listings need the owner and group columns. Listings without
+> one or both of them (e.g. `ls -g`, `ls -o`, or `ls -lG` with GNU `ls`)
+> raise a `ParseError`.
+
 The `epoch` calculated timestamp field is naive. (i.e. based on the local
 time of the system the parser is run on)
 
@@ -213,4 +217,4 @@ Compatibility:  linux, darwin, cygwin, aix, freebsd
 
 Source: [`jc/parsers/ls.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/ls.py)
 
-Version 1.16 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.17 by Kelly Brazil (kellyjonbrazil@gmail.com)

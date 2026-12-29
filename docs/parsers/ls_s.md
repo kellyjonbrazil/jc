@@ -11,6 +11,10 @@ jc - JSON Convert `ls` and `vdir` command output streaming parser
 Requires the `-l` option to be used on `ls`. If there are newline characters
 in the filename, then make sure to use the `-b` option on `ls`.
 
+> Note: Long listings need the owner and group columns. Listings without
+> one or both of them (e.g. `ls -g`, `ls -o`, or `ls -lG` with GNU `ls`)
+> raise a `ParseError`.
+
 Options supported:
 - `--time-style=full-iso`
 - `--time-style=long-iso`
@@ -161,4 +165,4 @@ Compatibility:  linux, darwin, cygwin, aix, freebsd
 
 Source: [`jc/parsers/ls_s.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/ls_s.py)
 
-Version 1.6 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.7 by Kelly Brazil (kellyjonbrazil@gmail.com)
