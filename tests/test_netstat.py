@@ -185,6 +185,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd12/netstat-aT.out'), 'r', encoding='utf-8') as f:
         freebsd12_netstat_aT = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd15/netstat-an.out'), 'r', encoding='utf-8') as f:
+        freebsd15_netstat_an = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd15/netstat-anf-unix.out'), 'r', encoding='utf-8') as f:
+        freebsd15_netstat_anf_unix = f.read()
+
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-linux-old.out'), 'r', encoding='utf-8') as f:
         generic_netstat_linux_old = f.read()
 
@@ -323,6 +329,9 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd12/netstat-an.json'), 'r', encoding='utf-8') as f:
         freebsd12_netstat_an_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd15/netstat-anf-unix.json'), 'r', encoding='utf-8') as f:
+        freebsd15_netstat_anf_unix_json = json.loads(f.read())
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-linux-old.json'), 'r', encoding='utf-8') as f:
         generic_netstat_linux_old_json = json.loads(f.read())
@@ -1464,6 +1473,24 @@ class MyTests(unittest.TestCase):
 
         self.assertIn('netstat -L', str(context.exception))
         self.assertRaises(ParseError, jc.parsers.netstat.parse, data, raw=True, quiet=True)
+
+
+    def test_netstat_anf_unix_freebsd15(self):
+        """
+        Test 'netstat -anf unix' on FreeBSD 15.2
+        """
+        self.assertEqual(jc.parsers.netstat.parse(self.freebsd15_netstat_anf_unix, quiet=True), self.freebsd15_netstat_anf_unix_json)
+
+    def test_netstat_anf_unix_freebsd15_same_as_an(self):
+        """
+        Test 'netstat -anf unix' on FreeBSD 15.2 gives the socket records of 'netstat -an' on the same host
+        """
+        result = jc.parsers.netstat.parse(self.freebsd15_netstat_anf_unix, quiet=True)
+        sockets = [x for x in jc.parsers.netstat.parse(self.freebsd15_netstat_an, quiet=True) if x['kind'] == 'socket']
+        self.assertEqual(len(result), 35)
+        self.assertEqual(result, sockets)
+        raw_sockets = [x for x in jc.parsers.netstat.parse(self.freebsd15_netstat_an, raw=True, quiet=True) if x['kind'] == 'socket']
+        self.assertEqual(jc.parsers.netstat.parse(self.freebsd15_netstat_anf_unix, raw=True, quiet=True), raw_sockets)
 
 
 if __name__ == '__main__':
