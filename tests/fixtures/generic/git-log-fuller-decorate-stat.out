@@ -1,0 +1,52 @@
+commit 72d4206809a92978ebf818708b2f2c225704d980 (HEAD -> main)
+Author:     John Smith <john@example.com>
+AuthorDate: Sat Jan 6 08:00:00 2024 -0800
+Commit:     John Smith <john@example.com>
+CommitDate: Sat Jan 6 08:00:00 2024 -0800
+
+    (HEAD) is not a decoration here
+
+ README | 1 +
+ 1 file changed, 1 insertion(+)
+
+commit 03ec9ba2ef371f740badd13c417b4f5892d3a297 (tag: v1.1, origin/main)
+Merge: a4bcc65 0fb3b48
+Author:     Jane Doe <jane@example.com>
+AuthorDate: Fri Jan 5 11:45:00 2024 -0800
+Commit:     Jane Doe <jane@example.com>
+CommitDate: Fri Jan 5 11:45:00 2024 -0800
+
+    Merge branch 'feature'
+
+commit a4bcc6521925f68bc2dcd654d877bee6f3ad2613
+Author:     Jane Doe <jane@example.com>
+AuthorDate: Thu Jan 4 10:00:00 2024 -0800
+Commit:     Jane Doe <jane@example.com>
+CommitDate: Thu Jan 4 10:00:00 2024 -0800
+
+    Update README
+
+ README | 1 +
+ 1 file changed, 1 insertion(+)
+
+commit 0fb3b48162c78259d1cb26a6044d6f1106766307 (origin/feature, feature)
+Author:     John Smith <john@example.com>
+AuthorDate: Wed Jan 3 09:30:00 2024 -0800
+Commit:     John Smith <john@example.com>
+CommitDate: Wed Jan 3 09:30:00 2024 -0800
+
+    (wip) add lib
+
+ lib.txt | 1 +
+ 1 file changed, 1 insertion(+)
+
+commit d3680b226ede6ae5681bc1e5ea3b6b79f31a343a (tag: v1.0)
+Author:     Jane Doe <jane@example.com>
+AuthorDate: Tue Jan 2 07:15:00 2024 -0800
+Commit:     Jane Doe <jane@example.com>
+CommitDate: Tue Jan 2 07:15:00 2024 -0800
+
+    Add README
+
+ README | 1 +
+ 1 file changed, 1 insertion(+)
