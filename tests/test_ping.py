@@ -1404,6 +1404,37 @@ class MyTests(unittest.TestCase):
         self.assertEqual(jc.parsers.ping.parse(data, quiet=True)['responses'], expected)
 
 
+    def test_ping_freebsd15(self):
+        """
+        Test 'ping6 -v <ip>' on FreeBSD 15.2 ('dst=<addr>' before 'time=')
+        """
+        for name in ('ping6-ip-v',):
+            with self.subTest(name):
+                path = os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd15/' + name)
+                with open(path + '.out', 'r', encoding='utf-8') as f:
+                    data = f.read()
+                with open(path + '.json', 'r', encoding='utf-8') as f:
+                    expected = json.loads(f.read())
+                self.assertEqual(jc.parsers.ping.parse(data, quiet=True), expected)
+
+    def test_ping6_bsd_v_dst_other_lines(self):
+        """
+        Test 'ping6 -v' reply lines with '(DUP!)' after the time and without 'time=' (small payload)
+        """
+        data = (
+            'PING(56=40+8+8 bytes) 2001:db8:a::1 --> 2001:db8:a::2\n'
+            '16 bytes from 2001:db8:a::2, icmp_seq=0 hlim=64 dst=2001:db8:a::1%3 time=0.174 ms\n'
+            '16 bytes from 2001:db8:a::2, icmp_seq=0 hlim=64 dst=2001:db8:a::1%3 time=0.337 ms(DUP!)\n'
+            '8 bytes from 2001:db8:a::2, icmp_seq=1 hlim=64 dst=2001:db8:a::1%3\n'
+            '16 bytes from 2001:db8:a::2, icmp_seq=2 hlim=64 dst=2001:db8:a::1%3 time=\n'
+        )
+        result = jc.parsers.ping.parse(data, quiet=True)
+        self.assertEqual(
+            [(r['type'], r.get('icmp_seq'), r.get('time_ms'), r.get('duplicate')) for r in result['responses']],
+            [('reply', 0, 0.174, False), ('reply', 0, 0.337, True), ('reply', 1, None, False),
+             ('unparsable_line', None, None, None)]
+        )
+
     def test_ping6_busybox(self):
         """
         Test BusyBox 'ping -6' and 'ping6', which print the address followed by ':' as for IPv4: loopback, host name
