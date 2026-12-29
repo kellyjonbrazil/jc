@@ -1,5 +1,8 @@
 r"""jc - JSON Convert `swapon` command output parser
 
+> Note: Output without the header line (`swapon --noheadings`) is not
+> supported, since the columns are not labeled.
+
 Usage (cli):
 
     $ swapon | jc --swapon
@@ -46,7 +49,7 @@ from typing import List, Dict, Optional, Union
 
 class info:
     """Provides parser metadata (version, author, etc.)"""
-    version = "1.2"
+    version = "1.3"
     description = "`swapon` command parser"
     author = "Roey Darwish Dror"
     author_email = "roey.ghost@gmail.com"
@@ -88,6 +91,15 @@ class _Column(Enum):
             return cls.UUID
         else:
             raise ParseError(f"Unknown header: {header}")
+
+
+def _is_header(word: str) -> bool:
+    try:
+        _Column.from_header(word)
+    except ParseError:
+        return False
+
+    return True
 
 
 def _parse_size(size: str, kib: bool) -> Optional[int]:
@@ -146,6 +158,9 @@ def parse(data: str, raw: bool = False, quiet: bool = False) -> List[_Entry]:
         lines = iter(jc.utils.splitlines(data))
         headers = next(lines)
         columns = headers.split()
+        if not columns or not _is_header(columns[0]):
+            raise ParseError('No header line found. The output of `swapon --noheadings` is not supported.')
+
         kib = "Size" in columns
         for each_line in lines:
             line = each_line.split()
