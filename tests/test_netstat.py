@@ -2,6 +2,7 @@ import os
 import json
 import unittest
 import jc.parsers.netstat
+from jc.exceptions import ParseError
 
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -1429,6 +1430,28 @@ class MyTests(unittest.TestCase):
         self.assertEqual([x['proto'] for x in result], ['tcp4', 'ip6', 'icm6'])
         self.assertEqual(result[1]['state'], None)
         self.assertEqual(result[2]['transport_protocol'], 'icmp')
+
+    def test_netstat_osx_listen_queue_sizes(self):
+        """
+        Test 'netstat -aLn' on macOS 26.7.3 (listen queue sizes), which is not supported and raises an error
+        """
+        data = (
+            'Current listen queue sizes (qlen/incqlen/maxqlen)\n'
+            'Listen         Local Address                          \n'
+            '0/0/128        *.5000                 \n'
+            '0/0/128        192.0.2.10.8021        \n'
+            '0/0/128        ::1.8021               \n'
+            'Active pfkey sockets\n'
+            'Proto  Recv-Q Send-Q Local Address      Foreign Address    \n'
+            'Active routing sockets\n'
+            'Proto  Recv-Q Send-Q Local Address      Foreign Address    \n'
+            'unspec      0      0                                       \n'
+        )
+        with self.assertRaises(ParseError) as context:
+            jc.parsers.netstat.parse(data, quiet=True)
+
+        self.assertIn('netstat -L', str(context.exception))
+        self.assertRaises(ParseError, jc.parsers.netstat.parse, data, raw=True, quiet=True)
 
 
 if __name__ == '__main__':
