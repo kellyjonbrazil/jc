@@ -3,6 +3,7 @@ import json
 import unittest
 from unittest import mock
 import jc.parsers.ls
+from jc.exceptions import ParseError
 
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -340,6 +341,75 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ls-linux-R-total-like-names.json'), 'r', encoding='utf-8') as f:
         ls_R_total_like_names_json = json.loads(f.read())
+
+    # real output without the owner or the group column: GNU coreutils 9.7 (-lg,
+    # -lo, -lgo, -lG is the same as -lo, with long-iso and full-iso dates, and
+    # devices), BusyBox 1.38.0 (-lg), uutils coreutils 0.2.2 (-o, -lgh), and
+    # macOS 26.7.3 (-lo and -lg)
+    missing_column_listings = {
+        'gnu -lg': (
+            'total 312\n'
+            '-rw-r--r--. 1 root      3 Dec 28 19:27 a.txt\n'
+            'drwxr-xr-x. 2 root      6 Dec 29 21:32 dir with spaces\n'
+            'lrwxrwxrwx. 1 root      5 Dec 29 21:32 link.txt -> a.txt\n'
+            '-rw-r--r--. 1 root      0 Mar  4  2020 old.txt\n'
+        ),
+        'gnu -lo': (
+            '/w:\n'
+            'total 312\n'
+            '-rw-r--r--. 1 joeuser      3 Dec 28 19:27 a.txt\n'
+            '-rw-r--r--. 1 joeuser   5000 Dec 28 19:27 b.bin\n'
+            'drwxr-xr-x. 2 root    196608 Dec 29 21:32 big\n'
+        ),
+        'gnu -lo old file': '-rw-r--r--. 1 joeuser      0 Mar  4  2020 old.txt\n',
+        'gnu -lgo': (
+            'total 312\n'
+            '-rw-r--r--. 1      3 Dec 28 19:27 a.txt\n'
+            'drwxr-xr-x. 2      6 Dec 29 21:32 dir with spaces\n'
+        ),
+        'gnu -lg long-iso': (
+            'total 312\n'
+            '-rw-r--r--. 1 root      3 2026-12-28 19:27 a.txt\n'
+            'drwxr-xr-x. 2 root      6 2026-12-29 21:32 dir with spaces\n'
+        ),
+        'gnu -lo full-iso': (
+            'total 312\n'
+            '-rw-r--r--. 1 joeuser      3 2026-12-28 19:27:00.000000000 +0000 a.txt\n'
+            'drwxr-xr-x. 2 root         6 2026-12-29 21:32:35.921165449 +0000 dir with spaces\n'
+        ),
+        'gnu -lg devices': (
+            'crw-rw-rw-. 1 nogroup 1, 3 Jul 25 00:00 /dev/null\n'
+            'crw-rw-rw-. 1 nogroup 1, 5 Jul 25 00:00 /dev/zero\n'
+        ),
+        'busybox -lg': (
+            'total 312\n'
+            '-rw-r--r--    1 root             3 Dec 28 19:27 a.txt\n'
+            'drwxr-xr-x    2 root             6 Dec 29 21:30 dir with spaces\n'
+            '-rw-r--r--    1 root             0 Mar  4  2020 old.txt\n'
+        ),
+        'busybox -lg devices': 'crw-rw-rw-    1 nobody      1,   3 Jul 25 00:00 /dev/null\n',
+        'uutils -o': (
+            'total 312\n'
+            '-rw-r--r--+ 1 joeuser      3 Dec 28 19:27 a.txt\n'
+            'drwxr-xr-x+ 2 root    196608 Dec 29 21:31 big\n'
+        ),
+        'uutils -lgh': (
+            'total 312K\n'
+            '-rw-r--r--+ 1 root    3 Dec 28 19:27 a.txt\n'
+            '-rw-r--r--+ 1 root 4.9K Dec 28 19:27 b.bin\n'
+        ),
+        'macos -lo': (
+            'total 128\n'
+            '-rw-r--r--  2 joeuser    2 Dec 29 10:44 a.txt\n'
+            'lrwxr-xr-x  1 joeuser    5 Dec 29 10:44 link -> a.txt\n'
+            '-rw-r--r--  1 joeuser    0 Jan  2  2015 old.txt\n'
+        ),
+        'macos -lg': (
+            'total 128\n'
+            '-rw-r--r--  2 staff    2 Dec 29 10:44 a.txt\n'
+            'drwxr-xr-x  3 staff   96 Dec 29 10:44 sub\n'
+        )
+    }
 
     def test_ls_line_separators(self):
         """
@@ -1168,6 +1238,34 @@ class MyTests(unittest.TestCase):
         )
         result = jc.parsers.ls.parse(data, raw=True, quiet=True)
         self.assertEqual([r['filename'] for r in result], ['a\ndrwxr-xr-x 1 z'])
+
+
+    def test_ls_l_missing_owner_or_group_column(self):
+        """
+        Test long listings without the owner or the group column (e.g. 'ls
+        -g' or 'ls -o'), which raise a ParseError instead of shifting fields
+        """
+        for name, data in self.missing_column_listings.items():
+            with self.subTest(name):
+                with self.assertRaisesRegex(ParseError, 'owner and group columns'):
+                    jc.parsers.ls.parse(data, quiet=True)
+
+    def test_ls_l_numbers_like_dates(self):
+        """
+        Test that owners, groups, and sizes that look like a day, a time, or a
+        year (e.g. 'ls -ln') are not read as a missing owner or group column
+        """
+        lines = [
+            ('-rw-r--r-- 1 28 12 12 Dec 28 19:27 a.txt', ('28', '12', 12, 'Dec 28 19:27')),
+            ('-rw-r--r-- 1 2020 19:27 2026 Dec  4  2020 b.txt', ('2020', '19:27', 2026, 'Dec 4 2020')),
+            ('-rw-r--r-- 1 joe Dec 28  4 Dec 19:27 c.txt', ('joe', 'Dec', 28, '4 Dec 19:27')),
+            ('-rw-r--r-- 1 joe 2020 12 2026-12-28 19:27 d.txt', ('joe', '2020', 12, '2026-12-28 19:27')),
+            ('crw-rw-rw- 1 28 12 1, 3 Jul 25 00:00 null', ('28', '12', None, 'Jul 25 00:00'))
+        ]
+        for line, expected in lines:
+            with self.subTest(line):
+                output = jc.parsers.ls.parse(line + '\n', quiet=True)
+                self.assertEqual(tuple(output[0].get(key) for key in ('owner', 'group', 'size', 'date')), expected)
 
 
 if __name__ == '__main__':
