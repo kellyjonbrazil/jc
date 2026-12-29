@@ -36,39 +36,44 @@ Usage (module):
 Schema:
 
     {
-      "time":             integer,
-      "uid":              integer,
-      "pid":              integer,
-      "percent_usr":      float,
-      "percent_system":   float,
-      "percent_guest":    float,
-      "percent_wait":     float,
-      "percent_cpu":      float,
-      "cpu":              integer,
-      "minflt_s":         float,
-      "majflt_s":         float,
-      "vsz":              integer,
-      "rss":              integer,
-      "percent_mem":      float,
-      "stksize":          integer,
-      "stkref":           integer,
-      "kb_rd_s":          float,
-      "kb_wr_s":          float,
-      "kb_ccwr_s":        float,
-      "cswch_s":          float,
-      "nvcswch_s":        float,
-      "usr_ms":           integer,
-      "system_ms":        integer,
-      "guest_ms":         integer,
-      "command":          string,
+      "time":                  integer,
+      "uid":                   integer,
+      "pid":                   integer,
+      "percent_usr":           float,
+      "percent_system":        float,
+      "percent_guest":         float,
+      "percent_wait":          float,
+      "percent_cpu":           float,
+      "cpu":                   integer,
+      "minflt_s":              float,
+      "majflt_s":              float,
+      "vsz":                   integer,
+      "rss":                   integer,
+      "percent_mem":           float,
+      "stksize":               integer,
+      "stkref":                integer,
+      "kb_rd_s":               float,
+      "kb_wr_s":               float,
+      "kb_ccwr_s":             float,
+      "cswch_s":               float,
+      "nvcswch_s":             float,
+      "usr_ms":                integer,
+      "system_ms":             integer,
+      "guest_ms":              integer,
+      "command":               string,
+      "<size field>_bytes":    integer,     # [0]
 
       # below object only exists if using -qq or ignore_exceptions=True
       "_jc_meta": {
-        "success":        boolean,     # false if error parsing
-        "error":          string,      # exists if "success" is false
-        "line":           string       # exists if "success" is false
+        "success":             boolean,     # false if error parsing
+        "error":               string,      # exists if "success" is false
+        "line":                string       # exists if "success" is false
       }
     }
+
+    [0] only if the size is printed with a unit (`pidstat --human`). The
+        size fields are vsz, rss, stksize, stkref, kb_rd_s, kb_wr_s, and
+        kb_ccwr_s. The field itself is then converted to kB (1024 bytes)
 
 Examples:
 
@@ -115,4 +120,4 @@ Compatibility:  linux
 
 Source: [`jc/parsers/pidstat_s.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/pidstat_s.py)
 
-Version 1.4 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.5 by Kelly Brazil (kellyjonbrazil@gmail.com)

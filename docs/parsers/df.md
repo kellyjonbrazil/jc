@@ -7,6 +7,13 @@ jc - JSON Convert `df` command output parser
 
 Values are normalized to bytes when using `df -h`.
 
+> Note: Sizes with a one-letter unit (e.g. `55G`) are read as powers of
+> 1024 in GNU and BusyBox `df` output and as powers of 1000 in BSD and
+> macOS `df` output with a `Capacity` column. `df -h` and `df -H` print
+> the same layout, so GNU `df -H` (`--si`) sizes come out about 7% too
+> high and FreeBSD `df -h` sizes about 7% too low. macOS `df -h` prints
+> `Gi` and is not affected.
+
 Usage (cli):
 
     $ df | jc --df
