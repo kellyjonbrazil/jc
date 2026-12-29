@@ -1,0 +1,7 @@
+PING dst6.example.com (fd00:2::2): 56 data bytes
+64 bytes from fd00:2::2: seq=0 ttl=63 time=0.101 ms
+64 bytes from fd00:2::2: seq=1 ttl=63 time=0.129 ms
+
+--- dst6.example.com ping statistics ---
+2 packets transmitted, 2 packets received, 0% packet loss
+round-trip min/avg/max = 0.101/0.115/0.129 ms

@@ -1404,5 +1404,38 @@ class MyTests(unittest.TestCase):
         self.assertEqual(jc.parsers.ping.parse(data, quiet=True)['responses'], expected)
 
 
+    def test_ping6_busybox(self):
+        """
+        Test BusyBox 'ping -6' and 'ping6', which print the address followed by ':' as for IPv4: loopback, host name
+        target with a global address, '-s 0' (no 'time=') and a link-local address with a zone
+        """
+        for name in ('ping6-busybox-ip', 'ping6-busybox-hostname', 'ping6-busybox-ip-s0', 'ping6-busybox-ip-zone'):
+            with self.subTest(name):
+                path = os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/' + name)
+                with open(path + '.out', 'r', encoding='utf-8') as f:
+                    data = f.read()
+                with open(path + '.json', 'r', encoding='utf-8') as f:
+                    expected = json.loads(f.read())
+                self.assertEqual(jc.parsers.ping.parse(data, quiet=True), expected)
+
+    def test_ping6_busybox_zone_and_dup_replies(self):
+        """
+        Test BusyBox IPv6 reply lines with a zone in the address and with '(DUP!)'
+        """
+        data = (
+            'PING fe80::1%eth0 (fe80::1%eth0): 56 data bytes\n'
+            '64 bytes from fe80::1%eth0: seq=0 ttl=64 time=0.097 ms\n'
+            '64 bytes from fe80::1%eth0: seq=0 ttl=64 time=0.111 ms (DUP!)\n'
+            '8 bytes from fe80::1%eth0: seq=1 ttl=64 (DUP!)\n'
+        )
+        result = jc.parsers.ping.parse(data, quiet=True)
+        self.assertEqual(result['destination_ip'], 'fe80::1%eth0')
+        self.assertEqual(
+            [(r['type'], r['response_ip'], r['icmp_seq'], r['time_ms'], r['duplicate']) for r in result['responses']],
+            [('reply', 'fe80::1%eth0', 0, 0.097, False), ('reply', 'fe80::1%eth0', 0, 0.111, True),
+             ('reply', 'fe80::1%eth0', 1, None, False)]
+        )
+
+
 if __name__ == '__main__':
     unittest.main()

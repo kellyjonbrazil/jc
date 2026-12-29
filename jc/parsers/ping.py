@@ -234,6 +234,17 @@ _BSD_HEADER_RE = re.compile(
 _BSD_CLOCK_RE = re.compile(r'^\d\d:\d\d:\d\d\.\d{6} (?=\d+ bytes from |Request timeout for )')
 
 
+# BusyBox IPv6 reply line: '<bytes> bytes from <ip>: seq=N ttl=N[ time=X ms]'.
+# The address is followed by ':' as for IPv4 (BSD ping6 prints ','), so it is
+# everything between 'from ' and ': seq='.
+_BUSYBOX_IPV6_REPLY_RE = re.compile(
+    r'^(?P<bytes>\d+) bytes from (?P<ip>[^ ]*:[^ ]*): (?:icmp_seq|seq)=(?P<icmp_seq>\d+)'
+    r' (?:ttl|hlim)=(?P<ttl>\d+)'
+    r'(?: time=(?P<time_ms>[0-9.]+) ms)?'
+    r'(?: .*)?$'
+)
+
+
 def _process(proc_data):
     """
     Final processing to conform to the schema.
@@ -700,6 +711,18 @@ def _bsd_parse(data):
         else:
             full_line = line
             line = _BSD_CLOCK_RE.sub('', line)
+
+            busybox_ipv6 = _BUSYBOX_IPV6_REPLY_RE.match(line)
+            if busybox_ipv6:
+                ping_responses.append({
+                    'type': 'reply',
+                    'bytes': busybox_ipv6.group('bytes'),
+                    'response_ip': busybox_ipv6.group('ip'),
+                    'icmp_seq': busybox_ipv6.group('icmp_seq'),
+                    'ttl': busybox_ipv6.group('ttl'),
+                    'time_ms': busybox_ipv6.group('time_ms')
+                })
+                continue
 
             # ipv6 error lines. The returned IPv6 header that follows them
             # is not read.
