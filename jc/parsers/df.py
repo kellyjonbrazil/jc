@@ -102,7 +102,7 @@ import jc.parsers.universal
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '2.5'
+    version = '2.6'
     description = '`df` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -247,12 +247,14 @@ def _long_filesystem_hash(filesystem_col_len, columns, line):
     return None, None
 
 
-def _split_row(columns, line):
+def _split_row(columns, line, mount_offset=None):
     """
     Returns the fields of a row, or None if it can't be split without the
     column positions. The filesystem and the mount point can contain blanks,
     so the fields are found from the percent value that is followed by the
-    mount point: each column between them has one word.
+    mount point: each column between them has one word. If a row has more
+    than one such pair, the one whose mount point starts below the header
+    of its column is used.
     """
     if columns[0] != 'filesystem' or columns[-1] != 'mounted_on':
         return None
@@ -260,23 +262,35 @@ def _split_row(columns, line):
     # number of columns between the filesystem and the mount point
     num_values = len(columns) - 2
     words = list(re.finditer(r'[^ \t]+', line))
+    found = []
 
     for idx in range(num_values, len(words) - 1):
         if _PERCENT_CELL.fullmatch(words[idx].group()) and words[idx + 1].group().startswith('/'):
-            values = [word.group() for word in words[idx - num_values + 1:idx + 1]]
+            found.append(idx)
 
-            # a blank column would move a word of the filesystem here
-            if not all(_VALUE_CELL.fullmatch(value) for column, value in zip(columns[1:], values)
-                       if column != 'type'):
-                return None
+    if not found:
+        return None
 
-            filesystem = line[words[0].start():words[idx - num_values].end()]
-            return [filesystem] + values + [line[words[idx + 1].start():].rstrip(' \t')]
+    idx = found[0]
 
-    return None
+    if len(found) > 1 and mount_offset is not None:
+        for candidate in found:
+            if _display_width(line[:words[candidate + 1].start()]) == mount_offset:
+                idx = candidate
+                break
+
+    values = [word.group() for word in words[idx - num_values + 1:idx + 1]]
+
+    # a blank column would move a word of the filesystem here
+    if not all(_VALUE_CELL.fullmatch(value) for column, value in zip(columns[1:], values)
+               if column != 'type'):
+        return None
+
+    filesystem = line[words[0].start():words[idx - num_values].end()]
+    return [filesystem] + values + [line[words[idx + 1].start():].rstrip(' \t')]
 
 
-def _join_wrapped_rows(columns, lines):
+def _join_wrapped_rows(columns, lines, mount_offset=None):
     """
     Join the rows that BusyBox and older versions of GNU df print on two
     lines: a long filesystem, and the values on the next, indented line.
@@ -284,9 +298,9 @@ def _join_wrapped_rows(columns, lines):
     rows = []
     for line in lines:
         if rows and line[0] in ' \t' and rows[-1][0] not in ' \t' \
-                and not _split_row(columns, rows[-1]):
+                and not _split_row(columns, rows[-1], mount_offset):
             joined = f'{rows[-1]} {line}'
-            if _split_row(columns, joined):
+            if _split_row(columns, joined, mount_offset):
                 rows[-1] = joined
                 continue
 
@@ -331,8 +345,12 @@ def parse(data, raw=False, quiet=False):
         fix_data.append(header)
         filesystem_col_len = _filesystem_col_len(header)
         columns = header.split()
-        rows = _join_wrapped_rows(columns, cleandata[1:])
-        split_rows = [_split_row(columns, row) for row in rows]
+        mount_offset = None
+        if 'mounted_on' in header:
+            mount_offset = _display_width(header[:header.index('mounted_on')])
+
+        rows = _join_wrapped_rows(columns, cleandata[1:], mount_offset)
+        split_rows = [_split_row(columns, row, mount_offset) for row in rows]
 
         # rows that can't be split (e.g. with blank columns) are cut at the
         # positions of the header
