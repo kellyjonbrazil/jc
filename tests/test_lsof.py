@@ -2,6 +2,7 @@ import os
 import json
 import unittest
 import jc.parsers.lsof
+from jc.exceptions import ParseError
 
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -203,6 +204,13 @@ class MyTests(unittest.TestCase):
         self.assertEqual([(r['pid'], r['user'], r['fd'], r['type'], r['name']) for r in result],
                          [(3074, '\u0430\u043b\u0435\u043a\u0441\u0435\u0439\u0032', '3u', 'IPv4', '*:5302'),
                           (3076, '\u5c71\u7530\u592a\u90ce', '3u', 'IPv4', '*:5304')])
+
+    def test_lsof_without_header(self):
+        """
+        Test the 'lsof' output of BusyBox, which has no header row. Should raise ParseError
+        """
+        data = '1\t/bin/busybox\t0\t/dev/null\n1\t/bin/busybox\t1\tpipe:[12345]\n'
+        self.assertRaises(ParseError, jc.parsers.lsof.parse, data, quiet=True)
 
 
 if __name__ == '__main__':

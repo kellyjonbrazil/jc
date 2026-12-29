@@ -1,0 +1,50 @@
+[
+  {
+    "percent_user": 0.2,
+    "percent_nice": 0.0,
+    "percent_system": 0.8,
+    "percent_iowait": 0.8,
+    "percent_steal": 0.0,
+    "percent_idle": 88.5,
+    "type": "cpu"
+  },
+  {
+    "device": "sda",
+    "tps": 2.32,
+    "kb_read_s": 65.8,
+    "kb_wrtn_s": 391.4,
+    "kb_read": 100977868,
+    "kb_wrtn": 964165632,
+    "type": "device",
+    "kb_read_s_bytes": 67379,
+    "kb_wrtn_s_bytes": 400793,
+    "kb_read_bytes": 103401337651,
+    "kb_wrtn_bytes": 987305607168
+  },
+  {
+    "device": "dm-0",
+    "tps": 2.59,
+    "kb_read_s": 63.6,
+    "kb_wrtn_s": 499.9,
+    "kb_read": 67528294,
+    "kb_wrtn": 497444454,
+    "type": "device",
+    "kb_read_s_bytes": 65126,
+    "kb_wrtn_s_bytes": 511897,
+    "kb_read_bytes": 69148973465,
+    "kb_wrtn_bytes": 509383121305
+  },
+  {
+    "device": "sdb",
+    "tps": 0.9,
+    "kb_read_s": 8.0,
+    "kb_wrtn_s": 6.1,
+    "kb_read": 1572864,
+    "kb_wrtn": 8912896,
+    "type": "device",
+    "kb_read_s_bytes": 8192,
+    "kb_wrtn_s_bytes": 6246,
+    "kb_read_bytes": 1610612736,
+    "kb_wrtn_bytes": 9126805504
+  }
+]

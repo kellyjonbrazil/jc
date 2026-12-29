@@ -271,6 +271,29 @@ class MyTests(unittest.TestCase):
                 self.assertEqual([r['timestamp'] for r in result], [first] * rows + [second] * rows)
                 self.assertEqual([r['device'] for r in result if r['type'] == 'device'], ['sda', 'sda'])
 
+    def test_iostat_s_h(self):
+        """
+        Test 'iostat -h' of several sysstat versions, and 'iostat -hx', which has several tables per report
+        """
+        for name in ('iostat-h', 'iostat-hx', 'iostat-h-sysstat-11.6', 'iostat-h-sysstat-12.0'):
+            path = os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic', name)
+            with open(path + '.out', 'r', encoding='utf-8') as f:
+                data = f.read()
+            with open(path + '.json', 'r', encoding='utf-8') as f:
+                expected = json.loads(f.read())
+
+            with self.subTest(name):
+                self.assertEqual(list(jc.parsers.iostat_s.parse(data.splitlines(), quiet=True)), expected)
+
+    def test_iostat_s_device_without_values(self):
+        """
+        Test a device name on a line of its own with no values after it. Should yield an error record
+        """
+        header = 'Device             tps    kB_read/s'
+        for lines in ([header, 'sda'], [header, 'sda', header]):
+            result = list(jc.parsers.iostat_s.parse(lines, quiet=True, ignore_exceptions=True))
+            self.assertEqual(result, [{'_jc_meta': {'success': False, 'error': 'ParseError: Not iostat data', 'line': lines[-1]}}])
+
 
 if __name__ == '__main__':
     unittest.main()

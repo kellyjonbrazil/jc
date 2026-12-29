@@ -1,5 +1,8 @@
 r"""jc - JSON Convert `lsof` command output parser
 
+> Note: The `lsof` command of BusyBox (e.g. on Alpine) is not supported since
+> it does not print a header row.
+
 Usage (cli):
 
     $ lsof | jc --lsof
@@ -19,16 +22,19 @@ Schema:
       {
         "command":    string,
         "pid":        integer,
-        "tid":        integer,
-        "taskcmd":    string,
+        "tid":        integer/null,
+        "taskcmd":    string/null,
         "ppid":       integer,
         "pgid":       integer,
         "user":       string,
         "fd":         string,
-        "type":       string,
-        "device":     string,
-        "size_off":   integer,
-        "node":       integer,
+        "type":       string/null,
+        "device":     string/null,
+        "size_off":   integer/null,
+        "node":       integer/null,
+        "size":       string/null,    # -s option
+        "offset":     string/null,    # -o option
+        "nlink":      string/null,    # +L option
         "name":       string
       }
     ]
@@ -120,11 +126,12 @@ Examples:
 import re
 import jc.utils
 import jc.parsers.universal
+from jc.exceptions import ParseError
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.8'
+    version = '1.9'
     description = '`lsof` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -265,6 +272,9 @@ def parse(data, raw=False, quiet=False):
     cleandata = list(filter(None, jc.utils.splitlines(data)))
 
     if jc.utils.has_data(data):
+
+        if not cleandata[0].lstrip().startswith('COMMAND'):
+            raise ParseError('No lsof header row found. BusyBox lsof is not supported.')
 
         cleandata[0] = cleandata[0].lower()
         cleandata[0] = cleandata[0].replace('/', '_')

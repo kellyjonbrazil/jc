@@ -1,0 +1,26 @@
+Linux 6.12.0-generic (localhost) 	12/28/26 	_x86_64_	(4 CPU)
+
+avg-cpu:  %user   %nice %system %iowait  %steal   %idle
+           0.6%    0.0%    0.3%    0.7%    0.0%   12.9%
+
+     r/s     rkB/s   rrqm/s  %rrqm r_await rareq-sz Device
+    0.26     19.4k     0.00   0.0%   12.77    24.2k dm-0
+    0.97     12.4k     0.01   7.1%   41.93    57.3k sda
+    0.92      5.0k     0.00   0.0%    0.09     3.0k sdb
+
+     w/s     wkB/s   wrqm/s  %wrqm w_await wareq-sz Device
+    2.46    292.1k     0.00   0.0%  489.76   886.5k dm-0
+    4.34    259.8k     0.68  52.2%  907.36   387.1k sda
+    0.29      6.6k     0.00   0.0%    0.06     8.0k sdb
+
+     d/s     dkB/s   drqm/s  %drqm d_await dareq-sz Device
+    0.00     82.0k     0.00   0.0%   25.82     1.5M dm-0
+    0.00     85.0k     0.00   0.0%   76.18    63.2M sda
+    0.00      0.0k     0.00   0.0%    0.00     0.0k sdb
+
+     f/s f_await  aqu-sz  %util Device
+    0.00    0.00    0.81   4.5% dm-0
+    0.34   77.82    0.38   7.9% sda
+    0.00    0.00    0.00   0.0% sdb
+
+
