@@ -1360,5 +1360,49 @@ class MyTests(unittest.TestCase):
         self.assertEqual(jc.parsers.ping.parse(self.debian13_ping_ip_v_ttl_exceeded, quiet=True), self.debian13_ping_ip_v_ttl_exceeded_json)
 
 
+    def test_ping_bsd_no_time(self):
+        """
+        Test 'ping -s 8 <ip>' on macOS 26.7.3 and 'ping -s 0 <ip>' of BusyBox (payload too small for timing: no 'time=')
+        and 'ping --apple-time <ip>' on macOS 26.7.3 (time of day before each reply)
+        """
+        for name in ('osx-26.7.3/ping-ip-s8', 'osx-26.7.3/ping-ip-apple-time', 'generic/ping-busybox-ip-s0-dup'):
+            with self.subTest(name):
+                path = os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/' + name)
+                with open(path + '.out', 'r', encoding='utf-8') as f:
+                    data = f.read()
+                with open(path + '.json', 'r', encoding='utf-8') as f:
+                    expected = json.loads(f.read())
+                self.assertEqual(jc.parsers.ping.parse(data, quiet=True), expected)
+
+    def test_ping_bsd_apple_time_other_lines(self):
+        """
+        Test the timeout and error lines of 'ping --apple-time' on macOS, which also start with the time of day
+        """
+        data = (
+            'PING 192.0.2.9 (192.0.2.9): 56 data bytes\n'
+            '10:44:29.484511 Request timeout for icmp_seq 0\n'
+            '10:44:30.489748 36 bytes from 192.0.2.1: Time to live exceeded\n'
+            'Vr HL TOS  Len   ID Flg  off TTL Pro  cks      Src      Dst\n'
+            ' 4  5  00 5400 a1b2   0 0000  01  01 c3d4 192.0.2.5  192.0.2.9 \n'
+            '\n'
+            '10:44:31.489748 16 bytes from 192.0.2.9: icmp_seq=2 ttl=64 (DUP!)\n'
+            '10:44:32.489748 64 bytes from 192.0.2.9: icmp_seq=3 ttl=64 time=\n'
+            '\n'
+            '--- 192.0.2.9 ping statistics ---\n'
+            '4 packets transmitted, 1 packets received, 75.0% packet loss\n'
+        )
+        expected = [
+            {'type': 'timeout', 'icmp_seq': 0, 'duplicate': False},
+            {'type': 'time_to_live_exceeded', 'bytes': 36, 'response_ip': '192.0.2.1', 'vr': 4, 'hl': 5, 'tos': 0,
+             'len': 21504, 'id': 41394, 'flg': 0, 'off': 0, 'ttl': 1, 'pro': 1, 'cks': 50132, 'src': '192.0.2.5',
+             'dst': '192.0.2.9'},
+            {'type': 'reply', 'bytes': 16, 'response_ip': '192.0.2.9', 'icmp_seq': 2, 'ttl': 64, 'time_ms': None,
+             'duplicate': False},
+            {'type': 'unparsable_line',
+             'unparsed_line': '10:44:32.489748 64 bytes from 192.0.2.9: icmp_seq=3 ttl=64 time='}
+        ]
+        self.assertEqual(jc.parsers.ping.parse(data, quiet=True)['responses'], expected)
+
+
 if __name__ == '__main__':
     unittest.main()
