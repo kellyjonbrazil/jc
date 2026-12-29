@@ -375,6 +375,13 @@ __version__ = info.version
 WINDOWS_NETSTAT_HEADER = "Active Connections"
 LISTEN_QUEUE_HEADER = "Current listen queue sizes"
 
+# a value of the interface table that `netstat -h` on FreeBSD prints with a
+# unit (humanize_number). The Mtu and the byte counts are powers of 1024,
+# the packet, error, drop and collision counts powers of 1000.
+HUMANIZED_RE = re.compile(r'[0-9]+(?:\.[0-9]+)?[kKMGTPE]')
+HUMANIZED_1024 = {'mtu', 'ibytes', 'obytes'}
+HUMANIZED_1000 = {'ipkts', 'ierrs', 'idrop', 'opkts', 'oerrs', 'coll'}
+
 
 def _is_port_number(value):
     """Return True if the port value consists only of ASCII digits."""
@@ -407,6 +414,16 @@ def _process(proc_data):
     for entry in proc_data:
         # ints and floats
         for key in entry:
+            if entry.get('kind') == 'interface' and isinstance(entry[key], str) \
+               and HUMANIZED_RE.fullmatch(entry[key]):
+                if key in HUMANIZED_1024:
+                    entry[key] = jc.utils.convert_size_to_int(entry[key], posix_mode=True)
+                    continue
+
+                if key in HUMANIZED_1000:
+                    entry[key] = jc.utils.convert_size_to_int(entry[key])
+                    continue
+
             if key in int_list:
                 entry[key] = jc.utils.convert_to_int(entry[key])
 
