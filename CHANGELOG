@@ -18,6 +18,8 @@ jc changelog
   split at the wrong colon. The file name warning is also silent in quiet mode
 - Fix `file` parser to report an error for `file -b`, which prints no file
   names and previously gave an empty result
+- Fix `findmnt` parser to report an error for output without the header line
+  (`findmnt -n`), which previously used the first row as the field names
 - Fix `finger` parser for logins of the last six days, which are printed with
   the weekday (e.g. `Mon    18:18`). `login_time` was previously missing
 - Fix `git-log` and `git-log-s` parsers to keep only the hash in `commit` when
@@ -32,8 +34,12 @@ jc changelog
   `<field>_bytes` fields. Note: `28.4G` in `kb_read` was previously `28`, and
   `iostat -h` gave wrong values with sysstat 12.0 (e.g. on Debian 10)
 - Fix `iostat` parser for `iostat -hd`, which previously gave an empty result
+- Fix `iptables` parser to report an error for the output of `iptables -S` and
+  `iptables-save`, which previously gave an empty result
 - Fix `ls` and `ls-s` parsers to not be slow with `ls -lh` since v1.27.1. `df`,
   `free`, `lsblk`, and `top` also convert sizes faster
+- Fix `lsattr` parser to report an error for `lsattr -l`, `-p`, and `-v`, which
+  previously gave an empty result
 - Enhance `lsof` parser to add a `protocol` field for network files (e.g.
   `lsof -i`), where the `NODE` column has `TCP` or `UDP`. `node` is `null` there
 - Fix `lsof` parser to report an error for output without a header row (e.g. of
@@ -69,6 +75,8 @@ jc changelog
   `rsync` on macOS, and the units of `rsync -hh` 3.5.2 (e.g. `3.34Mi`)
 - Fix `sevenzip` parser for an archive comment that contains a `}` line. The
   rest of the comment was previously read as properties and files
+- Fix `sfdisk` parser to report an error for the `sfdisk -d` dump format of
+  util-linux 2.26 and later, which previously gave an empty result
 - Fix `stat` and `stat-s` parsers to support the output of uutils `stat` (e.g.
   on Ubuntu 25.10). This previously gave the whole record in `file`
 - Fix `time` parser to support `time -h` on macOS and FreeBSD (e.g.
