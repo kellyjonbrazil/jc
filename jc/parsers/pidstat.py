@@ -26,9 +26,12 @@ Schema:
         "time":                  integer,
         "uid":                   integer,
         "pid":                   integer,
+        "tgid":                  integer,    # null on thread rows of -t
+        "tid":                   integer,    # null on process rows of -t
         "percent_usr":           float,
         "percent_system":        float,
         "percent_guest":         float,
+        "percent_wait":          float,
         "percent_cpu":           float,
         "cpu":                   integer,
         "minflt_s":              float,
@@ -41,11 +44,16 @@ Schema:
         "kb_rd_s":               float,
         "kb_wr_s":               float,
         "kb_ccwr_s":             float,
+        "iodelay":               integer,
         "cswch_s":               float,
         "nvcswch_s":             float,
         "usr_ms":                integer,
         "system_ms":             integer,
         "guest_ms":              integer,
+        "threads":               integer,
+        "fd_nr":                 integer,
+        "prio":                  integer,
+        "policy":                string,
         "command":               string,
         "<size field>_bytes":    integer  # [0]
       }
@@ -178,7 +186,8 @@ def _process(proc_data: List[Dict]) -> List[Dict]:
     """
     int_list = {
         'time', 'uid', 'pid', 'cpu', 'vsz', 'rss', 'stksize', 'stkref',
-        'usr_ms', 'system_ms', 'guest_ms'
+        'usr_ms', 'system_ms', 'guest_ms', 'tgid', 'tid', 'iodelay', 'threads',
+        'fd_nr', 'prio'
     }
 
     float_list = {
