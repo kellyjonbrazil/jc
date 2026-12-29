@@ -1,5 +1,15 @@
 jc changelog
 
+20261228 v1.27.2
+- Enhance `iostat` and `iostat-s` parsers to support `iostat -h`, and to convert
+  the sizes of `iostat --human` to the unit in the field name, with new
+  `<field>_bytes` fields. Note: `28.4G` in `kb_read` was previously `28`, and
+  `iostat -h` gave wrong values with sysstat 12.0 (e.g. on Debian 10)
+- Fix `iostat` parser for `iostat -hd`, which previously gave an empty result
+- Fix `lsof` parser to report an error for output without a header row (e.g. of
+  BusyBox on Alpine). Note: the first file was previously used as the field
+  names
+
 20261228 v1.27.1
 - Add `sevenzip` command parser for `7z l -slt`
 - Enhance CLI to report unrecognized short options (e.g. `-x`) as an error
