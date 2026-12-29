@@ -16,6 +16,8 @@ so `jc` can receive it.
 > supported (e.g. `{ time sleep 2; } 2>&1 | jc --time`). Zsh prints a line for
 > each command of a pipeline, which is not supported.
 
+The output of the BusyBox `time` command is supported, too.
+
 Usage (cli):
 
     $ /usr/bin/time -o timefile.out sleep 2; cat timefile.out | \\
@@ -166,4 +168,4 @@ Compatibility:  linux, darwin, cygwin, aix, freebsd
 
 Source: [`jc/parsers/time.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/time.py)
 
-Version 1.8 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.9 by Kelly Brazil (kellyjonbrazil@gmail.com)
