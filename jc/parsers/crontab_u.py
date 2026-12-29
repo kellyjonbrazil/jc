@@ -171,7 +171,7 @@ import jc.parsers.universal
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.14'
+    version = '1.15'
     description = '`crontab` file parser with user support'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -252,7 +252,6 @@ def parse(data, raw=False, quiet=False):
         remaining = []
         for line in cleandata:
             if _VAR_RE.match(line) \
-                and not line.strip()[0].isdigit() \
                 and not line.strip()[0] == '@' \
                 and not line.strip()[0] == '*':
 
