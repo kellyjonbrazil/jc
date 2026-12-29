@@ -255,7 +255,7 @@ notes_header_pattern = re.compile(r'Notes(?: \((?P<ref>.+)\))?:')
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.10'
+    version = '1.11'
     description = '`git log` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -453,7 +453,9 @@ def parse(
                     numstat_found = False
                     patch_lines = []
                     notes = []
-                output_line['commit'] = line_list[1]
+                # with `--decorate` (or `log.decorate` in the git config) the ref
+                # names follow the hash: `commit <hash> (HEAD -> main, tag: v1)`
+                output_line['commit'] = line_list[1].split(' (', maxsplit=1)[0]
                 continue
 
             if line.startswith('Merge: '):

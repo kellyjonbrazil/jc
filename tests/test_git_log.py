@@ -624,6 +624,21 @@ class MyTests(unittest.TestCase):
                 self.assertEqual(result[0]['epoch'], epoch)
                 self.assertEqual(result[0]['epoch_utc'], epoch_utc)
 
+    def test_git_log_decorate(self):
+        """
+        Test 'git log --decorate' with ref names after the hash
+        """
+        data = [
+            'commit a1353a6a4d32759a40419dc6862e72ad7f29c9f8 (HEAD -> dev, origin/dev)',
+            'Author: Kelly Brazil <kellyjonbrazil@gmail.com>',
+            'Date:   Mon Dec 28 18:56:42 2026 -0800',
+            '',
+            '    doc update',
+        ]
+        result = jc.parsers.git_log.parse('\n'.join(data), quiet=True)
+        self.assertEqual(result[0]['commit'], 'a1353a6a4d32759a40419dc6862e72ad7f29c9f8')
+        self.assertEqual(result[0]['message'], 'doc update')
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -126,7 +126,7 @@ patch_start_pattern = re.compile(r'^diff --(?:git|cc|combined) ')
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.10'
+    version = '1.11'
     description = '`git log` command streaming parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -298,7 +298,9 @@ def parse(
                         yield _finish_record(*finished, use_message=True, raw=raw)
                     except Exception as e:
                         yield raise_or_yield(ignore_exceptions, e, line)
-                output_line['commit'] = line_list[1]
+                # with `--decorate` (or `log.decorate` in the git config) the ref
+                # names follow the hash: `commit <hash> (HEAD -> main, tag: v1)`
+                output_line['commit'] = line_list[1].split(' (', maxsplit=1)[0]
                 continue
 
             if line.startswith('Merge: '):
