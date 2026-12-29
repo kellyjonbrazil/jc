@@ -319,6 +319,13 @@ class MyTests(unittest.TestCase):
         self.assertEqual([x['filename'] for x in result], ['star', 'space'])
         self.assertEqual([x['mode'] for x in result], ['binary', 'text'])
 
+    def test_hashsum_zero_terminated(self):
+        data = 'd41d8cd98f00b204e9800998ecf8427e  a\0d41d8cd98f00b204e9800998ecf8427e *b\\c\0'
+        self.assertEqual(jc.parsers.hashsum.parse(data, quiet=True), [
+            {'filename': 'a', 'mode': 'text', 'hash': 'd41d8cd98f00b204e9800998ecf8427e'},
+            {'filename': 'b\\c', 'mode': 'binary', 'hash': 'd41d8cd98f00b204e9800998ecf8427e'}
+        ])
+
 
 if __name__ == '__main__':
     unittest.main()

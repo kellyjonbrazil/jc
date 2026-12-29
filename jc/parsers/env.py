@@ -73,7 +73,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.6'
+    version = '1.7'
     description = '`env` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -130,7 +130,14 @@ def parse(data, raw=False, quiet=False):
     key = ''
     value = None    # list of the lines that make up the current value
 
-    if jc.utils.has_data(data):
+    # -0/--null: each variable ends with NUL, so newlines belong to the value
+    if data.endswith('\0'):
+        for item in data.split('\0'):
+            name, separator, item_value = item.partition('=')
+            if separator:
+                raw_output[name] = item_value
+
+    elif jc.utils.has_data(data):
         for line in jc.utils.splitlines(data):
             if VAR_DEF_PATTERN.match(line):
                 if not value is None:

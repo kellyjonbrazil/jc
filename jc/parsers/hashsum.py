@@ -92,7 +92,7 @@ _FILENAME_ESCAPES = {'\\': '\\', 'n': '\n', 'r': '\r'}
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.6'
+    version = '1.7'
     description = 'hashsum command parser (`md5sum`, `shasum`, etc.)'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -155,7 +155,11 @@ def parse(data, raw=False, quiet=False):
 
     if jc.utils.has_data(data):
 
-        lines = list(filter(None, jc.utils.splitlines(data)))
+        # -z/--zero: each record ends with NUL instead of a newline
+        if data.endswith('\0'):
+            lines = list(filter(None, data.split('\0')))
+        else:
+            lines = list(filter(None, jc.utils.splitlines(data)))
 
         # `md5 -r` prints 'hash name' without a mode character. If a line of
         # the listing has no mode character, none of them has one.
