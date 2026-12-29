@@ -166,7 +166,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.2'
+    version = '1.3'
     description = '`nft` command parser'
     author = 'Tung Lam'
     author_email = '53996158+tunglambk@users.noreply.github.com'
@@ -522,7 +522,9 @@ def _parse_set_line(entry: JSONDictType, statement: str, is_map: bool) -> None:
         entry['gc_interval'] = statement[len('gc-interval '):].strip()
 
     elif statement.startswith('size '):
-        entry['size'] = statement[len('size '):].strip()
+        # nft 1.1.6 adds the current number of elements as a comment:
+        # `size 65535<TAB># count 2`
+        entry['size'] = statement[len('size '):].split('#', 1)[0].strip()
 
     elif statement.startswith('policy '):
         entry['policy'] = statement[len('policy '):].strip()
