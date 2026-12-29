@@ -9,6 +9,8 @@ Caveats:
 - Use of multiple `l` options is not supported on OSX (e.g. `netstat -rlll`)
 - Use of the `A` option is not supported on OSX when using the `r` option
   (e.g. `netstat -rA`)
+- The `L` option (listen queue sizes) is not supported on OSX and FreeBSD
+  (e.g. `netstat -aL`)
 
 Usage (cli):
 
@@ -382,4 +384,4 @@ Compatibility:  linux, darwin, freebsd, win32
 
 Source: [`jc/parsers/netstat.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/netstat.py)
 
-Version 1.20 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.21 by Kelly Brazil (kellyjonbrazil@gmail.com)

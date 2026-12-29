@@ -258,6 +258,36 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/git-log-stat-leading-space-streaming.json'), 'r', encoding='utf-8') as f:
         generic_git_log_stat_leading_space_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/git-log-decorate.out'), 'r', encoding='utf-8') as f:
+        generic_git_log_decorate = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/git-log-decorate-streaming.json'), 'r', encoding='utf-8') as f:
+        generic_git_log_decorate_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/git-log-decorate-full.out'), 'r', encoding='utf-8') as f:
+        generic_git_log_decorate_full = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/git-log-decorate-full-streaming.json'), 'r', encoding='utf-8') as f:
+        generic_git_log_decorate_full_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/git-log-oneline-decorate.out'), 'r', encoding='utf-8') as f:
+        generic_git_log_oneline_decorate = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/git-log-oneline-decorate-streaming.json'), 'r', encoding='utf-8') as f:
+        generic_git_log_oneline_decorate_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/git-log-fuller-decorate-stat.out'), 'r', encoding='utf-8') as f:
+        generic_git_log_fuller_decorate_stat = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/git-log-fuller-decorate-stat-streaming.json'), 'r', encoding='utf-8') as f:
+        generic_git_log_fuller_decorate_stat_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/git-log-decorate-parents-source.out'), 'r', encoding='utf-8') as f:
+        generic_git_log_decorate_parents_source = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/git-log-decorate-parents-source-streaming.json'), 'r', encoding='utf-8') as f:
+        generic_git_log_decorate_parents_source_json = json.loads(f.read())
+
     def test_git_log_s_nodata(self):
         """
         Test 'git_log' with no data
@@ -657,6 +687,59 @@ class MyTests(unittest.TestCase):
         """
         self.assertEqual(list(jc.parsers.git_log_s.parse(self.generic_git_log_stat_leading_space.splitlines(), quiet=True)), self.generic_git_log_stat_leading_space_json)
 
+    def test_git_log_medium_decorate_s(self):
+        """
+        Test 'git log --decorate'
+        """
+        self.assertEqual(list(jc.parsers.git_log_s.parse(self.generic_git_log_decorate.splitlines(), quiet=True)), self.generic_git_log_decorate_json)
+
+    def test_git_log_decorate_full_s(self):
+        """
+        Test 'git log --decorate=full'
+        """
+        self.assertEqual(list(jc.parsers.git_log_s.parse(self.generic_git_log_decorate_full.splitlines(), quiet=True)), self.generic_git_log_decorate_full_json)
+
+    def test_git_log_oneline_decorate_s(self):
+        """
+        Test 'git log --oneline --decorate' (the ref names stay in the message)
+        """
+        self.assertEqual(list(jc.parsers.git_log_s.parse(self.generic_git_log_oneline_decorate.splitlines(), quiet=True)), self.generic_git_log_oneline_decorate_json)
+
+    def test_git_log_fuller_decorate_stat_s(self):
+        """
+        Test 'git log --format=fuller --decorate --stat'
+        """
+        self.assertEqual(list(jc.parsers.git_log_s.parse(self.generic_git_log_fuller_decorate_stat.splitlines(), quiet=True)), self.generic_git_log_fuller_decorate_stat_json)
+
+    def test_git_log_decorate_parents_source_s(self):
+        """
+        Test 'git log --parents --source --all -m --decorate --stat' (only the hash and the ref names are kept)
+        """
+        self.assertEqual(list(jc.parsers.git_log_s.parse(self.generic_git_log_decorate_parents_source.splitlines(), quiet=True)), self.generic_git_log_decorate_parents_source_json)
+
+    def test_git_log_commit_line_s(self):
+        """
+        Test 'commit' lines with more words after the hash
+        """
+        for line, commit, refs in (
+            # (commit line, commit, refs)
+            ('commit 55e2ec0edeb02fee27357c0c8919d263e1932615 (HEAD, v1.1, master)',
+             '55e2ec0edeb02fee27357c0c8919d263e1932615', 'HEAD, v1.1, master'),
+            ('commit 2d9173a183c27bde6d80fcb22dbe38abc7dc8d2e (from 9a1e43d87a3eef66168b8bbfcf524d9a590046cf)',
+             '2d9173a183c27bde6d80fcb22dbe38abc7dc8d2e', None),
+            ('commit 405b920d5347d17f1977533ebe0f57114ec19324 ed1a9ba1a4b58d9bf05ec7b359fcefb7b5abdbcf',
+             '405b920d5347d17f1977533ebe0f57114ec19324', None),
+            ('commit ba915d1bb4205e80297f35aee2da7a97191f4503\trefs/notes/commits',
+             'ba915d1bb4205e80297f35aee2da7a97191f4503', None),
+            ('commit < 55e2ec0edeb02fee27357c0c8919d263e1932615',
+             '< 55e2ec0edeb02fee27357c0c8919d263e1932615', None)
+        ):
+            with self.subTest(line=line):
+                expected = {'commit': commit, 'author': 'Jane Doe', 'author_email': 'jane@example.com'}
+                if refs:
+                    expected['refs'] = refs
+                self.assertEqual(list(jc.parsers.git_log_s.parse([line, 'Author: Jane Doe <jane@example.com>'], quiet=True)), [expected])
+
     def test_git_log_date_formats_s(self):
         """
         Test 'git log --date=rfc' and 'git log --date=iso'
@@ -679,6 +762,22 @@ class MyTests(unittest.TestCase):
                 self.assertEqual(result[0]['date'], date)
                 self.assertEqual(result[0]['epoch'], epoch)
                 self.assertEqual(result[0]['epoch_utc'], epoch_utc)
+
+    def test_git_log_decorate_s(self):
+        """
+        Test 'git log --decorate' with ref names after the hash
+        """
+        data = [
+            'commit a1353a6a4d32759a40419dc6862e72ad7f29c9f8 (HEAD -> dev, origin/dev)',
+            'Author: Jane Doe <jane@example.com>',
+            'Date:   Mon Dec 28 18:56:42 2026 -0800',
+            '',
+            '    doc update',
+        ]
+        result = list(jc.parsers.git_log_s.parse(data, quiet=True))
+        self.assertEqual(result[0]['commit'], 'a1353a6a4d32759a40419dc6862e72ad7f29c9f8')
+        self.assertEqual(result[0]['refs'], 'HEAD -> dev, origin/dev')
+        self.assertEqual(result[0]['message'], 'doc update')
 
 
 if __name__ == '__main__':

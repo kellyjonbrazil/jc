@@ -70,6 +70,7 @@ Examples:
 import re
 import jc.utils
 import jc.parsers.universal
+from jc.exceptions import ParseError
 
 
 class info():
@@ -158,12 +159,27 @@ def parse(data, raw=False, quiet=False):
 
     raw_output = []
 
-    warned = False
+    unparsed_lines = False
     arch_lines = 0
 
     if jc.utils.has_data(data):
 
-        for line in filter(None, jc.utils.splitlines(data)):
+        lines = filter(None, jc.utils.splitlines(data))
+
+        # file -00: name NUL description NUL for each file, with no line ends
+        if data.endswith('\0'):
+            nul_items = data[:-1].split('\0')
+            if len(nul_items) % 2 == 0:
+                lines = []
+                for filename, filetype in zip(nul_items[::2], nul_items[1::2]):
+                    raw_output.append(
+                        {
+                            'filename': filename,
+                            'type': filetype.strip()
+                        }
+                    )
+
+        for line in lines:
 
             # /bin/ls (for architecture x86_64):<TAB>Mach-O 64-bit executable x86_64
             if arch_lines and line.startswith(f'{filename} (for architecture '):
@@ -175,10 +191,19 @@ def parse(data, raw=False, quiet=False):
             universal_binary = _UNIVERSAL_BINARY.fullmatch(line)
             colon_description = _COLON_DESCRIPTION.fullmatch(line)
 
-            # the description of a universal binary contains ': '
             if universal_binary:
-                linedata = universal_binary.group(1, 2)
                 arch_lines = int(universal_binary.group(3))
+
+            # file -0: the file name ends with a NUL, then ':' and the description
+            if '\0' in line:
+                nul_filename, _, nul_filetype = line.partition('\0')
+                if nul_filetype.startswith(':'):
+                    nul_filetype = nul_filetype[1:]
+                linedata = [nul_filename, nul_filetype]
+
+            # the description of a universal binary contains ': '
+            elif universal_binary:
+                linedata = universal_binary.group(1, 2)
 
             elif colon_description:
                 linedata = colon_description.groups()
@@ -198,9 +223,14 @@ def parse(data, raw=False, quiet=False):
                     }
                 )
             except IndexError:
-                if not quiet and not warned:
-                    jc.utils.warning_message(['Filenames with newline characters detected. Some filenames may be truncated.'])
-                    warned = True
+                unparsed_lines = True
+
+        if unparsed_lines:
+            if not raw_output:
+                raise ParseError('No file names found. The -b option of `file` is not supported.')
+
+            if not quiet:
+                jc.utils.warning_message(['Filenames with newline characters detected. Some filenames may be truncated.'])
 
     if raw:
         return raw_output

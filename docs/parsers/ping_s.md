@@ -41,7 +41,7 @@ Schema:
       "response_ip":                string,
       "icmp_seq":                   integer,
       "ttl":                        integer,
-      "time_ms":                    float,
+      "time_ms":                    float,    # null if not set
       "duplicate":                  boolean,
       "packets_transmitted":        integer,
       "packets_received":           integer,
@@ -107,4 +107,4 @@ Compatibility:  linux, darwin, freebsd
 
 Source: [`jc/parsers/ping_s.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/ping_s.py)
 
-Version 1.8 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.9 by Kelly Brazil (kellyjonbrazil@gmail.com)

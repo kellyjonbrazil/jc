@@ -3,6 +3,7 @@ import unittest
 import json
 from unittest.mock import patch
 import jc.parsers.file
+from jc.exceptions import ParseError
 
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -192,6 +193,81 @@ class MyTests(unittest.TestCase):
         ]
         data = ''.join(f"{item['filename']}:  {item['type']}\n" for item in expected)
         self.assertEqual(jc.parsers.file.parse(data, quiet=True), expected)
+
+    def test_file_print0(self):
+        """
+        Test 'file -0' (the file name ends with a NUL) on macOS (file 5.41) and Linux (file 5.46)
+        """
+        data = (
+            'a.txt\0:                                                                    ASCII text\n'
+            'a.zip\0:                                                                    Zip archive data, at least v1.0 to extract, compression method=store\n'
+            'arrow -> name.txt\0:                                                        ASCII text\n'
+            'caf\xe9.txt\0:                                                                  Unicode text, UTF-8 text\n'
+            'dir with spaces\0:                                                          directory\n'
+            'fifo\0:                                                                     fifo (named pipe)\n'
+            'suid.sh\0:                                                                  setuid , ASCII text\n'
+            'c: d.txt\0:   ASCII text\n'
+            'e: f.gz\0:    gzip compressed data, was "e: f", last modified: Tue Dec 29 19:19:07 2026, from Unix, original size modulo 2^32 2\n'
+            'n\\012l.txt\0: ASCII text\n'
+        )
+        expected = [
+            {'filename': 'a.txt', 'type': 'ASCII text'},
+            {'filename': 'a.zip', 'type': 'Zip archive data, at least v1.0 to extract, compression method=store'},
+            {'filename': 'arrow -> name.txt', 'type': 'ASCII text'},
+            {'filename': 'caf\xe9.txt', 'type': 'Unicode text, UTF-8 text'},
+            {'filename': 'dir with spaces', 'type': 'directory'},
+            {'filename': 'fifo', 'type': 'fifo (named pipe)'},
+            {'filename': 'suid.sh', 'type': 'setuid , ASCII text'},
+            {'filename': 'c: d.txt', 'type': 'ASCII text'},
+            {'filename': 'e: f.gz', 'type': 'gzip compressed data, was "e: f", last modified: Tue Dec 29 19:19:07 2026, from Unix, original size modulo 2^32 2'},
+            {'filename': 'n\\012l.txt', 'type': 'ASCII text'}
+        ]
+        self.assertEqual(jc.parsers.file.parse(data, quiet=True), expected)
+
+    def test_file_print0_twice(self):
+        """
+        Test 'file -00' (a NUL after each file name and each description, no line ends) on Linux (file 5.46)
+        """
+        data = 'a.txt\0ASCII text\0c: d.txt\0ASCII text\0n\\012l.txt\0ASCII text\0sub\0directory\0'
+        expected = [
+            {'filename': 'a.txt', 'type': 'ASCII text'},
+            {'filename': 'c: d.txt', 'type': 'ASCII text'},
+            {'filename': 'n\\012l.txt', 'type': 'ASCII text'},
+            {'filename': 'sub', 'type': 'directory'}
+        ]
+        self.assertEqual(jc.parsers.file.parse(data, quiet=True), expected)
+
+    def test_file_brief(self):
+        """
+        Test 'file -b' (no file names) on macOS (file 5.41): not supported
+        """
+        data = (
+            'ASCII text\n'
+            'Zip archive data, at least v1.0 to extract, compression method=store\n'
+            'directory\n'
+            'fifo (named pipe)\n'
+            'setuid , ASCII text\n'
+        )
+        with self.assertRaisesRegex(ParseError, '-b option'):
+            jc.parsers.file.parse(data, quiet=True)
+
+        with self.assertRaisesRegex(ParseError, '-b option'):
+            jc.parsers.file.parse('ASCII text\n', quiet=True)
+
+    def test_file_line_without_type(self):
+        """
+        Test 'file' with a line that has no description next to lines that have one
+        """
+        data = 'new\nline.txt:       ASCII text\nnonl.txt:       ASCII text\n'
+        expected = [
+            {'filename': 'line.txt', 'type': 'ASCII text'},
+            {'filename': 'nonl.txt', 'type': 'ASCII text'}
+        ]
+        with patch('jc.utils.compatibility'), \
+             patch('jc.utils.warning_message') as warning:
+            self.assertEqual(jc.parsers.file.parse(data), expected)
+
+        warning.assert_called_once()
 
     def test_file_nodata(self):
         """

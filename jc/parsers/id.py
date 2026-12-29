@@ -101,11 +101,12 @@ Examples:
     }
 """
 import jc.utils
+from jc.exceptions import ParseError
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.9'
+    version = '1.10'
     description = '`id` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -271,6 +272,9 @@ def parse(data, raw=False, quiet=False):
                     raw_output[key] = {'id': item_id, 'name': item_name}
 
             pos, key = _find_key(data, pos, remaining)
+
+        if not raw_output:
+            raise ParseError('No uid, gid or groups field found. Only the default `id` output (`uid=... gid=... groups=...`) is supported.')
 
     if raw:
         return raw_output

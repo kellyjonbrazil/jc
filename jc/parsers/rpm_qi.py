@@ -185,7 +185,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.11'
+    version = '1.12'
     description = '`rpm -qi` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -268,7 +268,9 @@ def parse(data, raw=False, quiet=False):
     last_key = None
     desc_entry = False
     desc_en_entry = False
+    desc_deb_entry = False
     description = []
+    description_deb = []
 
     if jc.utils.has_data(data):
 
@@ -291,11 +293,15 @@ def parse(data, raw=False, quiet=False):
                 if entry_obj:
                     if description:
                         entry_obj['description'] = ' '.join(description)
+                    elif description_deb:
+                        entry_obj['description'] = ' '.join(description_deb)
                     raw_output.append(entry_obj)
                     entry_obj = {}
                     description = []
+                    description_deb = []
                     desc_entry = False
                     desc_en_entry = False
+                    desc_deb_entry = False
 
             if not desc_entry and line.startswith('Description :'):
                 desc_entry = True
@@ -305,6 +311,7 @@ def parse(data, raw=False, quiet=False):
             # for apt-cache show output
             if not desc_entry and line.startswith('Description-en:'):
                 desc_en_entry = True
+                desc_deb_entry = False
                 description = [split_line[1].strip()]
                 continue
 
@@ -316,8 +323,15 @@ def parse(data, raw=False, quiet=False):
                 description.append(line)
                 continue
 
+            # the long text after 'Description: ' in a stanza of the dpkg
+            # status file or of a Packages file
+            if desc_deb_entry and line.startswith(' '):
+                description_deb.append(line)
+                continue
+
             # the description ends at the next field
             desc_en_entry = False
+            desc_deb_entry = False
 
             # other indented lines continue the previous field and are not keys.
             # dpkg and apt also take VT, FF and CR as the indentation
@@ -338,8 +352,12 @@ def parse(data, raw=False, quiet=False):
                 if keyname not in entry_obj:
                     entry_obj[keyname] = split_line[1].strip()
 
-                    # the indented text after 'Description: ' is not added
-                    if keyname != 'description':
+                    # the indented text after 'Description: ' is kept apart
+                    # and joined in the same way as the Description-en text
+                    if keyname == 'description':
+                        desc_deb_entry = True
+                        description_deb = [entry_obj[keyname]]
+                    else:
                         last_key = keyname
 
             # the value of a field can also start on the line after its name
@@ -352,6 +370,8 @@ def parse(data, raw=False, quiet=False):
         if entry_obj:
             if description:
                 entry_obj['description'] = ' '.join(description)
+            elif description_deb:
+                entry_obj['description'] = ' '.join(description_deb)
             raw_output.append(entry_obj)
 
     # join the lines of the fields that were continued on indented lines
