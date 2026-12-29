@@ -1,0 +1,48 @@
+  File: file.txt
+  size: 3         	Blocks: 8          IO Block: 4096   regular file
+Device: 4ah/74d	Inode: 121445136   Links: 1
+Access: (0644/-rw-r--r--)  Uid: (    0/    root)   Gid: (    0/    root)
+Access: 2026-12-29 05:53:42.843500857 +0000
+Modify: 2026-12-29 05:53:42.844500856 +0000
+Change: 2026-12-29 05:53:42.844500856 +0000
+ Birth: 2026-12-29 05:53:42.843500857 +0000
+  File: "link" -> "file.txt"
+  size: 8         	Blocks: 0          IO Block: 4096   symbolic link
+Device: 4ah/74d	Inode: 121445137   Links: 1
+Access: (0777/lrwxrwxrwx)  Uid: (    0/    root)   Gid: (    0/    root)
+Access: 2026-12-29 05:53:42.848500851 +0000
+Modify: 2026-12-29 05:53:42.848500851 +0000
+Change: 2026-12-29 05:53:42.848500851 +0000
+ Birth: 2026-12-29 05:53:42.848500851 +0000
+  File: dir
+  size: 6         	Blocks: 0          IO Block: 4096   directory
+Device: 4ah/74d	Inode: 11618962    Links: 2
+Access: (0755/drwxr-xr-x)  Uid: (    0/    root)   Gid: (    0/    root)
+Access: 2026-12-29 05:53:42.853500845 +0000
+Modify: 2026-12-29 05:53:42.853500845 +0000
+Change: 2026-12-29 05:53:42.853500845 +0000
+ Birth: 2026-12-29 05:53:42.853500845 +0000
+  File: my file.txt
+  size: 6         	Blocks: 8          IO Block: 4096   regular file
+Device: 4ah/74d	Inode: 121445138   Links: 1
+Access: (0644/-rw-r--r--)  Uid: (    0/    root)   Gid: (    0/    root)
+Access: 2026-12-29 05:53:42.854500844 +0000
+Modify: 2026-12-29 05:53:42.854500844 +0000
+Change: 2026-12-29 05:53:42.854500844 +0000
+ Birth: 2026-12-29 05:53:42.854500844 +0000
+  File: "my link" -> "my file.txt"
+  size: 11        	Blocks: 0          IO Block: 4096   symbolic link
+Device: 4ah/74d	Inode: 121445139   Links: 1
+Access: (0777/lrwxrwxrwx)  Uid: (    0/    root)   Gid: (    0/    root)
+Access: 2026-12-29 05:53:42.858500839 +0000
+Modify: 2026-12-29 05:53:42.858500839 +0000
+Change: 2026-12-29 05:53:42.858500839 +0000
+ Birth: 2026-12-29 05:53:42.858500839 +0000
+  File: /dev/null
+  size: 0         	Blocks: 0          IO Block: 4096   character special file
+Device: 7h/7d	Inode: 4           Links: 1     Device Type: 1,3
+Access: (0666/crw-rw-rw-)  Uid: (65534/  nobody)   Gid: (65534/ nogroup)
+Access: 2026-12-29 05:32:15.941544469 +0000
+Modify: 2026-07-25 00:00:17.986061761 +0000
+Change: 2026-07-25 00:00:17.986061761 +0000
+ Birth: 2018-01-01 00:14:57.416000000 +0000
