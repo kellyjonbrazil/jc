@@ -40,7 +40,7 @@ Schema:
           },
           "issuer": {  # [5]
             "country_name":               string,
-            "state_or_province_name"      string,
+            "state_or_province_name":     string,
             "locality_name":              string,
             "organization_name":          string,
             "organizational_unit_name":   string,
@@ -71,7 +71,7 @@ Schema:
               "algorithm":                string,
               "parameters":               string/null,
             },
-            "public_key": {
+            "public_key": {  # [6]
               "modulus":                  string,  # [0]
               "public_exponent":          integer
             }
@@ -310,6 +310,7 @@ Schema:
         or edi_party_name
     [5] a name attribute that appears more than once is an array of its
         values (e.g. two organizational_unit_name values)
+    [6] a string in colon-delimited hex notation for elliptic curve keys
 
 Examples:
 

@@ -35,7 +35,7 @@ Schema:
           "connection_specific_dns_suffix":    string,
           "connection_specific_dns_suffix_search_list": [
                                                string
-          ]
+          ],
           "description":                       string,
           "physical_address":                  string,
           "dhcp_enabled":                      boolean,
@@ -70,7 +70,7 @@ Schema:
           "default_gateways": [
                                                string
           ],
-          "dhcp_server": null,
+          "dhcp_server":                       string/null,
           "dhcpv6_iaid":                       string,
           "dhcpv6_client_duid":                string,
           "dns_servers": [

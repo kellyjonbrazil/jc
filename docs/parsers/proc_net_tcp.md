@@ -42,7 +42,7 @@ https://github.com/torvalds/linux/blob/master/net/ipv6/tcp_ipv6.c
 
     [
       {
-        "entry":                                integer,
+        "entry":                                string,
         "local_address":                        string,
         "local_port":                           integer,
         "remote_address":                       string,

@@ -28,7 +28,7 @@ Schema:
                 "user_name":                  string,
                 "full_name":                  string,
                 "comment":                    string,
-                "user_comment":               string,
+                "users_comment":              string,
                 "country_region_code":        string,
                 "account_active":             boolean,
                 "account_expires":            string,
