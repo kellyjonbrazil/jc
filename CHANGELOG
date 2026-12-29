@@ -1,6 +1,10 @@
 jc changelog
 
 20261228 v1.27.2
+- Fix `git-log` and `git-log-s` parsers to keep only the hash in `commit` when
+  `git log` prints more on that line (`--decorate`, `--parents`, `--children`,
+  `--source`, `-m`), and add the ref names of `--decorate` as the new `refs`
+  field. Note: `commit` previously included this text
 - Enhance `iostat` and `iostat-s` parsers to support `iostat -h`, and to convert
   the sizes of `iostat --human` to the unit in the field name, with new
   `<field>_bytes` fields. Note: `28.4G` in `kb_read` was previously `28`, and
