@@ -2,6 +2,9 @@ r"""jc - JSON Convert `ifconfig` command output parser
 
 No `ifconfig` options are supported.
 
+> Note: The interface name lists of `ifconfig -l` and `ifconfig -g` raise
+> an error.
+
 Consider using the `ip` command instead of `ifconfig` as it supports native
 JSON output.
 
@@ -215,6 +218,7 @@ from ipaddress import IPv4Network
 from typing import List, Dict, Optional
 from jc.jc_types import JSONDictType
 import jc.utils
+from jc.exceptions import ParseError
 
 
 class info():
@@ -229,6 +233,11 @@ class info():
 
 
 __version__ = info.version
+
+# a line of the interface name lists of `ifconfig -l` (all names on one line)
+# and `ifconfig -g GROUP` (one name per line) on FreeBSD and macOS. The lines
+# of interface output always contain a `:` (`name:` or `Link encap:`).
+_NAME_LIST_RE = re.compile(r'[A-Za-z][^\s:=<>]*(?: [A-Za-z][^\s:=<>]*)* *')
 
 
 def _convert_cidr_to_quad(string: str) -> str:
@@ -801,5 +810,9 @@ def parse(
                 interface_item['lanes'] = lane_info
             raw_output.append(interface_item)
             hex_flags.append(item_hex_flags)
+
+        # the interface name lists have no parser
+        if not raw_output and all(_NAME_LIST_RE.fullmatch(line) for line in filter(None, jc.utils.splitlines(data))):
+            raise ParseError('The interface name list of `ifconfig -l` or `ifconfig -g` is not supported.')
 
     return raw_output if raw else _process(raw_output, hex_flags)

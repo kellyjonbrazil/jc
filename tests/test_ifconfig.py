@@ -2,6 +2,7 @@ import os
 import json
 import unittest
 import jc.parsers.ifconfig
+from jc.exceptions import ParseError
 
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -376,6 +377,18 @@ class MyTests(unittest.TestCase):
         raw = jc.parsers.ifconfig.parse(self.freebsd15_ifconfig_f_cidr_a, raw=True, quiet=True)
         raw_prefixlen = jc.parsers.ifconfig.parse(self.freebsd15_ifconfig_a, raw=True, quiet=True)
         self.assertEqual([x['ipv6'] for x in raw], [x['ipv6'] for x in raw_prefixlen])
+
+
+    def test_ifconfig_freebsd15_name_lists(self):
+        """
+        Test 'ifconfig -l' and 'ifconfig -g epair' on FreeBSD 15.2 (interface names only), which are not supported and raise an error
+        """
+        for data in ('vtnet0 lo0 epair0a\n', 'epair0a\n'):
+            with self.assertRaises(ParseError) as context:
+                jc.parsers.ifconfig.parse(data, quiet=True)
+
+            self.assertIn('ifconfig -l', str(context.exception))
+            self.assertRaises(ParseError, jc.parsers.ifconfig.parse, data, raw=True, quiet=True)
 
 
 if __name__ == '__main__':
