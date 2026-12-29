@@ -3,6 +3,7 @@ import unittest
 import json
 from unittest.mock import patch
 import jc.parsers.file
+from jc.exceptions import ParseError
 
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -162,6 +163,37 @@ class MyTests(unittest.TestCase):
             {'filename': 'sub', 'type': 'directory'}
         ]
         self.assertEqual(jc.parsers.file.parse(data, quiet=True), expected)
+
+    def test_file_brief(self):
+        """
+        Test 'file -b' (no file names) on macOS (file 5.41): not supported
+        """
+        data = (
+            'ASCII text\n'
+            'Zip archive data, at least v1.0 to extract, compression method=store\n'
+            'directory\n'
+            'fifo (named pipe)\n'
+            'setuid , ASCII text\n'
+        )
+        with self.assertRaisesRegex(ParseError, '-b option'):
+            jc.parsers.file.parse(data, quiet=True)
+
+        with self.assertRaisesRegex(ParseError, '-b option'):
+            jc.parsers.file.parse('ASCII text\n', quiet=True)
+
+    def test_file_line_without_type(self):
+        """
+        Test 'file' with a line that has no description next to lines that have one
+        """
+        data = 'new\nline.txt:       ASCII text\nnonl.txt:       ASCII text\n'
+        expected = [
+            {'filename': 'line.txt', 'type': 'ASCII text'},
+            {'filename': 'nonl.txt', 'type': 'ASCII text'}
+        ]
+        with patch('jc.utils.warning_message') as warning:
+            self.assertEqual(jc.parsers.file.parse(data, quiet=True), expected)
+
+        warning.assert_called_once()
 
     def test_file_nodata(self):
         """

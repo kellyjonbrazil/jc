@@ -70,6 +70,7 @@ Examples:
 import re
 import jc.utils
 import jc.parsers.universal
+from jc.exceptions import ParseError
 
 
 class info():
@@ -151,7 +152,7 @@ def parse(data, raw=False, quiet=False):
 
     raw_output = []
 
-    warned = False
+    unparsed_lines = False
     arch_lines = 0
 
     if jc.utils.has_data(data):
@@ -215,9 +216,13 @@ def parse(data, raw=False, quiet=False):
                     }
                 )
             except IndexError:
-                if not warned:
-                    jc.utils.warning_message(['Filenames with newline characters detected. Some filenames may be truncated.'])
-                    warned = True
+                unparsed_lines = True
+
+        if unparsed_lines:
+            if not raw_output:
+                raise ParseError('No file names found. The -b option of `file` is not supported.')
+
+            jc.utils.warning_message(['Filenames with newline characters detected. Some filenames may be truncated.'])
 
     if raw:
         return raw_output
