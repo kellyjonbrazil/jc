@@ -74,7 +74,7 @@ import jc.parsers.universal
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.8'
+    version = '1.9'
     description = '`file` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -86,9 +86,13 @@ class info():
 __version__ = info.version
 
 
+# optional permission prefix printed by file(1), e.g. 'setuid ', 'setuid, setgid, sticky '
+_MODE_PREFIX = r'(?:(?:setuid|setgid|sticky)(?:,[ ](?:setgid|sticky))*[ ])?'
+
 # /bin/ls: Mach-O universal binary with 2 architectures: [x86_64:Mach-O ...
 _UNIVERSAL_BINARY = re.compile(
-    r'(.*): +(Mach-O universal binary with ([0-9]+) architectures?: .*)', re.DOTALL
+    r'(.*): +(' + _MODE_PREFIX + r'Mach-O universal binary with ([0-9]+) architectures?: .*)',
+    re.DOTALL
 )
 
 # other descriptions that can contain ': ', e.g.
@@ -96,22 +100,25 @@ _UNIVERSAL_BINARY = re.compile(
 _COLON_DESCRIPTION = re.compile(
     r'''
         (.*?):[ ]+
-        ((?:
-            Audio[ ]file[ ]with[ ]ID3[ ]version |
-            Byte-compiled[ ]Python[ ]module |
-            Composite[ ]Document[ ]File[ ]V2[ ]Document |
-            DOS/MBR[ ]boot[ ]sector |
-            ELF[ ](?:32|64)-bit[ ][LM]SB[ ]core[ ]file |
-            GNU[ ]message[ ]catalog |
-            JPEG[ ]image[ ]data |
-            LUKS[ ]encrypted[ ]file |
-            OpenEXR[ ]image[ ]data |
-            RIFF[ ]\(little-endian\)[ ]data,[ ]Web/?P[ ]image |
-            Squashfs[ ]filesystem |
-            TIFF[ ]image[ ]data |
-            Zstandard[ ]compressed[ ]data |
-            gzip[ ]compressed[ ]data
-        )\b.*)
+        (''' + _MODE_PREFIX + r'''(?:
+            (?:
+                Audio[ ]file[ ]with[ ]ID3[ ]version |
+                Byte-compiled[ ]Python[ ]module |
+                Composite[ ]Document[ ]File[ ]V2[ ]Document |
+                DOS/MBR[ ]boot[ ]sector |
+                ELF[ ](?:32|64)-bit[ ][LM]SB[ ]core[ ]file |
+                GNU[ ]message[ ]catalog |
+                JPEG[ ]image[ ]data |
+                LUKS[ ]encrypted[ ]file |
+                OpenEXR[ ]image[ ]data |
+                RIFF[ ]\(little-endian\)[ ]data,[ ]Web/?P[ ]image |
+                Squashfs[ ]filesystem |
+                TIFF[ ]image[ ]data |
+                Zstandard[ ]compressed[ ]data |
+                gzip[ ]compressed[ ]data
+            )\b |
+            cannot[ ]open(?::[ ]|[ ][`'])
+        ).*)
     ''', re.DOTALL | re.VERBOSE
 )
 
@@ -191,7 +198,7 @@ def parse(data, raw=False, quiet=False):
                     }
                 )
             except IndexError:
-                if not warned:
+                if not quiet and not warned:
                     jc.utils.warning_message(['Filenames with newline characters detected. Some filenames may be truncated.'])
                     warned = True
 

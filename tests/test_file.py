@@ -91,6 +91,79 @@ class MyTests(unittest.TestCase):
 
         warning.assert_not_called()
 
+    def test_file_universal_binary_mode_prefixes(self):
+        """
+        Test 'file' with macOS setuid/setgid/sticky universal binaries
+        """
+        ps_type = 'setuid Mach-O universal binary with 3 architectures: [x86_64:Mach-O 64-bit executable x86_64] [arm64e:Mach-O 64-bit executable arm64e] [arm64e.x1:Mach-O 64-bit executable arm64e.x1]'
+        write_type = 'setgid Mach-O universal binary with 3 architectures: [x86_64:Mach-O 64-bit executable x86_64] [arm64e:Mach-O 64-bit executable arm64e] [arm64e.x1:Mach-O 64-bit executable arm64e.x1]'
+        sticky_type = 'sticky Mach-O universal binary with 2 architectures: [x86_64:Mach-O 64-bit executable x86_64] [arm64e:Mach-O 64-bit executable arm64e]'
+        combo_type = 'setuid, setgid, sticky Mach-O universal binary with 2 architectures: [x86_64:Mach-O 64-bit executable x86_64] [arm64e:Mach-O 64-bit executable arm64e]'
+        data = (
+            f'/bin/ps:        {ps_type}\n'
+            '/bin/ps (for architecture x86_64):\tMach-O 64-bit executable x86_64\n'
+            '/bin/ps (for architecture arm64e):\tMach-O 64-bit executable arm64e\n'
+            '/bin/ps (for architecture arm64e.x1):\tMach-O 64-bit executable arm64e.x1\n'
+            f'/usr/bin/write: {write_type}\n'
+            '/usr/bin/write (for architecture x86_64):\tMach-O 64-bit executable x86_64\n'
+            '/usr/bin/write (for architecture arm64e):\tMach-O 64-bit executable arm64e\n'
+            '/usr/bin/write (for architecture arm64e.x1):\tMach-O 64-bit executable arm64e.x1\n'
+            f'a: b:           {sticky_type}\n'
+            'a: b (for architecture x86_64):\tMach-O 64-bit executable x86_64\n'
+            'a: b (for architecture arm64e):\tMach-O 64-bit executable arm64e\n'
+            f'bin_7755:       {combo_type}\n'
+            'bin_7755 (for architecture x86_64):\tMach-O 64-bit executable x86_64\n'
+            'bin_7755 (for architecture arm64e):\tMach-O 64-bit executable arm64e\n'
+            '/etc/hosts:     ASCII text\n'
+        )
+        expected = [
+            {'filename': '/bin/ps', 'type': ps_type},
+            {'filename': '/usr/bin/write', 'type': write_type},
+            {'filename': 'a: b', 'type': sticky_type},
+            {'filename': 'bin_7755', 'type': combo_type},
+            {'filename': '/etc/hosts', 'type': 'ASCII text'}
+        ]
+
+        with patch('jc.utils.compatibility'), \
+             patch('jc.utils.warning_message') as warning:
+            self.assertEqual(jc.parsers.file.parse(data), expected)
+
+        warning.assert_not_called()
+
+    def test_file_mode_prefixes_and_cannot_open(self):
+        """
+        Test 'file' with setuid/setgid/sticky prefixes on colon descriptions and cannot open errors
+        """
+        expected = [
+            {'filename': '/etc/master.passwd', 'type': 'cannot open: Permission denied'},
+            {'filename': '/usr/bin/sudo', 'type': 'setuid cannot open: Permission denied'},
+            {'filename': 'g_7000.gz', 'type': 'setuid, setgid, sticky cannot open: Permission denied'},
+            {'filename': 'a: b', 'type': 'cannot open: Permission denied'},
+            {'filename': 'a: b', 'type': "cannot open `a: b' (No such file or directory)"},
+            {'filename': 'a: b', 'type': "setgid, sticky cannot open 'a: b' (No such file or directory)"},
+            {'filename': 'g_4644.gz', 'type': 'setuid gzip compressed data, was "hello.txt", last modified: Tue Dec 29 09:04:30 2026, from Unix, truncated'},
+            {'filename': 'dir/b: c', 'type': 'setuid, setgid, sticky gzip compressed data, was "hello.txt", last modified: Tue Dec 29 09:04:30 2026, from Unix, truncated'},
+            {'filename': 'a: cannot open report.txt', 'type': 'ASCII text'}
+        ]
+        data = ''.join(f"{item['filename']}:  {item['type']}\n" for item in expected)
+        self.assertEqual(jc.parsers.file.parse(data, quiet=True), expected)
+
+    def test_file_quiet_suppresses_newline_warning(self):
+        """
+        Test 'file' suppresses the newline filename warning when quiet=True
+        """
+        data = 'first line\nsecond line: ASCII text\nthird line\n'
+        expected = [{'filename': 'second line', 'type': 'ASCII text'}]
+        with patch('jc.utils.compatibility'), \
+             patch('jc.utils.warning_message') as warning:
+            self.assertEqual(jc.parsers.file.parse(data, quiet=True), expected)
+        warning.assert_not_called()
+
+        with patch('jc.utils.compatibility'), \
+             patch('jc.utils.warning_message') as warning:
+            self.assertEqual(jc.parsers.file.parse(data, quiet=False), expected)
+        warning.assert_called_once()
+
     def test_file_colon_in_description(self):
         """
         Test 'file' with descriptions that contain ': '
