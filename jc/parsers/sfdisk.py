@@ -9,6 +9,9 @@ Supports the following `sfdisk` options:
 - `-uS`  (deprecated - only for older versions of util-linux)
 - `-uB`  (deprecated - only for older versions of util-linux)
 
+> Note: The `-d` dump of util-linux 2.26 and newer (starting with
+> `label:`) is not supported and gives an error.
+
 Usage (cli):
 
     # sfdisk -l | jc --sfdisk
@@ -199,11 +202,12 @@ Examples:
 """
 import jc.utils
 import jc.parsers.universal
+from jc.exceptions import ParseError
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.4'
+    version = '1.5'
     description = '`sfdisk` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -315,6 +319,10 @@ def parse(data, raw=False, quiet=False):
                     continue
 
             else:
+                # the dump format of util-linux 2.26+ starts with `label: `
+                if not item and line.startswith('label: '):
+                    raise ParseError('The `sfdisk -d` dump format of util-linux 2.26 and newer is not supported.')
+
                 # the model string comes from the device, so check for this
                 # line before the "Disk <device>:" header lines below
                 if line.startswith('Disk model: '):

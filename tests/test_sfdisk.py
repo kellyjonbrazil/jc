@@ -2,6 +2,7 @@ import os
 import json
 import unittest
 import jc.parsers.sfdisk
+from jc.exceptions import ParseError
 
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -195,6 +196,40 @@ class MyTests(unittest.TestCase):
             expected = [dict(self.debian_10_sfdisk_l_json[0])]
             expected[0]['disk_model'] = model
             self.assertEqual(jc.parsers.sfdisk.parse(data, quiet=True), expected, model)
+
+    def test_sfdisk_d_new_dump_format(self):
+        """
+        Test 'sfdisk -d' of util-linux 2.31.1 (dos) and 2.42.4 (gpt), whose
+        dump format is not supported and raises an error
+        """
+        unsupported = (
+            'label: dos\n'
+            'label-id: 0x2c3d4b32\n'
+            'device: dos.img\n'
+            'unit: sectors\n'
+            '\n'
+            'dos.img1 : start=        2048, size=       16384, type=83, bootable\n'
+            'dos.img2 : start=       18432, size=       16384, type=82\n'
+            'dos.img3 : start=       34816, size=       63488, type=83\n',
+
+            'label: gpt\n'
+            'label-id: 3C712842-5703-45E9-95D4-D28733DBB702\n'
+            'device: gpt.img\n'
+            'unit: sectors\n'
+            'first-lba: 2048\n'
+            'last-lba: 98270\n'
+            'sector-size: 512\n'
+            '\n'
+            'gpt.img1 : start=        2048, size=       16384, type=0FC63DAF-8483-4772-8E79-3D69D8477DE4, uuid=0C6D2A1D-C9D2-40DD-9843-C8CB9FFF6485, name="data"\n'
+            'gpt.img2 : start=       18432, size=       16384, type=0657FD6D-A4AB-43C4-84E5-0933C84B4F4F, uuid=2C298B08-461A-49EE-BD77-7CA02925A6EC\n'
+            'gpt.img3 : start=       34816, size=       16384, type=0FC63DAF-8483-4772-8E79-3D69D8477DE4, uuid=A6372C23-CF20-456C-A07A-93531215E888, attrs="LegacyBIOSBootable"\n'
+        )
+        for data in unsupported:
+            with self.assertRaisesRegex(ParseError, '`sfdisk -d` dump format'):
+                jc.parsers.sfdisk.parse(data, quiet=True)
+
+            with self.assertRaisesRegex(ParseError, '`sfdisk -d` dump format'):
+                jc.parsers.sfdisk.parse(data, raw=True, quiet=True)
 
 
 if __name__ == '__main__':
