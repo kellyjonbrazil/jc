@@ -357,6 +357,29 @@ class MyTests(unittest.TestCase):
                     expected = json.loads(f.read())
                 self.assertEqual(jc.parsers.df.parse(data, quiet=True), expected)
 
+    def test_df_filesystem_with_percent_and_path(self):
+        """
+        Test 'df' (coreutils 9.7) with a filesystem name that contains a
+        percent value followed by a path. The values of the row are the ones
+        in front of the mount point, which starts below its header.
+        """
+        data = (
+            'Filesystem                   1K-blocks  Used Available Use% Mounted on\n'
+            'tmpfs                             1024     0      1024   0% /mnt/a\n'
+            'data 9000 100 8900 2% /mnt/b      1024     0      1024   0% /mnt/c\n'
+        )
+        result = jc.parsers.df.parse(data, quiet=True)
+        self.assertEqual(len(result), 2)
+        self.assertEqual(result[0]['mounted_on'], '/mnt/a')
+        self.assertEqual(result[1], {
+            'filesystem': 'data 9000 100 8900 2% /mnt/b',
+            '1k_blocks': 1024,
+            'used': 0,
+            'available': 1024,
+            'use_percent': 0,
+            'mounted_on': '/mnt/c'
+        })
+
 
 if __name__ == '__main__':
     unittest.main()

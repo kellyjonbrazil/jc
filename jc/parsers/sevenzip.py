@@ -4,7 +4,8 @@ r"""jc - JSON Convert `7z l -slt` command output parser
 > command is supported.
 >
 > 7-Zip 16.02 prints line breaks in file names and comments as they are, so
-> these cannot be read reliably. Newer versions do not have this problem.
+> these cannot be read reliably. Newer versions do not have this problem,
+> except for an archive comment that contains a `Listing archive: ` line.
 
 Usage (cli):
 
@@ -139,7 +140,7 @@ from jc.exceptions import ParseError
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.0'
+    version = '1.1'
     description = '`7z l -slt` command parser'
     author = 'aakashkamdi'
     author_email = 'https://github.com/aakashkamdi'
@@ -211,6 +212,24 @@ def _convert(key: str, value: str) -> Any:
     return value or None
 
 
+def _comment_end(lines: List[str], start: int) -> int:
+    """
+    Returns the index of the line that closes the comment of an archive
+    which opens at `start`, or -1 if there is none. Only an archive comment
+    is printed between { and } lines, so it ends at the last } line of the
+    listing of its archive, even if the comment has such a line itself.
+    """
+    end = -1
+
+    for idx in range(start + 1, len(lines)):
+        if lines[idx].startswith(_LISTING_START):
+            break
+        if lines[idx] == '}':
+            end = idx
+
+    return end
+
+
 def _process(proc_data: List[JSONDictType]) -> List[JSONDictType]:
     """
     Final processing to conform to the schema.
@@ -268,13 +287,15 @@ def parse(
         empty_key: Optional[str] = None
         comment_key: Optional[str] = None
         comment_lines: List[str] = []
+        comment_end = -1
+        lines = list(jc.utils.splitlines(data))
 
-        for line in jc.utils.splitlines(data):
+        for idx, line in enumerate(lines):
 
             # a comment with several lines is printed between { and } lines,
             # below the line with its name
             if comment_key is not None:
-                if line == '}':
+                if idx == comment_end or (comment_end == -1 and line == '}'):
                     current[comment_key] = '\n'.join(comment_lines)
                     comment_key = None
                     comment_lines = []
@@ -284,6 +305,9 @@ def parse(
 
             if line == '{' and empty_key is not None:
                 comment_key = empty_key
+                comment_end = -1
+                if current is archive:
+                    comment_end = _comment_end(lines, idx)
                 continue
 
             empty_key = None
