@@ -2,6 +2,7 @@ import os
 import json
 import unittest
 import jc.parsers.pip_list
+from jc.exceptions import ParseError
 
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -160,6 +161,21 @@ class MyTests(unittest.TestCase):
         spaces and wide characters, and a package without an installer
         """
         self.assertEqual(jc.parsers.pip_list.parse(self.generic_pip_list_v_editable, quiet=True), self.generic_pip_list_v_editable_json)
+
+    def test_pip_list_freeze_and_json(self):
+        """
+        Test 'pip list --format=freeze' and '--format=json' (pip 21.2.4 to
+        26.2.2), which are not supported and raise an error
+        """
+        freeze = 'pip==21.2.4\nsetuptools==57.5.0\nwheel==0.37.0\n'
+        json_format = '[{"name": "pip", "version": "21.2.4"}, {"name": "setuptools", "version": "57.5.0"}, {"name": "wheel", "version": "0.37.0"}]\n'
+
+        for data in (freeze, 'pip==26.2.2\n', json_format):
+            with self.assertRaisesRegex(ParseError, '--format=freeze or --format=json'):
+                jc.parsers.pip_list.parse(data, quiet=True)
+
+            with self.assertRaisesRegex(ParseError, '--format=freeze or --format=json'):
+                jc.parsers.pip_list.parse(data, raw=True, quiet=True)
 
 
 if __name__ == '__main__':

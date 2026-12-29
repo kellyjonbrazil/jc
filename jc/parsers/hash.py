@@ -1,5 +1,9 @@
 r"""jc - JSON Convert `hash` command output parser
 
+> Note: Only the table of the bash `hash` builtin without options (`hits`
+> and `command` columns) is supported. `hash -l`, `hash -t` and the `hash`
+> output of other shells such as dash, zsh and ksh give an error.
+
 Usage (cli):
 
     $ hash | jc --hash
@@ -32,13 +36,15 @@ Examples:
       }
     ]
 """
+import re
 import jc.utils
 import jc.parsers.universal
+from jc.exceptions import ParseError
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.6'
+    version = '1.7'
     description = '`hash` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -47,6 +53,9 @@ class info():
 
 
 __version__ = info.version
+
+_HITS_RE = re.compile(r'[0-9]+')
+_UNSUPPORTED = 'Not a bash `hash` table. Only `hash` without options in bash is supported (not `hash -l`, `hash -t` or `hash` in other shells).'
 
 
 def _process(proc_data):
@@ -95,6 +104,10 @@ def parse(data, raw=False, quiet=False):
 
         header = cleandata[0].lower()
 
+        # the bash header (`hits command`) is translated, but has no path
+        if '/' in header:
+            raise ParseError(_UNSUPPORTED)
+
         for line in cleandata[1:]:
             # `hash` prints the hits, one tab and the command. Everything
             # after the tab is the command, including blanks at its start
@@ -103,8 +116,15 @@ def parse(data, raw=False, quiet=False):
             hits = hits.strip(' ')
 
             if tab and hits and ' ' not in hits:
+                if not _HITS_RE.fullmatch(hits):
+                    raise ParseError(_UNSUPPORTED)
+
                 raw_output.append({'hits': hits, 'command': command})
             else:
+                words = line.split()
+                if words and not _HITS_RE.fullmatch(words[0]):
+                    raise ParseError(_UNSUPPORTED)
+
                 # not tab-delimited: columns separated by blanks
                 raw_output.extend(
                     jc.parsers.universal.simple_table_parse([header, line])
