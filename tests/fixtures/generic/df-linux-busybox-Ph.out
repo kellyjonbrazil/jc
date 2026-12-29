@@ -1,0 +1,11 @@
+Filesystem                Size      Used Available Capacity Mounted on
+/dev/mapper/fedora-root       254.9G     54.1G    200.9G  21% /run/podman-init
+tmpfs                   784.3M    212.0K    784.1M   0% /etc/resolv.conf
+tmpfs                   784.3M    212.0K    784.1M   0% /etc/hosts
+shm                      62.5M         0     62.5M   0% /dev/shm
+tmpfs                   784.3M    212.0K    784.1M   0% /run/.containerenv
+tmpfs                   784.3M    212.0K    784.1M   0% /run/secrets
+tmpfs                   784.3M    212.0K    784.1M   0% /etc/hostname
+overlay                 254.9G     54.1G    200.9G  21% /
+tmpfs                    64.0M         0     64.0M   0% /dev
+devtmpfs                  3.8G         0      3.8G   0% /dev/null

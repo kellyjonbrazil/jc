@@ -357,6 +357,18 @@ class MyTests(unittest.TestCase):
                     expected = json.loads(f.read())
                 self.assertEqual(jc.parsers.df.parse(data, quiet=True), expected)
 
+    def test_df_busybox_ph(self):
+        """
+        Test 'df -Ph' of BusyBox 1.38, which prints powers of 1024 under a
+        'Capacity' header
+        """
+        path = os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/df-linux-busybox-Ph')
+        with open(f'{path}.out', 'r', encoding='utf-8') as f:
+            data = f.read()
+        with open(f'{path}.json', 'r', encoding='utf-8') as f:
+            expected = json.loads(f.read())
+        self.assertEqual(jc.parsers.df.parse(data, quiet=True), expected)
+
     def test_df_filesystem_with_percent_and_path(self):
         """
         Test 'df' (coreutils 9.7) with a filesystem name that contains a
