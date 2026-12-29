@@ -40,6 +40,9 @@ jc changelog
 - Fix `nftables` parser for the size of a set or map that `nft` 1.1.6 and later
   print with the number of elements (`size 65535 # count 2`). Note: `size` was
   previously `655352`
+- Fix `ping` and `ping-s` parsers for the IPv6 output of BusyBox `ping` (e.g. on
+  Alpine). Note: `response_ip` was previously `1` for `::1`, other replies were
+  unparsable lines, and `ping-s` had a wrong `destination_ip` and summary
 - Fix `ping` and `ping-s` parsers to support the output of `ping -v` (iputils).
   `ttl` and `time_ms` were previously null, and `ping-s` gave an error
 - Fix `ping` and `ping-s` parsers for replies without `time=` (e.g. `ping -s 8`
