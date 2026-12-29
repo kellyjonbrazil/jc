@@ -60,6 +60,21 @@ class MyTests(unittest.TestCase):
             path = parent
         return None
 
+    def test_yaml_dependency_floor(self):
+        """Composer only honors warn_double_anchors from ruamel.yaml 0.17.29."""
+        root = self._project_root()
+        self.assertIsNotNone(root)
+        files = ['setup.py']
+        # Source distributions don't include requirements.txt.
+        if os.path.isfile(os.path.join(root, 'requirements.txt')):
+            files.append('requirements.txt')
+        for name in files:
+            with self.subTest(name=name):
+                with open(os.path.join(root, name), encoding='utf-8') as f:
+                    match = re.search(r'ruamel\.yaml>=(\d+)\.(\d+)\.(\d+)', f.read())
+                self.assertIsNotNone(match)
+                self.assertGreaterEqual(tuple(map(int, match.groups())), (0, 17, 29))
+
     def test_version_info(self):
         """Test that the lib and pkg version strings match."""
         project_root = self._project_root()
