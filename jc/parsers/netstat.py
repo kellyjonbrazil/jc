@@ -6,6 +6,8 @@ Caveats:
   (e.g. `netstat -rA`)
 - The `L` option (listen queue sizes) is not supported on OSX and FreeBSD
   (e.g. `netstat -aL`)
+- The `m` option (memory statistics) is not supported on OSX and FreeBSD
+  (e.g. `netstat -m`)
 
 Usage (cli):
 
@@ -374,6 +376,8 @@ __version__ = info.version
 
 WINDOWS_NETSTAT_HEADER = "Active Connections"
 LISTEN_QUEUE_HEADER = "Current listen queue sizes"
+# the first line of the memory statistics of `netstat -m` on FreeBSD/OSX
+MBUF_STATS_RE = re.compile(r'[0-9]+(?:/[0-9]+)* mbufs in use\b')
 
 # a value of the interface table that `netstat -h` on FreeBSD prints with a
 # unit (humanize_number). The Mtu and the byte counts are powers of 1024,
@@ -472,6 +476,10 @@ def parse(data, raw=False, quiet=False):
         # the listen queue table of `netstat -L` on FreeBSD/OSX has no parser
         if cleandata[0].startswith(LISTEN_QUEUE_HEADER):
             raise ParseError('The output of `netstat -L` (listen queue sizes) is not supported.')
+
+        # the memory statistics of `netstat -m` on FreeBSD/OSX have no parser
+        if MBUF_STATS_RE.match(cleandata[0]):
+            raise ParseError('The output of `netstat -m` (memory statistics) is not supported.')
 
         # check for FreeBSD/OSX vs Linux
         # is this from FreeBSD/OSX?

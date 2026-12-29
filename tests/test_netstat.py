@@ -1551,5 +1551,24 @@ class MyTests(unittest.TestCase):
                     self.assertAlmostEqual(human_row[key], exact_row[key], delta=exact_row[key] * 0.05)
 
 
+    def test_netstat_freebsd15_m(self):
+        """
+        Test 'netstat -m' on FreeBSD 15.2 (memory statistics), which is not supported and raises an error
+        """
+        data = (
+            '580/1460/2040 mbufs in use (current/cache/total)\n'
+            '1/507/508/125892 mbuf clusters in use (current/cache/total/max)\n'
+            '1/507 mbuf+clusters out of packet secondary zone in use (current/cache)\n'
+            '1427K/4163K/5590K bytes allocated to network (current/cache/total)\n'
+            '0/0/0 requests for mbufs denied (mbufs/clusters/mbuf+clusters)\n'
+            '0 sendfile syscalls\n'
+        )
+        with self.assertRaises(ParseError) as context:
+            jc.parsers.netstat.parse(data, quiet=True)
+
+        self.assertIn('netstat -m', str(context.exception))
+        self.assertRaises(ParseError, jc.parsers.netstat.parse, data, raw=True, quiet=True)
+
+
 if __name__ == '__main__':
     unittest.main()
