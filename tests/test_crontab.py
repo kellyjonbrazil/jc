@@ -88,6 +88,15 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/crontab-repeated-variable.json'), 'r', encoding='utf-8') as f:
         generic_crontab_repeated_variable_json = json.loads(f.read())
 
+    def test_crontab_digit_leading_variable(self):
+        data = '7ZIP_BIN=/opt/7zip\n0 12 * * * backup\n'
+        for raw in (True, False):
+            with self.subTest(raw=raw):
+                result = jc.parsers.crontab.parse(data, raw=raw, quiet=True)
+                self.assertEqual(result['variables'], [{'name': '7ZIP_BIN', 'value': '/opt/7zip'}])
+                self.assertEqual(len(result['schedule']), 1)
+                self.assertEqual(result['schedule'][0]['hour'], '12' if raw else ['12'])
+
     def test_crontab_nodata(self):
         """
         Test 'crontab' with no data
