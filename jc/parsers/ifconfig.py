@@ -603,6 +603,15 @@ def parse(
         (?:scopeid\s(?P<scope>0x\w+))?
         ''', re.IGNORECASE | re.VERBOSE
     )
+    # `ifconfig -f inet6:cidr` (or IFCONFIG_FORMAT) prints the prefix length
+    # after the address: `inet6 fe80::1%lo0/64 scopeid 0x2`
+    re_freebsd_ipv6_v2 = re.compile(r'''
+        ^\s*inet6\s(?P<address>.*?)
+        (?:\%(?P<scope_id>[^\s/]+))?\/
+        (?P<mask>\d+)(?:\s.*?)?(?=scopeid|$)  # positive lookahead for scopeid or end of line
+        (?:scopeid\s(?P<scope>0x\w+))?
+        ''', re.IGNORECASE | re.VERBOSE
+    )
     # OpenBSD prints `lladdr` for the MAC address
     re_freebsd_details = re.compile(r'''
         (?:ether|lladdr)\s+(?P<mac_addr>[0-9A-Fa-f:?]+)
@@ -682,7 +691,7 @@ def parse(
         re_openbsd_rx_stats, re_openbsd_tx, re_openbsd_tx_stats
     ]
     re_freebsd = [
-        re_freebsd_ipv4, re_freebsd_ipv4_v2, re_freebsd_ipv4_utun, re_freebsd_ipv6,
+        re_freebsd_ipv4, re_freebsd_ipv4_v2, re_freebsd_ipv4_utun, re_freebsd_ipv6, re_freebsd_ipv6_v2,
         re_freebsd_details, re_freebsd_status, re_freebsd_nd6_options, re_freebsd_plugged,
         re_freebsd_vendor_pn_sn_date, re_freebsd_temp_volts, re_freebsd_hwaddr, re_freebsd_media,
         re_freebsd_media_no_flags,
@@ -691,7 +700,7 @@ def parse(
 
     interface_patterns = [re_linux_interface, re_openbsd_interface, re_freebsd_interface]
     ipv4_patterns = [re_linux_ipv4, re_openbsd_ipv4, re_freebsd_ipv4, re_freebsd_ipv4_v2, re_freebsd_ipv4_utun]
-    ipv6_patterns = [re_linux_ipv6, re_openbsd_ipv6, re_freebsd_ipv6]
+    ipv6_patterns = [re_linux_ipv6, re_openbsd_ipv6, re_freebsd_ipv6, re_freebsd_ipv6_v2]
 
     if jc.utils.has_data(data):
         for line in filter(None, jc.utils.splitlines(data)):

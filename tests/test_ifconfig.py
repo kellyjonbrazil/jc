@@ -100,6 +100,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd15/ifconfig-a.json'), 'r', encoding='utf-8') as f:
         freebsd15_ifconfig_a_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd15/ifconfig-f-cidr-a.out'), 'r', encoding='utf-8') as f:
+        freebsd15_ifconfig_f_cidr_a = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd15/ifconfig-f-cidr-a.json'), 'r', encoding='utf-8') as f:
+        freebsd15_ifconfig_f_cidr_a_json = json.loads(f.read())
+
     def test_ifconfig_nodata(self):
         """
         Test 'ifconfig' with no data
@@ -351,6 +357,25 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result[0]['ipv6'], [{'address': 'fe80::5054:ff:fe12:3456', 'scope_id': 'vtnet0.100', 'mask': 64, 'scope': '0x5'}])
         self.assertEqual(result[0]['ipv6_addr'], 'fe80::5054:ff:fe12:3456')
         self.assertEqual(result[0]['ipv6_scope_id'], 'vtnet0.100')
+
+
+    def test_ifconfig_f_cidr_a_freebsd15(self):
+        """
+        Test 'ifconfig -f inet:cidr,inet6:cidr -a' on FreeBSD 15.2
+        """
+        self.assertEqual(jc.parsers.ifconfig.parse(self.freebsd15_ifconfig_f_cidr_a, quiet=True), self.freebsd15_ifconfig_f_cidr_a_json)
+
+    def test_ifconfig_f_cidr_a_freebsd15_same_as_a(self):
+        """
+        Test 'ifconfig -f inet:cidr,inet6:cidr -a' on FreeBSD 15.2 gives the same records as 'ifconfig -a' on the same host
+        """
+        result = jc.parsers.ifconfig.parse(self.freebsd15_ifconfig_f_cidr_a, quiet=True)
+        self.assertEqual(result, jc.parsers.ifconfig.parse(self.freebsd15_ifconfig_a, quiet=True))
+        self.assertEqual(result[1]['ipv6'][1], {'address': 'fe80::1', 'scope_id': 'lo0', 'mask': 64, 'scope': '0x2'})
+        self.assertEqual(result[0]['ipv6'][1], {'address': 'fec0::5054:ff:fe12:3456', 'scope_id': None, 'mask': 64, 'scope': None})
+        raw = jc.parsers.ifconfig.parse(self.freebsd15_ifconfig_f_cidr_a, raw=True, quiet=True)
+        raw_prefixlen = jc.parsers.ifconfig.parse(self.freebsd15_ifconfig_a, raw=True, quiet=True)
+        self.assertEqual([x['ipv6'] for x in raw], [x['ipv6'] for x in raw_prefixlen])
 
 
 if __name__ == '__main__':
