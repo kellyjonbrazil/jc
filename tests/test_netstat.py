@@ -231,6 +231,9 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/osx-26.7.3/netstat-rnl.out'), 'r', encoding='utf-8') as f:
         osx_26_7_3_netstat_rnl = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/osx-26.7.3/netstat-rn.out'), 'r', encoding='utf-8') as f:
+        osx_26_7_3_netstat_rn = f.read()
+
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd12/netstat-r.out'), 'r', encoding='utf-8') as f:
         freebsd12_netstat_r = f.read()
 
@@ -366,6 +369,9 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/osx-26.7.3/netstat-rnl.json'), 'r', encoding='utf-8') as f:
         osx_26_7_3_netstat_rnl_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/osx-26.7.3/netstat-rn.json'), 'r', encoding='utf-8') as f:
+        osx_26_7_3_netstat_rn_json = json.loads(f.read())
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd12/netstat-r.json'), 'r', encoding='utf-8') as f:
         freebsd12_netstat_r_json = json.loads(f.read())
@@ -710,6 +716,12 @@ class MyTests(unittest.TestCase):
         Test 'netstat -rnl' on macOS 26.7.3, which has an RT_IFA column
         """
         self.assertEqual(jc.parsers.netstat.parse(self.osx_26_7_3_netstat_rnl, quiet=True), self.osx_26_7_3_netstat_rnl_json)
+
+    def test_netstat_rn_osx_26_7_3(self):
+        """
+        Test 'netstat -rn' on macOS 26.7.3 with the 'g' (GLOBAL) route flag
+        """
+        self.assertEqual(jc.parsers.netstat.parse(self.osx_26_7_3_netstat_rn, quiet=True), self.osx_26_7_3_netstat_rn_json)
 
     def test_netstat_r_freebsd12(self):
         """
