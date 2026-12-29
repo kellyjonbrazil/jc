@@ -74,7 +74,7 @@ import jc.parsers.universal
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.8'
+    version = '1.9'
     description = '`file` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -156,7 +156,22 @@ def parse(data, raw=False, quiet=False):
 
     if jc.utils.has_data(data):
 
-        for line in filter(None, jc.utils.splitlines(data)):
+        lines = filter(None, jc.utils.splitlines(data))
+
+        # file -00: name NUL description NUL for each file, with no line ends
+        if data.endswith('\0'):
+            nul_items = data[:-1].split('\0')
+            if len(nul_items) % 2 == 0:
+                lines = []
+                for filename, filetype in zip(nul_items[::2], nul_items[1::2]):
+                    raw_output.append(
+                        {
+                            'filename': filename,
+                            'type': filetype.strip()
+                        }
+                    )
+
+        for line in lines:
 
             # /bin/ls (for architecture x86_64):<TAB>Mach-O 64-bit executable x86_64
             if arch_lines and line.startswith(f'{filename} (for architecture '):
@@ -168,10 +183,19 @@ def parse(data, raw=False, quiet=False):
             universal_binary = _UNIVERSAL_BINARY.fullmatch(line)
             colon_description = _COLON_DESCRIPTION.fullmatch(line)
 
-            # the description of a universal binary contains ': '
             if universal_binary:
-                linedata = universal_binary.group(1, 2)
                 arch_lines = int(universal_binary.group(3))
+
+            # file -0: the file name ends with a NUL, then ':' and the description
+            if '\0' in line:
+                nul_filename, _, nul_filetype = line.partition('\0')
+                if nul_filetype.startswith(':'):
+                    nul_filetype = nul_filetype[1:]
+                linedata = [nul_filename, nul_filetype]
+
+            # the description of a universal binary contains ': '
+            elif universal_binary:
+                linedata = universal_binary.group(1, 2)
 
             elif colon_description:
                 linedata = colon_description.groups()
