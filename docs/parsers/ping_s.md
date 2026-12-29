@@ -41,7 +41,7 @@ Schema:
       "response_ip":                string,
       "icmp_seq":                   integer,
       "ttl":                        integer,
-      "time_ms":                    float,
+      "time_ms":                    float,    # null if not set
       "duplicate":                  boolean,
       "packets_transmitted":        integer,
       "packets_received":           integer,
