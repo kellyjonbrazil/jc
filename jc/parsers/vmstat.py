@@ -1,6 +1,11 @@
 r"""jc - JSON Convert `vmstat` command output parser
 
-Options supported: `-a`, `-w`, `-d`, `-t`
+Options supported: `-a`, `-w`, `-d`, `-t`, `-s`, `-D`, `-f`, `-S`
+
+The `-s`, `-D` and `-f` options print one value per line and give a list with
+one object. The counters in it are totals since boot.
+
+> Note: The `-m` and `-p` options are not supported.
 
 The `epoch` calculated timestamp field is naive. (i.e. based on the local
 time of the system the parser is run on)
@@ -56,6 +61,32 @@ Schema:
         "writing_ms":                        integer,
         "current_io":                        integer,
         "io_seconds":                        integer,
+        "memory_unit":                       string,      # [3]
+        "total_mem":                         integer,     # [3]
+        "used_mem":                          integer,     # [3]
+        "total_swap":                        integer,     # [3]
+        "used_swap":                         integer,     # [3]
+        "free_swap":                         integer,     # [3]
+        "user_ticks":                        integer,     # [3]
+        "nice_user_ticks":                   integer,     # [3]
+        "system_ticks":                      integer,     # [3]
+        "idle_ticks":                        integer,     # [3]
+        "io_wait_ticks":                     integer,     # [3]
+        "irq_ticks":                         integer,     # [3]
+        "softirq_ticks":                     integer,     # [3]
+        "stolen_ticks":                      integer,     # [3]
+        "guest_ticks":                       integer,     # [3]
+        "nice_guest_ticks":                  integer,     # [3]
+        "paged_in":                          integer,     # [3]
+        "paged_out":                         integer,     # [3]
+        "pages_swapped_in":                  integer,     # [3]
+        "pages_swapped_out":                 integer,     # [3]
+        "boot_time":                         integer,     # [3]
+        "forks":                             integer,     # [4]
+        "disks":                             integer,     # [5]
+        "partitions":                        integer,     # [5]
+        "io_ms":                             integer,     # [5]
+        "weighted_io_ms":                    integer,     # [5]
         "timestamp":                         string,
         "timezone":                          string,
         "epoch":                             integer,     # [0]
@@ -66,6 +97,12 @@ Schema:
     [0] naive timestamp if -t flag is used
     [1] aware timestamp if -t flag is used and UTC TZ
     [2] only exists if the `gu` column is printed
+    [3] only exists if -s is used. The memory and swap fields (including
+        free_mem, active_mem, inactive_mem, buffer_mem and cache_mem) are in
+        the unit of memory_unit, which is K by default. paged_in and paged_out
+        are in KiB. boot_time is a number of seconds since the epoch.
+    [4] only exists if -s or -f is used
+    [5] only exists if -D is used
 
 Examples:
 
@@ -93,6 +130,19 @@ Examples:
         "stolen_time": 0,
         "timestamp": null,
         "timezone": null
+      }
+    ]
+
+    $ vmstat -s | jc --vmstat -p
+    [
+      {
+        "memory_unit": "K",
+        "total_mem": 16473216,
+        "used_mem": 394568,
+        "active_mem": 262600,
+        ...
+        "boot_time": 1798659667,
+        "forks": 6048
       }
     ]
 
@@ -132,10 +182,60 @@ DISK_HEADER_RE = re.compile(r'^-*disk-* ')
 # BusyBox shortens large counters (e.g. 12k)
 COUNTER_RE = re.compile(r'(-?[0-9]+|[0-9]+(\.[0-9]+)?[kmgtpe])$')
 
+# the lines of `vmstat -s`, `-D` and `-f`: a value, the unit of a memory value,
+# and a label
+STATS_LINE_RE = re.compile(r' *([0-9]+) (?:([A-Za-z]) )?([A-Za-z][A-Za-z -]*[A-Za-z]) *$')
+STATS_LABELS = {
+    'total memory': 'total_mem',
+    'used memory': 'used_mem',
+    'active memory': 'active_mem',
+    'inactive memory': 'inactive_mem',
+    'free memory': 'free_mem',
+    'buffer memory': 'buffer_mem',
+    'swap cache': 'cache_mem',
+    'total swap': 'total_swap',
+    'used swap': 'used_swap',
+    'free swap': 'free_swap',
+    'non-nice user cpu ticks': 'user_ticks',
+    'nice user cpu ticks': 'nice_user_ticks',
+    'system cpu ticks': 'system_ticks',
+    'idle cpu ticks': 'idle_ticks',
+    'IO-wait cpu ticks': 'io_wait_ticks',
+    'IRQ cpu ticks': 'irq_ticks',
+    'softirq cpu ticks': 'softirq_ticks',
+    'stolen cpu ticks': 'stolen_ticks',
+    'non-nice guest cpu ticks': 'guest_ticks',
+    'nice guest cpu ticks': 'nice_guest_ticks',
+    # older versions print 'pages', although the kernel counts these in KiB
+    'pages paged in': 'paged_in',
+    'pages paged out': 'paged_out',
+    'paged in': 'paged_in',
+    'paged out': 'paged_out',
+    'pages swapped in': 'pages_swapped_in',
+    'pages swapped out': 'pages_swapped_out',
+    'interrupts': 'interrupts',
+    'CPU context switches': 'context_switches',
+    'boot time': 'boot_time',
+    'forks': 'forks',
+    'disks': 'disks',
+    'partitions': 'partitions',
+    'total reads': 'total_reads',
+    'merged reads': 'merged_reads',
+    'read sectors': 'sectors_read',
+    'milli reading': 'reading_ms',
+    'writes': 'total_writes',
+    'merged writes': 'merged_writes',
+    'written sectors': 'sectors_written',
+    'milli writing': 'writing_ms',
+    'inprogress IO': 'current_io',
+    'milli spent IO': 'io_ms',
+    'milli weighted IO': 'weighted_io_ms'
+}
+
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.7'
+    version = '1.8'
     description = '`vmstat` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -166,7 +266,7 @@ def _process(proc_data):
         'io_wait_time', 'stolen_time', 'guest_time', 'total_reads', 'merged_reads', 'sectors_read',
         'reading_ms', 'total_writes', 'merged_writes', 'sectors_written', 'writing_ms', 'current_io',
         'io_seconds'
-    }
+    } | set(STATS_LABELS.values())
 
     fmt_hint = (7250, 7255)
 
@@ -176,12 +276,35 @@ def _process(proc_data):
                 # BusyBox prints the unit of large counters in lowercase
                 entry[key] = jc.utils.convert_count_to_int(entry[key].upper())
 
-        if entry['timestamp']:
+        if entry.get('timestamp'):
             ts = jc.utils.timestamp(f'{entry["timestamp"]} {entry["timezone"]}', format_hint=fmt_hint)
             entry['epoch'] = ts.naive
             entry['epoch_utc'] = ts.utc
 
     return proc_data
+
+
+def _parse_stats(lines):
+    """
+    Return the raw output of `vmstat -s`, `-D` or `-f`, or None if the first
+    line is not a line of one of them.
+    """
+    output_line = {}
+
+    for line in lines:
+        match = STATS_LINE_RE.match(line)
+        key = STATS_LABELS.get(match.group(3)) if match else None
+
+        if key:
+            if key == 'total_mem':
+                output_line['memory_unit'] = match.group(2)
+            output_line[key] = match.group(1)
+        elif not output_line:
+            return None
+        elif not match:
+            raise ParseError('Not vmstat data')
+
+    return output_line
 
 
 def _split_row(line, columns, first_counter, tstamp):
@@ -226,7 +349,14 @@ def parse(data, raw=False, quiet=False):
 
     if jc.utils.has_data(data):
 
-        for line in filter(None, jc.utils.splitlines(data)):
+        lines = list(filter(None, jc.utils.splitlines(data)))
+        stats = _parse_stats(lines)
+
+        if stats:
+            raw_output.append(stats)
+            lines = []
+
+        for line in lines:
 
             # detect output type
             if not procs and not disk and PROCS_HEADER_RE.match(line):
@@ -315,5 +445,8 @@ def parse(data, raw=False, quiet=False):
                 }
 
                 raw_output.append(output_line)
+
+        if not stats and not procs and not disk:
+            raise ParseError('Not vmstat data. The -m and -p options are not supported.')
 
     return raw_output if raw else _process(raw_output)

@@ -210,5 +210,48 @@ class MyTests(unittest.TestCase):
         self.assertRaises(ParseError, jc.parsers.vmstat.parse, header + short_row, quiet=True)
 
 
+    def test_vmstat_stats(self):
+        """
+        Test 'vmstat -s' and 'vmstat -D' on Ubuntu 24.04
+        """
+        for name in ('vmstat-s', 'vmstat-D'):
+            path = os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/ubuntu-24.04', name)
+            with self.subTest(name=name):
+                with open(path + '.out', 'r', encoding='utf-8') as f:
+                    data = f.read()
+                with open(path + '.json', 'r', encoding='utf-8') as f:
+                    self.assertEqual(jc.parsers.vmstat.parse(data, quiet=True), json.loads(f.read()))
+
+    def test_vmstat_f(self):
+        """
+        Test 'vmstat -f'
+        """
+        self.assertEqual(jc.parsers.vmstat.parse('         6048 forks\n', quiet=True), [{'forks': 6048}])
+        self.assertEqual(jc.parsers.vmstat.parse('         6048 forks\n', raw=True, quiet=True), [{'forks': '6048'}])
+
+    def test_vmstat_s_units_and_older_labels(self):
+        """
+        Test the unit of 'vmstat -s -S m', and the paging labels of older versions
+        """
+        data = ('        16868 m total memory\n          407 m used memory\n'
+                '       499449 pages paged in\n      1022696 pages paged out\n')
+        self.assertEqual(jc.parsers.vmstat.parse(data, quiet=True), [
+            {'memory_unit': 'm', 'total_mem': 16868, 'used_mem': 407, 'paged_in': 499449, 'paged_out': 1022696}
+        ])
+
+    def test_vmstat_not_supported(self):
+        """
+        Test that 'vmstat -m' and 'vmstat -p' raise an error instead of giving an empty result
+        """
+        slabs = ('Cache                       Num  Total   Size  Pages\n'
+                 'AF_VSOCK                    100    100   1280     25\n')
+        partition = ('vda             reads      read sectors      writes  requested writes\n'
+                     '                 7661            643954        7076           1795912\n')
+        for data in (slabs, partition, '        16868 m total memory\nsomething else\n'):
+            with self.subTest(data=data):
+                with self.assertRaises(ParseError):
+                    jc.parsers.vmstat.parse(data, quiet=True)
+
+
 if __name__ == '__main__':
     unittest.main()
