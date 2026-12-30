@@ -143,8 +143,6 @@ field names
         (--numeric) is used.
     [3] only exists if -m is used
 
-    tcp_info and skmem are not available in one-line mode (-O).
-
 Examples:
 
       $ sudo ss -a | jc --ss -p
@@ -491,6 +489,17 @@ _TCP_INFO_INT = {
 
 _TCP_INFO_RATE_KEYS = {'bbr_bw', 'send', 'pacing_rate', 'pacing_rate_max', 'delivery_rate'}
 
+#: One-line mode (-O): the first six columns of a row with ports, and the socket
+#: memory usage at the end of any other row. Only the -e details of a unix socket
+#: can follow it.
+_INET_COLUMNS_RE = re.compile(r'\s*(?:\S+\s+){4}\S*:\S+\s+\S*:\S+(?!\S)')
+_ROW_SKMEM_RE = re.compile(
+    r'\s+skmem:\([^()]*\)'
+    r'(?=(?: [<-]-[>-])?(?: ino:\d+ dev:\S+)?(?: peers:[ \d]*)?\s*\Z)'
+)
+_TOS_RE = re.compile(r'(?:\s+(?:tos|tclass|class_id):\S+)+')
+_SOCKOPT_RE = re.compile(r' inet-sockopt: ?\([^()]*\)')
+
 #: `<time>ms` and `<time>ms(<percent>%)`
 _BUSY_RE = re.compile(r'([0-9]+)ms(?:\(([0-9.]+)%\))?\Z')
 _RATE_RE = re.compile(r'([0-9.]+(?:e[+-]?[0-9]+)?)([kMGT]?)bps\Z')
@@ -776,6 +785,48 @@ def _parse_skmem(line):
 
     return skmem
 
+def _split_one_line(entry):
+    """
+    Split a row of one-line mode (`-O`), which has the socket details at its end
+    and not on lines of their own. The memory usage of unix and netlink sockets
+    is always there.
+
+    Parameters:
+
+        entry:       (string)  row text that starts with the netid. Spaces in
+                               the `users:` block are replaced.
+
+    Returns:
+
+        Tuple of the row without the details, and the details. The details are
+        an empty string if the row has none.
+    """
+    if entry.split(maxsplit=1)[0] not in _INTERFACE_NETIDS:
+        start = entry.rfind(' skmem:(')
+        skmem = _ROW_SKMEM_RE.match(entry, start) if start != -1 else None
+        if skmem:
+            return entry[:start] + entry[skmem.end():], skmem.group(0)
+        return entry, ''
+
+    columns = _INET_COLUMNS_RE.match(entry)
+    if not columns:
+        return entry, ''
+
+    # The details start after the last option that ss prints before them. A
+    # cgroup path can contain spaces, so the first word that is not an option
+    # can be part of the path.
+    text = _SOCKOPT_RE.sub('', entry[columns.end():])
+    start = 0
+    for word in re.finditer(r'\S+', text):
+        key = word.group(0).partition(':')[0]
+        if key in _BEFORE_SHUTDOWN_KEYS or _SHUTDOWN_RE.match(key):
+            start = word.end()
+
+    tos = _TOS_RE.match(text, start)
+    start = tos.end() if tos else start
+
+    return entry[:columns.end()] + text[:start], text[start:]
+
 def _parse_tcp_info(line):
     """
     Return a dictionary with the internal TCP information of a detail line
@@ -840,6 +891,19 @@ def _parse_tcp_info(line):
             tcp_info[key] = value
 
     return {'flags': flags, **tcp_info} if tcp_info else {}
+
+def _add_details(output_line, details, is_tcp):
+    """
+    Add the socket memory usage and the internal TCP information of the socket
+    details to a record. The other details are not parsed.
+    """
+    skmem = _parse_skmem(details)
+    if skmem:
+        output_line['skmem'] = skmem
+
+    tcp_info = _parse_tcp_info(details) if is_tcp else {}
+    if tcp_info:
+        output_line['tcp_info'] = tcp_info
 
 def parse(data, raw=False, quiet=False):
     """
@@ -961,6 +1025,8 @@ def parse(data, raw=False, quiet=False):
                              + users_here.group(0).replace(' ', _SPACE_HOLD)
                              + entry[users_here.end():])
 
+                entry, details = _split_one_line(entry)
+
                 # Same for the netlink local field, `<proto>:<name>/<pid>`: a
                 # space in the name would move the pid and the rest of the
                 # name into the peer columns.
@@ -1034,17 +1100,9 @@ def parse(data, raw=False, quiet=False):
 
             else:
                 # -e, -i and -m print socket details on indented lines below
-                # each row. Only the internal TCP information and the socket
-                # memory usage are parsed.
+                # each row.
                 if raw_output:
-                    skmem = _parse_skmem(entry)
-                    if skmem:
-                        raw_output[-1]['skmem'] = skmem
-
-                    if is_tcp:
-                        tcp_info = _parse_tcp_info(entry)
-                        if tcp_info:
-                            raw_output[-1]['tcp_info'] = tcp_info
+                    _add_details(raw_output[-1], entry, is_tcp)
 
                 continue
 
@@ -1078,6 +1136,8 @@ def parse(data, raw=False, quiet=False):
 
             if not has_netid:
                 del output_line['netid']
+
+            _add_details(output_line, details, is_tcp)
 
             raw_output.append(output_line)
 

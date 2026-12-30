@@ -158,7 +158,9 @@ jc changelog
 - Fix `sfdisk` parser to report an error for the `sfdisk -d` dump format of
   util-linux 2.26 and later, which previously gave an empty result
 - Enhance `ss` parser to support the TCP information of `ss -i` and the socket
-  memory usage of `ss -m`, with new `tcp_info` and `skmem` fields
+  memory usage of `ss -m`, with new `tcp_info` and `skmem` fields. Note: with
+  `ss -O`, and for unix sockets with `ss -m`, these values were previously
+  strings in `opts`
 - Fix `stat` and `stat-s` parsers to support the output of uutils `stat` (e.g.
   on Ubuntu 25.10). This previously gave the whole record in `file`
 - Fix `swapon` parser to report an error for output without the header line
