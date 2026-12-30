@@ -19,8 +19,9 @@ Additional options supported:
 - `--name-status`
 - `--patch`
 
-> Note: `git log --graph` and `git log --color=always` are not supported and
-> give an error.
+> Note: `git log --graph`, `--color=always`, and `-z` are not supported and
+> give an error. The additional lines of other options (e.g. `--name-only`,
+> `--raw`, `--summary`, or `--walk-reflogs`) are left out.
 
 The `epoch` calculated timestamp field is naive. (i.e. based on the
 local time of the system the parser is run on)

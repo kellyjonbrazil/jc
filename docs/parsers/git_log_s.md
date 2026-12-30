@@ -22,6 +22,9 @@ Additional options supported:
 - `--name-status`
 - `--patch`
 
+> Note: Options that print other lines are not supported and give an error
+> (e.g. `git log --graph`, `--color=always`, `-z`, `--name-only`, or `--raw`).
+
 The `epoch` calculated timestamp field is naive. (i.e. based on the
 local time of the system the parser is run on)
 
