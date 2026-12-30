@@ -238,8 +238,10 @@ _LABEL_HEADERS = ('label', 'context', 'zone')
 
 # AppArmor prints the mode after the profile name, which can contain spaces
 # (e.g. `MongoDB Compass (unconfined)`). A label without a mode is padded with
-# more than one space, so its row does not match.
+# more than one space, so its row does not match. An SELinux context
+# (user:role:type:level) has no mode and can be longer than its column.
 _APPARMOR_LABEL = re.compile(
+    r'(?![\w.-]+:[\w.-]+:[\w.-]+(?::[^ ]*)? )'
     r'[^ ]+(?: [^ ]+)*? \((?:enforce|complain|kill|unconfined|mixed|prompt)\)(?= |$)'
 )
 

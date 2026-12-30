@@ -380,6 +380,29 @@ class MyTests(unittest.TestCase):
             {'pid': 1, 'label': 'bwrap (enforce)', 'started': 'Wed Dec 30 07:55:23 2026', 'command': 'bwrap', 'stat': 'SNs'}
         ])
 
+    def test_ps_selinux_label_mode_in_command(self):
+        """
+        Test 'ps -eo label,pid,args' on Fedora 44: a long SELinux context is
+        followed by one space, and a command can contain an AppArmor mode
+        """
+        data = (
+            'LABEL                               PID COMMAND\n'
+            'unconfined_u:unconfined_r:unconfined_t:s0-s0:c0.c1023 1602405 foo (enforce) bar 20\n'
+        )
+        self.assertEqual(jc.parsers.ps.parse(data, quiet=True), [
+            {'label': 'unconfined_u:unconfined_r:unconfined_t:s0-s0:c0.c1023', 'pid': 1602405, 'command': 'foo (enforce) bar 20'}
+        ])
+
+    def test_ps_lxd_apparmor_label(self):
+        """
+        Test an AppArmor label of an LXD container, which contains colons
+        """
+        label = 'lxd-c1_</var/snap/lxd/common/lxd>//&:lxd-c1_<var-snap-lxd-common-lxd>:unconfined (enforce)'
+        data = 'LABEL                               PID TTY          TIME CMD\n' + label + ' 2301 ? 00:00:00 init\n'
+        self.assertEqual(jc.parsers.ps.parse(data, quiet=True), [
+            {'label': label, 'pid': 2301, 'tty': None, 'time': '00:00:00', 'cmd': 'init'}
+        ])
+
 
 if __name__ == '__main__':
     unittest.main()
