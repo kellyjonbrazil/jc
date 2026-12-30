@@ -798,6 +798,35 @@ class MyTests(unittest.TestCase):
             {'commit': '648de0b', 'message': 'Merge topic'}
         ])
 
+    def test_git_log_summary_without_stat(self):
+        """
+        Test 'git log --summary' and '--dirstat' without '--stat': their lines
+        are not files
+        """
+        data = (
+            'commit c0d55079ca038e1d1a89953cc3c6f1d2e0f60aca\n'
+            'Author: Jane Doe <jane@example.com>\n'
+            '\n'
+            '    first\n'
+            '\n'
+            '%s\n'
+        )
+        for line in (
+            ' create mode 100644 a | b.txt',
+            ' delete mode 100644 copy.txt',
+            ' rename src/{main.c => app.c} (90%)',
+            ' mode change 100644 => 100755 src/util.c',
+            '  50.0% src/',
+        ):
+            with self.subTest(line=line):
+                result = jc.parsers.git_log.parse(data % line, quiet=True)
+                self.assertEqual(result, [{
+                    'commit': 'c0d55079ca038e1d1a89953cc3c6f1d2e0f60aca',
+                    'author': 'Jane Doe',
+                    'author_email': 'jane@example.com',
+                    'message': 'first'
+                }])
+
 
 if __name__ == '__main__':
     unittest.main()

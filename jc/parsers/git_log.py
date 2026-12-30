@@ -14,8 +14,9 @@ Additional options supported:
 - `--name-status`
 - `--patch`
 
-> Note: `git log --graph` and `git log --color=always` are not supported and
-> give an error.
+> Note: `git log --graph`, and `--color=always` are not supported and
+> give an error. The additional lines of other options (e.g. `--name-only`,
+> `--raw`, `--summary`, or `--walk-reflogs`) are left out.
 
 The `epoch` calculated timestamp field is naive. (i.e. based on the
 local time of the system the parser is run on)
@@ -271,6 +272,7 @@ changes_pattern = re.compile(r'^\s*(?P<files>\d+) files? changed(?:, (?P<inserti
 numstat_pattern = re.compile(r'^(?P<insertions>\d+|-)\t(?P<deletions>\d+|-)\t(?P<name>.+)$')
 name_status_pattern = re.compile(r'(?P<status>[ABCDMRTUX]+)(?P<similarity>[0-9]*)\t(?P<names>[^\t]+(?:\t[^\t]+)?)')
 patch_start_pattern = re.compile(r'^diff --(?:git|cc|combined) ')
+stat_pattern = re.compile(r' *(?:[0-9.]+(?: |$)|Bin(?: |$)|Unmerged)')
 notes_header_pattern = re.compile(r'Notes(?: \((?P<ref>.+)\))?:')
 hex_word_pattern = re.compile(r'[0-9a-f]+')
 commit_line_pattern = re.compile(r'(?P<commit>[0-9a-f]+)(?: [0-9a-f]+)*(?: \(from [0-9a-f]+\))?(?:\t\S+)?(?: \((?P<refs>.+)\))?')
@@ -404,6 +406,21 @@ def _notes_header(line: str) -> Optional[Dict]:
 
 def _notes_output(notes: List[Dict]) -> List[Dict]:
     return [{'ref': note['ref'], 'text': '\n'.join(note['lines'])} for note in notes]
+
+
+def _parse_stat(line: str) -> Optional[Dict]:
+    # `--stat` prints ` <name> | <stats>`. The name can contain ` | ` too, and
+    # is padded on the right with spaces. Other leading spaces are part of the
+    # name. Lines without the stats are not file lines: `--summary` (e.g.
+    # ` create mode 100644 <name>`) and `--dirstat`.
+    name, separator, stats = line.rpartition(' | ' if ' | ' in line else '|')
+    if not separator or not stat_pattern.match(stats):
+        return None
+
+    return {
+        'name': jc.utils.unquote_git_path(name[1:].rstrip(' ')),
+        'lines_changed': stats.split()[0]
+    }
 
 
 def _parse_name_status(line: str) -> Optional[Dict]:
@@ -599,28 +616,10 @@ def parse(
                 if numstat_found:
                     continue
 
-                # git separates the name from the stats with the last ` | `
-                # (a name can contain ` | ` too)
-                if ' | ' in line:
-                    file_line_split = line.rsplit(' | ', maxsplit=1)
-                else:
-                    file_line_split = line.split('|')
-                # git puts one space before the name and pads it on the
-                # right with spaces. Other leading spaces are part of the
-                # name.
-                file_name = jc.utils.unquote_git_path(file_line_split[0][1:].rstrip(' '))
-                file_list.append(file_name)
-
-                lines_changed_count_str = None
-                if len(file_line_split) > 1:
-                    file_stats = file_line_split[1].strip()
-                    lines_changed_str = file_stats.split(' ')
-                    lines_changed_count_str = lines_changed_str[0].strip()
-
-                file_stat = {}
-                file_stat["name"] = file_name
-                file_stat["lines_changed"] = lines_changed_count_str
-                file_stats_list.append(file_stat)
+                file_stat = _parse_stat(line)
+                if file_stat:
+                    file_list.append(file_stat['name'])
+                    file_stats_list.append(file_stat)
                 continue
 
             if changes:
