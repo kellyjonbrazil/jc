@@ -38,6 +38,9 @@ jc changelog
   split at the wrong colon. The file name warning is also silent in quiet mode
 - Fix `file` parser to report an error for `file -b`, which prints no file
   names and previously gave an empty result
+- Enhance `find` parser to support the long format of `find -ls`, with new fields
+  (e.g. `inode`, `flags`, `owner`, `size`, and `link_to`). Each line was
+  previously read as a file name
 - Fix `find` parser for `find -print0`, which gave joined paths and split names
   that contain a newline
 - Fix `findmnt` parser to report an error for output without the header line
