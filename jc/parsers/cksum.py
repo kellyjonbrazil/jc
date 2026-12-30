@@ -117,7 +117,8 @@ def parse(data, raw=False, quiet=False):
 
     if jc.utils.has_data(data):
 
-        for line in filter(None, jc.utils.splitlines(data)):
+        # -z/--zero: each record ends with NUL instead of a newline
+        for line in filter(None, jc.utils.splitlines(data, split_nul=True)):
             # `cksum -a` prints `SHA256 (file) = <digest>`, or
             # `<digest>  file` with --untagged
             if not _CHECKSUM_RE.match(line):
