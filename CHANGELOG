@@ -68,6 +68,9 @@ jc changelog
 - Enhance `pidstat` and `pidstat-s` parsers to support `pidstat --human`. Sizes
   with a unit (e.g. `1.0M`) are converted to kB, with the bytes in new
   `<field>_bytes` fields. Previously `1.0M` gave a `vsz` of 1
+- Fix `pidstat` and `pidstat-s` parsers to convert the `tgid`, `tid`, `iodelay`,
+  `threads`, `fd_nr`, and `prio` fields to integers. Note: these fields were
+  strings before, and a `-` in `tgid` or `tid` is now `null`
 - Fix `ping` and `ping-s` parsers for the IPv6 output of BusyBox `ping` (e.g. on
   Alpine). Note: `response_ip` was previously `1` for `::1`, other replies were
   unparsable lines, and `ping-s` had a wrong `destination_ip` and summary
