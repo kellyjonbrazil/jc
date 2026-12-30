@@ -5,6 +5,9 @@
 
 jc - JSON Convert `w` command output parser
 
+> Note: The process list of `w -d` (FreeBSD, macOS) is not supported and
+> gives an error.
+
 Usage (cli):
 
     $ w | jc --w
