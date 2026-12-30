@@ -126,6 +126,8 @@ jc changelog
 - Fix `ps` parser for process names with spaces when other columns follow the
   name (e.g. `Web Content` with `ps -eo pid,comm,pcpu,pmem`). The later fields
   were previously shifted or null
+- Fix `ps` parser for the thread rows of `ps -M` on macOS, which have blank user,
+  terminal, and command columns. The other values were previously shifted
 - Fix `rsync` and `rsync-s` parsers to report the size of the transferred files
   in `transferred_file_size`. Note: this was previously the total size of all
   files
