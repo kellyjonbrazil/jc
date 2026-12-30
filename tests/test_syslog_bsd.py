@@ -77,5 +77,33 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result[0]['content'], 'msg')
 
 
+    def test_syslog_bsd_iso_dates(self):
+        """
+        Test 'syslog_bsd' with /var/log/syslog and auth.log of Ubuntu 24.04, where rsyslog writes ISO dates
+        """
+        with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/ubuntu-24.04/syslog-bsd-iso-dates.out'), 'r', encoding='utf-8') as f:
+            log = f.read()
+        with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/ubuntu-24.04/syslog-bsd-iso-dates.json'), 'r', encoding='utf-8') as f:
+            expected = json.loads(f.read())
+        self.assertEqual(jc.parsers.syslog_bsd.parse(log, quiet=True), expected)
+
+
+    def test_syslog_bsd_iso_date_formats(self):
+        """
+        Test 'syslog_bsd' with different forms of ISO dates, with and without a priority
+        """
+        for date in ('2026-12-31T22:14:15Z', '2026-12-31T22:14:15+0100', '2026-12-31T22:14:15.003-05:30'):
+            for prefix, priority in (('', None), ('<34>', 34)):
+                line = f'{prefix}{date} mymachine su: failed for bob'
+                result = jc.parsers.syslog_bsd.parse(line, quiet=True)
+                self.assertEqual(result, [{
+                    'priority': priority,
+                    'date': date,
+                    'hostname': 'mymachine',
+                    'tag': 'su',
+                    'content': 'failed for bob'
+                }])
+
+
 if __name__ == '__main__':
     unittest.main()

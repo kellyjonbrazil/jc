@@ -1,0 +1,11 @@
+2026-12-30T23:43:31.984659+00:00 vm rsyslogd: rsyslogd's groupid changed to 106
+2026-12-30T23:43:31.984668+00:00 vm rsyslogd: rsyslogd's userid changed to 105
+2026-12-30T23:43:31.984670+00:00 vm rsyslogd: [origin software="rsyslogd" swVersion="8.2312.0" x-pid="25032" x-info="https://www.rsyslog.com"] start
+2026-12-30T23:43:32.988688+00:00 vm myapp: hello world
+2026-12-30T23:43:32.992170+00:00 vm cron job: x: y
+2026-12-30T23:43:32.993910+00:00 vm kernel[77]: [ 12.3] eth0: up
+2026-12-30T23:43:32.995600+00:00 vm foo-bar.service: with (parens)[1]: z
+2026-12-30T23:43:32.997849+00:00 vm root: plain
+2026-12-30T23:43:33.010058+00:00 vm CRON[25080]: (root) CMD (cd / && run-parts --report /etc/cron.hourly)
+2026-12-30T23:43:32.990553+00:00 vm myapp[25075]: Failed: bad key
+2026-12-30T23:43:33.010027+00:00 vm sshd[25080]: Accepted publickey for bob from 192.0.2.5 port 50000 ssh2: ED25519 SHA256:abc

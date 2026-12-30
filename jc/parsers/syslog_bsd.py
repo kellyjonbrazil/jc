@@ -4,6 +4,10 @@ This parser accepts a single syslog line string or multiple syslog lines
 separated by newlines. A warning message to `STDERR` will be printed if an
 unparsable line is found unless `--quiet` or `quiet=True` is used.
 
+Dates like `2026-12-31T22:14:15.003000+01:00` are also supported. `rsyslog`
+writes them to the log files of current Debian and Ubuntu releases, and
+`journalctl -o short-iso` prints them.
+
 Usage (cli):
 
     $ echo '<34>Oct 11 22:14:15 mymachine su: su root...' | jc --syslog-bsd
@@ -60,7 +64,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.2'
+    version = '1.3'
     description = 'Syslog RFC 3164 string parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -122,7 +126,10 @@ def parse(
         (?!\s)
         (?P<priority><\d{1,3}>)?
         (?P<header>
-            (?P<date>[A-Z][a-z][a-z]\s{1,2}\d{1,2}\s\d{2}?:\d{2}:\d{2})?\s
+            (?P<date>
+                [A-Z][a-z][a-z]\s{1,2}\d{1,2}\s\d{2}?:\d{2}:\d{2}|
+                \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:?\d{2})
+            )?\s
             (?P<host>[\w][\w\d\.:@-]*)?\s
         )
         (?P<msg>
