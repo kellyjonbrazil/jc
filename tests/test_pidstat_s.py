@@ -196,6 +196,54 @@ class MyTests(unittest.TestCase):
         ]
         self.assertEqual(list(jc.parsers.pidstat_s.parse(data, quiet=True)), expected)
 
+    def test_pidstat_s_number_columns(self):
+        """
+        Test that the number columns of 'pidstat -h -H' with -t, -v, -R and -d are converted to numbers
+        """
+        cases = [
+            (
+                [
+                    '# Time        UID      TGID       TID    %usr %system  %guest   %wait    %CPU   CPU  Command',
+                    '1798582712      0     22388         -    0.00    0.00    0.00    0.00    0.00     1  python3',
+                    '1798582712      0         -     22390    0.00    0.00    0.00    0.00    0.00     0  |__python3',
+                ],
+                [
+                    {'time': 1798582712, 'uid': 0, 'tgid': 22388, 'tid': None, 'percent_usr': 0.0, 'percent_system': 0.0, 'percent_guest': 0.0, 'percent_wait': 0.0, 'percent_cpu': 0.0, 'cpu': 1, 'command': 'python3'},
+                    {'time': 1798582712, 'uid': 0, 'tgid': None, 'tid': 22390, 'percent_usr': 0.0, 'percent_system': 0.0, 'percent_guest': 0.0, 'percent_wait': 0.0, 'percent_cpu': 0.0, 'cpu': 0, 'command': '|__python3'},
+                ]
+            ),
+            (
+                [
+                    '# Time        UID       PID threads   fd-nr  Command',
+                    '1798582712      0     22388       3       3  python3',
+                ],
+                [
+                    {'time': 1798582712, 'uid': 0, 'pid': 22388, 'threads': 3, 'fd_nr': 3, 'command': 'python3'},
+                ]
+            ),
+            (
+                [
+                    '# Time        UID       PID prio policy  Command',
+                    '1798582712      0     22388    0 NORMAL  python3',
+                ],
+                [
+                    {'time': 1798582712, 'uid': 0, 'pid': 22388, 'prio': 0, 'policy': 'NORMAL', 'command': 'python3'},
+                ]
+            ),
+            (
+                [
+                    '# Time        UID       PID   kB_rd/s   kB_wr/s kB_ccwr/s iodelay  Command',
+                    '1798582712      0     22388      0.00      0.00      0.00       0  python3',
+                ],
+                [
+                    {'time': 1798582712, 'uid': 0, 'pid': 22388, 'kb_rd_s': 0.0, 'kb_wr_s': 0.0, 'kb_ccwr_s': 0.0, 'iodelay': 0, 'command': 'python3'},
+                ]
+            ),
+        ]
+
+        for lines, expected in cases:
+            self.assertEqual(list(jc.parsers.pidstat_s.parse(lines, quiet=True)), expected)
+
 
 if __name__ == '__main__':
     unittest.main()
