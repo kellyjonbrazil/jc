@@ -1,0 +1,9 @@
+USER      PID   TT   %CPU STAT PRI     STIME     UTIME COMMAND
+root        1   ??    0.0 S    31T   0:00.00   0:00.00 /sbin/launchd
+            1         0.0 S    20T   0:00.00   0:00.00 
+            1         0.1 S    37T   0:00.00   0:00.00 
+root      350   ??    0.0 S    31T   0:00.00   0:00.00 /usr/libexec/logd
+          350         0.0 S    37T   0:00.03   0:00.03 
+          350         0.1 S    20T   0:00.01   0:00.01 
+          350         0.0 S    20T   0:00.00   0:00.00 
+joeuser  7171 s002    0.0 S    31T   0:00.00   0:00.00 sleep 6

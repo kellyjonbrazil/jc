@@ -24,6 +24,9 @@ jc changelog
 - Fix `df` parser for the sizes of FreeBSD `df -h`, which were read as powers
   of 1000 and were about 7% too low. They are now read as powers of 1024 when
   a size in the listing has the unit `K`
+- Fix `df` parser for `df -i` on Linux to convert `inodes` to an integer, and add
+  the `iused_percent` field. Note: `inodes` was a string before. `iuse%` is
+  unchanged
 - Fix `du`, `env`, and `hashsum` parsers for NUL-terminated output (`du -0`,
   `env -0`, and e.g. `sha256sum -z`), which gave one merged record or left the
   NUL characters in the values
@@ -35,6 +38,9 @@ jc changelog
   split at the wrong colon. The file name warning is also silent in quiet mode
 - Fix `file` parser to report an error for `file -b`, which prints no file
   names and previously gave an empty result
+- Enhance `find` parser to support the long format of `find -ls`, with new fields
+  (e.g. `inode`, `flags`, `owner`, `size`, and `link_to`). Each line was
+  previously read as a file name
 - Fix `find` parser for `find -print0`, which gave joined paths and split names
   that contain a newline
 - Fix `findmnt` parser to report an error for output without the header line
@@ -43,10 +49,24 @@ jc changelog
   the weekday (e.g. `Mon    18:18`). `login_time` was previously missing
 - Fix `finger` parser to report an error for the long format (`finger -l` and
   `finger <user>`), which previously gave meaningless records
+- Fix `getfacl` parser to report an error for `getfacl -t`, which previously gave
+  an empty result
+- Enhance `git-log` and `git-log-s` parsers to support `git log --name-status`,
+  with new `status`, `similarity`, and `old_name` fields in `file_stats`
 - Fix `git-log` and `git-log-s` parsers to keep only the hash in `commit` when
   `git log` prints more on that line (`--decorate`, `--parents`, `--children`,
   `--source`, `-m`), and add the ref names of `--decorate` as the new `refs`
   field. Note: `commit` previously included this text
+- Fix `git-log` and `git-log-s` parsers for `git log --summary` and `--dirstat`.
+  Their lines were listed as files, or gave an error without `--stat`
+- Fix `git-log` and `git-log-s` parsers to report an error for `git log -z`,
+  which previously gave one record with all the commits in it
+- Fix `git-log` parser to report an error for `git log --graph` and other output
+  without commit hashes, which previously gave an empty result or one record
+  without a `commit` field
+- Fix `gpg` parser to decode the escapes of user IDs and of `cfg` group names
+  (e.g. `\x3a` for a colon). Note: `user_id` changes for keys with these
+  characters
 - Fix `hash` parser to report an error for `hash -l`, `hash -t`, and the `hash`
   output of other shells than bash, which previously used the first line as
   the field names
@@ -57,6 +77,8 @@ jc changelog
   `epair0a`), which left the scope ID on the link-local IPv6 address
 - Fix `ifconfig` parser for `ifconfig -f inet6:cidr` on FreeBSD, which gave no
   IPv6 addresses
+- Fix `ifconfig` parser to report an error for the interface table of
+  `ifconfig -s`, which previously gave an empty result
 - Fix `ifconfig` parser to report an error for the interface name lists of
   `ifconfig -l` and `ifconfig -g`, which previously gave an empty result
 - Enhance `iostat` and `iostat-s` parsers to support `iostat -h`, and to convert
@@ -75,6 +97,8 @@ jc changelog
   `free`, `lsblk`, and `top` also convert sizes faster
 - Fix `ls` and `ls-s` parsers for `ls -lZ`, which gave shifted fields. The
   security context is in the new `security_context` field
+- Fix `lsblk` parser for the raw output of `lsblk -r`, which gave shifted values
+  and left out devices. The escapes in it (e.g. `\x20`) are decoded
 - Fix `lsattr` parser to report an error for `lsattr -l`, `-p`, and `-v`, which
   previously gave an empty result
 - Enhance `lsof` parser to add a `protocol` field for network files (e.g.
@@ -90,6 +114,8 @@ jc changelog
   result
 - Fix `netstat` parser for the values with a unit of `netstat -ih` on FreeBSD
   (e.g. `64M`), which were cut to the number before the unit
+- Fix `netstat` parser to report an error for `netstat -s` and `netstat -g`, which
+  previously gave an empty result
 - Fix `netstat` parser to report an error for the memory statistics of
   `netstat -m`, which previously gave an empty result
 - Fix `netstat` parser to add the `g` (`GLOBAL`) and `d` (`DONE`) route flags of
@@ -119,9 +145,14 @@ jc changelog
 - Fix `proc-interrupts` parser for ARM systems with more than one CPU, which
   gave an error. Note: `type` is now `null` for the `ERR` and `MIS` rows. It had
   the value of the row before them
+- Fix `ps` parser for AppArmor labels with a mode (e.g. `firefox (enforce)` with
+  `ps -Z` on Ubuntu). The mode was read as the next column, which shifted the
+  other values
 - Fix `ps` parser for process names with spaces when other columns follow the
   name (e.g. `Web Content` with `ps -eo pid,comm,pcpu,pmem`). The later fields
   were previously shifted or null
+- Fix `ps` parser for the thread rows of `ps -M` on macOS, which have blank user,
+  terminal, and command columns. The other values were previously shifted
 - Fix `rsync` and `rsync-s` parsers to report the size of the transferred files
   in `transferred_file_size`. Note: this was previously the total size of all
   files
@@ -131,6 +162,10 @@ jc changelog
   rest of the comment was previously read as properties and files
 - Fix `sfdisk` parser to report an error for the `sfdisk -d` dump format of
   util-linux 2.26 and later, which previously gave an empty result
+- Enhance `ss` parser to support the TCP information of `ss -i` and the socket
+  memory usage of `ss -m`, with new `tcp_info` and `skmem` fields. Note: with
+  `ss -O`, and for unix sockets with `ss -m`, these values were previously
+  strings in `opts`
 - Fix `stat` and `stat-s` parsers to support the output of uutils `stat` (e.g.
   on Ubuntu 25.10). This previously gave the whole record in `file`
 - Fix `swapon` parser to report an error for output without the header line
@@ -139,12 +174,17 @@ jc changelog
   any unit has a pending job. The description of the other units was read as the
   `job` value. Note: all records now have a `job` field, which is `null` for a
   unit without a pending job
+- Fix `systemctl-ls` parser for `systemctl list-sockets --show-types`, which gave
+  shifted fields. The socket type is in the new `type` field
 - Fix `time` parser to support `time -h` on macOS and FreeBSD (e.g.
   `1m1.00s real`), which previously gave an empty result
 - Fix `time` parser to support the output of BusyBox `time` (e.g. on Alpine).
   This previously gave an empty result, or an error for `time -v`
 - Fix `traceroute` and `traceroute-s` parsers for `traceroute6` on macOS without
   `-n`, which prints only the name of a hop. `name` was previously `null`
+- Enhance `vmstat` parser to support the `-s`, `-D`, and `-f` options, which
+  previously gave an empty result. Output without a `vmstat` header (e.g.
+  `vmstat -m` and `vmstat -p`) now gives an error instead of an empty result
 - Fix `w` parser to report an error for output without a header line (e.g.
   `w -h`, BusyBox `w`). Note: a session was previously used as the field names
 - Fix `w` parser for sessions without a terminal, which have a blank TTY column

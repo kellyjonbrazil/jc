@@ -19,6 +19,7 @@ Schema:
     [
       {
         "listen":       string,
+        "type":         string,     # exists if --show-types is used
         "unit":         string,
         "activates":    string
       }
@@ -52,7 +53,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.7'
+    version = '1.8'
     description = '`systemctl list-sockets` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -127,6 +128,9 @@ def parse(data, raw=False, quiet=False):
 
         raw_output = []
 
+        # `--show-types` adds a TYPE column before UNIT
+        maxsplit = 3 if 'type' in header_list else 2
+
         for entry in linedata[1:]:
             # the footer is a line of its own. A LISTEN path can contain
             # spaces, so the same text inside a row does not end the list.
@@ -134,7 +138,7 @@ def parse(data, raw=False, quiet=False):
                 break
 
             else:
-                entry_list = _rsplit(entry, 2)
+                entry_list = _rsplit(entry, maxsplit)
                 output_line = dict(zip(header_list, entry_list))
                 raw_output.append(output_line)
 

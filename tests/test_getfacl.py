@@ -1,4 +1,5 @@
 import unittest
+from jc.exceptions import ParseError
 import os
 import sys
 sys.path.append(os.getcwd())
@@ -55,6 +56,24 @@ class MyTests(unittest.TestCase):
                 'user:i\\072j\\054k\\055l:r--\n')
         expected = [{'file': 'a\\040b\\011c', 'owner': 'd\\072e f', 'group': 'g\\054h', 'flags': None, 'type': 'user', 'name': 'i:j,k\\055l', 'permissions': 'r--', 'effective': None, 'default': False}]
         self.assertEqual(jc.parsers.getfacl.parse(data, quiet=True), expected)
+
+    def test_getfacl_t(self):
+        """
+        Test the tabular format of 'getfacl -t' (acl 2.3.2), which raises a ParseError
+        instead of giving an empty result
+        """
+        data = (
+            '# file: facl\n'
+            'USER   root      rwx  rwx\n'
+            'user   www-data       rwx\n'
+            'GROUP  root      r-x  r-x\n'
+            'group  ubuntu    r-x     \n'
+            'mask             r-x  rwx\n'
+            'other            r-x  r-x\n'
+            '\n'
+        )
+        with self.assertRaisesRegex(ParseError, 'getfacl -t'):
+            jc.parsers.getfacl.parse(data, quiet=True)
 
 
 if __name__ == '__main__':

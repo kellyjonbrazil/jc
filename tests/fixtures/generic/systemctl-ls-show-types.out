@@ -1,0 +1,13 @@
+LISTEN                           TYPE             UNIT                        ACTIVATES
+kobject-uevent 1                 Netlink          systemd-udevd-kernel.socket systemd-udevd.service
+/dev/rfkill                      Special          systemd-rfkill.socket       systemd-rfkill.service
+/run/dbus/system_bus_socket      Stream           dbus.socket                 dbus-broker.service
+/run/dmeventd-client             FIFO             dm-event.socket             dm-event.service
+/run/dmeventd-server             FIFO             dm-event.socket             dm-event.service
+/run/systemd/coredump            SequentialPacket systemd-coredump.socket     -
+/run/systemd/io.systemd.Hostname Stream           systemd-hostnamed.socket    systemd-hostnamed.service
+/run/systemd/journal/socket      Datagram         systemd-journald.socket     systemd-journald.service
+/run/systemd/journal/stdout      Stream           systemd-journald.socket     systemd-journald.service
+
+9 sockets listed.
+Pass --all to see loaded but inactive sockets, too.

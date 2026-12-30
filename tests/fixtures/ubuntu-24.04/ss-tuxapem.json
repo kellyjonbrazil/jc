@@ -1,0 +1,271 @@
+[
+  {
+    "netid": "u_str",
+    "state": "LISTEN",
+    "recv_q": 0,
+    "send_q": 5,
+    "local_port": "9424524",
+    "peer_address": "*",
+    "peer_port": "0",
+    "opts": {
+      "process_id": {
+        "4": {
+          "user": "python3",
+          "file_descriptor": "7"
+        }
+      },
+      "inode_number": "88223790",
+      "dev": "0/74",
+      "peers": ""
+    },
+    "path": "/run/app one.sock",
+    "skmem": {
+      "rmem_alloc": 0,
+      "rcv_buf": 212992,
+      "wmem_alloc": 0,
+      "snd_buf": 212992,
+      "fwd_alloc": 0,
+      "wmem_queued": 0,
+      "opt_mem": 0,
+      "back_log": 0,
+      "sock_drop": 0
+    },
+    "local_port_num": 9424524,
+    "peer_port_num": 0
+  },
+  {
+    "netid": "u_str",
+    "state": "ESTAB",
+    "recv_q": 0,
+    "send_q": 0,
+    "local_port": "9424526",
+    "peer_address": "*",
+    "peer_port": "9424525",
+    "opts": {
+      "process_id": {
+        "4": {
+          "user": "python3",
+          "file_descriptor": "9"
+        }
+      },
+      "inode_number": "88223790",
+      "dev": "0/74"
+    },
+    "path": "/run/app one.sock",
+    "skmem": {
+      "rmem_alloc": 0,
+      "rcv_buf": 212992,
+      "wmem_alloc": 0,
+      "snd_buf": 212992,
+      "fwd_alloc": 0,
+      "wmem_queued": 0,
+      "opt_mem": 0,
+      "back_log": 0,
+      "sock_drop": 0
+    },
+    "local_port_num": 9424526,
+    "peer_port_num": 9424525
+  },
+  {
+    "netid": "u_str",
+    "state": "ESTAB",
+    "recv_q": 0,
+    "send_q": 0,
+    "local_port": "9424525",
+    "peer_address": "*",
+    "peer_port": "9424526",
+    "opts": {
+      "process_id": {
+        "4": {
+          "user": "python3",
+          "file_descriptor": "8"
+        }
+      }
+    },
+    "path": "*",
+    "skmem": {
+      "rmem_alloc": 0,
+      "rcv_buf": 212992,
+      "wmem_alloc": 0,
+      "snd_buf": 212992,
+      "fwd_alloc": 0,
+      "wmem_queued": 0,
+      "opt_mem": 0,
+      "back_log": 0,
+      "sock_drop": 0
+    },
+    "local_port_num": 9424525,
+    "peer_port_num": 9424526
+  },
+  {
+    "netid": "udp",
+    "state": "UNCONN",
+    "recv_q": 0,
+    "send_q": 0,
+    "local_address": "127.0.0.1",
+    "local_port": "mdns",
+    "peer_address": "0.0.0.0",
+    "peer_port": "*",
+    "opts": {
+      "process_id": {
+        "4": {
+          "user": "python3",
+          "file_descriptor": "10"
+        }
+      },
+      "inode_number": "9424527",
+      "cookie": "b0",
+      "cgroup": "/"
+    },
+    "skmem": {
+      "rmem_alloc": 0,
+      "rcv_buf": 212992,
+      "wmem_alloc": 0,
+      "snd_buf": 212992,
+      "fwd_alloc": 0,
+      "wmem_queued": 0,
+      "opt_mem": 0,
+      "back_log": 0,
+      "sock_drop": 0
+    }
+  },
+  {
+    "netid": "tcp",
+    "state": "LISTEN",
+    "recv_q": 0,
+    "send_q": 5,
+    "local_address": "127.0.0.1",
+    "local_port": "5001",
+    "peer_address": "0.0.0.0",
+    "peer_port": "*",
+    "opts": {
+      "process_id": {
+        "4": {
+          "user": "python3",
+          "file_descriptor": "3"
+        }
+      },
+      "inode_number": "9424520",
+      "cookie": "311a",
+      "cgroup": "/"
+    },
+    "skmem": {
+      "rmem_alloc": 0,
+      "rcv_buf": 131072,
+      "wmem_alloc": 0,
+      "snd_buf": 16384,
+      "fwd_alloc": 0,
+      "wmem_queued": 0,
+      "opt_mem": 0,
+      "back_log": 0,
+      "sock_drop": 0
+    },
+    "local_port_num": 5001
+  },
+  {
+    "netid": "tcp",
+    "state": "LISTEN",
+    "recv_q": 0,
+    "send_q": 5,
+    "local_address": "127.0.0.1",
+    "local_port": "5002",
+    "peer_address": "0.0.0.0",
+    "peer_port": "*",
+    "opts": {
+      "process_id": {
+        "4": {
+          "user": "python3",
+          "file_descriptor": "4"
+        }
+      },
+      "inode_number": "9424521",
+      "cookie": "311b",
+      "cgroup": "/"
+    },
+    "skmem": {
+      "rmem_alloc": 0,
+      "rcv_buf": 131072,
+      "wmem_alloc": 0,
+      "snd_buf": 16384,
+      "fwd_alloc": 0,
+      "wmem_queued": 0,
+      "opt_mem": 0,
+      "back_log": 0,
+      "sock_drop": 0
+    },
+    "local_port_num": 5002
+  },
+  {
+    "netid": "tcp",
+    "state": "ESTAB",
+    "recv_q": 0,
+    "send_q": 0,
+    "local_address": "127.0.0.1",
+    "local_port": "5001",
+    "peer_address": "127.0.0.1",
+    "peer_port": "40001",
+    "opts": {
+      "process_id": {
+        "4": {
+          "user": "python3",
+          "file_descriptor": "6"
+        }
+      },
+      "inode_number": "9424523",
+      "cookie": "311c",
+      "cgroup": "/"
+    },
+    "skmem": {
+      "rmem_alloc": 0,
+      "rcv_buf": 131072,
+      "wmem_alloc": 0,
+      "snd_buf": 2626560,
+      "fwd_alloc": 0,
+      "wmem_queued": 0,
+      "opt_mem": 0,
+      "back_log": 0,
+      "sock_drop": 0
+    },
+    "local_port_num": 5001,
+    "peer_port_num": 40001
+  },
+  {
+    "netid": "tcp",
+    "state": "ESTAB",
+    "recv_q": 0,
+    "send_q": 0,
+    "local_address": "127.0.0.1",
+    "local_port": "40001",
+    "peer_address": "127.0.0.1",
+    "peer_port": "5001",
+    "opts": {
+      "process_id": {
+        "4": {
+          "user": "python3",
+          "file_descriptor": "5"
+        }
+      },
+      "timer": {
+        "timer_name": "keepalive",
+        "expire_time": "119min",
+        "retrans": "0"
+      },
+      "inode_number": "9424522",
+      "cookie": "311d",
+      "cgroup": "/"
+    },
+    "skmem": {
+      "rmem_alloc": 0,
+      "rcv_buf": 131072,
+      "wmem_alloc": 0,
+      "snd_buf": 2626560,
+      "fwd_alloc": 0,
+      "wmem_queued": 0,
+      "opt_mem": 0,
+      "back_log": 0,
+      "sock_drop": 0
+    },
+    "local_port_num": 40001,
+    "peer_port_num": 5001
+  }
+]

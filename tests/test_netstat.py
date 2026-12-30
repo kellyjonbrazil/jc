@@ -1569,6 +1569,37 @@ class MyTests(unittest.TestCase):
         self.assertIn('netstat -m', str(context.exception))
         self.assertRaises(ParseError, jc.parsers.netstat.parse, data, raw=True, quiet=True)
 
+    def test_netstat_statistics_and_groups(self):
+        """
+        Test 'netstat -s', 'netstat -st', and 'netstat -g' (net-tools 2.10), which
+        raise a ParseError instead of giving an empty result
+        """
+        for data, option in (
+            ('Ip:\n    Forwarding: 2\n    208352 total packets received\n    0 forwarded\n', 'netstat -s'),
+            ('Tcp:\n    1284 active connection openings\n', 'netstat -s'),
+            ('IPv6/IPv4 Group Memberships\nInterface       RefCnt Group\n--------------- ------ ---------------------\n'
+             'lo              1      224.0.0.1\neth0            1      224.0.0.1\n', 'netstat -g')
+        ):
+            with self.subTest(data=data):
+                with self.assertRaisesRegex(ParseError, option):
+                    jc.parsers.netstat.parse(data, quiet=True)
+
+    def test_netstat_statistics_windows_and_macos(self):
+        """
+        Test that 'netstat -s' and '-e' on Windows 11 and 'netstat -g' on macOS
+        26.7.3 raise ParseError
+        """
+        for data in (
+            '\r\nIPv4 Statistics\r\n\r\n  Packets Received                   = 69816\r\n',
+            'Interface Statistics\r\n\r\n                           Received            Sent\r\n\r\n'
+            'Bytes                      79369208         3827768\r\n',
+            'Link-layer Multicast Group Memberships\nGroup               \tLink-layer Address\tNetif\n'
+            '1:0:5e:0:0:1        \t<none>\ten0\n',
+        ):
+            with self.subTest(data=data):
+                with self.assertRaises(ParseError):
+                    jc.parsers.netstat.parse(data, quiet=True)
+
 
 if __name__ == '__main__':
     unittest.main()

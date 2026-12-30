@@ -390,6 +390,19 @@ class MyTests(unittest.TestCase):
             self.assertIn('ifconfig -l', str(context.exception))
             self.assertRaises(ParseError, jc.parsers.ifconfig.parse, data, raw=True, quiet=True)
 
+    def test_ifconfig_s(self):
+        """
+        Test the interface table of 'ifconfig -s' (net-tools 2.10), which raises a
+        ParseError instead of giving an empty result
+        """
+        data = (
+            'Iface      MTU    RX-OK RX-ERR RX-DRP RX-OVR    TX-OK TX-ERR TX-DRP TX-OVR Flg\n'
+            'eth0             1400     8997      0      0 0          6740      0      0      0 BMRU\n'
+            'lo              65536   199300      0      0 0        199300      0      0      0 LRU\n'
+        )
+        with self.assertRaisesRegex(ParseError, 'ifconfig -s'):
+            jc.parsers.ifconfig.parse(data, quiet=True)
+
 
 if __name__ == '__main__':
     unittest.main()

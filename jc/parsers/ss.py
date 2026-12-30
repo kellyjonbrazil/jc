@@ -53,9 +53,95 @@ field names
           "cookie":                   string,
           "cgroup":                   string,
           "v6only":                   string,
+        },
+        "tcp_info": {                              # [0]
+          "flags": [
+                                      string       # [1]
+          ],
+          "cong_alg":                 string,
+          "snd_wscale":               integer,
+          "rcv_wscale":               integer,
+          "rto":                      float,
+          "backoff":                  integer,
+          "rtt":                      float,
+          "rttvar":                   float,
+          "ato":                      float,
+          "qack":                     integer,
+          "mss":                      integer,
+          "pmtu":                     integer,
+          "rcvmss":                   integer,
+          "advmss":                   integer,
+          "cwnd":                     integer,
+          "ssthresh":                 integer,
+          "bytes_sent":               integer,
+          "bytes_retrans":            integer,
+          "bytes_acked":              integer,
+          "bytes_received":           integer,
+          "segs_out":                 integer,
+          "segs_in":                  integer,
+          "data_segs_out":            integer,
+          "data_segs_in":             integer,
+          "bbr_bw":                   integer,     # [2]
+          "bbr_mrtt":                 float,
+          "bbr_pacing_gain":          float,
+          "bbr_cwnd_gain":            float,
+          "dctcp_ce_state":           integer,
+          "dctcp_alpha":              integer,
+          "dctcp_ab_ecn":             integer,
+          "dctcp_ab_tot":             integer,
+          "send":                     integer,     # [2]
+          "lastsnd":                  integer,
+          "lastrcv":                  integer,
+          "lastack":                  integer,
+          "pacing_rate":              integer,     # [2]
+          "pacing_rate_max":          integer,     # [2]
+          "delivery_rate":            integer,     # [2]
+          "delivered":                integer,
+          "delivered_ce":             integer,
+          "busy":                     integer,
+          "rwnd_limited":             integer,
+          "rwnd_limited_percent":     float,
+          "sndbuf_limited":           integer,
+          "sndbuf_limited_percent":   float,
+          "unacked":                  integer,
+          "retrans":                  integer,
+          "retrans_total":            integer,
+          "lost":                     integer,
+          "sacked":                   integer,
+          "dsack_dups":               integer,
+          "fackets":                  integer,
+          "reordering":               integer,
+          "reord_seen":               integer,
+          "rcv_rtt":                  float,
+          "rcv_space":                integer,
+          "rcv_ssthresh":             integer,
+          "notsent":                  integer,
+          "minrtt":                   float,
+          "rcv_ooopack":              integer,
+          "snd_wnd":                  integer,
+          "rcv_wnd":                  integer,
+          "rehash":                   integer
+        },
+        "skmem": {                                 # [3]
+          "rmem_alloc":               integer,
+          "rcv_buf":                  integer,
+          "wmem_alloc":               integer,
+          "snd_buf":                  integer,
+          "fwd_alloc":                integer,
+          "wmem_queued":              integer,
+          "opt_mem":                  integer,
+          "back_log":                 integer,
+          "sock_drop":                integer
         }
       }
     ]
+
+    [0] only exists for TCP sockets if -i is used, with the fields that ss
+        prints. Times are in milliseconds.
+    [1] words that ss prints without a value (e.g. ts, sack, app_limited)
+    [2] in bits per second. ss rounds the value to three digits unless -n
+        (--numeric) is used.
+    [3] only exists if -m is used
 
 Examples:
 
@@ -361,6 +447,63 @@ _BEFORE_SHUTDOWN_KEYS = {'uid', 'ino', 'sk', 'fwmark', 'cgroup', 'v6only', 'user
 #: Keys printed by -e that are renamed to their schema names.
 _OPTS_KEY_NAMES = {'uid': 'uid_number', 'ino': 'inode_number', 'sk': 'cookie'}
 
+#: The socket memory usage of `-m`, with the names from the man page in the order
+#: that ss prints the values.
+_SKMEM_RE = re.compile(r' skmem:\(([^()]*)\)')
+_SKMEM_NAMES = {
+    'r': 'rmem_alloc', 'rb': 'rcv_buf', 't': 'wmem_alloc', 'tb': 'snd_buf', 'f': 'fwd_alloc',
+    'w': 'wmem_queued', 'o': 'opt_mem', 'bl': 'back_log', 'd': 'sock_drop'
+}
+
+#: Source for the fields of `-i`: tcp_stats_print() in misc/ss.c of iproute2.
+#: Words without a value. The name of the congestion control algorithm is one
+#: more. Only these words and the fields below are printed before it.
+_TCP_INFO_FLAGS = {'ts', 'usec_ts', 'sack', 'ecn', 'ecnseen', 'fastopen', 'bidir', 'app_limited'}
+
+_BEFORE_CONG_ALG_KEYS = {'skmem', 'mem', 'tos', 'tclass', 'class_id'}
+
+#: Rates, which are printed with a space before the value
+_TCP_INFO_RATES = {'send', 'pacing_rate', 'delivery_rate'}
+
+#: Fields with two values
+_TCP_INFO_PAIRS = {
+    'wscale': ('snd_wscale', 'rcv_wscale'),
+    'rtt': ('rtt', 'rttvar'),
+    'retrans': ('retrans', 'retrans_total')
+}
+
+_TCP_INFO_FLOAT = {
+    'rto', 'rtt', 'rttvar', 'ato', 'rcv_rtt', 'minrtt', 'bbr_mrtt', 'bbr_pacing_gain',
+    'bbr_cwnd_gain', 'rwnd_limited_percent', 'sndbuf_limited_percent'
+}
+
+_TCP_INFO_INT = {
+    'snd_wscale', 'rcv_wscale', 'backoff', 'qack', 'mss', 'pmtu', 'rcvmss', 'advmss', 'cwnd',
+    'ssthresh', 'bytes_sent', 'bytes_retrans', 'bytes_acked', 'bytes_received', 'segs_out',
+    'segs_in', 'data_segs_out', 'data_segs_in', 'dctcp_ce_state', 'dctcp_alpha', 'dctcp_ab_ecn',
+    'dctcp_ab_tot', 'lastsnd', 'lastrcv', 'lastack', 'delivered', 'delivered_ce', 'busy',
+    'rwnd_limited', 'sndbuf_limited', 'unacked', 'retrans', 'retrans_total', 'lost', 'sacked',
+    'dsack_dups', 'fackets', 'reordering', 'reord_seen', 'rcv_space', 'rcv_ssthresh', 'notsent',
+    'rcv_ooopack', 'snd_wnd', 'rcv_wnd', 'rehash'
+}
+
+_TCP_INFO_RATE_KEYS = {'bbr_bw', 'send', 'pacing_rate', 'pacing_rate_max', 'delivery_rate'}
+
+#: One-line mode (-O): the first six columns of a row with ports, and the socket
+#: memory usage at the end of any other row. Only the -e details of a unix socket
+#: can follow it.
+_INET_COLUMNS_RE = re.compile(r'\s*(?:\S+\s+){4}\S*:\S+\s+\S*:\S+(?!\S)')
+_ROW_SKMEM_RE = re.compile(
+    r'\s+skmem:\([^()]*\)'
+    r'(?=(?: [<-]-[>-])?(?: ino:\d+ dev:\S+)?(?: peers:[ \d]*)?\s*\Z)'
+)
+_TOS_RE = re.compile(r'(?:\s+(?:tos|tclass|class_id):\S+)+')
+_SOCKOPT_RE = re.compile(r' inet-sockopt: ?\([^()]*\)')
+
+#: `<time>ms` and `<time>ms(<percent>%)`
+_BUSY_RE = re.compile(r'([0-9]+)ms(?:\(([0-9.]+)%\))?\Z')
+_RATE_RE = re.compile(r'([0-9.]+(?:e[+-]?[0-9]+)?)([kMGT]?)bps\Z')
+
 #: The start of the header of older versions of ss, which print fixed columns:
 #: `State` is padded to ten characters and `Recv-Q` to six, whatever the rows
 #: hold. Newer versions size each column to its longest value, and only they
@@ -374,7 +517,7 @@ from jc.exceptions import ParseError
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.13'
+    version = '1.14'
     description = '`ss` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -389,6 +532,28 @@ __version__ = info.version
 def _is_port_number(value):
     """Return True if the port value consists only of ASCII digits."""
     return isinstance(value, str) and re.fullmatch(r'[0-9]+', value) is not None
+
+
+def _rate_to_int(value):
+    """Return the bits per second of a rate such as `71.3Mbps`, or None."""
+    match = _RATE_RE.match(value)
+    number = jc.utils.convert_to_float(match.group(1)) if match else None
+    if number is None:
+        return None
+
+    factor = {'': 1, 'k': 10**3, 'M': 10**6, 'G': 10**9, 'T': 10**12}[match.group(2)]
+    return round(number * factor)
+
+
+def _process_tcp_info(tcp_info):
+    """Convert the values of the `tcp_info` object to conform to the schema."""
+    for key, value in tcp_info.items():
+        if key in _TCP_INFO_RATE_KEYS:
+            tcp_info[key] = _rate_to_int(value)
+        elif key in _TCP_INFO_FLOAT:
+            tcp_info[key] = jc.utils.convert_to_float(value)
+        elif key in _TCP_INFO_INT:
+            tcp_info[key] = jc.utils.convert_to_int(value)
 
 
 def _process(proc_data):
@@ -409,6 +574,14 @@ def _process(proc_data):
         for key in entry:
             if key in int_list:
                 entry[key] = jc.utils.convert_to_int(entry[key])
+
+        if 'tcp_info' in entry:
+            _process_tcp_info(entry['tcp_info'])
+
+        if 'skmem' in entry:
+            entry['skmem'] = {
+                key: jc.utils.convert_to_int(value) for key, value in entry['skmem'].items()
+            }
 
         # only a port written as digits is a number: a service name such as
         # `x11` or `pop3` contains digits but is not a port number
@@ -597,6 +770,141 @@ def _parse_opts(proc_data):
 
     return opts
 
+def _parse_skmem(line):
+    """
+    Return a dictionary with the socket memory usage of a detail line (`-m`),
+    or an empty one if the line has none.
+    """
+    match = _SKMEM_RE.search(line)
+    skmem = {}
+
+    for item in match.group(1).split(',') if match else []:
+        name = item.rstrip('0123456789')
+        if name in _SKMEM_NAMES and name != item:
+            skmem[_SKMEM_NAMES[name]] = item[len(name):]
+
+    return skmem
+
+def _split_one_line(entry):
+    """
+    Split a row of one-line mode (`-O`), which has the socket details at its end
+    and not on lines of their own. The memory usage of unix and netlink sockets
+    is always there.
+
+    Parameters:
+
+        entry:       (string)  row text that starts with the netid. Spaces in
+                               the `users:` block are replaced.
+
+    Returns:
+
+        Tuple of the row without the details, and the details. The details are
+        an empty string if the row has none.
+    """
+    if entry.split(maxsplit=1)[0] not in _INTERFACE_NETIDS:
+        start = entry.rfind(' skmem:(')
+        skmem = _ROW_SKMEM_RE.match(entry, start) if start != -1 else None
+        if skmem:
+            return entry[:start] + entry[skmem.end():], skmem.group(0)
+        return entry, ''
+
+    columns = _INET_COLUMNS_RE.match(entry)
+    if not columns:
+        return entry, ''
+
+    # The details start after the last option that ss prints before them. A
+    # cgroup path can contain spaces, so the first word that is not an option
+    # can be part of the path.
+    text = _SOCKOPT_RE.sub('', entry[columns.end():])
+    start = 0
+    for word in re.finditer(r'\S+', text):
+        key = word.group(0).partition(':')[0]
+        if key in _BEFORE_SHUTDOWN_KEYS or _SHUTDOWN_RE.match(key):
+            start = word.end()
+
+    tos = _TOS_RE.match(text, start)
+    start = tos.end() if tos else start
+
+    return entry[:columns.end()] + text[:start], text[start:]
+
+def _parse_tcp_info(line):
+    """
+    Return a dictionary with the internal TCP information of a detail line
+    (`-i`), or an empty one if the line has none. Text that is not in the
+    list of known fields is skipped (e.g. the `tcp-ulp-tls` fields).
+    """
+    flags = []
+    tcp_info = {}
+    rate = None
+    at_start = True
+
+    for word in line.split():
+        if rate:
+            value, _, maximum = word.partition('/')
+            tcp_info[rate] = value if value.endswith('bps') else value + 'bps'
+            if maximum:
+                tcp_info[rate + '_max'] = maximum
+            rate = None
+            continue
+
+        if word.startswith(('tcp-ulp-', 'md5keys:', 'inet-sockopt:')):
+            # printed after the TCP information, with fields of its own
+            break
+
+        key, colon, value = word.partition(':')
+
+        if not colon:
+            if word in _TCP_INFO_RATES:
+                rate = word
+            elif word in _TCP_INFO_FLAGS:
+                flags.append(word)
+            elif at_start:
+                tcp_info['cong_alg'] = word
+                at_start = False
+
+            continue
+
+        if key in _BEFORE_CONG_ALG_KEYS:
+            continue
+
+        at_start = False
+
+        if key in _TCP_INFO_PAIRS:
+            names = _TCP_INFO_PAIRS[key]
+            tcp_info.update(zip(names, re.split('[,/]', value)))
+
+        elif key in ('bbr', 'dctcp') and value.startswith('('):
+            for item in value.strip('()').split(','):
+                name, _, item_value = item.partition(':')
+                name = f'{key}_{name}'
+                if name in _TCP_INFO_FLOAT or name in _TCP_INFO_INT or name in _TCP_INFO_RATE_KEYS:
+                    tcp_info[name] = item_value
+
+        elif key in ('busy', 'rwnd_limited', 'sndbuf_limited'):
+            match = _BUSY_RE.match(value)
+            if match:
+                tcp_info[key] = match.group(1)
+                if match.group(2):
+                    tcp_info[key + '_percent'] = match.group(2)
+
+        elif key in _TCP_INFO_INT or key in _TCP_INFO_FLOAT:
+            tcp_info[key] = value
+
+    return {'flags': flags, **tcp_info} if tcp_info else {}
+
+def _add_details(output_line, details, is_tcp):
+    """
+    Add the socket memory usage and the internal TCP information of the socket
+    details to a record. The other details are not parsed.
+    """
+    skmem = _parse_skmem(details)
+    if skmem:
+        output_line['skmem'] = skmem
+
+    tcp_info = _parse_tcp_info(details) if is_tcp else {}
+    if tcp_info:
+        output_line['tcp_info'] = tcp_info
+
 def parse(data, raw=False, quiet=False):
     """
     Main text parsing function
@@ -662,6 +970,7 @@ def parse(data, raw=False, quiet=False):
         header_text = header_text.replace('-', '_')
 
         header_list = header_text.split()
+        is_tcp = False
 
         for entry in cleandata[1:]:
             output_line = {}
@@ -715,6 +1024,8 @@ def parse(data, raw=False, quiet=False):
                     entry = (entry[:users_here.start()]
                              + users_here.group(0).replace(' ', _SPACE_HOLD)
                              + entry[users_here.end():])
+
+                entry, details = _split_one_line(entry)
 
                 # Same for the netlink local field, `<proto>:<name>/<pid>`: a
                 # space in the name would move the pid and the rest of the
@@ -789,10 +1100,14 @@ def parse(data, raw=False, quiet=False):
 
             else:
                 # -e, -i and -m print socket details on indented lines below
-                # each row. They are not rows and are not parsed.
+                # each row.
+                if raw_output:
+                    _add_details(raw_output[-1], entry, is_tcp)
+
                 continue
 
             output_line = dict(zip(row_header, entry_list))
+            is_tcp = output_line['netid'] == 'tcp'
 
             # some post processing to pull out fields: interface, link_layer, path, pid, channel
             # Information from https://www.cyberciti.biz/files/ss.html used to define field names
@@ -821,6 +1136,8 @@ def parse(data, raw=False, quiet=False):
 
             if not has_netid:
                 del output_line['netid']
+
+            _add_details(output_line, details, is_tcp)
 
             raw_output.append(output_line)
 

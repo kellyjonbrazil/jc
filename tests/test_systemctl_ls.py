@@ -15,12 +15,18 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/ubuntu-18.04/systemctl-ls.out'), 'r', encoding='utf-8') as f:
         ubuntu_18_4_systemctl_ls = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/systemctl-ls-show-types.out'), 'r', encoding='utf-8') as f:
+        generic_systemctl_ls_show_types = f.read()
+
     # output
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/centos-7.7/systemctl-ls.json'), 'r', encoding='utf-8') as f:
         centos_7_7_systemctl_ls_json = json.loads(f.read())
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/ubuntu-18.04/systemctl-ls.json'), 'r', encoding='utf-8') as f:
         ubuntu_18_4_systemctl_ls_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/systemctl-ls-show-types.json'), 'r', encoding='utf-8') as f:
+        generic_systemctl_ls_show_types_json = json.loads(f.read())
 
 
     def test_systemctl_ls_nodata(self):
@@ -40,6 +46,12 @@ class MyTests(unittest.TestCase):
         Test 'systemctl -a list-sockets' on Ubuntu 18.4
         """
         self.assertEqual(jc.parsers.systemctl_ls.parse(self.ubuntu_18_4_systemctl_ls, quiet=True), self.ubuntu_18_4_systemctl_ls_json)
+
+    def test_systemctl_ls_show_types(self):
+        """
+        Test 'systemctl list-sockets --show-types' with systemd 263
+        """
+        self.assertEqual(jc.parsers.systemctl_ls.parse(self.generic_systemctl_ls_show_types, quiet=True), self.generic_systemctl_ls_show_types_json)
 
     def test_systemctl_ls_footer_text_and_non_ascii_in_row(self):
         """

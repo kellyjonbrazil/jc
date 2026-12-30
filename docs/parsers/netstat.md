@@ -13,6 +13,8 @@ Caveats:
   (e.g. `netstat -aL`)
 - The `m` option (memory statistics) is not supported on OSX and FreeBSD
   (e.g. `netstat -m`)
+- The `s` (protocol statistics) and `g` (multicast groups) options, and the
+  `e` option on Windows are not supported
 
 Usage (cli):
 

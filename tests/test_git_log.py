@@ -766,5 +766,81 @@ class MyTests(unittest.TestCase):
             jc.parsers.git_log.parse('\n'.join(data), quiet=True)
 
 
+    def test_git_log_name_status(self):
+        """
+        Test 'git log --name-status -M -C --find-copies-harder --cc'
+        """
+        path = os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/ubuntu-24.04/git-log-name-status')
+        with open(path + '.out', 'r', encoding='utf-8') as f:
+            data = f.read()
+        with open(path + '.json', 'r', encoding='utf-8') as f:
+            expected = json.loads(f.read())
+
+        self.assertEqual(jc.parsers.git_log.parse(data, quiet=True), expected)
+
+    def test_git_log_oneline_name_status(self):
+        """
+        Test 'git log --oneline --name-status'
+        """
+        data = '41d82fe Copy\nA\tcopy.txt\nR097\tnumbers.txt\tnew numbers.txt\n648de0b Merge topic\n'
+        self.assertEqual(jc.parsers.git_log.parse(data, raw=True, quiet=True), [
+            {
+                'commit': '41d82fe',
+                'message': 'Copy',
+                'stats': {
+                    'files': ['copy.txt', 'new numbers.txt'],
+                    'file_stats': [
+                        {'name': 'copy.txt', 'status': 'A'},
+                        {'name': 'new numbers.txt', 'status': 'R', 'similarity': '097', 'old_name': 'numbers.txt'}
+                    ]
+                }
+            },
+            {'commit': '648de0b', 'message': 'Merge topic'}
+        ])
+
+    def test_git_log_summary_without_stat(self):
+        """
+        Test 'git log --summary' and '--dirstat' without '--stat': their lines
+        are not files
+        """
+        data = (
+            'commit c0d55079ca038e1d1a89953cc3c6f1d2e0f60aca\n'
+            'Author: Jane Doe <jane@example.com>\n'
+            '\n'
+            '    first\n'
+            '\n'
+            '%s\n'
+        )
+        for line in (
+            ' create mode 100644 a | b.txt',
+            ' delete mode 100644 copy.txt',
+            ' rename src/{main.c => app.c} (90%)',
+            ' mode change 100644 => 100755 src/util.c',
+            '  50.0% src/',
+        ):
+            with self.subTest(line=line):
+                result = jc.parsers.git_log.parse(data % line, quiet=True)
+                self.assertEqual(result, [{
+                    'commit': 'c0d55079ca038e1d1a89953cc3c6f1d2e0f60aca',
+                    'author': 'Jane Doe',
+                    'author_email': 'jane@example.com',
+                    'message': 'first'
+                }])
+
+    def test_git_log_z(self):
+        """
+        Test that 'git log -z' raises ParseError
+        """
+        hashes = ('c0d55079ca038e1d1a89953cc3c6f1d2e0f60aca', '9fa23f22807050379dfbae9e2fb52028a055b018')
+        for data in (
+            'commit %s\nAuthor: Jane Doe <jane@example.com>\n\n    second\n\0commit %s\nAuthor: Jane Doe <jane@example.com>\n\n    first\n' % hashes,
+            '%s second\0%s first\0' % hashes,
+            'c0d5507 second\x009fa23f2 first\0'
+        ):
+            with self.subTest(data=data):
+                with self.assertRaises(ParseError):
+                    jc.parsers.git_log.parse(data, quiet=True)
+
+
 if __name__ == '__main__':
     unittest.main()

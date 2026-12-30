@@ -1,0 +1,5 @@
+Filesystem     Type    Inodes   IUsed    IFree IUse% Mounted on
+tmpfs          tmpfs  6165490      17  6165473    1% /
+/dev/vda2      ext4  26214400 3342594 22871806   13% /usr
+tmpfs          tmpfs  6165490      15  6165475    1% /dev
+tmpfs          tmpfs  6165490       1  6165489    1% /tmp

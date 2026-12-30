@@ -302,7 +302,7 @@ from jc.exceptions import ParseError
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.13'
+    version = '1.14'
     description = '`lsblk` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -360,6 +360,54 @@ def _clean_name(name):
     return _TREE_RE.sub('', name) if name else name
 
 
+# `lsblk -r` prints blanks, backslashes, and unprintable bytes as `\xHH`
+_ESCAPES_RE = re.compile(r'(?:\\x[0-9a-f]{2})+')
+
+
+def _is_raw_format(lines):
+    """
+    Return True if the lines are the output of `lsblk -r`: the cells are not
+    padded, so there is exactly one space between two of them and all lines
+    have the same number of spaces. A blank cell in the default output is
+    padded to the width of its column, so such a line has more spaces. A
+    single column can't be told apart, and is read as the default output.
+    """
+    spaces = lines[0].count(' ')
+    return spaces > 0 and '  ' not in lines[0] and all(line.count(' ') == spaces for line in lines)
+
+
+def _unescape(cell):
+    """Decode the `\\xHH` escapes of a cell that is printed by `lsblk -r`"""
+    return _ESCAPES_RE.sub(
+        lambda m: bytes.fromhex(m.group().replace('\\x', '')).decode('utf-8', 'backslashreplace'), cell
+    )
+
+
+def _parse_raw_format(lines):
+    """
+    Parse the output of `lsblk -r`. The mount points of a device are in one
+    cell, separated by newlines (`\\x0a`), and are changed to a list here.
+    """
+    header = lines[0].split(' ')
+    output = []
+
+    for line in lines[1:]:
+        entry = {}
+
+        for key, cell in zip(header, line.split(' ')):
+            if key == 'mountpoints':
+                entry[key] = [_unescape(x) for x in cell.split('\\x0a') if x]
+            else:
+                entry[key] = _unescape(cell).strip() or None
+
+        if 'name' in entry:
+            entry['name'] = _clean_name(entry['name'])
+
+        output.append(entry)
+
+    return output
+
+
 def parse(data, raw=False, quiet=False):
     """
     Main text parsing function
@@ -397,7 +445,10 @@ def parse(data, raw=False, quiet=False):
         cleandata[0] = cleandata[0].replace(':', '_')
         cleandata[0] = cleandata[0].replace('-', '_')
 
-        raw_output = jc.parsers.universal.sparse_table_parse(cleandata)
+        if _is_raw_format(cleandata):
+            new_list = _parse_raw_format(cleandata)
+        else:
+            raw_output = jc.parsers.universal.sparse_table_parse(cleandata)
 
         # find multiple mount points and add to a single entry
         for entry in raw_output:
