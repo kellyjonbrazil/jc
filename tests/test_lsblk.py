@@ -224,6 +224,48 @@ sr0                   11:0    1    1073741312  0 rom'''
         self.assertEqual([(x['name'], x['size_bytes'], x['disc_gran'], x['disc_gran_bytes']) for x in result],
                          [('sda', 1000190509056, '4K', 4096), ('sda1', 629145600, None, None)])
 
+    def test_lsblk_r(self):
+        """
+        Test 'lsblk -r' and 'lsblk -rf' on Ubuntu 24.04 (util-linux 2.39.3), which don't
+        align the columns and print the spaces and newlines of a value as escapes
+        """
+        data = (
+            'NAME MAJ:MIN RM SIZE RO TYPE MOUNTPOINTS\n'
+            'loop0 7:0 0 64M 0 loop /tmp/mntb\\x0a/tmp/mnt\\x20a\n'
+            'zram0 253:0 0 0B 0 disk \n'
+            'vda 254:0 0 256G 0 disk /\n'
+        )
+        expected = [
+            {'name': 'loop0', 'maj_min': '7:0', 'rm': False, 'size': '64M', 'size_bytes': 67108864, 'ro': False,
+             'type': 'loop', 'mountpoints': ['/tmp/mntb', '/tmp/mnt a']},
+            {'name': 'zram0', 'maj_min': '253:0', 'rm': False, 'size': '0B', 'size_bytes': 0, 'ro': False,
+             'type': 'disk', 'mountpoints': []},
+            {'name': 'vda', 'maj_min': '254:0', 'rm': False, 'size': '256G', 'size_bytes': 274877906944, 'ro': False,
+             'type': 'disk', 'mountpoints': ['/']},
+        ]
+        self.assertEqual(jc.parsers.lsblk.parse(data, quiet=True), expected)
+
+        data = (
+            'NAME FSTYPE FSVER LABEL UUID FSAVAIL FSUSE% MOUNTPOINTS\n'
+            'loop0     51.5M 0% /tmp/mntb\\x0a/tmp/mnt\\x20a\n'
+            'vda     40.2G 11% /\n'
+        )
+        blank = {'fstype': None, 'fsver': None, 'label': None, 'uuid': None}
+        expected = [
+            {'name': 'loop0', **blank, 'fsavail': '51.5M', 'fsuse%': '0%', 'mountpoints': ['/tmp/mntb', '/tmp/mnt a']},
+            {'name': 'vda', **blank, 'fsavail': '40.2G', 'fsuse%': '11%', 'mountpoints': ['/']},
+        ]
+        self.assertEqual(jc.parsers.lsblk.parse(data, quiet=True), expected)
+
+    def test_lsblk_r_escapes(self):
+        """
+        Test the escapes of 'lsblk -r' for the spaces, backslashes, and UTF-8 bytes of a label
+        """
+        data = 'NAME LABEL MOUNTPOINT\nloop0 my\\x20\\xc3\\xa9\\x5cvol /tmp/mnt\\x20a\nloop1  \n'
+        result = jc.parsers.lsblk.parse(data, quiet=True)
+        self.assertEqual(result, [{'name': 'loop0', 'label': 'my \u00e9\\vol', 'mountpoint': '/tmp/mnt a'},
+                                  {'name': 'loop1', 'label': None, 'mountpoint': None}])
+
 
 if __name__ == '__main__':
     unittest.main()
