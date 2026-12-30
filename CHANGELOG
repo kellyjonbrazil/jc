@@ -79,6 +79,9 @@ jc changelog
 - Fix `ping` and `ping-s` parsers for replies without `time=` (e.g. `ping -s 8`
   on macOS and BusyBox) and for `ping --apple-time` on macOS. These were
   previously unparsable lines, or an error in `ping-s`
+- Fix `ping` and `ping-s` parsers for `ping6 -v` on FreeBSD and macOS, which
+  left `time_ms` empty, for `ping -H` on FreeBSD, which gave no replies, and
+  for `ping6 -H`, which left a comma at the end of `response_ip`
 - Fix `pip-list` parser to report an error for `pip list --format=freeze` and
   `--format=json`, which previously gave wrong records or an empty result
 - Fix `ps` parser for process names with spaces when other columns follow the
@@ -110,6 +113,8 @@ jc changelog
   shifted, with the address in `tty`
 - Fix `w` parser for rows with a blank FROM column, which left out the arguments
   in `what`
+- Fix `w` parser to report an error for the process list of `w -d` on FreeBSD
+  and macOS, which previously gave a user record for each process
 - Fix `who` parser for `who -a`, `who -Tu`, and `who am i` on macOS and FreeBSD,
   which leave out the pid or the terminal in some rows. Note: `pid` was
   previously `0` for closed sessions, and the idle time of `who -Tu` was in
