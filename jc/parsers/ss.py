@@ -1,9 +1,5 @@
 r"""jc - JSON Convert `ss` command output parser
 
-The internal TCP information (`-i`) and the socket memory usage (`-m`) that `ss`
-prints on the line below a socket are in the `tcp_info` and `skmem` fields. The
-names are the ones in the `ss` man page. A field only exists if `ss` prints it.
-
 > Note: The `-H` and `-s` options are not supported.
 
 Usage (cli):
@@ -140,7 +136,8 @@ field names
       }
     ]
 
-    [0] only exists for TCP sockets if -i is used. Times are in milliseconds.
+    [0] only exists for TCP sockets if -i is used, with the fields that ss
+        prints. Times are in milliseconds.
     [1] words that ss prints without a value (e.g. ts, sack, app_limited)
     [2] in bits per second. ss rounds the value to three digits unless -n
         (--numeric) is used.
