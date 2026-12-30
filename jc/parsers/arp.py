@@ -1,6 +1,6 @@
 r"""jc - JSON Convert `arp` command output parser
 
-Supports `arp` and `arp -a` output.
+Supports `arp` and `arp -a` output, and `arp -al` output on macOS.
 
 Usage (cli):
 
@@ -19,16 +19,24 @@ Schema:
 
     [
       {
-        "name":         string,
-        "address":      string,
-        "hwtype":       string,
-        "hwaddress":    string,
-        "flags_mask":   string,
-        "iface":        string,
-        "permanent":    boolean,
-        "expires":      integer
+        "name":           string,
+        "address":        string,
+        "hwtype":         string,
+        "hwaddress":      string,
+        "flags_mask":     string,
+        "iface":          string,
+        "permanent":      boolean,
+        "expires":        integer,
+        "expires_out":    integer/null,    # [0]
+        "expires_in":     integer/null,    # [0]
+        "refs":           integer/null,    # [1]
+        "probes":         integer/null     # [1]
       }
     ]
+
+    [0] only with `arp -al` on macOS: seconds until the entry expires for
+        outgoing and incoming traffic. 0 if expired, null if it doesn't expire
+    [1] only with `arp -al` on macOS: null if blank
 
 Examples:
 
@@ -112,7 +120,8 @@ Examples:
       }
     ]
 """
-from typing import List, Dict, Any
+import re
+from typing import List, Dict, Any, Optional
 import jc.utils
 import jc.parsers.universal
 
@@ -132,6 +141,27 @@ __version__ = info.version
 
 _LINUX_HEADER = ['Address', 'HWtype', 'HWaddress', 'Flags', 'Mask', 'Iface']
 
+# `arp -al` on macOS
+_MACOS_L_HEADER = ['Neighbor', 'Linklayer', 'Address', 'Expire(O)', 'Expire(I)', 'Netif', 'Refs', 'Prbs']
+_MACOS_L_COLUMNS = ['address', 'hwaddress', 'expires_out', 'expires_in', 'iface', 'refs', 'probes']
+_DURATION = re.compile(r'(?:(?:(?:(\d+)d)?(\d+)h)?(\d+)m)?(\d+)s')
+
+
+def _duration_to_seconds(duration: str) -> Optional[int]:
+    """
+    Convert the time that `arp -al` prints on macOS (e.g. `1m21s`) to seconds.
+    Returns 0 for `expired` and None for `(none)`.
+    """
+    if duration == 'expired':
+        return 0
+
+    match = _DURATION.fullmatch(duration)
+    if not match:
+        return None
+
+    days, hours, minutes, seconds = (int(x or 0) for x in match.groups())
+    return ((days * 24 + hours) * 60 + minutes) * 60 + seconds
+
 
 def _process(proc_data: List[Dict]) -> List[Dict]:
     """
@@ -145,7 +175,8 @@ def _process(proc_data: List[Dict]) -> List[Dict]:
 
         List of Dictionaries. Structured data to conform to the schema:
     """
-    int_list = {'expires'}
+    int_list = {'expires', 'refs', 'probes'}
+    duration_list = {'expires_out', 'expires_in'}
 
     # in BSD style, change name to null if it is a question mark
     for entry in proc_data:
@@ -155,6 +186,9 @@ def _process(proc_data: List[Dict]) -> List[Dict]:
         for key in entry:
             if key in int_list:
                 entry[key] = jc.utils.convert_to_int(entry[key])
+
+            if key in duration_list:
+                entry[key] = _duration_to_seconds(entry[key])
 
     return proc_data
 
@@ -247,6 +281,19 @@ def parse(
                         'flags_mask': None,
                         'iface': rest[-1] if rest else None
                     }
+
+        # detect if macOS style was used with the -l option. Refs and Prbs are
+        # the last columns and can be blank
+        elif cleandata[0].split() == _MACOS_L_HEADER:
+            for line in cleandata[1:]:
+                splitline = line.split()
+                values = splitline + [None] * (len(_MACOS_L_COLUMNS) - len(splitline))
+                output_line = dict(zip(_MACOS_L_COLUMNS, values))
+
+                if output_line['hwaddress'] == '(incomplete)':
+                    output_line['hwaddress'] = None
+
+                raw_output.append(output_line)
 
         # otherwise, try bsd style
         else:
