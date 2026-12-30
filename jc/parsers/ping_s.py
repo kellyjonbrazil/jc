@@ -341,21 +341,39 @@ def _bsd_reply_fields(line):
     # 'icmp_seq='. Error messages that are not in _error_type_v4() also start
     # with '<bytes> bytes from <ip>: ', so check the labels. 'time=X ms' is
     # not there for a small payload; a 'time' label without a value is no reply.
+    # ping6 -v prints 'dst=<addr>' before 'time=X ms'. FreeBSD ping -H prints
+    # the sender as '<name> (<ip>)': the name is dropped as on Linux. ping6 -H
+    # prints '<name>,', where the ',' is left when the line has no IPv6 address.
     fields = line.split()
+    if len(fields) > 4 and fields[4].startswith('(') and fields[4].endswith(')'):
+        fields[3:5] = [fields[4][1:-1]]
+
+    if len(fields) > 3 and fields[3].endswith(','):
+        fields[3] = fields[3][:-1]
+
     if (len(fields) < 8
             or fields[4] not in ('icmp_seq', 'seq')
             or fields[6] not in ('ttl', 'hlim')
-            or fields[8:] == ['time']):
+            or fields[_bsd_time_index(fields):] == ['time']):
         # same exception as before the labels were checked
         raise IndexError('list index out of range')
     return fields
 
 
+def _bsd_time_index(fields):
+    # position of the 'time' label: after 'dst <addr>' with ping6 -v
+    if fields[8:9] == ['dst']:
+        return 10
+
+    return 8
+
+
 def _bsd_reply_time(fields):
     # 'time=X ms' is missing when the payload is too small to hold the send
     # time (e.g. `ping -s 8`)
-    if len(fields) > 8 and fields[8] == 'time':
-        return fields[9]
+    idx = _bsd_time_index(fields)
+    if len(fields) > idx + 1 and fields[idx] == 'time':
+        return fields[idx + 1]
 
     return None
 
