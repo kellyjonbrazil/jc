@@ -1,0 +1,12 @@
+Filesystem                                         Size    Used   Avail Capacity  Mounted on
+/dev/gpt/rootfs                                     20G    2.9G     15G    16%    /
+devfs                                              1.0k      0B    1.0k     0%    /dev
+/dev/gpt/efiboot0                                   34M    667k     33M     2%    /boot/efi
+/dev/vtbd2                                         780M     21M    696M     3%    /mnt/data
+/dev/vtbd3                                         780M     21M    696M     3%    /mnt/with space
+/dev/md7                                            65M     21M     38M    35%    /mnt/md
+tmpfs                                               34M    4.1k     34M     0%    /mnt/tmp
+/usr/share                                          20G    2.9G     15G    16%    /mnt/null
+tank                                               126M     26k    126M     0%    /tank
+tank/data                                          126M     25k    126M     0%    /tank/data
+tank/a rather long dataset name for the listing    126M     25k    126M     0%    /tank/a rather long dataset name for the listing

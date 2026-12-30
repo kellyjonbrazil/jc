@@ -1,6 +1,8 @@
 r"""jc - JSON Convert `finger` command output parser
 
-Supports `-s` output option. Does not support the `-l` detail option.
+Supports `-s` output option. Does not support the `-l` detail option, which
+is also the default for `finger <user>`, and gives an error for it. Use
+`finger -s <user>` instead.
 
 Usage (cli):
 
@@ -88,6 +90,7 @@ Examples:
 import re
 import jc.utils
 import jc.parsers.universal
+from jc.exceptions import ParseError
 
 
 class info():
@@ -180,6 +183,11 @@ def parse(data, raw=False, quiet=False):
         # be run through regex to find the login datetime and possibly other fields.
 
         data_lines = list(filter(None, jc.utils.splitlines(data)))
+
+        # a single line can be a message, e.g. `No one logged on.`
+        if 'Idle' not in data_lines[0] and len(data_lines) > 1:
+            raise ParseError('No header line with an `Idle` column found. The long format (`finger -l` and `finger <user>`) is not supported. Use `finger -s` instead.')
+
         sep_col = data_lines[0].find('Idle') + 4
         first_half = []
         second_half = []

@@ -11,6 +11,8 @@ Caveats:
   (e.g. `netstat -rA`)
 - The `L` option (listen queue sizes) is not supported on OSX and FreeBSD
   (e.g. `netstat -aL`)
+- The `m` option (memory statistics) is not supported on OSX and FreeBSD
+  (e.g. `netstat -m`)
 
 Usage (cli):
 

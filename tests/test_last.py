@@ -419,6 +419,36 @@ btmp begins Tue Nov 14 22:11:20 2023
             ]
         )
 
+    def test_last_s(self):
+        """
+        Test 'last -s' and 'last -s -y' on macOS 26.5.2, which print the
+        duration as a number of seconds padded with spaces
+        """
+        data = (
+            'kbrazil    console                         Sun Jan  4 10:12   still logged in\n'
+            'reboot time                                Sun Jan  4 10:11\n'
+            'kbrazil    ttys001                         Sat Jan  3 09:00 - crash  (    7200)\n'
+            'kbrazil    console                         Thu Jan  1 08:00 - 09:30  (   91800)\n'
+            'kbrazil    ttys002                         Fri Jan  2 10:00 - 10:00  (       0)\n'
+            '\n'
+            'wtmp begins Thu Jan  1 07:59:30 UTC 2026\n'
+        )
+        expected = [
+            {'user': 'kbrazil', 'tty': 'console', 'hostname': None, 'login': 'Sun Jan 4 10:12', 'logout': 'still logged in'},
+            {'user': 'reboot time', 'tty': None, 'hostname': None, 'login': 'Sun Jan 4 10:11'},
+            {'user': 'kbrazil', 'tty': 'ttys001', 'hostname': None, 'login': 'Sat Jan 3 09:00', 'logout': 'crash', 'duration': '7200', 'duration_seconds': 7200},
+            {'user': 'kbrazil', 'tty': 'console', 'hostname': None, 'login': 'Thu Jan 1 08:00', 'logout': '09:30', 'duration': '91800', 'duration_seconds': 91800},
+            {'user': 'kbrazil', 'tty': 'ttys002', 'hostname': None, 'login': 'Fri Jan 2 10:00', 'logout': '10:00', 'duration': '0', 'duration_seconds': 0}
+        ]
+        self.assertEqual(jc.parsers.last.parse(data, quiet=True), expected)
+        self.assertEqual(jc.parsers.last.parse(data.replace('\n', '\r\n'), quiet=True), expected)
+
+        data = 'kbrazil    console                         Thu Jan  1 2026 10:00 - crash  (  172800)\n'
+        self.assertEqual(
+            jc.parsers.last.parse(data, quiet=True),
+            [{'user': 'kbrazil', 'tty': 'console', 'hostname': None, 'login': 'Thu Jan 1 2026 10:00', 'logout': 'crash', 'duration': '172800', 'duration_seconds': 172800}]
+        )
+
     def test_last_wtmpdb(self):
         """
         Test the output of wtmpdb's 'last', captured on Debian 13

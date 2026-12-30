@@ -205,6 +205,22 @@ class MyTests(unittest.TestCase):
         )
         self.assertRaises(ParseError, jc.parsers.w.parse, data, quiet=True)
 
+    def test_w_d_process_list(self):
+        """
+        Test 'w -d' on FreeBSD 15.2, which prints the processes of each session
+        on tab-indented lines, raises ParseError instead of making them user rows
+        """
+        data = (
+            ' 2:12PM  up 3 mins, 6 users, load averages: 0.80, 0.42, 0.17\n'
+            'USER       TTY      FROM                                      LOGIN@  IDLE WHAT\n'
+            '\t\t2206      sle (sleep)\n'
+            'joeuser    pts/3    localhost                                 2:11PM     - sle \n'
+            '\t\t2210      vi\n'
+            'joeuser    pts/5    2001:db8:ffff::10                         2:11PM     - vi\n'
+        )
+        with self.assertRaisesRegex(ParseError, 'w -d'):
+            jc.parsers.w.parse(data, quiet=True)
+
 
 if __name__ == '__main__':
     unittest.main()
