@@ -122,6 +122,7 @@ Examples:
     }
 """
 import re
+import ipaddress
 from decimal import Decimal
 import jc.utils
 from copy import deepcopy
@@ -130,7 +131,7 @@ from jc.exceptions import ParseError
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.12'
+    version = '1.13'
     description = '`traceroute` and `traceroute6` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -181,6 +182,10 @@ RE_HEADER_HOPS_BYTES = re.compile(r'(?<!\d)(\d+) hops max, (\d+) byte packets')
 RE_PROBE_NAME_IP = re.compile(r'(?<!\S)(\S+)\s+\((\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}|[0-9a-fA-F:]+)\)+')
 RE_PROBE_IP_ONLY = re.compile(r'(?<!\S)(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})\s+([^\(])')
 RE_PROBE_IPV6_ONLY = re.compile(r'(?<!\S)(([a-fA-F0-9]*:)+[a-fA-F0-9]+(?:::|(?:\.\d{1,3}){3})?|[a-fA-F0-9]+::)')
+# A host name with no address after it: `traceroute6` on macOS and FreeBSD
+# prints only the name of a hop unless `-n` or `-l` is used. The name is
+# always followed by the RTT of the probe that was answered.
+RE_PROBE_NAME_ONLY = re.compile(r'(?<!\S)[A-Za-z0-9_][A-Za-z0-9_.-]*(?=\s+\d+(?:\.\d+)?\s+ms(?!\S))')
 RE_PROBE_BSD_IPV6 = re.compile(r'\b(?:[A-Fa-f0-9]{1,4}:){7}[A-Fa-f0-9]{1,4}\b')
 # A hop number is right-aligned at the start of the line. A line indented by four
 # or more spaces continues the previous hop, even if its first word is a number
@@ -217,7 +222,7 @@ class _Hop(object):
         """Adds a Probe instance to this hop's results."""
         if self.probes:
             probe_last = self.probes[-1]
-            if not probe.ip:
+            if not probe.ip and not probe.name:
                 probe.ip = probe_last.ip
                 probe.name = probe_last.name
         self.probes.append(probe)
@@ -257,6 +262,51 @@ class _Probe(object):
         return text
 
 
+def _is_address(text: str):
+    """True for an IPv4 or IPv6 address (with or without a zone)."""
+    try:
+        ipaddress.ip_address(text.split('%')[0])
+        return True
+    except ValueError:
+        return False
+
+
+def _get_name_only_matches(hop_string: str, matches: list):
+    """
+    Find the host names that are printed without an address. A name is the
+    first word of the line or follows a probe result or an AS number, is
+    not an address and is not read by another pattern. `matches` are the
+    matches of the other patterns in the order of their start.
+    """
+    name_matches = []
+    index = 0
+    covered_end = 0
+    result_start, result_end = 0, 0
+
+    for match in RE_PROBE_NAME_ONLY.finditer(hop_string):
+        start = match.start(0)
+
+        while index < len(matches) and matches[index][0].start(0) <= start:
+            other, other_type = matches[index]
+            covered_end = max(covered_end, other.end(0))
+            if other_type in ("RTT", "ASN"):
+                result_start, result_end = other.start(0), other.end(0)
+            index += 1
+
+        if start < covered_end or _is_address(match.group(0)):
+            continue
+
+        before_end = start
+        while before_end > 0 and hop_string[before_end - 1].isspace():
+            before_end -= 1
+
+        if before_end == 0 or hop_string[before_end - 1] == '*' \
+           or result_start < before_end <= result_end:
+            name_matches.append((match, "NAME_ONLY"))
+
+    return name_matches
+
+
 def _get_probes(hop_string: str):
     probes = []
     probe_asn_match = [ (match, "ASN") for match in RE_PROBE_ASN.finditer(hop_string)]
@@ -270,6 +320,8 @@ def _get_probes(hop_string: str):
     # than one of them. NAME_IP is first so it sorts ahead of a match that
     # starts at the same position.
     matches = sorted(probe_name_ip_match + probe_asn_match + probe_ip_only_match + probe_bsd_ipv6_match + probe_ipv6_only_match + probe_rtt_annotations, key=lambda x: x[0].start(0))
+    # A name with no address sorts behind the other matches that start at the same position
+    matches = sorted(matches + _get_name_only_matches(hop_string, matches), key=lambda x: x[0].start(0))
     probe, is_last_match_rtt = _Probe(), False
     name_ip_end = 0
     for match, match_type in matches:
@@ -291,6 +343,10 @@ def _get_probes(hop_string: str):
             probe.ip = probe.ip or match.group(0)
         elif match_type == "IP_IPV6_ONLY":
             probe.ip = probe.ip or match.group(1)
+        # A name with no address (`traceroute6` on macOS). The address stays empty.
+        elif match_type == "NAME_ONLY":
+            if not probe.ip and not probe.name:
+                probe.name = match.group(0)
         elif match_type == "RTT":
             if match.groups()[0]:
                 probe_rtt = Decimal(match.groups()[0])

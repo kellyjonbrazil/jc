@@ -7,6 +7,9 @@ jc - JSON Convert `ifconfig` command output parser
 
 No `ifconfig` options are supported.
 
+> Note: The interface name lists of `ifconfig -l` and `ifconfig -g` raise
+> an error.
+
 Consider using the `ip` command instead of `ifconfig` as it supports native
 JSON output.
 
@@ -29,7 +32,7 @@ Schema:
       {
         "name":                     string,
         "type":                     string,
-        "metric":                   integer
+        "metric":                   integer,
         "flags":                    integer,
         "state": [
                                     string
@@ -77,7 +80,7 @@ Schema:
         "vendor_sn":                string,
         "vendor_date":              string,
         "module_temperature":       string,
-        "module_voltage":           string
+        "module_voltage":           string,
         "ipv4": [
           {
             "address":              string,
@@ -85,7 +88,7 @@ Schema:
             "broadcast":            string
           }
         ],
-        "ipv6: [
+        "ipv6": [
           {
             "address":              string,
             "scope_id":             string,
@@ -242,4 +245,4 @@ Compatibility:  linux, aix, freebsd, darwin
 
 Source: [`jc/parsers/ifconfig.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/ifconfig.py)
 
-Version 2.7 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 2.8 by Kelly Brazil (kellyjonbrazil@gmail.com)

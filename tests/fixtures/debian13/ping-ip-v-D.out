@@ -1,0 +1,8 @@
+ai->ai_family: AF_INET, ai->ai_canonname: '127.0.0.1'
+PING 127.0.0.1 (127.0.0.1) 56(84) bytes of data.
+[1798524094.657948] 64 bytes from 127.0.0.1: icmp_seq=1 ident=310 ttl=64 time=0.039 ms
+[1798524095.678598] 64 bytes from 127.0.0.1: icmp_seq=2 ident=310 ttl=64 time=0.045 ms
+
+--- 127.0.0.1 ping statistics ---
+2 packets transmitted, 2 received, 0% packet loss, time 1021ms
+rtt min/avg/max/mdev = 0.039/0.042/0.045/0.003 ms

@@ -52,6 +52,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/rsync-i-stats.out'), 'r', encoding='utf-8') as f:
         generic_rsync_i_stats = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/rsync-ai-stats-openrsync.out'), 'r', encoding='utf-8') as f:
+        generic_rsync_ai_stats_openrsync = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/rsync-aih-stats-openrsync.out'), 'r', encoding='utf-8') as f:
+        generic_rsync_aih_stats_openrsync = f.read()
+
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/rsync-i-delete.out'), 'r', encoding='utf-8') as f:
         generic_rsync_i_delete = f.read()
 
@@ -109,6 +115,12 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/rsync-i-stats-streaming.json'), 'r', encoding='utf-8') as f:
         generic_rsync_i_stats_streaming_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/rsync-ai-stats-openrsync-streaming.json'), 'r', encoding='utf-8') as f:
+        generic_rsync_ai_stats_openrsync_streaming_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/rsync-aih-stats-openrsync-streaming.json'), 'r', encoding='utf-8') as f:
+        generic_rsync_aih_stats_openrsync_streaming_json = json.loads(f.read())
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/rsync-i-delete-streaming.json'), 'r', encoding='utf-8') as f:
         generic_rsync_i_delete_streaming_json = json.loads(f.read())
@@ -243,6 +255,61 @@ total size is 221.79G  speedup is 25,388.23
         Test 'rsync -i --stats' or 'rsync -i --info=stats[1-3]'
         """
         self.assertEqual(list(jc.parsers.rsync_s.parse(self.generic_rsync_i_stats.splitlines(), quiet=True)), self.generic_rsync_i_stats_streaming_json)
+
+    def test_rsync_s_ai_stats_openrsync(self):
+        """
+        Test 'rsync -ai --stats' with the openrsync of macOS
+        """
+        self.assertEqual(list(jc.parsers.rsync_s.parse(self.generic_rsync_ai_stats_openrsync.splitlines(), quiet=True)), self.generic_rsync_ai_stats_openrsync_streaming_json)
+
+    def test_rsync_s_aih_stats_openrsync(self):
+        """
+        Test 'rsync -aih --stats' with the openrsync of macOS
+        """
+        self.assertEqual(list(jc.parsers.rsync_s.parse(self.generic_rsync_aih_stats_openrsync.splitlines(), quiet=True)), self.generic_rsync_aih_stats_openrsync_streaming_json)
+
+    def test_rsync_s_binary_units(self):
+        """
+        Test the units of 'rsync -hh --stats' 3.5.2 (Mi)
+        """
+        data = (
+            'Total transferred file size: 1.50Mi bytes\nLiteral data: 1.50Mi bytes\nMatched data: 0 bytes\n'
+            '\nsent 1.50Mi bytes  received 112 bytes  3.00Mi bytes/sec\ntotal size is 1.50Mi  speedup is 1.00\n'
+        )
+        expected = {
+            'type': 'summary',
+            'transferred_file_size': 1572864, 'literal_data': 1572864, 'matched_data': 0,
+            'sent': 1572864, 'received': 112, 'bytes_sec': 3145728.0, 'total_size': 1572864, 'speedup': 1.0
+        }
+        self.assertEqual(list(jc.parsers.rsync_s.parse(data.splitlines(), quiet=True))[0], expected)
+
+    def test_rsync_s_binary_units_openrsync(self):
+        """
+        Test the units of 'rsync -hh --stats' with the openrsync of macOS (format from Apple's source code)
+        """
+        data = (
+            'Total transferred file size: 3418 KiB\nUnmatched data: 1.5 MiB\nMatched data: 0 B\nFile list size: 190 B\n'
+            '\nsent 98 bytes  received 112 bytes  210 bytes/sec\ntotal size is 98  speedup is 1.00\n'
+        )
+        result = list(jc.parsers.rsync_s.parse(data.splitlines(), quiet=True))[0]
+        self.assertEqual(result['transferred_file_size'], 3500032)
+        self.assertEqual(result['literal_data'], 1572864)
+        self.assertEqual(result['matched_data'], 0)
+        self.assertEqual(result['file_list_size'], 190)
+
+    def test_rsync_s_binary_units_log(self):
+        """
+        Test the summary of 'rsync -vvhh --log-file' 3.5.2
+        """
+        data = (
+            '2026/12/29 02:27:25 [27] >f+++++++++ v\n'
+            '2026/12/29 02:27:25 [27] sent 1.50Mi bytes  received 130 bytes  3.00Mi bytes/sec\n'
+            '2026/12/29 02:27:25 [27] total size is 1.50Mi  speedup is 1.00\n'
+        )
+        summary = list(jc.parsers.rsync_s.parse(data.splitlines(), quiet=True))[-1]
+        self.assertEqual(summary['sent'], 1572864)
+        self.assertEqual(summary['bytes_sec'], 3145728.0)
+        self.assertEqual(summary['total_size'], 1572864)
 
     def test_rsync_s_i_delete(self):
         """

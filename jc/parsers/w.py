@@ -1,5 +1,8 @@
 r"""jc - JSON Convert `w` command output parser
 
+> Note: The process list of `w -d` (FreeBSD, macOS) is not supported and
+> gives an error.
+
 Usage (cli):
 
     $ w | jc --w
@@ -105,7 +108,7 @@ from jc.exceptions import ParseError
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.8'
+    version = '1.9'
     description = '`w` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -162,12 +165,15 @@ def parse(data, raw=False, quiet=False):
 
     if jc.utils.has_data(data):
 
-        if not cleandata or not cleandata[0].strip():
+        if not cleandata or 'tty' not in cleandata[0].lower().split():
             raise ParseError('Missing the w header line (USER TTY ...)')
 
         header_text = cleandata[0].lower()
         # fixup for 'from' column that can be blank
         from_col = header_text.find('from')
+        # 'tty' is blank for sessions without a terminal (e.g. `ssh host w`)
+        tty_col = header_text.find('tty')
+        next_col = from_col if from_col != -1 else header_text.find('login@')
         # clean up 'login@' header
         # even though @ in a key is valid json, it can make things difficult
         header_text = header_text.replace('login@', 'login_at')
@@ -179,15 +185,31 @@ def parse(data, raw=False, quiet=False):
             if not entry.strip():
                 continue
 
-            output_line = {}
+            # `w -d` prints the processes of each session on lines that
+            # start with tabs
+            if entry.startswith('\t'):
+                raise ParseError('The process list of `w -d` is not supported')
 
-            # normalize data by inserting Null for missing data
-            temp_line = entry.split(maxsplit=len(headers) - 1)
+            output_line = {}
+            blank_cols = []
+
+            # tty column, always at column 1. It is blank if there is nothing
+            # before the next column. Without 'from', procps can start the
+            # 'login@' values one character left of their header
+            if headers[1:2] == ['tty'] and len(entry) > next_col > tty_col:
+                if not entry[tty_col:next_col - 1].strip():
+                    blank_cols.append(1)
 
             # fix from column, always at column 2
             if 'from' in headers and len(entry) > from_col:
                 if entry[from_col] in string.whitespace:
-                    temp_line.insert(2, '-')
+                    blank_cols.append(2)
+
+            # normalize data by inserting Null for missing data. A blank column
+            # is not split off, so split one time less for each of them
+            temp_line = entry.split(maxsplit=len(headers) - 1 - len(blank_cols))
+            for col in blank_cols:
+                temp_line.insert(col, '-')
 
             output_line = dict(zip(headers, temp_line))
             raw_output.append(output_line)

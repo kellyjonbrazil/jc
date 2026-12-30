@@ -52,6 +52,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/pidstat-hl-hash-line.json'), 'r', encoding='utf-8') as f:
         generic_pidstat_hl_hash_line_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/pidstat-hrdsu-human.out'), 'r', encoding='utf-8') as f:
+        generic_pidstat_hrdsu_human = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/pidstat-hrdsu-human.json'), 'r', encoding='utf-8') as f:
+        generic_pidstat_hrdsu_human_json = json.loads(f.read())
+
     def test_pidstat_nodata(self):
         """
         Test 'pidstat' with no data
@@ -87,6 +93,12 @@ class MyTests(unittest.TestCase):
         Test 'pidstat -hT'
         """
         self.assertEqual(jc.parsers.pidstat.parse(self.generic_pidstat_ht, quiet=True), self.generic_pidstat_ht_json)
+
+    def test_pidstat_hrdsu_human(self):
+        """
+        Test 'pidstat -hH --human -rdsu' (sysstat 12.7.9) with sizes printed with units
+        """
+        self.assertEqual(jc.parsers.pidstat.parse(self.generic_pidstat_hrdsu_human, quiet=True), self.generic_pidstat_hrdsu_human_json)
 
     def test_pidstat_hl_hash_line(self):
         """
@@ -150,6 +162,54 @@ class MyTests(unittest.TestCase):
             {"time": 5, "uid": 0, "pid": 1, "usr_ms": 99, "system_ms": 99, "guest_ms": 99}
         ]
         self.assertEqual(jc.parsers.pidstat.parse(data, quiet=True), expected)
+
+    def test_pidstat_number_columns(self):
+        """
+        Test that the number columns of 'pidstat -h -H' with -t, -v, -R and -d are converted to numbers
+        """
+        cases = [
+            (
+                [
+                    '# Time        UID      TGID       TID    %usr %system  %guest   %wait    %CPU   CPU  Command',
+                    '1798582712      0     22388         -    0.00    0.00    0.00    0.00    0.00     1  python3',
+                    '1798582712      0         -     22390    0.00    0.00    0.00    0.00    0.00     0  |__python3',
+                ],
+                [
+                    {'time': 1798582712, 'uid': 0, 'tgid': 22388, 'tid': None, 'percent_usr': 0.0, 'percent_system': 0.0, 'percent_guest': 0.0, 'percent_wait': 0.0, 'percent_cpu': 0.0, 'cpu': 1, 'command': 'python3'},
+                    {'time': 1798582712, 'uid': 0, 'tgid': None, 'tid': 22390, 'percent_usr': 0.0, 'percent_system': 0.0, 'percent_guest': 0.0, 'percent_wait': 0.0, 'percent_cpu': 0.0, 'cpu': 0, 'command': '|__python3'},
+                ]
+            ),
+            (
+                [
+                    '# Time        UID       PID threads   fd-nr  Command',
+                    '1798582712      0     22388       3       3  python3',
+                ],
+                [
+                    {'time': 1798582712, 'uid': 0, 'pid': 22388, 'threads': 3, 'fd_nr': 3, 'command': 'python3'},
+                ]
+            ),
+            (
+                [
+                    '# Time        UID       PID prio policy  Command',
+                    '1798582712      0     22388    0 NORMAL  python3',
+                ],
+                [
+                    {'time': 1798582712, 'uid': 0, 'pid': 22388, 'prio': 0, 'policy': 'NORMAL', 'command': 'python3'},
+                ]
+            ),
+            (
+                [
+                    '# Time        UID       PID   kB_rd/s   kB_wr/s kB_ccwr/s iodelay  Command',
+                    '1798582712      0     22388      0.00      0.00      0.00       0  python3',
+                ],
+                [
+                    {'time': 1798582712, 'uid': 0, 'pid': 22388, 'kb_rd_s': 0.0, 'kb_wr_s': 0.0, 'kb_ccwr_s': 0.0, 'iodelay': 0, 'command': 'python3'},
+                ]
+            ),
+        ]
+
+        for lines, expected in cases:
+            self.assertEqual(jc.parsers.pidstat.parse('\n'.join(lines), quiet=True), expected)
 
 
 if __name__ == '__main__':

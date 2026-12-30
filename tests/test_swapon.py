@@ -3,6 +3,7 @@ import unittest
 import json
 from typing import Dict
 from jc.parsers.swapon import parse
+from jc.exceptions import ParseError
 
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -48,6 +49,25 @@ class Swapon(unittest.TestCase):
         self.assertEqual(parse(data, quiet=True), [{
             'name': '/swap.img', 'type': 'file', 'size': 8222928896, 'used': 524288000, 'priority': -2
         }])
+
+    def test_swapon_header_only(self):
+        """
+        Test 'swapon -s' (or /proc/swaps) without swap areas: only the header line
+        """
+        data = 'Filename\t\t\t\tType\t\tSize\t\tUsed\t\tPriority\n'
+        self.assertEqual(parse(data, quiet=True), [])
+
+    def test_swapon_noheadings(self):
+        """
+        Test 'swapon --show --noheadings' and 'swapon --show=SIZE,NAME --noheadings'
+        (util-linux 2.41.6 and 2.42.4), which are not supported and raise an error
+        """
+        for data in ('/dev/zram0 partition 7.7G 2.9G 100\n', '7.7G /dev/zram0\n'):
+            with self.assertRaisesRegex(ParseError, 'swapon --noheadings'):
+                parse(data, quiet=True)
+
+            with self.assertRaisesRegex(ParseError, 'swapon --noheadings'):
+                parse(data, raw=True, quiet=True)
 
     def test_swapon_all(self):
         """

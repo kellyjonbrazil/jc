@@ -1,0 +1,10 @@
+PING 192.0.2.1 (192.0.2.1): 0 data bytes
+8 bytes from 192.0.2.1: seq=0 ttl=64
+8 bytes from 192.0.2.1: seq=0 ttl=64 (DUP!)
+8 bytes from 192.0.2.1: seq=1 ttl=64
+8 bytes from 192.0.2.1: seq=1 ttl=64 (DUP!)
+8 bytes from 192.0.2.1: seq=2 ttl=64
+8 bytes from 192.0.2.1: seq=2 ttl=64
+
+--- 192.0.2.1 ping statistics ---
+3 packets transmitted, 3 packets received, 2 duplicates, 0% packet loss

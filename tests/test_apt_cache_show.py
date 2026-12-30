@@ -72,7 +72,7 @@ class MyTests(unittest.TestCase):
             'conflicts': ['old-a', 'other-a'],
             'tag': ['admin::boot', 'role::program'],
             'maintainer': 'A Maintainer <a@example.com>',
-            'description': 'short text'
+            'description': 'short text  long text'
         }]
         self.assertEqual(jc.parse('apt_cache_show', data, quiet=True), expected)
 
@@ -112,6 +112,36 @@ class MyTests(unittest.TestCase):
                 'suggests': ['emacs']
             }
         ]
+        self.assertEqual(jc.parse('apt_cache_show', data, quiet=True), expected)
+
+    def test_apt_cache_show_description_and_description_en(self):
+        """
+        Test 'apt_cache_show' where a stanza has both Description and
+        Description-en: the Description-en text is used, in either order
+        """
+        expected = [{
+            'package': 'a',
+            'description': 'short text  long text',
+            'section': 'admin'
+        }]
+        data = (
+            'Package: a\n'
+            'Description: other short text\n'
+            ' other long text\n'
+            'Description-en: short text\n'
+            ' long text\n'
+            'Section: admin\n'
+        )
+        self.assertEqual(jc.parse('apt_cache_show', data, quiet=True), expected)
+
+        data = (
+            'Package: a\n'
+            'Description-en: short text\n'
+            ' long text\n'
+            'Description: other short text\n'
+            ' other long text\n'
+            'Section: admin\n'
+        )
         self.assertEqual(jc.parse('apt_cache_show', data, quiet=True), expected)
 
 

@@ -49,6 +49,7 @@ Schema:
 
     {
       "commit":               string,
+      "refs":                 string,        # [8]
       "author":               string/null,
       "author_email":         string/null,
       "date":                 string,
@@ -103,6 +104,9 @@ Schema:
         shown in `Notes (<ref>):`
     [7] with `--stat`, a name that starts with three or more spaces or
         ends with spaces is not shown exactly
+    [8] ref names of the commit as shown with `--decorate`. Only available
+        if git printed them. With the `oneline` formats they stay at the
+        start of "message"
 
 Examples:
 
@@ -143,4 +147,4 @@ Compatibility:  linux, darwin, cygwin, win32, aix, freebsd
 
 Source: [`jc/parsers/git_log_s.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/git_log_s.py)
 
-Version 1.10 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.11 by Kelly Brazil (kellyjonbrazil@gmail.com)

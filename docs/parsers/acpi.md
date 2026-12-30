@@ -28,7 +28,7 @@ Schema:
         "charge_percent":                   integer,
         "until_charged":                    string,
         "until_charged_hours":              integer,
-        "until_charged_minuts":             integer,
+        "until_charged_minutes":            integer,
         "until_charged_seconds":            integer,
         "until_charged_total_seconds":      integer,
         "charge_remaining":                 string,

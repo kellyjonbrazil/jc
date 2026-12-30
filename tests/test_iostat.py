@@ -239,6 +239,65 @@ class MyTests(unittest.TestCase):
                 self.assertEqual([r['timestamp'] for r in result], [first] * rows + [second] * rows)
                 self.assertEqual([r['device'] for r in result if r['type'] == 'device'], ['sda', 'sda'])
 
+    def test_iostat_h(self):
+        """
+        Test 'iostat -h' of several sysstat versions, and 'iostat -hx', which has several tables per report
+        """
+        for name in ('iostat-h', 'iostat-hx', 'iostat-h-sysstat-11.6', 'iostat-h-sysstat-12.0'):
+            path = os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic', name)
+            with open(path + '.out', 'r', encoding='utf-8') as f:
+                data = f.read()
+            with open(path + '.json', 'r', encoding='utf-8') as f:
+                expected = json.loads(f.read())
+
+            with self.subTest(name):
+                self.assertEqual(jc.parsers.iostat.parse(data, quiet=True), expected)
+
+    def test_iostat_h_without_cpu(self):
+        """
+        Test 'iostat -hd', which has no CPU report. This previously gave an empty result
+        """
+        data = '      tps    kB_read/s    kB_read Device\n     1.72        14.3k      28.4G sda\n'
+        self.assertEqual(jc.parsers.iostat.parse(data, quiet=True), [{
+            'device': 'sda', 'tps': 1.72, 'kb_read_s': 14.3, 'kb_read': 29779558, 'type': 'device',
+            'kb_read_s_bytes': 14643, 'kb_read_bytes': 30494267801
+        }])
+
+    def test_iostat_h_megabytes(self):
+        """
+        Test 'iostat -hm' and 'iostat --human -m'. The mb fields are in MiB
+        """
+        for data in (
+            '      tps    MB_read/s    MB_read Device\n     1.72       512.0k       1.5G sda\n',
+            'Device             tps    MB_read/s    MB_read\nsda               1.72       512.0k       1.5G\n'
+        ):
+            self.assertEqual(jc.parsers.iostat.parse(data, quiet=True), [{
+                'device': 'sda', 'tps': 1.72, 'mb_read_s': 0.5, 'mb_read': 1536, 'type': 'device',
+                'mb_read_s_bytes': 524288, 'mb_read_bytes': 1610612736
+            }])
+
+    def test_iostat_h_raw(self):
+        """
+        Test that raw output has the sizes as printed and no bytes fields
+        """
+        data = '      tps    kB_read/s Device\n     1.72        14.3k sda\n'
+        self.assertEqual(jc.parsers.iostat.parse(data, raw=True, quiet=True), [
+            {'device': 'sda', 'tps': '1.72', 'kb_read_s': '14.3k', 'type': 'device'}
+        ])
+
+    def test_iostat_hx_repeated_reports(self):
+        """
+        Test 'iostat -hxd 1 2' where the first report was cut short: its columns stay out of the second report
+        """
+        data = (
+            '     r/s Device\n    1.00 sda\n\n     w/s Device\n    2.00 sda\n\n'
+            '     r/s Device\n    3.00 sda\n\n     w/s Device\n    4.00 sda\n\n  aqu-sz  %util Device\n    0.32   4.6% sda\n'
+        )
+        self.assertEqual(jc.parsers.iostat.parse(data, quiet=True), [
+            {'device': 'sda', 'r_s': 1.0, 'w_s': 2.0, 'type': 'device'},
+            {'device': 'sda', 'r_s': 3.0, 'w_s': 4.0, 'aqu_sz': 0.32, 'percent_util': 4.6, 'type': 'device'}
+        ])
+
 
 if __name__ == '__main__':
     unittest.main()

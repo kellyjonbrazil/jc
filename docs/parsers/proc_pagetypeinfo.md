@@ -40,6 +40,7 @@ Schema:
           "free": [
                                       integer  # [0]
           ]
+        }
       ],
       "num_blocks_type": [
         {

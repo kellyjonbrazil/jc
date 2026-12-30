@@ -11,6 +11,8 @@ so `jc` can receive it.
 > supported (e.g. `{ time sleep 2; } 2>&1 | jc --time`). Zsh prints a line for
 > each command of a pipeline, which is not supported.
 
+The output of the BusyBox `time` command is supported, too.
+
 Usage (cli):
 
     $ /usr/bin/time -o timefile.out sleep 2; cat timefile.out | \\
@@ -141,10 +143,19 @@ import jc.utils
 from jc.exceptions import ParseError
 
 # Bash and Ksh builtin: `real 0m1.500s`
-_SHELL_RE = re.compile(r'(real|user|sys)\s+(\d+m\d+\.\d+s)\Z')
+# BusyBox: `real 0m 1.50s`, or `real 1h 0m 01s` from one hour on
+_SHELL_RE = re.compile(r'(real|user|sys)\s+(\d+m ?\d+\.\d+s|\d+h \d+m \d+s)\Z')
 
 # Zsh builtin: `sleep 2  0.00s user 0.01s system 0% cpu 2.003 total`
 _ZSH_RE = re.compile(r'(.*)  (\d+\.\d+)s user (\d+\.\d+)s system (\d+)% cpu ([\d:]+\.\d+) total\Z')
+
+# BSD/macOS `time -h`: `0.20s`, `1m1.00s`, `2h3m4.00s`, `1d2h3m4.00s`. Units
+# that are zero are left out and the decimal separator is the one of the locale.
+_BSD_HUMAN_TIME = r'(?:\d+d)?(?:\d+h)?(?:\d+m)?\d+[.,]\d\ds'
+_BSD_HUMAN_TIME_RE = re.compile(r'(?:(\d+)d)?(?:(\d+)h)?(?:(\d+)m)?(\d+)[.,](\d\d)s\Z')
+_BSD_HUMAN_RE = re.compile(
+    r'\s*(' + _BSD_HUMAN_TIME + r') real\s+(' + _BSD_HUMAN_TIME + r') user\s+(' + _BSD_HUMAN_TIME + r') sys\Z'
+)
 
 # GNU `time` prints this line first if the command fails
 _FAILED_RE = re.compile(r'Command (exited with non-zero status|terminated by signal) (\d+)\Z')
@@ -152,7 +163,7 @@ _FAILED_RE = re.compile(r'Command (exited with non-zero status|terminated by sig
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.8'
+    version = '1.9'
     description = '`/usr/bin/time` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -163,13 +174,29 @@ class info():
 __version__ = info.version
 
 
+def _split_time(value):
+    """Split `1:02.50`, `1m2.500s`, or `1h 2m 03s` at the units"""
+    return re.split(r'[hm:] ?', value.rstrip('s'))
+
+
 def _to_seconds(value):
-    """Convert `1m2.500s` or `1:02.50` to seconds"""
+    """Convert `1m2.500s`, `1h 2m 03s`, or `1:02.50` to seconds"""
     seconds = 0.0
-    for part in value.rstrip('s').replace('m', ':').split(':'):
+    for part in _split_time(value):
         seconds = seconds * 60 + float(part)
 
     return round(seconds, 3)
+
+
+def _bsd_human_to_seconds(value):
+    """Convert `1d2h3m4.50s` of BSD `time -h` to seconds. None if it is another format."""
+    human = _BSD_HUMAN_TIME_RE.match(value)
+    if not human:
+        return None
+
+    days, hours, minutes, seconds, centiseconds = human.groups()
+    total = int(days or 0) * 86400 + int(hours or 0) * 3600 + int(minutes or 0) * 60
+    return round(total + int(seconds) + int(centiseconds) / 100, 3)
 
 
 def _process(proc_data):
@@ -201,7 +228,7 @@ def _process(proc_data):
         proc_data['command_being_timed'] = proc_data['command_being_timed'][1:-1]
 
     if 'elapsed_time' in proc_data:
-        *hours, minutes, ss = proc_data['elapsed_time'].split(':')
+        *hours, minutes, ss = _split_time(proc_data['elapsed_time'])
         if '.' in ss:
             seconds, centiseconds = ss.split('.')
         else:
@@ -227,7 +254,10 @@ def _process(proc_data):
             proc_data[key] = jc.utils.convert_to_int(proc_data[key])
 
         if key in float_list:
-            if re.search(r'\d[m:]\d', proc_data[key]):
+            human_seconds = _bsd_human_to_seconds(proc_data[key])
+            if human_seconds is not None:
+                proc_data[key] = human_seconds
+            elif re.search(r'\d[hm:] ?\d', proc_data[key]):
                 proc_data[key] = _to_seconds(proc_data[key])
             else:
                 proc_data[key] = jc.utils.convert_to_float(proc_data[key])
@@ -281,6 +311,15 @@ def parse(data, raw=False, quiet=False):
                 raw_output['system_time'] = zsh.group(3)
                 raw_output['cpu_percent'] = zsh.group(4)
                 raw_output['real_time'] = zsh.group(5)
+                continue
+
+            # BSD/OSX default style with -h:
+            #         0.20s real              0.00s user              0.00s sys
+            bsd_human = _BSD_HUMAN_RE.match(line)
+            if bsd_human:
+                raw_output['real_time'] = bsd_human.group(1)
+                raw_output['user_time'] = bsd_human.group(2)
+                raw_output['system_time'] = bsd_human.group(3)
                 continue
 
             # linux default style:

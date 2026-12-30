@@ -5,6 +5,10 @@
 
 jc - JSON Convert `pip-list` command output parser
 
+> Note: Only the `columns` and `legacy` formats of `pip list` are supported.
+> `--format=freeze` and `--format=json` give an error (the json format is
+> already JSON).
+
 Usage (cli):
 
     $ pip list | jc --pip-list
@@ -77,4 +81,4 @@ Compatibility:  linux, darwin, cygwin, win32, aix, freebsd
 
 Source: [`jc/parsers/pip_list.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/pip_list.py)
 
-Version 1.7 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.8 by Kelly Brazil (kellyjonbrazil@gmail.com)

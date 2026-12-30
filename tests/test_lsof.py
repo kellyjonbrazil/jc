@@ -2,6 +2,7 @@ import os
 import json
 import unittest
 import jc.parsers.lsof
+from jc.exceptions import ParseError
 
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -76,6 +77,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/lsof--user-names-K.json'), 'r', encoding='utf-8') as f:
         generic_lsof_user_names_k_json = json.loads(f.read())
 
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/osx-26.7.3/lsof-nP-i.out'), 'r', encoding='utf-8') as f:
+        osx_26_7_3_lsof_np_i = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/osx-26.7.3/lsof-nP-i.json'), 'r', encoding='utf-8') as f:
+        osx_26_7_3_lsof_np_i_json = json.loads(f.read())
 
     def test_lsof_line_separators(self):
         """
@@ -203,6 +210,49 @@ class MyTests(unittest.TestCase):
         self.assertEqual([(r['pid'], r['user'], r['fd'], r['type'], r['name']) for r in result],
                          [(3074, '\u0430\u043b\u0435\u043a\u0441\u0435\u0439\u0032', '3u', 'IPv4', '*:5302'),
                           (3076, '\u5c71\u7530\u592a\u90ce', '3u', 'IPv4', '*:5304')])
+
+    def test_lsof_without_header(self):
+        """
+        Test the 'lsof' output of BusyBox, which has no header row. Should raise ParseError
+        """
+        data = '1\t/bin/busybox\t0\t/dev/null\n1\t/bin/busybox\t1\tpipe:[12345]\n'
+        self.assertRaises(ParseError, jc.parsers.lsof.parse, data, quiet=True)
+
+    def test_lsof_np_i_osx_26_7_3(self):
+        """
+        Test 'lsof -nP -i' on macOS 26.7.3, where the NODE column holds the protocol
+        """
+        result = jc.parsers.lsof.parse(self.osx_26_7_3_lsof_np_i, quiet=True)
+        self.assertEqual(result, self.osx_26_7_3_lsof_np_i_json)
+        self.assertEqual([(r['node'], r['protocol']) for r in result],
+                         [(None, 'TCP'), (None, 'TCP'), (None, 'TCP'), (None, 'UDP'), (None, 'UDP'), (None, 'TCP')])
+
+        raw = jc.parsers.lsof.parse(self.osx_26_7_3_lsof_np_i, raw=True, quiet=True)
+        self.assertEqual([r['node'] for r in raw], ['TCP', 'TCP', 'TCP', 'UDP', 'UDP', 'TCP'])
+        self.assertTrue(all('protocol' not in r for r in raw))
+
+    def test_lsof_protocol_linux(self):
+        """
+        Test that 'sudo lsof' on Centos 7.7 has the protocol of the network files and null for the other files
+        """
+        result = jc.parsers.lsof.parse(self.centos_7_7_lsof_sudo, quiet=True)
+        self.assertTrue(all('protocol' in r for r in result))
+        self.assertEqual(sorted(set(r['protocol'] for r in result if r['protocol'])), ['ALL', 'TCP', 'UDP'])
+        self.assertTrue(all(r['node'] is None for r in result if r['protocol']))
+        self.assertTrue(all(r['protocol'] is None for r in result if r['node'] is not None))
+        self.assertEqual(set(r['type'] for r in result if r['protocol'] in ('TCP', 'UDP')), {'IPv4', 'IPv6'})
+
+    def test_lsof_protocol_with_digits(self):
+        """
+        Test that a protocol name with a digit in it is not read as a node number
+        """
+        data = (
+            'COMMAND     PID    USER   FD   TYPE             DEVICE SIZE/OFF   NODE NAME\n'
+            'configd     544    root   12u  IPv6 0x1c2d3e4f5a6b7c07      0t0 ICMPV6 *:*\n'
+            'configd     544    root  cwd    DIR               1,16      640      2 /\n'
+        )
+        result = jc.parsers.lsof.parse(data, quiet=True)
+        self.assertEqual([(r['node'], r['protocol']) for r in result], [(None, 'ICMPV6'), (2, None)])
 
 
 if __name__ == '__main__':

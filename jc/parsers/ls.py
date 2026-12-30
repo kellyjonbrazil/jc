@@ -38,6 +38,10 @@ reliably. Use `--time-style=long-iso` or `--time-style=full-iso` instead.
 > output as `ls -l` output. Alternatively, `vdir` can be used, which is the
 > same as running `ls -lb`.
 
+> Note: Long listings need the owner and group columns. Listings without
+> one or both of them (e.g. `ls -g`, `ls -o`, or `ls -lG` with GNU `ls`)
+> raise a `ParseError`.
+
 The `epoch` calculated timestamp field is naive. (i.e. based on the local
 time of the system the parser is run on)
 
@@ -185,6 +189,9 @@ Examples:
 """
 import re
 import jc.utils
+from jc.exceptions import ParseError
+
+_MISSING_COLUMN_MSG = 'Long listings need the owner and group columns: use ls -l without -g, -o, or -G'
 
 _PERM_RE = re.compile(r'[-dclpsbDCMnP?](([-r][-w][-xsS]){2}([-r][-w][-xtT])|\?{9})[+]?')
 # entries `ls` cannot stat print '?' for the permissions and every field
@@ -231,10 +238,17 @@ _ACL_LINE_RE = re.compile(r' [0-9]+: (.+ (?:allow|deny)(?: .*)?)\Z')
 # a size with a unit, as printed with -h, --si or --block-size
 _SIZE_UNIT_RE = re.compile(r'([0-9]+)(?:[.,]([0-9]))?([kKMGTPEZY](?:i?B)?|B)\Z')
 
+# parts of a date that starts one or two fields early because the owner or
+# group column is missing (see _is_missing_column)
+_DAY_RE = re.compile(r'\d{1,2}\Z')
+_TIME_OR_YEAR_RE = re.compile(r'\d{1,2}:\d{2}|-?\d{4,}\Z')
+_ISO_DATE_OR_TIME_RE = re.compile(r'-?\d{3,}-\d{2}-\d{2}\Z|\d{1,2}:\d{2}')
+_NO_DIGIT_RE = re.compile(r'\D+\Z')
+
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.16'
+    version = '1.17'
     description = '`ls` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -338,6 +352,37 @@ def _split_entry(line, field_count):
 
     filename = line[pos + 1:] if pos < length else None
     return fields, filename
+
+
+def _is_missing_column(fields, date_start):
+    """
+    Return True if the date of an `ls -l` entry starts one or two fields
+    before `date_start`, its index in `fields` (as returned by
+    _split_entry), because the owner or group column is missing (e.g. `ls
+    -g` or `ls -o`). The size field then holds an ISO date or a time, or
+    the time or year follows the day where a correct line has the month or
+    the day ('Dec 28 19:27' or '28 Dec 19:27').
+    """
+    field_count = len(fields)
+
+    if field_count <= date_start:
+        return False
+
+    size = fields[date_start - 1]
+    first = fields[date_start]
+
+    if _ISO_DATE_OR_TIME_RE.match(size):
+        return True
+
+    # two columns missing
+    if _DAY_RE.match(size) and _TIME_OR_YEAR_RE.match(first):
+        return True
+
+    if field_count == date_start + 1 or not _TIME_OR_YEAR_RE.match(fields[date_start + 1]):
+        return False
+
+    # one column missing: 'Dec 28 19:27' or '28 Dec 19:27' starts at the size
+    return bool(_DAY_RE.match(first) or (_DAY_RE.match(size) and _NO_DIGIT_RE.match(first)))
 
 
 def _is_total(line):
@@ -641,6 +686,7 @@ def parse(data, raw=False, quiet=False):
             # --time-style=full-iso formats, 2 for --time-style=long-iso,
             # 4 for -T on macOS and BSD (see _detect_date_width)
             date_width = None
+            missing_column = None
 
             # extra lines of a filename with newlines are collected here and
             # joined onto the last entry once, when the entry is complete
@@ -729,6 +775,14 @@ def parse(data, raw=False, quiet=False):
                 fixed_width = 4 + size_width + entry_date_width
 
                 parsed_line, filename = _split_entry(entry, fixed_width)
+
+                # all entry lines of a listing have the same columns, so the
+                # first one with a date shows if the owner or group is missing
+                if missing_column is None and not single_token_date:
+                    missing_column = _is_missing_column(parsed_line, 4 + size_width)
+
+                if missing_column:
+                    raise ParseError(_MISSING_COLUMN_MSG)
 
                 # a line that has too few fields, or no filename on the last
                 # line, is either a truncated last line or the continuation of

@@ -28,32 +28,45 @@ Schema:
 
     [
       {
-        "time":             integer,
-        "uid":              integer,
-        "pid":              integer,
-        "percent_usr":      float,
-        "percent_system":   float,
-        "percent_guest":    float,
-        "percent_cpu":      float,
-        "cpu":              integer,
-        "minflt_s":         float,
-        "majflt_s":         float,
-        "vsz":              integer,
-        "rss":              integer,
-        "percent_mem":      float,
-        "stksize":          integer,
-        "stkref":           integer,
-        "kb_rd_s":          float,
-        "kb_wr_s":          float,
-        "kb_ccwr_s":        float,
-        "cswch_s":          float,
-        "nvcswch_s":        float,
-        "usr_ms":           integer,
-        "system_ms":        integer,
-        "guest_ms":         integer,
-        "command":          string
+        "time":                  integer,
+        "uid":                   integer,
+        "pid":                   integer,
+        "tgid":                  integer/null,
+        "tid":                   integer/null,
+        "percent_usr":           float,
+        "percent_system":        float,
+        "percent_guest":         float,
+        "percent_wait":          float,
+        "percent_cpu":           float,
+        "cpu":                   integer,
+        "minflt_s":              float,
+        "majflt_s":              float,
+        "vsz":                   integer,
+        "rss":                   integer,
+        "percent_mem":           float,
+        "stksize":               integer,
+        "stkref":                integer,
+        "kb_rd_s":               float,
+        "kb_wr_s":               float,
+        "kb_ccwr_s":             float,
+        "iodelay":               integer,
+        "cswch_s":               float,
+        "nvcswch_s":             float,
+        "usr_ms":                integer,
+        "system_ms":             integer,
+        "guest_ms":              integer,
+        "threads":               integer,
+        "fd_nr":                 integer,
+        "prio":                  integer,
+        "policy":                string,
+        "command":               string,
+        "<size field>_bytes":    integer  # [0]
       }
     ]
+
+    [0] only if the size is printed with a unit (`pidstat --human`). The
+        size fields are vsz, rss, stksize, stkref, kb_rd_s, kb_wr_s, and
+        kb_ccwr_s. The field itself is then converted to kB (1024 bytes)
 
 Examples:
 
@@ -156,4 +169,4 @@ Compatibility:  linux
 
 Source: [`jc/parsers/pidstat.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/pidstat.py)
 
-Version 1.5 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.6 by Kelly Brazil (kellyjonbrazil@gmail.com)

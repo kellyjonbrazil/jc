@@ -1,0 +1,7 @@
+COMMAND     PID    USER   FD   TYPE             DEVICE SIZE/OFF NODE NAME
+rapportd    967 joeuser   12u  IPv4 0x1c2d3e4f5a6b7c01      0t0  TCP *:49152 (LISTEN)
+rapportd    967 joeuser   14u  IPv6 0x1c2d3e4f5a6b7c02      0t0  TCP *:49152 (LISTEN)
+rapportd    967 joeuser   20u  IPv6 0x1c2d3e4f5a6b7c03      0t0  TCP [2001:db8::10]:49152->[2001:db8::20]:50238 (ESTABLISHED)
+rapportd    967 joeuser   21u  IPv6 0x1c2d3e4f5a6b7c04      0t0  UDP *:3722
+identitys   977 joeuser   10u  IPv4 0x1c2d3e4f5a6b7c05      0t0  UDP *:*
+ssh       20554 joeuser    3u  IPv4 0x1c2d3e4f5a6b7c06      0t0  TCP 192.0.2.10:49160->192.0.2.20:22 (ESTABLISHED)

@@ -5,6 +5,9 @@
 
 jc - JSON Convert `w` command output parser
 
+> Note: The process list of `w -d` (FreeBSD, macOS) is not supported and
+> gives an error.
+
 Usage (cli):
 
     $ w | jc --w
@@ -128,4 +131,4 @@ Compatibility:  linux, darwin, cygwin, aix, freebsd
 
 Source: [`jc/parsers/w.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/w.py)
 
-Version 1.8 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.9 by Kelly Brazil (kellyjonbrazil@gmail.com)

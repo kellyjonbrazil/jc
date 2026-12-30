@@ -1,0 +1,7 @@
+PING fe80::1%eth0 (fe80::1%2): 56 data bytes
+64 bytes from fe80::1: seq=0 ttl=64 time=0.071 ms
+64 bytes from fe80::1: seq=1 ttl=64 time=0.096 ms
+
+--- fe80::1%eth0 ping statistics ---
+2 packets transmitted, 2 packets received, 0% packet loss
+round-trip min/avg/max = 0.071/0.083/0.096 ms

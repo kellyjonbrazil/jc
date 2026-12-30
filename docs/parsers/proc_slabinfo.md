@@ -46,6 +46,7 @@ Schema:
           "active_slabs":                   integer,
           "num_slabs":                      integer,
           "shared_avail":                   integer
+        }
       }
     ]
 

@@ -9,6 +9,27 @@ THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 class MyTests(unittest.TestCase):
 
     # input
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd15/df-h.out'), 'r', encoding='utf-8') as f:
+        freebsd15_df_h = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd15/df-h.json'), 'r', encoding='utf-8') as f:
+        freebsd15_df_h_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd15/df-si.out'), 'r', encoding='utf-8') as f:
+        freebsd15_df_hh = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd15/df-si.json'), 'r', encoding='utf-8') as f:
+        freebsd15_df_hh_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd15/df-ih.out'), 'r', encoding='utf-8') as f:
+        freebsd15_df_ih = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd15/df-ih.json'), 'r', encoding='utf-8') as f:
+        freebsd15_df_ih_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd15/df-k.out'), 'r', encoding='utf-8') as f:
+        freebsd15_df_k = f.read()
+
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/centos-7.7/df.out'), 'r', encoding='utf-8') as f:
         centos_7_7_df = f.read()
 
@@ -356,6 +377,100 @@ class MyTests(unittest.TestCase):
                 with open(f'{path}.json', 'r', encoding='utf-8') as f:
                     expected = json.loads(f.read())
                 self.assertEqual(jc.parsers.df.parse(data, quiet=True), expected)
+
+    def test_df_busybox_ph(self):
+        """
+        Test 'df -Ph' of BusyBox 1.38, which prints powers of 1024 under a
+        'Capacity' header
+        """
+        path = os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/df-linux-busybox-Ph')
+        with open(f'{path}.out', 'r', encoding='utf-8') as f:
+            data = f.read()
+        with open(f'{path}.json', 'r', encoding='utf-8') as f:
+            expected = json.loads(f.read())
+        self.assertEqual(jc.parsers.df.parse(data, quiet=True), expected)
+
+    def test_df_filesystem_with_percent_and_path(self):
+        """
+        Test 'df' (coreutils 9.7) with a filesystem name that contains a
+        percent value followed by a path. The values of the row are the ones
+        in front of the mount point, which starts below its header.
+        """
+        data = (
+            'Filesystem                   1K-blocks  Used Available Use% Mounted on\n'
+            'tmpfs                             1024     0      1024   0% /mnt/a\n'
+            'data 9000 100 8900 2% /mnt/b      1024     0      1024   0% /mnt/c\n'
+        )
+        result = jc.parsers.df.parse(data, quiet=True)
+        self.assertEqual(len(result), 2)
+        self.assertEqual(result[0]['mounted_on'], '/mnt/a')
+        self.assertEqual(result[1], {
+            'filesystem': 'data 9000 100 8900 2% /mnt/b',
+            '1k_blocks': 1024,
+            'used': 0,
+            'available': 1024,
+            'use_percent': 0,
+            'mounted_on': '/mnt/c'
+        })
+
+
+    def test_df_h_freebsd15(self):
+        """
+        Test 'df -h' on FreeBSD 15.2
+        """
+        self.assertEqual(jc.parsers.df.parse(self.freebsd15_df_h, quiet=True), self.freebsd15_df_h_json)
+
+    def test_df_hh_freebsd15(self):
+        """
+        Test 'df -H' on FreeBSD 15.2
+        """
+        self.assertEqual(jc.parsers.df.parse(self.freebsd15_df_hh, quiet=True), self.freebsd15_df_hh_json)
+
+    def test_df_ih_freebsd15(self):
+        """
+        Test 'df -ih' on FreeBSD 15.2
+        """
+        self.assertEqual(jc.parsers.df.parse(self.freebsd15_df_ih, quiet=True), self.freebsd15_df_ih_json)
+
+    def test_df_h_freebsd15_units(self):
+        """
+        Test FreeBSD 15.2 'df -h' (powers of 1024, unit K) and 'df -H' (powers of 1000, unit k) against 'df -k' of the same host
+        """
+        exact = {x['mounted_on']: x for x in jc.parsers.df.parse(self.freebsd15_df_k, quiet=True)}
+        for data in (self.freebsd15_df_h, self.freebsd15_df_hh, self.freebsd15_df_ih):
+            result = jc.parsers.df.parse(data, quiet=True)
+            self.assertEqual(len(result), len(exact))
+            for row in result:
+                ref = exact[row['mounted_on']]
+                for key, ref_key in (('size', '1024_blocks'), ('used', 'used'), ('available', 'available')):
+                    if ref[ref_key] > 1024:
+                        self.assertAlmostEqual(row[key], ref[ref_key] * 1024, delta=ref[ref_key] * 1024 * 0.025)
+
+        result = jc.parsers.df.parse(self.freebsd15_df_h, quiet=True)
+        self.assertEqual(result[0]['size'], 18 * 1024 ** 3)
+        self.assertEqual(result[1]['size'], 1024)
+        self.assertEqual(result[2]['used'], 651 * 1024)
+        result = jc.parsers.df.parse(self.freebsd15_df_hh, quiet=True)
+        self.assertEqual(result[0]['size'], 20 * 1000 ** 3)
+
+    def test_df_ih_freebsd15_inodes(self):
+        """
+        Test FreeBSD 15.2 'df -ih': the inode counts are powers of 1000 while the sizes are powers of 1024
+        """
+        result = jc.parsers.df.parse(self.freebsd15_df_ih, quiet=True)
+        self.assertEqual(result[0]['iused'], 34000)
+        self.assertEqual(result[0]['ifree'], 2500000)
+        self.assertEqual(result[0]['size'], 18 * 1024 ** 3)
+
+    def test_df_h_freebsd15_no_kilobyte_size(self):
+        """
+        Test FreeBSD 15.2 'df -h /': a listing without a size in K is read as powers of 1000
+        """
+        data = (
+            'Filesystem         Size    Used   Avail Capacity  Mounted on\n'
+            '/dev/gpt/rootfs     18G    2.7G     14G    16%    /\n'
+        )
+        self.assertEqual(jc.parsers.df.parse(data, quiet=True)[0]['size'], 18 * 1000 ** 3)
 
 
 if __name__ == '__main__':

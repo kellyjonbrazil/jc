@@ -36,6 +36,9 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/debian13/who.out'), 'r', encoding='utf-8') as f:
         debian13_who = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/osx-27.2.1/who-a.out'), 'r', encoding='utf-8') as f:
+        osx_27_2_1_who_a = f.read()
+
     # output
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/centos-7.7/who.json'), 'r', encoding='utf-8') as f:
         centos_7_7_who_json = json.loads(f.read())
@@ -63,6 +66,9 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/debian13/who.json'), 'r', encoding='utf-8') as f:
         debian13_who_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/osx-27.2.1/who-a.json'), 'r', encoding='utf-8') as f:
+        osx_27_2_1_who_a_json = json.loads(f.read())
 
 
     def test_who_nodata(self):
@@ -124,6 +130,53 @@ class MyTests(unittest.TestCase):
         Test 'who' on Debian13
         """
         self.assertEqual(jc.parsers.who.parse(self.debian13_who, quiet=True), self.debian13_who_json)
+
+    def test_who_a_osx_27_2_1(self):
+        """
+        Test 'who -a' on macOS 27.2.1, which has no idle time or pid columns
+        """
+        self.assertEqual(jc.parsers.who.parse(self.osx_27_2_1_who_a, quiet=True), self.osx_27_2_1_who_a_json)
+
+    def test_who_osx_state_and_idle(self):
+        """
+        Test 'who -TuH' on macOS 27.2.1, which has an idle time but no pid
+        """
+        data = (
+            'NAME             S LINE         TIME         IDLE  FROM            \n'
+            'joeuser          + console      Dec 27 14:25 06:11 \n'
+            'joeuser          + ttys002      Dec 28 16:06 04:23 (192.168.1.5)\n'
+        )
+        expected = [
+            {'user': 'joeuser', 'writeable_tty': '+', 'tty': 'console', 'time': 'Dec 27 14:25', 'idle': '06:11', 'epoch': None},
+            {'user': 'joeuser', 'writeable_tty': '+', 'tty': 'ttys002', 'time': 'Dec 28 16:06', 'idle': '04:23', 'from': '192.168.1.5', 'epoch': None}
+        ]
+        self.assertEqual(jc.parsers.who.parse(data, quiet=True), expected)
+
+    def test_who_osx_blank_tty(self):
+        """
+        Test 'who am i' on macOS 27.2.1 in a terminal without a login record
+        """
+        data = 'joeuser                       Dec 28 16:24 \n'
+        expected = [{'user': 'joeuser', 'time': 'Dec 28 16:24', 'epoch': None}]
+        self.assertEqual(jc.parsers.who.parse(data, quiet=True), expected)
+
+    def test_who_a_freebsd(self):
+        """
+        Test 'who -aH' on FreeBSD (from the EXAMPLES section of its man page)
+        """
+        data = (
+            'NAME             S LINE         TIME         IDLE  FROM\n'
+            '                 - system boot  Aug 26 16:23   .\n'
+            'fernape          - ttyv0        Aug 26 16:23   .\n'
+            'root             - ttyv1        Aug 26 16:23 00:01\n'
+        )
+        expected = [
+            {'event': 'reboot', 'time': 'Aug 26 16:23', 'epoch': None},
+            {'user': 'fernape', 'writeable_tty': '-', 'tty': 'ttyv0', 'time': 'Aug 26 16:23', 'idle': '.', 'epoch': None},
+            {'user': 'root', 'writeable_tty': '-', 'tty': 'ttyv1', 'time': 'Aug 26 16:23', 'idle': '00:01', 'epoch': None}
+        ]
+        self.assertEqual(jc.parsers.who.parse(data, quiet=True), expected)
+
     def test_who_user_names_like_events(self):
         """
         Test users named like events are users, not events

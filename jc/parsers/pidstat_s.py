@@ -31,39 +31,51 @@ Usage (module):
 Schema:
 
     {
-      "time":             integer,
-      "uid":              integer,
-      "pid":              integer,
-      "percent_usr":      float,
-      "percent_system":   float,
-      "percent_guest":    float,
-      "percent_wait":     float,
-      "percent_cpu":      float,
-      "cpu":              integer,
-      "minflt_s":         float,
-      "majflt_s":         float,
-      "vsz":              integer,
-      "rss":              integer,
-      "percent_mem":      float,
-      "stksize":          integer,
-      "stkref":           integer,
-      "kb_rd_s":          float,
-      "kb_wr_s":          float,
-      "kb_ccwr_s":        float,
-      "cswch_s":          float,
-      "nvcswch_s":        float,
-      "usr_ms":           integer,
-      "system_ms":        integer,
-      "guest_ms":         integer,
-      "command":          string,
+      "time":                  integer,
+      "uid":                   integer,
+      "pid":                   integer,
+      "tgid":                  integer/null,
+      "tid":                   integer/null,
+      "percent_usr":           float,
+      "percent_system":        float,
+      "percent_guest":         float,
+      "percent_wait":          float,
+      "percent_cpu":           float,
+      "cpu":                   integer,
+      "minflt_s":              float,
+      "majflt_s":              float,
+      "vsz":                   integer,
+      "rss":                   integer,
+      "percent_mem":           float,
+      "stksize":               integer,
+      "stkref":                integer,
+      "kb_rd_s":               float,
+      "kb_wr_s":               float,
+      "kb_ccwr_s":             float,
+      "iodelay":               integer,
+      "cswch_s":               float,
+      "nvcswch_s":             float,
+      "usr_ms":                integer,
+      "system_ms":             integer,
+      "guest_ms":              integer,
+      "threads":               integer,
+      "fd_nr":                 integer,
+      "prio":                  integer,
+      "policy":                string,
+      "command":               string,
+      "<size field>_bytes":    integer,     # [0]
 
       # below object only exists if using -qq or ignore_exceptions=True
       "_jc_meta": {
-        "success":        boolean,     # false if error parsing
-        "error":          string,      # exists if "success" is false
-        "line":           string       # exists if "success" is false
+        "success":             boolean,     # false if error parsing
+        "error":               string,      # exists if "success" is false
+        "line":                string       # exists if "success" is false
       }
     }
+
+    [0] only if the size is printed with a unit (`pidstat --human`). The
+        size fields are vsz, rss, stksize, stkref, kb_rd_s, kb_wr_s, and
+        kb_ccwr_s. The field itself is then converted to kB (1024 bytes)
 
 Examples:
 
@@ -85,11 +97,12 @@ from jc.streaming import (
     add_jc_meta, streaming_input_type_check, streaming_line_input_type_check, raise_or_yield
 )
 from jc.exceptions import ParseError
+from jc.parsers.pidstat import _process as _process_list
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.4'
+    version = '1.5'
     description = '`pidstat -h -H` command streaming parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -113,25 +126,7 @@ def _process(proc_data: Dict) -> Dict:
 
         Dictionary. Structured data to conform to the schema.
     """
-    int_list = {
-        'time', 'uid', 'pid', 'cpu', 'vsz', 'rss', 'stksize', 'stkref',
-        'usr_ms', 'system_ms', 'guest_ms'
-    }
-
-    float_list = {
-        'percent_usr', 'percent_system', 'percent_guest', 'percent_wait',
-        'percent_cpu', 'minflt_s', 'majflt_s', 'percent_mem', 'kb_rd_s',
-        'kb_wr_s', 'kb_ccwr_s', 'cswch_s', 'nvcswch_s'
-    }
-
-    for key in proc_data:
-        if key in int_list:
-            proc_data[key] = jc.utils.convert_to_int(proc_data[key])
-
-        if key in float_list:
-            proc_data[key] = jc.utils.convert_to_float(proc_data[key])
-
-    return proc_data
+    return _process_list([proc_data])[0]
 
 
 # id columns: one of these is in every pidstat header

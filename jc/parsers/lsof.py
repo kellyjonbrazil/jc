@@ -1,5 +1,8 @@
 r"""jc - JSON Convert `lsof` command output parser
 
+> Note: The `lsof` command of BusyBox (e.g. on Alpine) is not supported since
+> it does not print a header row.
+
 Usage (cli):
 
     $ lsof | jc --lsof
@@ -19,16 +22,20 @@ Schema:
       {
         "command":    string,
         "pid":        integer,
-        "tid":        integer,
-        "taskcmd":    string,
+        "tid":        integer/null,
+        "taskcmd":    string/null,
         "ppid":       integer,
         "pgid":       integer,
         "user":       string,
         "fd":         string,
-        "type":       string,
-        "device":     string,
-        "size_off":   integer,
-        "node":       integer,
+        "type":       string/null,
+        "device":     string/null,
+        "size_off":   integer/null,
+        "node":       integer/null,
+        "protocol":   string/null,
+        "size":       string/null,    # -s option
+        "offset":     string/null,    # -o option
+        "nlink":      string/null,    # +L option
         "name":       string
       }
     ]
@@ -47,6 +54,7 @@ Examples:
         "device": "253,0",
         "size_off": 224,
         "node": 64,
+        "protocol": null,
         "name": "/"
       },
       {
@@ -59,6 +67,7 @@ Examples:
         "device": "253,0",
         "size_off": 224,
         "node": 64,
+        "protocol": null,
         "name": "/"
       },
       {
@@ -71,6 +80,7 @@ Examples:
         "device": "253,0",
         "size_off": 1624520,
         "node": 50360451,
+        "protocol": null,
         "name": "/usr/lib/systemd/systemd"
       },
       ...
@@ -120,11 +130,12 @@ Examples:
 import re
 import jc.utils
 import jc.parsers.universal
+from jc.exceptions import ParseError
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.8'
+    version = '1.9'
     description = '`lsof` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -142,6 +153,7 @@ _NUMBER_COLUMNS = {'pid', 'tid', 'ppid', 'pgid'}
 # the ASCII characters str.split() and str.strip() treat as whitespace
 _SPACE = ' \t\n\r\x0b\x0c\x1c\x1d\x1e\x1f'
 _WORD_RE = re.compile('[^' + _SPACE + ']+')
+_NUMBER_RE = re.compile('[0-9]+')
 
 
 def _process(proc_data):
@@ -159,9 +171,25 @@ def _process(proc_data):
     int_list = {'pid', 'tid', 'ppid', 'pgid', 'size_off', 'node'}
 
     for entry in proc_data:
+        # the NODE column of a network file holds its protocol (TCP, UDP)
+        # and not a number
+        protocol = None
+        if entry.get('node') and not _NUMBER_RE.fullmatch(entry['node']):
+            protocol = entry['node']
+            entry['node'] = None
+
         for key in entry:
             if key in int_list:
                 entry[key] = jc.utils.convert_to_int(entry[key])
+
+        # add the protocol field after the node field
+        if 'node' in entry:
+            fields = list(entry.items())
+            entry.clear()
+            for key, value in fields:
+                entry[key] = value
+                if key == 'node':
+                    entry['protocol'] = protocol
 
     return proc_data
 
@@ -265,6 +293,9 @@ def parse(data, raw=False, quiet=False):
     cleandata = list(filter(None, jc.utils.splitlines(data)))
 
     if jc.utils.has_data(data):
+
+        if not cleandata[0].lstrip().startswith('COMMAND'):
+            raise ParseError('No lsof header row found. BusyBox lsof is not supported.')
 
         cleandata[0] = cleandata[0].lower()
         cleandata[0] = cleandata[0].replace('/', '_')

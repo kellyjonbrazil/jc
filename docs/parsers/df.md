@@ -7,6 +7,10 @@ jc - JSON Convert `df` command output parser
 
 Values are normalized to bytes when using `df -h`.
 
+> Note: `df -h` and `df -H` print the same layout. The sizes of GNU `df -H`
+> (`--si`), and of FreeBSD `df -h` when none has the unit `K`, are read
+> with the wrong base and are off by up to 7%.
+
 Usage (cli):
 
     $ df | jc --df
@@ -124,4 +128,4 @@ Compatibility:  linux, darwin, freebsd
 
 Source: [`jc/parsers/df.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/df.py)
 
-Version 2.5 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 2.6 by Kelly Brazil (kellyjonbrazil@gmail.com)

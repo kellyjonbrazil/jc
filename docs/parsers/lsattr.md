@@ -7,6 +7,9 @@ jc - JSON Convert `lsattr` command output parser
 
 > Note: filenames with newlines are not supported.
 
+> Note: Only the default output is supported. The `-l`, `-p` and `-v`
+> options give an error.
+
 Usage (cli):
 
     $ lsattr | jc --lsattr
@@ -92,4 +95,4 @@ Compatibility:  linux
 
 Source: [`jc/parsers/lsattr.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/lsattr.py)
 
-Version 1.4 by Mark Rotner (rotner.mr@gmail.com)
+Version 1.5 by Mark Rotner (rotner.mr@gmail.com)

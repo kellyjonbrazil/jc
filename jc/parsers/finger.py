@@ -1,6 +1,8 @@
 r"""jc - JSON Convert `finger` command output parser
 
-Supports `-s` output option. Does not support the `-l` detail option.
+Supports `-s` output option. Does not support the `-l` detail option, which
+is also the default for `finger <user>`, and gives an error for it. Use
+`finger -s <user>` instead.
 
 Usage (cli):
 
@@ -88,11 +90,12 @@ Examples:
 import re
 import jc.utils
 import jc.parsers.universal
+from jc.exceptions import ParseError
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.4'
+    version = '1.5'
     description = '`finger` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -180,6 +183,11 @@ def parse(data, raw=False, quiet=False):
         # be run through regex to find the login datetime and possibly other fields.
 
         data_lines = list(filter(None, jc.utils.splitlines(data)))
+
+        # a single line can be a message, e.g. `No one logged on.`
+        if 'Idle' not in data_lines[0] and len(data_lines) > 1:
+            raise ParseError('No header line with an `Idle` column found. The long format (`finger -l` and `finger <user>`) is not supported. Use `finger -s` instead.')
+
         sep_col = data_lines[0].find('Idle') + 4
         first_half = []
         second_half = []
@@ -194,7 +202,13 @@ def parse(data, raw=False, quiet=False):
         raw_output =  jc.parsers.universal.sparse_table_parse(first_half)
 
         # use regex to get login datetime and 'other' data
-        pattern = re.compile(r'^\s*([A-Z][a-z]{2}\s+\d{1,2}\s+)(\d\d:\d\d|\d{4})(\s?.+)?$')
+        # the login is a month and day with a time or a year (Nov 27 17:43,
+        # Jun 12  2026) or, for the last six days on BSD/macOS, a weekday
+        # with a time (Mon    18:18)
+        pattern = re.compile(
+            r'^\s*([A-Z][a-z]{2}\s+\d{1,2}\s+|[A-Z][a-z]{2}\s+(?=\d\d:\d\d))'
+            r'(\d\d:\d\d|\d{4})(\s?.+)?$'
+        )
 
         # remove header row from list
         second_half.pop(0)

@@ -9,6 +9,9 @@ This parser works with the following checksum calculation utilities:
 - `sum`
 - `cksum`
 
+> Note: The digests of `cksum -a` (e.g. `cksum -a sha256`) are not supported
+> by this parser and give an error. Use the `hashsum` parser instead.
+
 Usage (cli):
 
     $ cksum file.txt | jc --cksum
@@ -79,4 +82,4 @@ Compatibility:  linux, darwin, cygwin, aix, freebsd
 
 Source: [`jc/parsers/cksum.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/cksum.py)
 
-Version 1.7 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.8 by Kelly Brazil (kellyjonbrazil@gmail.com)

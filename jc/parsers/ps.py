@@ -3,6 +3,11 @@ r"""jc - JSON Convert `ps` command output parser
 `ps` options supported:
 - `ef`
 - `axu`
+- `M` (macOS)
+
+`ps -M` on macOS prints a row for each thread, and leaves the user, terminal,
+and command blank after the first thread of a process. `user`, `tt`, and
+`command` are `null` in those rows.
 
 Usage (cli):
 
@@ -21,6 +26,7 @@ Schema:
 
     [
       {
+        "label":         string,    # e.g. "firefox (enforce)" for AppArmor
         "uid":           string,
         "pid":           integer,
         "ppid":          integer,
@@ -210,7 +216,7 @@ import jc.parsers.universal
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.10'
+    version = '1.11'
     description = '`ps` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -231,6 +237,25 @@ _STARTED = re.compile(
     r'(?:[^\W\d]+ (?:[^\W\d]+ {1,2}\d{1,2}|\d{1,2} [^\W\d]+) \d\d:\d\d:\d\d \d{4}'
     r'|[^\W\d]+ \d{1,2})(?= |$)'
 )
+
+# headers of the security context (`ps -Z`, `ps -M`)
+_LABEL_HEADERS = ('label', 'context', 'zone')
+
+# AppArmor prints the mode after the profile name, which can contain spaces
+# (e.g. `MongoDB Compass (unconfined)`). A label without a mode is padded with
+# more than one space, so its row does not match. An SELinux context
+# (user:role:type:level) has no mode and can be longer than its column.
+_APPARMOR_LABEL = re.compile(
+    r'(?![\w.-]+:[\w.-]+:[\w.-]+(?::[^ ]*)? )'
+    r'[^ ]+(?: [^ ]+)*? \((?:enforce|complain|kill|unconfined|mixed|prompt)\)(?= |$)'
+)
+
+# headers of the columns that hold a process name or command line, which can
+# contain spaces (procps prints COMMAND or CMD for comm, ucmd, args and cmd)
+_NAME_HEADERS = {'command', 'cmd', 'comm', 'ucomm', 'args'}
+
+# columns that `ps -M` on macOS only prints for the first thread of a process
+_THREAD_BLANK_HEADERS = {'user', 'tt', 'command'}
 
 
 def _process(proc_data):
@@ -295,9 +320,57 @@ def _split_fields(text, headers):
             headers = headers[before + 1:]
 
     if text and headers:
-        fields.extend(text.split(None, len(headers) - 1))
+        fields.extend(_name_fields(text, headers) or text.split(None, len(headers) - 1))
 
     return fields
+
+
+def _name_column(headers):
+    """
+    Returns the index of the name column (e.g. COMMAND for `comm`) if other
+    columns follow it. Returns None if the columns after it cannot be told
+    from the name: a second name column, or a start time with spaces.
+    """
+    found = [i for i, header in enumerate(headers) if header in _NAME_HEADERS]
+
+    if len(found) != 1 or found[0] == len(headers) - 1 or 'started' in headers:
+        return None
+
+    return found[0]
+
+
+def _name_fields(text, headers):
+    """
+    Split a row that has more words than headers because of spaces in its
+    process name (`Web Content`), when the name is not the last column. The
+    columns after the name are single words, so they are taken from the
+    right end of the row and the name is the text left in between. Returns
+    None for other rows.
+    """
+    name = _name_column(headers)
+
+    if name is None or len(text.split()) <= len(headers):
+        return None
+
+    parts = text.split(None, name)
+    return parts[:name] + parts[name].rsplit(None, len(headers) - name - 1)
+
+
+def _label_row(row, headers, label):
+    """
+    Split a row with an AppArmor label and mode (`firefox (enforce)`) in the
+    column with the index `label`. Returns None for other rows.
+    """
+    parts = row.split(None, label)
+    if len(parts) <= label:
+        return None
+
+    match = _APPARMOR_LABEL.match(parts[label])
+    if not match:
+        return None
+
+    rest = parts[label][match.end():]
+    return parts[:label] + [match.group()] + _split_fields(rest, headers[label + 1:])
 
 
 def _user_pid_row(row, pid_end, headers):
@@ -337,6 +410,23 @@ def _user_pid_row(row, pid_end, headers):
     return fields
 
 
+def _thread_row(row, headers):
+    """
+    Split a row for a single thread of `ps -M` on macOS, which leaves the
+    USER, TT, and COMMAND columns blank. They are None in the result. Returns
+    None for other rows.
+    """
+    if headers[:3] != ['user', 'pid', 'tt'] or not row.startswith(' '):
+        return None
+
+    values = row.split()
+
+    if len(values) != sum(header not in _THREAD_BLANK_HEADERS for header in headers):
+        return None
+
+    return [None if header in _THREAD_BLANK_HEADERS else values.pop(0) for header in headers]
+
+
 def parse(data, raw=False, quiet=False):
     """
     Main text parsing function
@@ -366,10 +456,24 @@ def parse(data, raw=False, quiet=False):
         if 'started' in headers:
             raw_output = [dict(zip(headers, _split_fields(row, headers))) for row in cleandata[1:]]
 
+        if _name_column(headers) is not None:
+            for i, row in enumerate(cleandata[1:]):
+                fields = _name_fields(row, headers)
+                if fields:
+                    raw_output[i] = dict(zip(headers, fields))
+
+        label = next((i for i, header in enumerate(headers) if header in _LABEL_HEADERS), None)
+        # columns with spaces before the label would move it
+        if label is not None and not (_NAME_HEADERS | {'started'}) & set(headers[:label]):
+            for i, row in enumerate(cleandata[1:]):
+                fields = _label_row(row, headers, label)
+                if fields:
+                    raw_output[i] = dict(zip(headers, fields))
+
         header_match = _USER_PID_HEADER.match(cleandata[0])
         if header_match:
             for i, row in enumerate(cleandata[1:]):
-                fields = _user_pid_row(row, header_match.end(), headers)
+                fields = _user_pid_row(row, header_match.end(), headers) or _thread_row(row, headers)
                 if fields:
                     raw_output[i] = dict(zip(headers, fields))
 

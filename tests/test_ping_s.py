@@ -538,6 +538,42 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ping6-bsd-icmp-errors-streaming.json'), 'r', encoding='utf-8') as f:
         generic_ping6_bsd_icmp_errors_streaming_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/debian13/ping-ip-v.out'), 'r', encoding='utf-8') as f:
+        debian13_ping_ip_v = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/debian13/ping-ip-v-streaming.json'), 'r', encoding='utf-8') as f:
+        debian13_ping_ip_v_streaming_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/debian13/ping6-ip-v.out'), 'r', encoding='utf-8') as f:
+        debian13_ping6_ip_v = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/debian13/ping6-ip-v-streaming.json'), 'r', encoding='utf-8') as f:
+        debian13_ping6_ip_v_streaming_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/debian13/ping-ip-v-D.out'), 'r', encoding='utf-8') as f:
+        debian13_ping_ip_v_D = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/debian13/ping-ip-v-D-streaming.json'), 'r', encoding='utf-8') as f:
+        debian13_ping_ip_v_D_streaming_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/debian13/ping-ip-v-dup.out'), 'r', encoding='utf-8') as f:
+        debian13_ping_ip_v_dup = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/debian13/ping-ip-v-dup-streaming.json'), 'r', encoding='utf-8') as f:
+        debian13_ping_ip_v_dup_streaming_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/debian13/ping6-hostname-v.out'), 'r', encoding='utf-8') as f:
+        debian13_ping6_hostname_v = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/debian13/ping6-hostname-v-streaming.json'), 'r', encoding='utf-8') as f:
+        debian13_ping6_hostname_v_streaming_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/debian13/ping-ip-v-ttl-exceeded.out'), 'r', encoding='utf-8') as f:
+        debian13_ping_ip_v_ttl_exceeded = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/debian13/ping-ip-v-ttl-exceeded-streaming.json'), 'r', encoding='utf-8') as f:
+        debian13_ping_ip_v_ttl_exceeded_streaming_json = json.loads(f.read())
+
     def test_ping_s_nodata(self):
         """
         Test 'ping' with no data
@@ -1285,6 +1321,157 @@ class MyTests(unittest.TestCase):
             ]
             result = list(jc.parsers.ping_s.parse(data, quiet=True))
             self.assertEqual(result[-1]['packet_loss_percent'], expected, text)
+
+    def test_ping_s_ip_v_debian13(self):
+        """
+        Test 'ping -v <ip>' on Debian 13 (iputils 20240905)
+        """
+        self.assertEqual(list(jc.parsers.ping_s.parse(self.debian13_ping_ip_v.splitlines(), quiet=True)), self.debian13_ping_ip_v_streaming_json)
+
+    def test_ping6_s_ip_v_debian13(self):
+        """
+        Test 'ping -6 -v <ip>' on Debian 13 (iputils 20240905)
+        """
+        self.assertEqual(list(jc.parsers.ping_s.parse(self.debian13_ping6_ip_v.splitlines(), quiet=True)), self.debian13_ping6_ip_v_streaming_json)
+
+    def test_ping_s_ip_v_D_debian13(self):
+        """
+        Test 'ping -v -D <ip>' on Debian 13 (iputils 20240905)
+        """
+        self.assertEqual(list(jc.parsers.ping_s.parse(self.debian13_ping_ip_v_D.splitlines(), quiet=True)), self.debian13_ping_ip_v_D_streaming_json)
+
+    def test_ping_s_ip_v_dup_debian13(self):
+        """
+        Test 'ping -v <ip>' with duplicate replies on Debian 13 (iputils 20240905)
+        """
+        self.assertEqual(list(jc.parsers.ping_s.parse(self.debian13_ping_ip_v_dup.splitlines(), quiet=True)), self.debian13_ping_ip_v_dup_streaming_json)
+
+    def test_ping6_s_hostname_v_debian13(self):
+        """
+        Test 'ping -v <hostname>' on Debian 13 (iputils 20240905)
+        """
+        self.assertEqual(list(jc.parsers.ping_s.parse(self.debian13_ping6_hostname_v.splitlines(), quiet=True)), self.debian13_ping6_hostname_v_streaming_json)
+
+    def test_ping_s_ip_v_ttl_exceeded_debian13(self):
+        """
+        Test 'ping -v -t 1 <ip> 2>&1' with error lines on Debian 13 (iputils 20240905)
+        """
+        self.assertEqual(list(jc.parsers.ping_s.parse(self.debian13_ping_ip_v_ttl_exceeded.splitlines(), quiet=True)), self.debian13_ping_ip_v_ttl_exceeded_streaming_json)
+
+
+    def test_ping_s_bsd_no_time(self):
+        """
+        Test 'ping -s 8 <ip>' on macOS 26.7.3 and 'ping -s 0 <ip>' of BusyBox (payload too small for timing: no 'time=')
+        and 'ping --apple-time <ip>' on macOS 26.7.3 (time of day before each reply)
+        """
+        for name in ('osx-26.7.3/ping-ip-s8', 'osx-26.7.3/ping-ip-apple-time', 'generic/ping-busybox-ip-s0-dup'):
+            with self.subTest(name):
+                path = os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/' + name)
+                with open(path + '.out', 'r', encoding='utf-8') as f:
+                    data = f.read()
+                with open(path + '-streaming.json', 'r', encoding='utf-8') as f:
+                    expected = json.loads(f.read())
+                self.assertEqual(list(jc.parsers.ping_s.parse(data.splitlines(), quiet=True)), expected)
+
+    def test_ping_s_bsd_apple_time_other_lines(self):
+        """
+        Test the timeout and error lines of 'ping --apple-time' on macOS, which also start with the time of day
+        """
+        data = [
+            'PING 192.0.2.9 (192.0.2.9): 56 data bytes',
+            '10:44:29.484511 Request timeout for icmp_seq 0',
+            '10:44:30.489748 36 bytes from 192.0.2.1: Time to live exceeded',
+            'Vr HL TOS  Len   ID Flg  off TTL Pro  cks      Src      Dst',
+            ' 4  5  00 5400 a1b2   0 0000  01  01 c3d4 192.0.2.5  192.0.2.9 ',
+            '',
+            '10:44:31.489748 16 bytes from 192.0.2.9: icmp_seq=2 ttl=64 (DUP!)'
+        ]
+        expected = [
+            {'type': 'timeout', 'destination_ip': '192.0.2.9', 'sent_bytes': 56, 'pattern': None, 'icmp_seq': 0},
+            {'type': 'time_to_live_exceeded', 'response_bytes': 36, 'destination_ip': '192.0.2.9',
+             'response_ip': '192.0.2.1'},
+            {'type': 'reply', 'destination_ip': '192.0.2.9', 'sent_bytes': 56, 'pattern': None, 'response_bytes': 16,
+             'response_ip': '192.0.2.9', 'icmp_seq': 2, 'ttl': 64, 'time_ms': None}
+        ]
+        self.assertEqual(list(jc.parsers.ping_s.parse(data, quiet=True)), expected)
+
+        with self.assertRaises(IndexError):
+            list(jc.parsers.ping_s.parse(data[:1] + ['10:44:32.489748 64 bytes from 192.0.2.9: icmp_seq=3 ttl=64 time='], quiet=True))
+
+
+    def test_ping_s_freebsd15(self):
+        """
+        Test 'ping6 -v <ip>' on FreeBSD 15.2 ('dst=<addr>' before 'time=') and 'ping -H <ip>' (sender as '<name> (<ip>)')
+        and 'ping6 -H <ip>' (sender as '<name>,')
+        """
+        for name in ('ping6-ip-v', 'ping-ip-H', 'ping6-ip-H'):
+            with self.subTest(name):
+                path = os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd15/' + name)
+                with open(path + '.out', 'r', encoding='utf-8') as f:
+                    data = f.read()
+                with open(path + '-streaming.json', 'r', encoding='utf-8') as f:
+                    expected = json.loads(f.read())
+                self.assertEqual(list(jc.parsers.ping_s.parse(data.splitlines(), quiet=True)), expected)
+
+    def test_ping6_s_bsd_v_dst_other_lines(self):
+        """
+        Test 'ping6 -v' reply lines with '(DUP!)' after the time and without 'time=' (small payload)
+        """
+        data = [
+            'PING(56=40+8+8 bytes) 2001:db8:a::1 --> 2001:db8:a::2',
+            '16 bytes from 2001:db8:a::2, icmp_seq=0 hlim=64 dst=2001:db8:a::1%3 time=0.337 ms(DUP!)',
+            '8 bytes from 2001:db8:a::2, icmp_seq=1 hlim=64 dst=2001:db8:a::1%3'
+        ]
+        result = list(jc.parsers.ping_s.parse(data, quiet=True))
+        self.assertEqual([(r['icmp_seq'], r['time_ms']) for r in result], [(0, 0.337), (1, None)])
+
+        with self.assertRaises(IndexError):
+            list(jc.parsers.ping_s.parse(data[:1] + ['16 bytes from 2001:db8:a::2, icmp_seq=2 hlim=64 dst=2001:db8:a::1%3 time='], quiet=True))
+
+    def test_ping6_s_bsd_H_v_names(self):
+        """
+        Test a 'ping6 -H -v' reply line where both the sender and 'dst=' are names
+        """
+        data = [
+            'PING(56=40+8+8 bytes) 2001:db8:a::1 --> r1v6.example.com',
+            '16 bytes from r1v6.example.com, icmp_seq=0 hlim=64 dst=host.example.com time=0.104 ms'
+        ]
+        self.assertEqual(
+            list(jc.parsers.ping_s.parse(data, quiet=True)),
+            [{'type': 'reply', 'destination_ip': 'r1v6.example.com', 'sent_bytes': 56, 'pattern': None,
+              'response_bytes': 16, 'response_ip': 'r1v6.example.com', 'icmp_seq': 0, 'ttl': 64, 'time_ms': 0.104}]
+        )
+
+    def test_ping6_s_busybox(self):
+        """
+        Test BusyBox 'ping -6' and 'ping6', which print the address followed by ':' as for IPv4: loopback, host name
+        target with a global address, '-s 0' (no 'time=') and a link-local address with a zone
+        """
+        for name in ('ping6-busybox-ip', 'ping6-busybox-hostname', 'ping6-busybox-ip-s0', 'ping6-busybox-ip-zone'):
+            with self.subTest(name):
+                path = os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/' + name)
+                with open(path + '.out', 'r', encoding='utf-8') as f:
+                    data = f.read()
+                with open(path + '-streaming.json', 'r', encoding='utf-8') as f:
+                    expected = json.loads(f.read())
+                self.assertEqual(list(jc.parsers.ping_s.parse(data.splitlines(), quiet=True)), expected)
+
+    def test_ping6_s_busybox_zone_and_dup_replies(self):
+        """
+        Test BusyBox IPv6 reply lines with a zone in the address and with '(DUP!)'
+        """
+        data = [
+            'PING fe80::1%eth0 (fe80::1%eth0): 56 data bytes',
+            '64 bytes from fe80::1%eth0: seq=0 ttl=64 time=0.097 ms',
+            '64 bytes from fe80::1%eth0: seq=0 ttl=64 time=0.111 ms (DUP!)',
+            '8 bytes from fe80::1%eth0: seq=1 ttl=64 (DUP!)'
+        ]
+        result = list(jc.parsers.ping_s.parse(data, quiet=True))
+        self.assertEqual(
+            [(r['type'], r['destination_ip'], r['response_ip'], r['icmp_seq'], r['time_ms']) for r in result],
+            [('reply', 'fe80::1%eth0', 'fe80::1%eth0', 0, 0.097), ('reply', 'fe80::1%eth0', 'fe80::1%eth0', 0, 0.111),
+             ('reply', 'fe80::1%eth0', 'fe80::1%eth0', 1, None)]
+        )
 
 
 if __name__ == '__main__':

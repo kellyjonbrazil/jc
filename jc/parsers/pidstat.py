@@ -23,32 +23,45 @@ Schema:
 
     [
       {
-        "time":             integer,
-        "uid":              integer,
-        "pid":              integer,
-        "percent_usr":      float,
-        "percent_system":   float,
-        "percent_guest":    float,
-        "percent_cpu":      float,
-        "cpu":              integer,
-        "minflt_s":         float,
-        "majflt_s":         float,
-        "vsz":              integer,
-        "rss":              integer,
-        "percent_mem":      float,
-        "stksize":          integer,
-        "stkref":           integer,
-        "kb_rd_s":          float,
-        "kb_wr_s":          float,
-        "kb_ccwr_s":        float,
-        "cswch_s":          float,
-        "nvcswch_s":        float,
-        "usr_ms":           integer,
-        "system_ms":        integer,
-        "guest_ms":         integer,
-        "command":          string
+        "time":                  integer,
+        "uid":                   integer,
+        "pid":                   integer,
+        "tgid":                  integer/null,
+        "tid":                   integer/null,
+        "percent_usr":           float,
+        "percent_system":        float,
+        "percent_guest":         float,
+        "percent_wait":          float,
+        "percent_cpu":           float,
+        "cpu":                   integer,
+        "minflt_s":              float,
+        "majflt_s":              float,
+        "vsz":                   integer,
+        "rss":                   integer,
+        "percent_mem":           float,
+        "stksize":               integer,
+        "stkref":                integer,
+        "kb_rd_s":               float,
+        "kb_wr_s":               float,
+        "kb_ccwr_s":             float,
+        "iodelay":               integer,
+        "cswch_s":               float,
+        "nvcswch_s":             float,
+        "usr_ms":                integer,
+        "system_ms":             integer,
+        "guest_ms":              integer,
+        "threads":               integer,
+        "fd_nr":                 integer,
+        "prio":                  integer,
+        "policy":                string,
+        "command":               string,
+        "<size field>_bytes":    integer  # [0]
       }
     ]
+
+    [0] only if the size is printed with a unit (`pidstat --human`). The
+        size fields are vsz, rss, stksize, stkref, kb_rd_s, kb_wr_s, and
+        kb_ccwr_s. The field itself is then converted to kB (1024 bytes)
 
 Examples:
 
@@ -126,6 +139,7 @@ Examples:
       }
     ]
 """
+import re
 from typing import List, Dict
 import jc.utils
 from jc.parsers.universal import simple_table_parse
@@ -134,7 +148,7 @@ from jc.exceptions import ParseError
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.5'
+    version = '1.6'
     description = '`pidstat -h -H` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -144,6 +158,18 @@ class info():
 
 
 __version__ = info.version
+
+
+# a size with a unit: `pidstat --human`
+_HUMAN_SIZE = re.compile(r'(\d+(?:\.\d+)?)([BkMGTP])$')
+
+# fields that are printed in kB, or with a unit with `--human`
+_SIZE_FIELDS = {'vsz', 'rss', 'stksize', 'stkref', 'kb_rd_s', 'kb_wr_s', 'kb_ccwr_s'}
+
+
+def _human_to_kb(number: str, unit: str) -> float:
+    """Convert a size with a 1024-based unit to kB"""
+    return float(number) * 1024 ** 'BkMGTP'.index(unit) / 1024
 
 
 def _process(proc_data: List[Dict]) -> List[Dict]:
@@ -160,7 +186,8 @@ def _process(proc_data: List[Dict]) -> List[Dict]:
     """
     int_list = {
         'time', 'uid', 'pid', 'cpu', 'vsz', 'rss', 'stksize', 'stkref',
-        'usr_ms', 'system_ms', 'guest_ms'
+        'usr_ms', 'system_ms', 'guest_ms', 'tgid', 'tid', 'iodelay', 'threads',
+        'fd_nr', 'prio'
     }
 
     float_list = {
@@ -170,12 +197,29 @@ def _process(proc_data: List[Dict]) -> List[Dict]:
     }
 
     for entry in proc_data:
-        for key in entry:
+        size_bytes = {}
+
+        for key, value in entry.items():
+            human = None
+            if key in _SIZE_FIELDS:
+                human = _HUMAN_SIZE.match(value)
+
+            if human:
+                size_bytes[key + '_bytes'] = jc.utils.convert_size_to_int(value, binary=True)
+
             if key in int_list:
-                entry[key] = jc.utils.convert_to_int(entry[key])
+                if human:
+                    entry[key] = int(_human_to_kb(*human.groups()))
+                else:
+                    entry[key] = jc.utils.convert_to_int(value)
 
             if key in float_list:
-                entry[key] = jc.utils.convert_to_float(entry[key])
+                if human:
+                    entry[key] = round(_human_to_kb(*human.groups()), 2)
+                else:
+                    entry[key] = jc.utils.convert_to_float(value)
+
+        entry.update(size_bytes)
 
     return proc_data
 

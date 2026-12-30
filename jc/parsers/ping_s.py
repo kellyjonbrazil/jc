@@ -28,17 +28,15 @@ Schema:
 
     {
       "type":                       string,   # [0]
-      "source_ip":                  string,
       "destination_ip":             string,
       "sent_bytes":                 integer,
       "pattern":                    string,   # null if not set
-      "destination":                string,
       "timestamp":                  float,
       "response_bytes":             integer,
       "response_ip":                string,
       "icmp_seq":                   integer,
       "ttl":                        integer,
-      "time_ms":                    float,
+      "time_ms":                    float,    # null if not set
       "duplicate":                  boolean,
       "packets_transmitted":        integer,
       "packets_received":           integer,
@@ -88,7 +86,7 @@ from jc.exceptions import ParseError
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.8'
+    version = '1.9'
     description = '`ping` and `ping6` command streaming parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -103,11 +101,13 @@ __version__ = info.version
 # Linux reply line: '[<timestamp>] <bytes> bytes from <name> (<ip>): icmp_seq=N ttl=N time=X ms ...'
 # The sender is either '<name> (<ip>)' or a bare '<ip>'. The name branch is
 # greedy so the last '(<ip>): icmp_seq=' on the line is used.
+# With -v iputils prints ' ident=N' after the sequence number.
 _LINUX_REPLY_RE = re.compile(
     r'^(?:\[(?P<timestamp>[^\] ]+)\] )?'
     r'(?P<bytes>\d+) bytes from '
     r'(?:.* \((?P<paren_ip>[^ ()]+)\)|(?P<bare_ip>[^ ()]+))'
     r': (?:icmp_seq|icmp_req|seq)=(?P<icmp_seq>\d+)'
+    r'(?: ident=\d+)?'
     r'(?: (?:ttl|hlim)=(?P<ttl>\d+))?'
     r'(?: time=(?P<time_ms>[0-9.]+) ms)?'
     r'(?P<rest>(?:\D.*)?)$'
@@ -144,6 +144,22 @@ _LINUX_HEADER_RE = re.compile(
 #   'PING <host> (<ip>)[ from <src>]: <n> data bytes'
 _BSD_HEADER_RE = re.compile(
     r'^PING [^ ]+ \((?P<ip>[^ ()]+)\)(?: from [^ ]+)?: (?P<data_bytes>\d+) data bytes$'
+)
+
+
+# macOS `ping --apple-time` prints the time of day before each reply, error
+# and timeout line: '10:44:29.484511 64 bytes from <ip>: icmp_seq=0 ...'
+_BSD_CLOCK_RE = re.compile(r'^\d\d:\d\d:\d\d\.\d{6} (?=\d+ bytes from |Request timeout for )')
+
+
+# BusyBox IPv6 reply line: '<bytes> bytes from <ip>: seq=N ttl=N[ time=X ms]'.
+# The address is followed by ':' as for IPv4 (BSD ping6 prints ','), so it is
+# everything between 'from ' and ': seq='.
+_BUSYBOX_IPV6_REPLY_RE = re.compile(
+    r'^(?P<bytes>\d+) bytes from (?P<ip>[^ ]*:[^ ]*): (?:icmp_seq|seq)=(?P<icmp_seq>\d+)'
+    r' (?:ttl|hlim)=(?P<ttl>\d+)'
+    r'(?: time=(?P<time_ms>[0-9.]+) ms)?'
+    r'(?: .*)?$'
 )
 
 
@@ -323,15 +339,43 @@ def _bsd_reply_fields(line):
     # '<bytes> bytes from <ip>, icmp_seq=N hlim=N time=X ms' (IPv6) once ':'
     # or ',' and '=' are replaced with spaces. BusyBox prints 'seq=' for
     # 'icmp_seq='. Error messages that are not in _error_type_v4() also start
-    # with '<bytes> bytes from <ip>: ', so check the labels.
+    # with '<bytes> bytes from <ip>: ', so check the labels. 'time=X ms' is
+    # not there for a small payload; a 'time' label without a value is no reply.
+    # ping6 -v prints 'dst=<addr>' before 'time=X ms'. FreeBSD ping -H prints
+    # the sender as '<name> (<ip>)': the name is dropped as on Linux. ping6 -H
+    # prints '<name>,', where the ',' is left when the line has no IPv6 address.
     fields = line.split()
-    if (len(fields) < 10
+    if len(fields) > 4 and fields[4].startswith('(') and fields[4].endswith(')'):
+        fields[3:5] = [fields[4][1:-1]]
+
+    if len(fields) > 3 and fields[3].endswith(','):
+        fields[3] = fields[3][:-1]
+
+    if (len(fields) < 8
             or fields[4] not in ('icmp_seq', 'seq')
             or fields[6] not in ('ttl', 'hlim')
-            or fields[8] != 'time'):
+            or fields[_bsd_time_index(fields):] == ['time']):
         # same exception as before the labels were checked
         raise IndexError('list index out of range')
     return fields
+
+
+def _bsd_time_index(fields):
+    # position of the 'time' label: after 'dst <addr>' with ping6 -v
+    if fields[8:9] == ['dst']:
+        return 10
+
+    return 8
+
+
+def _bsd_reply_time(fields):
+    # 'time=X ms' is missing when the payload is too small to hold the send
+    # time (e.g. `ping -s 8`)
+    idx = _bsd_time_index(fields)
+    if len(fields) > idx + 1 and fields[idx] == 'time':
+        return fields[idx + 1]
+
+    return None
 
 
 def _bsd_parse(line, s):
@@ -403,6 +447,21 @@ def _bsd_parse(line, s):
         return output_line
 
     # ping response lines
+    line = _BSD_CLOCK_RE.sub('', line)
+
+    busybox_ipv6 = _BUSYBOX_IPV6_REPLY_RE.match(line)
+    if busybox_ipv6:
+        return {
+            'type': 'reply',
+            'destination_ip': s.destination_ip or None,
+            'sent_bytes': s.sent_bytes or None,
+            'pattern': s.pattern or None,
+            'response_bytes': busybox_ipv6.group('bytes'),
+            'response_ip': busybox_ipv6.group('ip'),
+            'icmp_seq': busybox_ipv6.group('icmp_seq'),
+            'ttl': busybox_ipv6.group('ttl'),
+            'time_ms': busybox_ipv6.group('time_ms')
+        }
 
     # ipv6 error lines. ipv4 error lines are matched below, so an ipv4
     # 'Parameter problem: ...' is not taken for the ipv6 message.
@@ -468,7 +527,7 @@ def _bsd_parse(line, s):
                 'response_ip': fields[3],
                 'icmp_seq': fields[5],
                 'ttl': fields[7],
-                'time_ms': fields[9]
+                'time_ms': _bsd_reply_time(fields)
             }
 
             return output_line
@@ -487,7 +546,7 @@ def _bsd_parse(line, s):
             'response_ip': fields[3],
             'icmp_seq': fields[5],
             'ttl': fields[7],
-            'time_ms': fields[9]
+            'time_ms': _bsd_reply_time(fields)
         }
 
         return output_line
@@ -719,6 +778,10 @@ def parse(data, raw=False, quiet=False, ignore_exceptions=False):
             if line.startswith('WARNING: '):
                 continue
 
+            # skip the lines that iputils `ping -v` prints before the header
+            if line.startswith(('ai->ai_family: ', 'ping: ai->ai_family: ', 'ping: sock4.fd: ')):
+                continue
+
             # check for PATTERN
             if line.startswith('PATTERN: '):
                 s.pattern = line.strip().split(': ')[1]
@@ -728,6 +791,12 @@ def parse(data, raw=False, quiet=False, ignore_exceptions=False):
             if not s.os_detected and line.strip().endswith('bytes of data.'):
                 s.os_detected = True
                 s.linux = True
+
+            # BusyBox prints the BSD header for IPv6, too:
+            # 'PING <host> (<ipv6>): <n> data bytes'
+            elif not s.os_detected and _BSD_HEADER_RE.match(line.strip()):
+                s.os_detected = True
+                s.bsd = True
 
             elif not s.os_detected and '-->' in line:
                 s.os_detected = True

@@ -10,7 +10,7 @@ from jc import appdirs
 from jc import utils
 
 
-__version__ = '1.27.1'
+__version__ = '1.27.2'
 
 parsers: List[str] = [
     'acpi',

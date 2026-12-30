@@ -2,6 +2,7 @@ import os
 import json
 import unittest
 import jc.parsers.netstat
+from jc.exceptions import ParseError
 
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -184,6 +185,21 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd12/netstat-aT.out'), 'r', encoding='utf-8') as f:
         freebsd12_netstat_aT = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd15/netstat-an.out'), 'r', encoding='utf-8') as f:
+        freebsd15_netstat_an = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd15/netstat-anf-unix.out'), 'r', encoding='utf-8') as f:
+        freebsd15_netstat_anf_unix = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd15/netstat-ib.out'), 'r', encoding='utf-8') as f:
+        freebsd15_netstat_ib = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd15/netstat-ibh.out'), 'r', encoding='utf-8') as f:
+        freebsd15_netstat_ibh = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd15/netstat-ih.out'), 'r', encoding='utf-8') as f:
+        freebsd15_netstat_ih = f.read()
+
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-linux-old.out'), 'r', encoding='utf-8') as f:
         generic_netstat_linux_old = f.read()
 
@@ -229,6 +245,9 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/osx-26.7.3/netstat-rnl.out'), 'r', encoding='utf-8') as f:
         osx_26_7_3_netstat_rnl = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/osx-26.7.3/netstat-rn.out'), 'r', encoding='utf-8') as f:
+        osx_26_7_3_netstat_rn = f.read()
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd12/netstat-r.out'), 'r', encoding='utf-8') as f:
         freebsd12_netstat_r = f.read()
@@ -320,6 +339,15 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd12/netstat-an.json'), 'r', encoding='utf-8') as f:
         freebsd12_netstat_an_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd15/netstat-anf-unix.json'), 'r', encoding='utf-8') as f:
+        freebsd15_netstat_anf_unix_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd15/netstat-ibh.json'), 'r', encoding='utf-8') as f:
+        freebsd15_netstat_ibh_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd15/netstat-ih.json'), 'r', encoding='utf-8') as f:
+        freebsd15_netstat_ih_json = json.loads(f.read())
+
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-linux-old.json'), 'r', encoding='utf-8') as f:
         generic_netstat_linux_old_json = json.loads(f.read())
 
@@ -365,6 +393,9 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/osx-26.7.3/netstat-rnl.json'), 'r', encoding='utf-8') as f:
         osx_26_7_3_netstat_rnl_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/osx-26.7.3/netstat-rn.json'), 'r', encoding='utf-8') as f:
+        osx_26_7_3_netstat_rn_json = json.loads(f.read())
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd12/netstat-r.json'), 'r', encoding='utf-8') as f:
         freebsd12_netstat_r_json = json.loads(f.read())
@@ -466,6 +497,18 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-windows-cut-short-mid-address.json'), 'r', encoding='utf-8') as f:
         generic_netstat_windows_cut_short_mid_address_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/osx-26.7.3/netstat-an-icm6.out'), 'r', encoding='utf-8') as f:
+        osx_26_7_3_netstat_an_icm6 = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/osx-26.7.3/netstat-an-icm6.json'), 'r', encoding='utf-8') as f:
+        osx_26_7_3_netstat_an_icm6_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/osx-26.7.3/netstat-anv-icm6.out'), 'r', encoding='utf-8') as f:
+        osx_26_7_3_netstat_anv_icm6 = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/osx-26.7.3/netstat-anv-icm6.json'), 'r', encoding='utf-8') as f:
+        osx_26_7_3_netstat_anv_icm6_json = json.loads(f.read())
 
     def test_netstat_nodata(self):
         """
@@ -697,6 +740,12 @@ class MyTests(unittest.TestCase):
         Test 'netstat -rnl' on macOS 26.7.3, which has an RT_IFA column
         """
         self.assertEqual(jc.parsers.netstat.parse(self.osx_26_7_3_netstat_rnl, quiet=True), self.osx_26_7_3_netstat_rnl_json)
+
+    def test_netstat_rn_osx_26_7_3(self):
+        """
+        Test 'netstat -rn' on macOS 26.7.3 with the 'g' (GLOBAL) route flag
+        """
+        self.assertEqual(jc.parsers.netstat.parse(self.osx_26_7_3_netstat_rn, quiet=True), self.osx_26_7_3_netstat_rn_json)
 
     def test_netstat_r_freebsd12(self):
         """
@@ -1364,6 +1413,161 @@ class MyTests(unittest.TestCase):
             {"proto":"unspec","recv_q":166,"send_q":0,"local_address":None,"foreign_address":None,"kind":"Active routing socket"}
         ]
         self.assertEqual(jc.parsers.netstat.parse(data, quiet=True), expected)
+
+    def test_netstat_an_osx_26_7_3_icm6(self):
+        """
+        Test 'netstat -an' and 'netstat -anv' on macOS 26.7.3, where the icm6 row of the Internet connections follows the Multipath header
+        """
+        self.assertEqual(jc.parsers.netstat.parse(self.osx_26_7_3_netstat_an_icm6, quiet=True), self.osx_26_7_3_netstat_an_icm6_json)
+        self.assertEqual(jc.parsers.netstat.parse(self.osx_26_7_3_netstat_anv_icm6, quiet=True), self.osx_26_7_3_netstat_anv_icm6_json)
+
+        for fixture in (self.osx_26_7_3_netstat_an_icm6, self.osx_26_7_3_netstat_anv_icm6):
+            result = jc.parsers.netstat.parse(fixture, quiet=True)
+            self.assertEqual([x.get('proto') for x in result], ['tcp4', 'tcp6', 'udp46', 'icm6', None])
+            self.assertEqual(result[3]['kind'], 'network')
+            self.assertEqual(result[3]['local_address'], '*')
+            self.assertEqual(result[3]['network_protocol'], 'ipv6')
+            self.assertEqual(result[4]['addr'], '/var/run/mDNSResponder')
+
+        self.assertEqual(jc.parsers.netstat.parse(self.osx_26_7_3_netstat_anv_icm6, quiet=True)[3]['process:pid'], 'configd:544')
+
+    def test_netstat_osx_icm6_same_as_before_multipath_title(self):
+        """
+        Test that the icm6 row after the Multipath header gives the same record as before it ('netstat -anf inet6')
+        """
+        lines = self.osx_26_7_3_netstat_an_icm6.splitlines()
+        row = lines.index('icm6       0      0  *.*                    *.*                               ')
+        before = lines[:row - 2] + [lines[row]] + lines[row - 2:row] + lines[row + 1:]
+        self.assertEqual(
+            jc.parsers.netstat.parse('\n'.join(before), quiet=True),
+            self.osx_26_7_3_netstat_an_icm6_json
+        )
+
+    def test_netstat_osx_multipath_rows(self):
+        """
+        Test that the rows of the Multipath connections on macOS are still skipped (layout from mptcp.c of netstat)
+        """
+        data = (
+            'Active Internet connections (including servers)\n'
+            'Proto Recv-Q Send-Q  Local Address          Foreign Address        (state)    \n'
+            'tcp4       0      0  192.0.2.10.49152       192.0.2.20.443         ESTABLISHED\n'
+            'Active Multipath Internet connections\n'
+            'Proto/ID  Flags      Local Address          Foreign Address        (state)    \n'
+            'mptcp/00  00000001/00000002                                        ESTABLISHED \n'
+            '      [tok(0x1234abcd) snd(0x1234) rcv(0x5678) aid(0)]\n'
+            ' tcp4/01  00000001   192.0.2.10.49160       192.0.2.20.443         ESTABLISHED \n'
+            '      [relseq(0001), err(0)]\n'
+            ' tcp6/02  00000001   2001:db8::10.49161     2001:db8::20.443       ESTABLISHED \n'
+            '      [relseq(0002), err(0)]\n'
+            'ip6        0      0  *.*                    *.*                               \n'
+            'icm6       0      0  *.*                    *.*                               \n'
+        )
+        result = jc.parsers.netstat.parse(data, quiet=True)
+        self.assertEqual([x['proto'] for x in result], ['tcp4', 'ip6', 'icm6'])
+        self.assertEqual(result[1]['state'], None)
+        self.assertEqual(result[2]['transport_protocol'], 'icmp')
+
+    def test_netstat_osx_listen_queue_sizes(self):
+        """
+        Test 'netstat -aLn' on macOS 26.7.3 (listen queue sizes), which is not supported and raises an error
+        """
+        data = (
+            'Current listen queue sizes (qlen/incqlen/maxqlen)\n'
+            'Listen         Local Address                          \n'
+            '0/0/128        *.5000                 \n'
+            '0/0/128        192.0.2.10.8021        \n'
+            '0/0/128        ::1.8021               \n'
+            'Active pfkey sockets\n'
+            'Proto  Recv-Q Send-Q Local Address      Foreign Address    \n'
+            'Active routing sockets\n'
+            'Proto  Recv-Q Send-Q Local Address      Foreign Address    \n'
+            'unspec      0      0                                       \n'
+        )
+        with self.assertRaises(ParseError) as context:
+            jc.parsers.netstat.parse(data, quiet=True)
+
+        self.assertIn('netstat -L', str(context.exception))
+        self.assertRaises(ParseError, jc.parsers.netstat.parse, data, raw=True, quiet=True)
+
+
+    def test_netstat_anf_unix_freebsd15(self):
+        """
+        Test 'netstat -anf unix' on FreeBSD 15.2
+        """
+        self.assertEqual(jc.parsers.netstat.parse(self.freebsd15_netstat_anf_unix, quiet=True), self.freebsd15_netstat_anf_unix_json)
+
+    def test_netstat_anf_unix_freebsd15_same_as_an(self):
+        """
+        Test 'netstat -anf unix' on FreeBSD 15.2 gives the socket records of 'netstat -an' on the same host
+        """
+        result = jc.parsers.netstat.parse(self.freebsd15_netstat_anf_unix, quiet=True)
+        sockets = [x for x in jc.parsers.netstat.parse(self.freebsd15_netstat_an, quiet=True) if x['kind'] == 'socket']
+        self.assertEqual(len(result), 35)
+        self.assertEqual(result, sockets)
+        raw_sockets = [x for x in jc.parsers.netstat.parse(self.freebsd15_netstat_an, raw=True, quiet=True) if x['kind'] == 'socket']
+        self.assertEqual(jc.parsers.netstat.parse(self.freebsd15_netstat_anf_unix, raw=True, quiet=True), raw_sockets)
+
+
+    def test_netstat_ibh_freebsd15(self):
+        """
+        Test 'netstat -ibh' on FreeBSD 15.2
+        """
+        self.assertEqual(jc.parsers.netstat.parse(self.freebsd15_netstat_ibh, quiet=True), self.freebsd15_netstat_ibh_json)
+
+    def test_netstat_ih_freebsd15(self):
+        """
+        Test 'netstat -ih' on FreeBSD 15.2
+        """
+        self.assertEqual(jc.parsers.netstat.parse(self.freebsd15_netstat_ih, quiet=True), self.freebsd15_netstat_ih_json)
+
+    def test_netstat_ibh_freebsd15_units(self):
+        """
+        Test 'netstat -ibh' on FreeBSD 15.2: Mtu and byte counts are powers of 1024, packet counts powers of 1000
+        """
+        result = jc.parsers.netstat.parse(self.freebsd15_netstat_ibh, quiet=True)
+        self.assertEqual(result[0]['mtu'], 1536)
+        self.assertEqual(result[0]['ipkts'], 49000)
+        self.assertEqual(result[0]['ibytes'], 64 * 1024 * 1024)
+        self.assertEqual(result[0]['opkts'], 25000)
+        self.assertEqual(result[0]['obytes'], int(1.3 * 1024 * 1024))
+        self.assertEqual(result[4]['mtu'], 16384)
+        self.assertEqual(result[4]['ibytes'], 78 * 1024)
+        raw = jc.parsers.netstat.parse(self.freebsd15_netstat_ibh, raw=True, quiet=True)
+        self.assertEqual(raw[0]['mtu'], '1.5K')
+        self.assertEqual(raw[0]['ipkts'], '49k')
+
+    def test_netstat_ibh_freebsd15_close_to_ib(self):
+        """
+        Test 'netstat -ibh' on FreeBSD 15.2 gives the values of 'netstat -ib' of the same moment within the rounding of the units
+        """
+        exact = jc.parsers.netstat.parse(self.freebsd15_netstat_ib, quiet=True)
+        human = jc.parsers.netstat.parse(self.freebsd15_netstat_ibh, quiet=True)
+        self.assertEqual(len(exact), len(human))
+        for exact_row, human_row in zip(exact, human):
+            for key in ('mtu', 'ipkts', 'ierrs', 'idrop', 'ibytes', 'opkts', 'oerrs', 'obytes', 'coll'):
+                if exact_row[key] is None:
+                    self.assertIsNone(human_row[key])
+                else:
+                    self.assertAlmostEqual(human_row[key], exact_row[key], delta=exact_row[key] * 0.05)
+
+
+    def test_netstat_freebsd15_m(self):
+        """
+        Test 'netstat -m' on FreeBSD 15.2 (memory statistics), which is not supported and raises an error
+        """
+        data = (
+            '580/1460/2040 mbufs in use (current/cache/total)\n'
+            '1/507/508/125892 mbuf clusters in use (current/cache/total/max)\n'
+            '1/507 mbuf+clusters out of packet secondary zone in use (current/cache)\n'
+            '1427K/4163K/5590K bytes allocated to network (current/cache/total)\n'
+            '0/0/0 requests for mbufs denied (mbufs/clusters/mbuf+clusters)\n'
+            '0 sendfile syscalls\n'
+        )
+        with self.assertRaises(ParseError) as context:
+            jc.parsers.netstat.parse(data, quiet=True)
+
+        self.assertIn('netstat -m', str(context.exception))
+        self.assertRaises(ParseError, jc.parsers.netstat.parse, data, raw=True, quiet=True)
 
 
 if __name__ == '__main__':

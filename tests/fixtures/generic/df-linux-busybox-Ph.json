@@ -1,0 +1,82 @@
+[
+  {
+    "filesystem": "/dev/mapper/fedora-root",
+    "size": 273696790937,
+    "used": 58089432678,
+    "available": 215714732441,
+    "mounted_on": "/run/podman-init",
+    "capacity_percent": 21
+  },
+  {
+    "filesystem": "tmpfs",
+    "size": 822398156,
+    "used": 217088,
+    "available": 822188441,
+    "mounted_on": "/etc/resolv.conf",
+    "capacity_percent": 0
+  },
+  {
+    "filesystem": "tmpfs",
+    "size": 822398156,
+    "used": 217088,
+    "available": 822188441,
+    "mounted_on": "/etc/hosts",
+    "capacity_percent": 0
+  },
+  {
+    "filesystem": "shm",
+    "size": 65536000,
+    "used": 0,
+    "available": 65536000,
+    "mounted_on": "/dev/shm",
+    "capacity_percent": 0
+  },
+  {
+    "filesystem": "tmpfs",
+    "size": 822398156,
+    "used": 217088,
+    "available": 822188441,
+    "mounted_on": "/run/.containerenv",
+    "capacity_percent": 0
+  },
+  {
+    "filesystem": "tmpfs",
+    "size": 822398156,
+    "used": 217088,
+    "available": 822188441,
+    "mounted_on": "/run/secrets",
+    "capacity_percent": 0
+  },
+  {
+    "filesystem": "tmpfs",
+    "size": 822398156,
+    "used": 217088,
+    "available": 822188441,
+    "mounted_on": "/etc/hostname",
+    "capacity_percent": 0
+  },
+  {
+    "filesystem": "overlay",
+    "size": 273696790937,
+    "used": 58089432678,
+    "available": 215714732441,
+    "mounted_on": "/",
+    "capacity_percent": 21
+  },
+  {
+    "filesystem": "tmpfs",
+    "size": 67108864,
+    "used": 0,
+    "available": 67108864,
+    "mounted_on": "/dev",
+    "capacity_percent": 0
+  },
+  {
+    "filesystem": "devtmpfs",
+    "size": 4080218931,
+    "used": 0,
+    "available": 4080218931,
+    "mounted_on": "/dev/null",
+    "capacity_percent": 0
+  }
+]

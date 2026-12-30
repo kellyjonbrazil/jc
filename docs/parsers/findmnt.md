@@ -5,7 +5,10 @@
 
 jc - JSON Convert `findmnt` command output parser
 
-Supports `-a`, `-l`, or no `findmnt` options.
+Supports `-a`, `-l`, `-r`, or no `findmnt` options.
+
+> Note: Only the output with the header line is supported. `findmnt -n`
+> (`--noheadings`) gives an error.
 
 > Note: Newer versions of `findmnt` have a JSON output option.
 
@@ -129,4 +132,4 @@ Compatibility:  linux
 
 Source: [`jc/parsers/findmnt.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/findmnt.py)
 
-Version 1.3 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.4 by Kelly Brazil (kellyjonbrazil@gmail.com)

@@ -14,6 +14,9 @@ Supports the following `sfdisk` options:
 - `-uS`  (deprecated - only for older versions of util-linux)
 - `-uB`  (deprecated - only for older versions of util-linux)
 
+> Note: The `-d` dump of util-linux 2.26 and newer (starting with
+> `label:`) is not supported and gives an error.
+
 Usage (cli):
 
     # sfdisk -l | jc --sfdisk
@@ -227,4 +230,4 @@ Compatibility:  linux
 
 Source: [`jc/parsers/sfdisk.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/sfdisk.py)
 
-Version 1.4 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.5 by Kelly Brazil (kellyjonbrazil@gmail.com)

@@ -135,7 +135,8 @@ Good:
   `data.splitlines()`. `str.splitlines()` also ends a line at characters like
   CR, form feed, and U+2028 that commands print inside values such as file
   names, which turns one line into several. Pass `split_cr=True` only for file
-  formats that can use CR-only line endings.
+  formats that can use CR-only line endings. Pass `split_nul=True` for commands
+  with an option for NUL-terminated output (e.g. `find -print0`).
 - Split fields on the characters the format actually uses. A bare `split()`,
   `strip()`, or regex `\s` also matches Unicode whitespace such as a
   non-breaking space, so use `split(' ')`, `strip(' \t')`, or `re.ASCII` when

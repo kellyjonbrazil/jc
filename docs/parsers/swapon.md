@@ -5,6 +5,9 @@
 
 jc - JSON Convert `swapon` command output parser
 
+> Note: Output without the header line (`swapon --noheadings`) is not
+> supported, since the columns are not labeled.
+
 Usage (cli):
 
     $ swapon | jc --swapon
@@ -70,4 +73,4 @@ Compatibility:  linux, freebsd
 
 Source: [`jc/parsers/swapon.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/swapon.py)
 
-Version 1.2 by Roey Darwish Dror (roey.ghost@gmail.com)
+Version 1.3 by Roey Darwish Dror (roey.ghost@gmail.com)

@@ -2,6 +2,9 @@ r"""jc - JSON Convert `ifconfig` command output parser
 
 No `ifconfig` options are supported.
 
+> Note: The interface name lists of `ifconfig -l` and `ifconfig -g` raise
+> an error.
+
 Consider using the `ip` command instead of `ifconfig` as it supports native
 JSON output.
 
@@ -24,7 +27,7 @@ Schema:
       {
         "name":                     string,
         "type":                     string,
-        "metric":                   integer
+        "metric":                   integer,
         "flags":                    integer,
         "state": [
                                     string
@@ -72,7 +75,7 @@ Schema:
         "vendor_sn":                string,
         "vendor_date":              string,
         "module_temperature":       string,
-        "module_voltage":           string
+        "module_voltage":           string,
         "ipv4": [
           {
             "address":              string,
@@ -80,7 +83,7 @@ Schema:
             "broadcast":            string
           }
         ],
-        "ipv6: [
+        "ipv6": [
           {
             "address":              string,
             "scope_id":             string,
@@ -215,11 +218,12 @@ from ipaddress import IPv4Network
 from typing import List, Dict, Optional
 from jc.jc_types import JSONDictType
 import jc.utils
+from jc.exceptions import ParseError
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '2.7'
+    version = '2.8'
     description = '`ifconfig` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -229,6 +233,11 @@ class info():
 
 
 __version__ = info.version
+
+# a line of the interface name lists of `ifconfig -l` (all names on one line)
+# and `ifconfig -g GROUP` (one name per line) on FreeBSD and macOS. The lines
+# of interface output always contain a `:` (`name:` or `Link encap:`).
+_NAME_LIST_RE = re.compile(r'[A-Za-z][^\s:=<>]*(?: [A-Za-z][^\s:=<>]*)* *')
 
 
 def _convert_cidr_to_quad(string: str) -> str:
@@ -598,8 +607,17 @@ def parse(
     )
     re_freebsd_ipv6 = re.compile(r'''
         ^\s*inet6\s(?P<address>.*?)
-        (?:\%(?P<scope_id>\w+\d))?\s
+        (?:\%(?P<scope_id>[^\s/]+))?\s
         prefixlen\s(?P<mask>\d+).*?(?=scopeid|$)  # positive lookahead for scopeid or end of line
+        (?:scopeid\s(?P<scope>0x\w+))?
+        ''', re.IGNORECASE | re.VERBOSE
+    )
+    # `ifconfig -f inet6:cidr` (or IFCONFIG_FORMAT) prints the prefix length
+    # after the address: `inet6 fe80::1%lo0/64 scopeid 0x2`
+    re_freebsd_ipv6_v2 = re.compile(r'''
+        ^\s*inet6\s(?P<address>.*?)
+        (?:\%(?P<scope_id>[^\s/]+))?\/
+        (?P<mask>\d+)(?:\s.*?)?(?=scopeid|$)  # positive lookahead for scopeid or end of line
         (?:scopeid\s(?P<scope>0x\w+))?
         ''', re.IGNORECASE | re.VERBOSE
     )
@@ -682,7 +700,7 @@ def parse(
         re_openbsd_rx_stats, re_openbsd_tx, re_openbsd_tx_stats
     ]
     re_freebsd = [
-        re_freebsd_ipv4, re_freebsd_ipv4_v2, re_freebsd_ipv4_utun, re_freebsd_ipv6,
+        re_freebsd_ipv4, re_freebsd_ipv4_v2, re_freebsd_ipv4_utun, re_freebsd_ipv6, re_freebsd_ipv6_v2,
         re_freebsd_details, re_freebsd_status, re_freebsd_nd6_options, re_freebsd_plugged,
         re_freebsd_vendor_pn_sn_date, re_freebsd_temp_volts, re_freebsd_hwaddr, re_freebsd_media,
         re_freebsd_media_no_flags,
@@ -691,7 +709,7 @@ def parse(
 
     interface_patterns = [re_linux_interface, re_openbsd_interface, re_freebsd_interface]
     ipv4_patterns = [re_linux_ipv4, re_openbsd_ipv4, re_freebsd_ipv4, re_freebsd_ipv4_v2, re_freebsd_ipv4_utun]
-    ipv6_patterns = [re_linux_ipv6, re_openbsd_ipv6, re_freebsd_ipv6]
+    ipv6_patterns = [re_linux_ipv6, re_openbsd_ipv6, re_freebsd_ipv6, re_freebsd_ipv6_v2]
 
     if jc.utils.has_data(data):
         for line in filter(None, jc.utils.splitlines(data)):
@@ -792,5 +810,9 @@ def parse(
                 interface_item['lanes'] = lane_info
             raw_output.append(interface_item)
             hex_flags.append(item_hex_flags)
+
+        # the interface name lists have no parser
+        if not raw_output and all(_NAME_LIST_RE.fullmatch(line) for line in filter(None, jc.utils.splitlines(data))):
+            raise ParseError('The interface name list of `ifconfig -l` or `ifconfig -g` is not supported.')
 
     return raw_output if raw else _process(raw_output, hex_flags)

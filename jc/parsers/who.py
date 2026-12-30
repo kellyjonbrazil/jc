@@ -137,7 +137,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.11'
+    version = '1.12'
     description = '`who` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -177,6 +177,8 @@ def _process(proc_data):
 
 _MONTH_RE = re.compile(r'[JFMASOND][aepuco][nbrynlgptvc]')
 _RUN_LEVEL_RE = re.compile(r'[0-6Ss]')
+_IDLE_RE = re.compile(r'\.|\?|old|\d+:\d\d', re.ASCII)
+_PID_RE = re.compile(r'\?|\d+', re.ASCII)
 
 
 def _time_end(linedata, start):
@@ -234,6 +236,7 @@ def parse(data, raw=False, quiet=False):
 
             # clear headers, if they exist
             if ''.join(linedata[0:3]) == 'NAMELINETIME' \
+               or ''.join(linedata[0:4]) == 'NAMESLINETIME' \
                or ''.join(linedata[0:3]) == 'USERLINEWHEN':
                 continue
 
@@ -245,6 +248,10 @@ def parse(data, raw=False, quiet=False):
                     output_line['pid'] = linedata[6]
                 raw_output.append(output_line)
                 continue
+
+            # mac and BSD print the terminal state in rows without a user, too
+            if boot_row and len(linedata) > 1 and linedata[0] in '+-?':
+                linedata.pop(0)
 
             # linux reboot line
             if boot_row and ''.join(linedata[0:2]) == 'systemboot':
@@ -288,9 +295,15 @@ def parse(data, raw=False, quiet=False):
 
                 time_end = _time_end(linedata, tty_end)
                 output_line['time'] = ' '.join(linedata[tty_end:time_end])
-                if len(linedata) > time_end:
-                    output_line['pid'] = linedata[time_end]
-                output_line['comment'] = ' '.join(linedata[time_end + 1:])
+                linedata = linedata[time_end:]
+
+                if linedata and _IDLE_RE.fullmatch(linedata[0]):
+                    output_line['idle'] = linedata.pop(0)
+
+                if linedata and _PID_RE.fullmatch(linedata[0]):
+                    output_line['pid'] = linedata.pop(0)
+
+                output_line['comment'] = ' '.join(linedata)
                 raw_output.append(output_line)
                 continue
 
@@ -306,7 +319,10 @@ def parse(data, raw=False, quiet=False):
             if linedata[0] in '+-?':
                 output_line['writeable_tty'] = linedata.pop(0)
 
-            output_line['tty'] = linedata.pop(0)
+            # the LINE column of `who am i` is blank on mac and BSD if the
+            # terminal has no login record
+            if not _MONTH_RE.match(linedata[0]):
+                output_line['tty'] = linedata.pop(0)
 
             if user_process:
                 output_line['process'] = user_process
@@ -328,8 +344,8 @@ def parse(data, raw=False, quiet=False):
                 linedata = []
                 continue
 
-            # if just one more field, then it's the remote IP
-            if len(linedata) == 1:
+            # if just one more field, then it's the remote IP or the idle time
+            if len(linedata) == 1 and not _IDLE_RE.fullmatch(linedata[0]):
                 output_line['from'] = linedata[0].replace('(', '').replace(')', '')
                 raw_output.append(output_line)
                 continue
@@ -338,8 +354,8 @@ def parse(data, raw=False, quiet=False):
             if len(linedata) > 0:
                 output_line['idle'] = linedata.pop(0)
 
-            # extended info: pid
-            if len(linedata) > 0:
+            # extended info: pid (mac and BSD leave it out with -T)
+            if len(linedata) > 0 and _PID_RE.fullmatch(linedata[0]):
                 output_line['pid'] = linedata.pop(0)
 
             # extended info is from

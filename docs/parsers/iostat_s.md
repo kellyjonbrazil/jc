@@ -50,8 +50,16 @@ Schema:
       "mb_read":          integer,
       "kb_wrtn":          integer,
       "mb_wrtn":          integer,
-      'kb_dscd':          integer,
-      'mb_dscd':          integer,
+      "kb_dscd":          integer,
+      "mb_dscd":          integer,
+      "kb_w+d_s":         string,     # -s option
+      "mb_w+d_s":         string,     # -s option
+      "kb_w+d":           string,     # -s option
+      "mb_w+d":           string,     # -s option
+      "kb_s":             string,     # -xs options
+      "mb_s":             string,     # -xs options
+      "rqm_s":            string,     # -xs options
+      "areq_sz":          string,     # -xs options
       "rrqm_s":           float,
       "wrqm_s":           float,
       "r_s":              float,
@@ -83,6 +91,7 @@ Schema:
       "percent_util":     float,
       "percent_rrqm":     float,
       "percent_wrqm":     float,
+      "<size field>_bytes": integer,   # [0]
 
       # below object only exists if using -qq or ignore_exceptions=True
       "_jc_meta": {
@@ -91,6 +100,10 @@ Schema:
         "line":           string       # exists if "success" is false
       }
     }
+
+    [0] only if the size is printed with a unit (e.g. `iostat -h`). The
+        field itself is then converted to the unit in its name (KiB for
+        rareq_sz, wareq_sz, and dareq_sz), except for string fields
 
 Examples:
 
@@ -132,4 +145,4 @@ Compatibility:  linux
 
 Source: [`jc/parsers/iostat_s.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/iostat_s.py)
 
-Version 1.5 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.6 by Kelly Brazil (kellyjonbrazil@gmail.com)

@@ -96,6 +96,13 @@ class MyTests(unittest.TestCase):
             '_': '/usr/bin/env'
         })
 
+    def test_env_null_terminated(self):
+        data = 'A=1\0B=two\nC=not a variable\0'
+        self.assertEqual(jc.parsers.env.parse(data, quiet=True), [
+            {'name': 'A', 'value': '1'},
+            {'name': 'B', 'value': 'two\nC=not a variable'}
+        ])
+
 
 if __name__ == '__main__':
     unittest.main()

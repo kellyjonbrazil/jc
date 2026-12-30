@@ -22,29 +22,6 @@ Schema:
       {
         "certification_request_info": {
           "version":                      string,
-          "serial_number":                string,  # [0]
-          "serial_number_str":            string,
-          "signature": {
-            "algorithm":                  string,
-            "parameters":                 string/null,
-          },
-          "issuer": {  # [5]
-            "country_name":               string,
-            "state_or_province_name"      string,
-            "locality_name":              string,
-            "organization_name":          string,
-            "organizational_unit_name":   string,
-            "common_name":                string,
-            "email_address":              string,
-            "serial_number":              string,   # [0]
-            "serial_number_str":          string
-          },
-          "validity": {
-            "not_before":                 integer,  # [1]
-            "not_after":                  integer,  # [1]
-            "not_before_iso":             string,
-            "not_after_iso":              string
-          },
           "subject": {  # [5]
             "country_name":               string,
             "state_or_province_name":     string,
@@ -56,23 +33,20 @@ Schema:
             "serial_number":              string,   # [0]
             "serial_number_str":          string
           },
-          "subject_public_key_info": {
+          "subject_pk_info": {
             "algorithm": {
               "algorithm":                string,
-              "parameters":               string/null,
+              "parameters":               string/null
             },
-            "public_key": {
-              "modulus":                  string,  # [0]
+            "public_key": {                         # [1]
+              "modulus":                  string,   # [0]
               "public_exponent":          integer
             }
           },
-          "issuer_unique_id":             string/null,
-          "subject_unique_id":            string/null,
-          "extensions": [
+          "attributes": [
             {
-              "extn_id":                  string,
-              "critical":                 boolean,
-              "extn_value":               array/object/string/integer  # [2]
+              "type":                     string,
+              "values":                   array     # [2]
             }
           ]
         },
@@ -80,13 +54,14 @@ Schema:
           "algorithm":                    string,
           "parameters":                   string/null
         },
-        "signature_value":                string  # [0]
+        "signature":                      string    # [0]
       }
     ]
 
     [0] in colon-delimited hex notation
-    [1] time-zone-aware (UTC) epoch timestamp
-    [2] See below for well-known Extension schemas:
+    [1] a string in colon-delimited hex notation for elliptic curve keys
+    [2] an extension_request attribute has one value: an array of Extension
+        objects. See below for well-known Extension schemas:
 
         Basic Constraints:
         {

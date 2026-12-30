@@ -1,0 +1,17 @@
+cd+++++++ ./
+>f+++++++ readme.txt
+>f+++++++ video.bin
+cd+++++++ docs/
+>f+++++++ docs/notes.txt
+Number of files: 5
+Number of files transferred: 3
+Total file size: 3500018 B
+Total transferred file size: 3500018 B
+Unmatched data: 3500018 B
+Matched data: 0 B
+File list size: 190 B
+Total sent: 3500798 B
+Total received: 98 B
+
+sent 3500798 bytes  received 98 bytes  217446956 bytes/sec
+total size is 3500018  speedup is 1.00

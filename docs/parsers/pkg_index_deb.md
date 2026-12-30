@@ -56,7 +56,7 @@ Examples:
         "priority": "standard",
         "installed_size": 146,
         "maintainer": ".NET Core Team <dotnetpackages@dotnetfoundation.org>",
-        "description": "Microsoft .NET Core Host - 3.1.16",
+        "description": "Microsoft .NET Core Host - 3.1.16  .NET Core is a...",
         "homepage": "https://dot.net/core",
         "conflicts": [
           "dotnet",
@@ -79,7 +79,7 @@ Examples:
         "priority": "standard",
         "installed_size": 18551,
         "maintainer": "Microsoft <nugetaspnet@microsoft.com>",
-        "description": "Shared Framework for hosting of Microsoft ASP.NET Core applications. It is open source, cross-platform and is supported by Microsoft. We hope you enjoy using it! If you do, please consider joining the active community of developers that are contributing to the project on GitHub (https://github.com/dotnet/aspnetcore). We happily accept issues and PRs.",
+        "description": "Shared Framework for hosting of Microsoft ASP.NET...",
         "homepage": "https://asp.net",
         "depends": [
           "dotnet-runtime-5.0 (>= 5.0.10)"
@@ -100,7 +100,7 @@ Examples:
         "priority": "standard",
         "installed_size": "71081",
         "maintainer": "Microsoft <nugetaspnet@microsoft.com>",
-        "description": "Microsoft ASP.NET Core 2.1.22 Shared Framework",
+        "description": "Microsoft ASP.NET Core 2.1.22 Shared Framework  Shared...",
         "homepage": "https://www.asp.net/",
         "depends": "libc6 (>= 2.14), dotnet-runtime-2.1 (>= 2.1.22)",
         "sha256": "48d4e78a7ceff34105411172f4c3e91a0359b3929d84d26a493...",
@@ -114,7 +114,7 @@ Examples:
         "section": "devel",
         "priority": "optional",
         "maintainer": "Ahmed ElSayed <ahmels@microsoft.com>",
-        "description": "Azure Function Core Tools v4",
+        "description": "Azure Function Core Tools v4  The Azure Functions Co...",
         "homepage": "https://docs.microsoft.com/en-us/azure/azure-func...",
         "conflicts": "azure-functions-core-tools-2, azure-functions-co...",
         "replaces": "azure-functions-core-tools-2, azure-functions-cor...",
@@ -152,4 +152,4 @@ Compatibility:  linux, darwin, cygwin, win32, aix, freebsd
 
 Source: [`jc/parsers/pkg_index_deb.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/pkg_index_deb.py)
 
-Version 1.4 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.5 by Kelly Brazil (kellyjonbrazil@gmail.com)

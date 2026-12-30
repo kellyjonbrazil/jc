@@ -526,6 +526,21 @@ def convert_to_bool(value: object) -> bool:
     return False
 
 
+# the unit table of convert_size_to_int(), built once
+_SizeUnit = namedtuple('_SizeUnit', 'divider, symbol, name')
+_CombinedUnit = namedtuple('_CombinedUnit', 'decimal, binary')
+_DISK_SIZE_UNITS = (
+    _CombinedUnit(_SizeUnit(1000**1, 'KB', 'kilobyte'), _SizeUnit(1024**1, 'KiB', 'kibibyte')),
+    _CombinedUnit(_SizeUnit(1000**2, 'MB', 'megabyte'), _SizeUnit(1024**2, 'MiB', 'mebibyte')),
+    _CombinedUnit(_SizeUnit(1000**3, 'GB', 'gigabyte'), _SizeUnit(1024**3, 'GiB', 'gibibyte')),
+    _CombinedUnit(_SizeUnit(1000**4, 'TB', 'terabyte'), _SizeUnit(1024**4, 'TiB', 'tebibyte')),
+    _CombinedUnit(_SizeUnit(1000**5, 'PB', 'petabyte'), _SizeUnit(1024**5, 'PiB', 'pebibyte')),
+    _CombinedUnit(_SizeUnit(1000**6, 'EB', 'exabyte'), _SizeUnit(1024**6, 'EiB', 'exbibyte')),
+    _CombinedUnit(_SizeUnit(1000**7, 'ZB', 'zettabyte'), _SizeUnit(1024**7, 'ZiB', 'zebibyte')),
+    _CombinedUnit(_SizeUnit(1000**8, 'YB', 'yottabyte'), _SizeUnit(1024**8, 'YiB', 'yobibyte')),
+)
+
+
 # convert_size_to_int from https://github.com/xolox/python-humanfriendly
 
 # Copyright (c) 2021 Peter Odding
@@ -613,18 +628,6 @@ def convert_size_to_int(
                 tokenized_input.append(token)
         return tokenized_input
 
-    SizeUnit = namedtuple('SizeUnit', 'divider, symbol, name')
-    CombinedUnit = namedtuple('CombinedUnit', 'decimal, binary')
-    disk_size_units = (
-        CombinedUnit(SizeUnit(1000**1, 'KB', 'kilobyte'), SizeUnit(1024**1, 'KiB', 'kibibyte')),
-        CombinedUnit(SizeUnit(1000**2, 'MB', 'megabyte'), SizeUnit(1024**2, 'MiB', 'mebibyte')),
-        CombinedUnit(SizeUnit(1000**3, 'GB', 'gigabyte'), SizeUnit(1024**3, 'GiB', 'gibibyte')),
-        CombinedUnit(SizeUnit(1000**4, 'TB', 'terabyte'), SizeUnit(1024**4, 'TiB', 'tebibyte')),
-        CombinedUnit(SizeUnit(1000**5, 'PB', 'petabyte'), SizeUnit(1024**5, 'PiB', 'pebibyte')),
-        CombinedUnit(SizeUnit(1000**6, 'EB', 'exabyte'), SizeUnit(1024**6, 'EiB', 'exbibyte')),
-        CombinedUnit(SizeUnit(1000**7, 'ZB', 'zettabyte'), SizeUnit(1024**7, 'ZiB', 'zebibyte')),
-        CombinedUnit(SizeUnit(1000**8, 'YB', 'yottabyte'), SizeUnit(1024**8, 'YiB', 'yobibyte')),
-    )
     tokens = tokenize(size)
     if tokens and isinstance(tokens[0], Number):
         # Get the normalized unit (if any) from the tokenized input.
@@ -653,7 +656,7 @@ def convert_size_to_int(
                 else:
                     normalized_unit = normalized_unit + 'b'
 
-            for unit in disk_size_units:
+            for unit in _DISK_SIZE_UNITS:
                 # First we check for unambiguous symbols (KiB, MiB, GiB, etc)
                 # and names (kibibyte, mebibyte, gibibyte, etc) because their
                 # handling is always the same.
@@ -1052,7 +1055,8 @@ def char_width(char: str) -> int:
 def splitlines(
     text: str,
     keepends: bool = False,
-    split_cr: bool = False
+    split_cr: bool = False,
+    split_nul: bool = False
 ) -> List[str]:
     """
     Split text into lines on LF and CRLF only (optionally also on a lone CR).
@@ -1069,6 +1073,10 @@ def splitlines(
         split_cr:    (boolean) also treat a lone CR as a line terminator
                                if True (for files that may use CR-only
                                line endings)
+        split_nul:   (boolean) if True and the text ends with NUL, split on
+                               NUL only, so newlines stay inside the line
+                               (for commands with an option for
+                               NUL-terminated output, e.g. `find -print0`)
 
     Returns:
 
@@ -1076,6 +1084,14 @@ def splitlines(
         does not produce an empty final line.
     """
     lines: List[str]
+
+    if split_nul and text.endswith('\0'):
+        lines = text[:-1].split('\0')
+
+        if keepends:
+            lines = [line + '\0' for line in lines]
+
+        return lines
 
     # fast path: str.split() is much faster than iterating regex matches
     if not keepends:

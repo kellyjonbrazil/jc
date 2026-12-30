@@ -6,12 +6,12 @@ with open('README.md', 'r') as f:
 
 setuptools.setup(
     name='jc',
-    version='1.27.1',
+    version='1.27.2',
     author='Kelly Brazil',
     author_email='kellyjonbrazil@gmail.com',
     description='Converts the output of popular command-line tools and file-types to JSON.',
     install_requires=[
-        'ruamel.yaml>=0.15.0',
+        'ruamel.yaml>=0.15.60',
         'xmltodict>=0.12.0',
         'Pygments>=2.3.0'
     ],

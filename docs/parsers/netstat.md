@@ -9,6 +9,10 @@ Caveats:
 - Use of multiple `l` options is not supported on OSX (e.g. `netstat -rlll`)
 - Use of the `A` option is not supported on OSX when using the `r` option
   (e.g. `netstat -rA`)
+- The `L` option (listen queue sizes) is not supported on OSX and FreeBSD
+  (e.g. `netstat -aL`)
+- The `m` option (memory statistics) is not supported on OSX and FreeBSD
+  (e.g. `netstat -m`)
 
 Usage (cli):
 
@@ -30,7 +34,7 @@ Schema:
         "proto":                  string,
         "recv_q":                 integer,
         "send_q":                 integer,
-        "transport_protocol"      string,
+        "transport_protocol":     string,
         "network_protocol":       string,
         "local_address":          string,
         "local_port":             string,
@@ -60,7 +64,7 @@ Schema:
         "vendor":                 integer,
         "class":                  integer,
         "subcla":                 integer,
-        "unix_flags":             integer,
+        "unix_flags":             string,
         "pcbcount":               integer,
         "rcvbuf":                 integer,
         "sndbuf":                 integer,
@@ -382,4 +386,4 @@ Compatibility:  linux, darwin, freebsd, win32
 
 Source: [`jc/parsers/netstat.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/netstat.py)
 
-Version 1.20 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.21 by Kelly Brazil (kellyjonbrazil@gmail.com)
