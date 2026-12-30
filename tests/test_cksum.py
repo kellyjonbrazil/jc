@@ -111,6 +111,24 @@ class MyTests(unittest.TestCase):
                 with self.assertRaisesRegex(ParseError, 'hashsum'):
                     jc.parsers.cksum.parse(data, quiet=True)
 
+    def test_cksum_zero_terminated(self):
+        """
+        Test 'cksum -z' and 'cksum -a sysv -z' (coreutils 9.7), with a newline
+        in a file name
+        """
+        data = '2418082923 2 normal\0''3413784483 3 new\nline\0''2454254050 2 a  b\0'
+        self.assertEqual(jc.parsers.cksum.parse(data, quiet=True), [
+            {'filename': 'normal', 'checksum': 2418082923, 'blocks': 2},
+            {'filename': 'new\nline', 'checksum': 3413784483, 'blocks': 3},
+            {'filename': 'a  b', 'checksum': 2454254050, 'blocks': 2}
+        ])
+
+        data = '107 1 normal\0''346 1 new\nline\0'
+        self.assertEqual(jc.parsers.cksum.parse(data, quiet=True), [
+            {'filename': 'normal', 'checksum': 107, 'blocks': 1},
+            {'filename': 'new\nline', 'checksum': 346, 'blocks': 1}
+        ])
+
     def test_cksum_algorithms(self):
         """
         Test the algorithms of 'cksum -a' that print a checksum and a number

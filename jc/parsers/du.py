@@ -147,10 +147,7 @@ def parse(data, raw=False, quiet=False):
 
     # Clear any blank lines
     # -0/--null: each record ends with NUL instead of a newline
-    if data.endswith('\0'):
-        cleandata = list(filter(None, data.split('\0')))
-    else:
-        cleandata = list(filter(None, jc.utils.splitlines(data)))
+    cleandata = list(filter(None, jc.utils.splitlines(data, split_nul=True)))
 
     if jc.utils.has_data(data):
 

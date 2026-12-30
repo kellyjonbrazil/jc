@@ -131,10 +131,7 @@ def parse(data, raw=False, quiet=False):
 
     if jc.utils.has_data(data):
         # With -print0, newlines are part of the path.
-        if data.endswith('\0'):
-            raw_output = data[:-1].split('\0')
-        else:
-            raw_output = jc.utils.splitlines(data)
+        raw_output = jc.utils.splitlines(data, split_nul=True)
 
     if raw:
         return raw_output
