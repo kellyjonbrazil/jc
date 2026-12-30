@@ -17,6 +17,9 @@ Additional options supported:
 - `--name-status`
 - `--patch`
 
+> Note: Options that print other lines are not supported and give an error
+> (e.g. `git log --graph`, `--color=always`, `-z`, `--name-only`, or `--raw`).
+
 The `epoch` calculated timestamp field is naive. (i.e. based on the
 local time of the system the parser is run on)
 
@@ -126,7 +129,7 @@ from typing import List, Dict, Any, Iterable, Union
 import jc.utils
 from jc.parsers.git_log import (
     _is_short_oneline, _parse_name_email, _notes_header, _notes_output,
-    _commit_line, _parse_name_status
+    _commit_line, _parse_name_status, _parse_stat, nul_commit_pattern
 )
 from jc.streaming import (
     add_jc_meta, streaming_input_type_check, streaming_line_input_type_check, raise_or_yield
@@ -266,6 +269,9 @@ def parse(
             if line == '' or line == '\n':
                 continue
 
+            if nul_commit_pattern.search(line):
+                raise ParseError('The NUL-separated output of `git log -z` is not supported.')
+
             line_list = line.rstrip().split(maxsplit=1)
 
             # oneline style
@@ -393,28 +399,10 @@ def parse(
                 if numstat_found:
                     continue
 
-                # git separates the name from the stats with the last ` | `
-                # (a name can contain ` | ` too)
-                if ' | ' in line:
-                    file_line_split = line.rsplit(' | ', maxsplit=1)
-                else:
-                    file_line_split = line.split('|')
-                # git puts one space before the name and pads it on the
-                # right with spaces. Other leading spaces are part of the
-                # name.
-                file_name = jc.utils.unquote_git_path(file_line_split[0][1:].rstrip(' \n'))
-                file_list.append(file_name)
-
-                lines_changed_count_str = None
-                if len(file_line_split) > 1:
-                    file_stats = file_line_split[1].strip()
-                    lines_changed_str = file_stats.split(' ')
-                    lines_changed_count_str = lines_changed_str[0].strip()
-
-                file_stat = {}
-                file_stat["name"] = file_name
-                file_stat["lines_changed"] = lines_changed_count_str
-                file_stats_list.append(file_stat)
+                file_stat = _parse_stat(line.rstrip('\n'))
+                if file_stat:
+                    file_list.append(file_stat['name'])
+                    file_stats_list.append(file_stat)
                 continue
 
             if changes:

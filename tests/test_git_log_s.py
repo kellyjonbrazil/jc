@@ -792,6 +792,49 @@ class MyTests(unittest.TestCase):
 
         self.assertEqual(list(jc.parsers.git_log_s.parse(data.splitlines(True), quiet=True)), expected)
 
+    def test_git_log_s_summary_without_stat(self):
+        """
+        Test 'git log --summary' and '--dirstat' without '--stat': their lines
+        are not files
+        """
+        data = (
+            'commit c0d55079ca038e1d1a89953cc3c6f1d2e0f60aca\n'
+            'Author: Jane Doe <jane@example.com>\n'
+            '\n'
+            '    first\n'
+            '\n'
+            '%s\n'
+        )
+        for line in (
+            ' create mode 100644 a | b.txt',
+            ' delete mode 100644 copy.txt',
+            ' rename src/{main.c => app.c} (90%)',
+            ' mode change 100644 => 100755 src/util.c',
+            '  50.0% src/',
+        ):
+            with self.subTest(line=line):
+                result = list(jc.parsers.git_log_s.parse((data % line).splitlines(), quiet=True))
+                self.assertEqual(result, [{
+                    'commit': 'c0d55079ca038e1d1a89953cc3c6f1d2e0f60aca',
+                    'author': 'Jane Doe',
+                    'author_email': 'jane@example.com',
+                    'message': 'first'
+                }])
+
+    def test_git_log_s_z(self):
+        """
+        Test that 'git log -z' raises ParseError
+        """
+        hashes = ('c0d55079ca038e1d1a89953cc3c6f1d2e0f60aca', '9fa23f22807050379dfbae9e2fb52028a055b018')
+        for data in (
+            'commit %s\nAuthor: Jane Doe <jane@example.com>\n\n    second\n\0commit %s\nAuthor: Jane Doe <jane@example.com>\n\n    first\n' % hashes,
+            '%s second\0%s first\0' % hashes,
+            'c0d5507 second\x009fa23f2 first\0'
+        ):
+            with self.subTest(data=data):
+                with self.assertRaises(ParseError):
+                    list(jc.parsers.git_log_s.parse(data.splitlines(), quiet=True))
+
 
 if __name__ == '__main__':
     unittest.main()
