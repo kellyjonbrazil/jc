@@ -19,18 +19,18 @@ Schema:
 
     [
       {
-        "name":         string,
-        "address":      string,
-        "hwtype":       string,
-        "hwaddress":    string,
-        "flags_mask":   string,
-        "iface":        string,
-        "permanent":    boolean,
-        "expires":      integer,
-        "expires_out":  integer,    # [0]
-        "expires_in":   integer,    # [0]
-        "refs":         integer,    # [1]
-        "probes":       integer     # [1]
+        "name":           string,
+        "address":        string,
+        "hwtype":         string,
+        "hwaddress":      string,
+        "flags_mask":     string,
+        "iface":          string,
+        "permanent":      boolean,
+        "expires":        integer,
+        "expires_out":    integer/null,    # [0]
+        "expires_in":     integer/null,    # [0]
+        "refs":           integer/null,    # [1]
+        "probes":         integer/null     # [1]
       }
     ]
 
