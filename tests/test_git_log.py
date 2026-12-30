@@ -766,5 +766,38 @@ class MyTests(unittest.TestCase):
             jc.parsers.git_log.parse('\n'.join(data), quiet=True)
 
 
+    def test_git_log_name_status(self):
+        """
+        Test 'git log --name-status -M -C --find-copies-harder --cc'
+        """
+        path = os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/ubuntu-24.04/git-log-name-status')
+        with open(path + '.out', 'r', encoding='utf-8') as f:
+            data = f.read()
+        with open(path + '.json', 'r', encoding='utf-8') as f:
+            expected = json.loads(f.read())
+
+        self.assertEqual(jc.parsers.git_log.parse(data, quiet=True), expected)
+
+    def test_git_log_oneline_name_status(self):
+        """
+        Test 'git log --oneline --name-status'
+        """
+        data = '41d82fe Copy\nA\tcopy.txt\nR097\tnumbers.txt\tnew numbers.txt\n648de0b Merge topic\n'
+        self.assertEqual(jc.parsers.git_log.parse(data, raw=True, quiet=True), [
+            {
+                'commit': '41d82fe',
+                'message': 'Copy',
+                'stats': {
+                    'files': ['copy.txt', 'new numbers.txt'],
+                    'file_stats': [
+                        {'name': 'copy.txt', 'status': 'A'},
+                        {'name': 'new numbers.txt', 'status': 'R', 'similarity': '097', 'old_name': 'numbers.txt'}
+                    ]
+                }
+            },
+            {'commit': '648de0b', 'message': 'Merge topic'}
+        ])
+
+
 if __name__ == '__main__':
     unittest.main()

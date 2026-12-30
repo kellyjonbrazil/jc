@@ -1,0 +1,152 @@
+[
+  {
+    "commit": "41d82fe03b2c3d68d72e8b94bb6343c7e6f60348",
+    "author": "Jane Doe",
+    "author_email": "jane@example.com",
+    "date": "Sat Dec 26 10:00:00 2026 +0000",
+    "stats": {
+      "files": [
+        "copy.txt",
+        "lnk"
+      ],
+      "file_stats": [
+        {
+          "name": "copy.txt",
+          "status": "C",
+          "similarity": 100,
+          "old_name": "new numbers.txt"
+        },
+        {
+          "name": "lnk",
+          "status": "T"
+        }
+      ]
+    },
+    "message": "Copy",
+    "epoch": 1798308000,
+    "epoch_utc": 1798279200
+  },
+  {
+    "commit": "648de0ba01284a4d50dd8f0a6fb3c5680e0af426",
+    "merge": "e43f432 9fa23f2",
+    "author": "Jane Doe",
+    "author_email": "jane@example.com",
+    "date": "Fri Dec 25 10:00:00 2026 +0000",
+    "stats": {
+      "files": [
+        "a file.txt"
+      ],
+      "file_stats": [
+        {
+          "name": "a file.txt",
+          "status": "MM"
+        }
+      ]
+    },
+    "message": "Merge topic",
+    "epoch": 1798221600,
+    "epoch_utc": 1798192800
+  },
+  {
+    "commit": "e43f43234be5db88a3ef60e791feb4fc7f062591",
+    "author": "Jane Doe",
+    "author_email": "jane@example.com",
+    "date": "Thu Dec 24 10:00:00 2026 +0000",
+    "stats": {
+      "files": [
+        "a file.txt",
+        "lnk",
+        "é.txt"
+      ],
+      "file_stats": [
+        {
+          "name": "a file.txt",
+          "status": "M"
+        },
+        {
+          "name": "lnk",
+          "status": "A"
+        },
+        {
+          "name": "é.txt",
+          "status": "D"
+        }
+      ]
+    },
+    "message": "Remove and change",
+    "epoch": 1798135200,
+    "epoch_utc": 1798106400
+  },
+  {
+    "commit": "9fa23f22807050379dfbae9e2fb52028a055b018",
+    "author": "Jane Doe",
+    "author_email": "jane@example.com",
+    "date": "Wed Dec 23 10:00:00 2026 +0000",
+    "stats": {
+      "files": [
+        "a file.txt"
+      ],
+      "file_stats": [
+        {
+          "name": "a file.txt",
+          "status": "M"
+        }
+      ]
+    },
+    "message": "Change on topic",
+    "epoch": 1798048800,
+    "epoch_utc": 1798020000
+  },
+  {
+    "commit": "9b97d032d07b5cbb77cb2d9e1d28d6c207b25225",
+    "author": "Jane Doe",
+    "author_email": "jane@example.com",
+    "date": "Tue Dec 22 10:00:00 2026 +0000",
+    "stats": {
+      "files": [
+        "new numbers.txt"
+      ],
+      "file_stats": [
+        {
+          "name": "new numbers.txt",
+          "status": "R",
+          "similarity": 97,
+          "old_name": "numbers.txt"
+        }
+      ]
+    },
+    "message": "Rename the numbers",
+    "epoch": 1797962400,
+    "epoch_utc": 1797933600
+  },
+  {
+    "commit": "db72a4e12764d86a28a2074bf2bad8ec282f2fd8",
+    "author": "Jane Doe",
+    "author_email": "jane@example.com",
+    "date": "Mon Dec 21 10:00:00 2026 +0000",
+    "stats": {
+      "files": [
+        "a file.txt",
+        "numbers.txt",
+        "é.txt"
+      ],
+      "file_stats": [
+        {
+          "name": "a file.txt",
+          "status": "A"
+        },
+        {
+          "name": "numbers.txt",
+          "status": "A"
+        },
+        {
+          "name": "é.txt",
+          "status": "A"
+        }
+      ]
+    },
+    "message": "Add files",
+    "epoch": 1797876000,
+    "epoch_utc": 1797847200
+  }
+]

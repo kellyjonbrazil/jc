@@ -780,5 +780,18 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result[0]['message'], 'doc update')
 
 
+    def test_git_log_s_name_status(self):
+        """
+        Test 'git log --name-status -M -C --find-copies-harder --cc'
+        """
+        path = os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/ubuntu-24.04/git-log-name-status')
+        with open(path + '.out', 'r', encoding='utf-8') as f:
+            data = f.read()
+        with open(path + '.json', 'r', encoding='utf-8') as f:
+            expected = json.loads(f.read())
+
+        self.assertEqual(list(jc.parsers.git_log_s.parse(data.splitlines(True), quiet=True)), expected)
+
+
 if __name__ == '__main__':
     unittest.main()

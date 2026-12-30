@@ -1,0 +1,53 @@
+commit 41d82fe03b2c3d68d72e8b94bb6343c7e6f60348
+Author: Jane Doe <jane@example.com>
+Date:   Sat Dec 26 10:00:00 2026 +0000
+
+    Copy
+
+C100	new numbers.txt	copy.txt
+T	lnk
+
+commit 648de0ba01284a4d50dd8f0a6fb3c5680e0af426
+Merge: e43f432 9fa23f2
+Author: Jane Doe <jane@example.com>
+Date:   Fri Dec 25 10:00:00 2026 +0000
+
+    Merge topic
+
+MM	a file.txt
+
+commit e43f43234be5db88a3ef60e791feb4fc7f062591
+Author: Jane Doe <jane@example.com>
+Date:   Thu Dec 24 10:00:00 2026 +0000
+
+    Remove and change
+
+M	a file.txt
+A	lnk
+D	"\303\251.txt"
+
+commit 9fa23f22807050379dfbae9e2fb52028a055b018
+Author: Jane Doe <jane@example.com>
+Date:   Wed Dec 23 10:00:00 2026 +0000
+
+    Change on topic
+
+M	a file.txt
+
+commit 9b97d032d07b5cbb77cb2d9e1d28d6c207b25225
+Author: Jane Doe <jane@example.com>
+Date:   Tue Dec 22 10:00:00 2026 +0000
+
+    Rename the numbers
+
+R097	numbers.txt	new numbers.txt
+
+commit db72a4e12764d86a28a2074bf2bad8ec282f2fd8
+Author: Jane Doe <jane@example.com>
+Date:   Mon Dec 21 10:00:00 2026 +0000
+
+    Add files
+
+A	a file.txt
+A	numbers.txt
+A	"\303\251.txt"
