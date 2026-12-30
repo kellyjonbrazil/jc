@@ -2,12 +2,9 @@ r"""jc - JSON Convert `df` command output parser
 
 Values are normalized to bytes when using `df -h`.
 
-> Note: Sizes with a one-letter unit (e.g. `55G`) are read as powers of
-> 1024 in GNU and BusyBox `df` output and as powers of 1000 in BSD and
-> macOS `df` output with a `Capacity` column. `df -h` and `df -H` print
-> the same layout, so GNU `df -H` (`--si`) sizes come out about 7% too
-> high and FreeBSD `df -h` sizes about 7% too low. macOS `df -h` prints
-> `Gi` and is not affected.
+> Note: `df -h` and `df -H` print the same layout. The sizes of GNU `df -H`
+> (`--si`), and of FreeBSD `df -h` when none has the unit `K`, are read
+> with the wrong base and are off by up to 7%.
 
 Usage (cli):
 
@@ -121,6 +118,8 @@ class info():
 
 __version__ = info.version
 
+_BSD_KILO_SIZE = re.compile(r'[0-9]+(?:\.[0-9]+)?K')
+
 
 def _process(proc_data):
     """
@@ -138,6 +137,15 @@ def _process(proc_data):
     size_list = {'size', 'used', 'available'}
     inode_list = {'inodes', 'ifree', 'iused'}
     posix_mode = False
+
+    # FreeBSD `df -h` prints powers of 1024 with the units `B K M G` and
+    # `df -H` powers of 1000 with `B k M G`, under the same header. Only
+    # `df -h` prints a size with the unit `K`. (macOS `df -h` prints `Ki`)
+    bsd_binary = any(
+        'avail' in entry and 'capacity' in entry
+        and any(_BSD_KILO_SIZE.fullmatch(entry.get(key) or '') for key in ('size', 'used', 'avail'))
+        for entry in proc_data
+    )
 
     for entry in proc_data:
         # BusyBox `df -P` has `Available` and `Capacity` columns and, like
@@ -183,7 +191,7 @@ def _process(proc_data):
         # parse the size, used, and available fields to bytes
         for key in entry:
             if key in size_list and entry[key] is not None:
-                entry[key] = jc.utils.convert_size_to_int(entry[key], posix_mode=posix_mode)
+                entry[key] = jc.utils.convert_size_to_int(entry[key], posix_mode=posix_mode or bsd_binary)
 
         # inode counts have a unit suffix with `df -ih`: powers of 1024 for
         # GNU df and powers of 1000 for BSD and macOS. Counts without a

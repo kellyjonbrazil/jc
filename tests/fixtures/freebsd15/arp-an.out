@@ -1,0 +1,8 @@
+? (10.0.2.77) at 00:00:5e:00:53:01 on vtnet0 permanent published [ethernet]
+? (10.0.2.15) at 52:54:00:12:34:56 on vtnet0 permanent [ethernet]
+? (10.0.2.98) at (incomplete) on vtnet0 expired [ethernet]
+? (10.0.2.2) at 52:55:0a:00:02:02 on vtnet0 expires in 1051 seconds [ethernet]
+? (10.0.2.99) at (incomplete) on vtnet0 expired [ethernet]
+? (10.0.2.3) at 52:55:0a:00:02:03 on vtnet0 expires in 1050 seconds [ethernet]
+? (198.51.100.1) at 58:9c:fc:10:48:c2 on epair0a permanent [ethernet]
+? (198.51.100.2) at 58:9c:fc:10:28:c8 on epair0a expires in 1197 seconds [ethernet]

@@ -1,6 +1,7 @@
 r"""jc - JSON Convert `last` and `lastb` command output parser
 
-Supports `-w`, `-F`, and `-x` options, and `-y` on macOS and FreeBSD.
+Supports `-w`, `-F`, and `-x` options, and `-y` and `-s` on macOS and
+FreeBSD.
 
 Calculated epoch time fields are naive (i.e. based on the local time of the
 system the parser is run on) since there is no timezone information in the
@@ -31,7 +32,7 @@ Schema:
         "duration":         string,
         "login_epoch":      integer,  # (naive) available w/last -F option
         "logout_epoch":     integer,  # (naive) available w/last -F option
-        "duration_seconds": integer   # available w/last -F option
+        "duration_seconds": integer   # available w/last -F or -s option
       }
     ]
 
@@ -112,6 +113,9 @@ LOGOUT_IGNORED_EVENTS = ['down', 'crash']
 # wtmpdb's `last` (e.g. Debian 13) prints `- still logged in` where
 # util-linux pads the same text with spaces only. With -F, spaces follow it.
 WTMPDB_STILL_RE = re.compile(r' - still (?=(?:logged in|running) *\r?$)', re.MULTILINE)
+# `last -s` on macOS and FreeBSD prints the duration as a number of seconds
+# that is padded with spaces inside of the parentheses, e.g. `(    3600)`
+BSD_SECONDS_RE = re.compile(r'\( +(?=-?\d+\) *\r?$)', re.MULTILINE)
 
 # util-linux login row: "%-8s %-12.12s %-16s " followed by the login time,
 # the logout time and the duration. The user and hostname columns are free
@@ -130,7 +134,7 @@ _UT_USER_LEN = 32  # bytes of a user name in utmp, wtmp and btmp
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.12'
+    version = '1.13'
     description = '`last` and `lastb` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -201,6 +205,10 @@ def _process(proc_data):
             m = re.match(r'^(?P<days>\d+)\+(?P<hours>\d\d):(?P<minutes>\d\d)', entry['duration'])
             days, hours, minutes = m.groups()
             entry['duration'] = f'{int(days)*24 + int(hours)}:{minutes}'
+
+        # last -s
+        if 'duration' in entry and re.match(r'^-?\d+$', entry['duration']):
+            entry['duration_seconds'] = int(entry['duration'])
 
     return proc_data
 
@@ -404,6 +412,7 @@ def parse(data, raw=False, quiet=False):
 
     raw_output = []
 
+    data = BSD_SECONDS_RE.sub('(', data)
     cleandata = _rows(WTMPDB_STILL_RE.sub('   still ', data))
 
     if not jc.utils.has_data(data):

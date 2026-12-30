@@ -36,12 +36,15 @@ Schema:
         "interrupts": [
                                     integer
         ],
-        "type":                     string,
+        "type":                     string/null,    # [0]
         "device": [
-                                    string
+                                    string          # [1]
         ]
       }
     ]
+
+    [0] null for the ERR, Err, MIS, and FIQ rows, which have no description
+    [1] null if there is no device. This is the handler name in the FIQ row
 
 Examples:
 
@@ -132,4 +135,4 @@ Compatibility:  linux
 
 Source: [`jc/parsers/proc_interrupts.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/proc_interrupts.py)
 
-Version 1.1 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.2 by Kelly Brazil (kellyjonbrazil@gmail.com)

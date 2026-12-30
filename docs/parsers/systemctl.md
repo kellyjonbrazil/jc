@@ -26,6 +26,7 @@ Schema:
         "load":          string,
         "active":        string,
         "sub":           string,
+        "job":           string/null,
         "description":   string
       }
     ]
@@ -39,6 +40,7 @@ Examples:
         "load": "loaded",
         "active": "active",
         "sub": "waiting",
+        "job": null,
         "description": "Arbitrary Executable File Formats File System ..."
       },
       {
@@ -46,6 +48,7 @@ Examples:
         "load": "loaded",
         "active": "active",
         "sub": "plugged",
+        "job": null,
         "description": "LVM PV 3klkIj-w1qk-DkJi-0XBJ-y3o7-i2Ac-vHqWBM o..."
       },
       {
@@ -53,6 +56,7 @@ Examples:
         "load": "loaded",
         "active": "active",
         "sub": "plugged",
+        "job": null,
         "description": "VMware_Virtual_IDE_CDROM_Drive"
       },
       ...
@@ -83,4 +87,4 @@ Compatibility:  linux
 
 Source: [`jc/parsers/systemctl.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/systemctl.py)
 
-Version 1.8 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.9 by Kelly Brazil (kellyjonbrazil@gmail.com)

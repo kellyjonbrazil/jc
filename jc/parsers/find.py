@@ -59,7 +59,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.1'
+    version = '1.2'
     description = '`find` command parser'
     author = 'Solomon Leang'
     author_email = 'solomonleang@gmail.com'
@@ -130,7 +130,8 @@ def parse(data, raw=False, quiet=False):
     raw_output = []
 
     if jc.utils.has_data(data):
-        raw_output = jc.utils.splitlines(data)
+        # With -print0, newlines are part of the path.
+        raw_output = jc.utils.splitlines(data, split_nul=True)
 
     if raw:
         return raw_output
