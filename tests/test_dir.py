@@ -2,6 +2,7 @@ import os
 import json
 import unittest
 import jc.parsers.dir
+from jc.exceptions import ParseError
 
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -75,6 +76,14 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/windows-10/dir-a-profile.json'),
                 'r', encoding='utf-8') as f:
         windows_10_dir_a_profile_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/windows/windows-11/dir-en-IN.out'),
+                'r', encoding='utf-8') as f:
+        windows_11_dir_en_IN = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/windows/windows-11/dir-en-IN.json'),
+                'r', encoding='utf-8') as f:
+        windows_11_dir_en_IN_json = json.loads(f.read())
 
 
     def test_dir_error(self):
@@ -206,6 +215,77 @@ class MyTests(unittest.TestCase):
                          ['a [b] c', 'd [e]', 'm', 'f [g]', 'nolink', 'j [C:\\k]', 'a [b]'])
         self.assertEqual([r.get('link_to', 'absent') for r in result],
                          ['C:\\Target [1]', '\\\\srv\\share', '\\??\\Volume{1234}\\', 'h i.txt', None, 'absent', 'absent'])
+
+    def test_dir_windows_11_en_IN(self):
+        """
+        Test 'dir' with the India region (31-12-2026  01:13 AM)
+        """
+        self.assertEqual(jc.parsers.dir.parse(self.windows_11_dir_en_IN, quiet=True),
+                         self.windows_11_dir_en_IN_json)
+
+    def test_dir_regions(self):
+        """
+        Test the date, time, and size formats of other Windows regions. The
+        rows are from output that people posted in public issues and PRs.
+        """
+        rows = (
+            ('26/09/2025  04:54    <DIR>          .',
+             '26/09/2025', '04:54', None, '.'),
+            ('27/11/2020  06:40            40,336 Lenovo.Modern.Contracts.BatteryManagement.dll',
+             '27/11/2020', '06:40', 40336, 'Lenovo.Modern.Contracts.BatteryManagement.dll'),
+            ('23-07-2024  18:18               298 pyvenv.cfg',
+             '23-07-2024', '18:18', 298, 'pyvenv.cfg'),
+            ('2024/08/05  11:46            19,637 D.cpp',
+             '2024/08/05', '11:46', 19637, 'D.cpp'),
+            ('2024-06-19  03:23 AM       100,587,008 libclang.dll',
+             '2024-06-19', '03:23 AM', 100587008, 'libclang.dll'),
+            ('19.08.2019  01:18             3\u00a0584 MyNamespace.Interfaces.dll',
+             '19.08.2019', '01:18', 3584, 'MyNamespace.Interfaces.dll'),
+            ('22/04/2026  12:12 pm               101 README.md',
+             '22/04/2026', '12:12 pm', 101, 'README.md'),
+            ('06/10/2026  20.45           265.071 KmU1qUtzRvgx7vWKu4cxNTS5Wtw1Bp3BDrw3PKCp.pdf',
+             '06/10/2026', '20.45', 265071, 'KmU1qUtzRvgx7vWKu4cxNTS5Wtw1Bp3BDrw3PKCp.pdf'),
+        )
+        for row, date, time, size, filename in rows:
+            with self.subTest(row=row):
+                result = jc.parsers.dir.parse(' Directory of C:\\demo\n\n' + row + '\n', quiet=True)
+                self.assertEqual(result, [{
+                    'date': date,
+                    'time': time,
+                    'dir': size is None,
+                    'size': size,
+                    'filename': filename,
+                    'parent': 'C:\\demo',
+                    'epoch': None
+                }])
+
+    def test_dir_regions_epoch(self):
+        """
+        Test that the epoch is also calculated for 2024-05-03  17:14
+        """
+        data = ' Directory of C:\\demo\n\n2024-05-03  17:14             8\u00a0196 .DS_Store\n'
+        result = jc.parsers.dir.parse(data, quiet=True)
+        self.assertEqual(result[0]['size'], 8196)
+        self.assertEqual(result[0]['epoch'], 1714781640)
+
+    def test_dir_regions_link(self):
+        """
+        Test that a row with a 24-hour clock keeps its type and link target
+        """
+        data = ' Directory of C:\\demo\n\n22.12.2016  14:15    <JUNCTION>     ide-haskell-repl [Z:\\ide-haskell-repl]\n'
+        result = jc.parsers.dir.parse(data, quiet=True)
+        self.assertEqual(result[0]['dir'], True)
+        self.assertEqual(result[0]['filename'], 'ide-haskell-repl')
+        self.assertEqual(result[0]['link_to'], 'Z:\\ide-haskell-repl')
+
+    def test_dir_not_english(self):
+        """
+        Test that output in another language gives an error. This row is not
+        real output: it is the German header with the row of another report.
+        """
+        data = ' Verzeichnis von C:\\demo\n\n19.08.2019  01:30    <DIR>          .\n'
+        with self.assertRaises(ParseError):
+            jc.parsers.dir.parse(data, quiet=True)
 
 
 if __name__ == '__main__':
