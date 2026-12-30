@@ -8,6 +8,11 @@ jc - JSON Convert `ps` command output parser
 `ps` options supported:
 - `ef`
 - `axu`
+- `M` (macOS)
+
+`ps -M` on macOS prints a row for each thread, and leaves the user, terminal,
+and command blank after the first thread of a process. `user`, `tt`, and
+`command` are `null` in those rows.
 
 Usage (cli):
 
