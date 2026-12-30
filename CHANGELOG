@@ -46,6 +46,8 @@ jc changelog
   the weekday (e.g. `Mon    18:18`). `login_time` was previously missing
 - Fix `finger` parser to report an error for the long format (`finger -l` and
   `finger <user>`), which previously gave meaningless records
+- Enhance `git-log` and `git-log-s` parsers to support `git log --name-status`,
+  with new `status`, `similarity`, and `old_name` fields in `file_stats`
 - Fix `git-log` and `git-log-s` parsers to keep only the hash in `commit` when
   `git log` prints more on that line (`--decorate`, `--parents`, `--children`,
   `--source`, `-m`), and add the ref names of `--decorate` as the new `refs`
