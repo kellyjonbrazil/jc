@@ -10,10 +10,14 @@ jc changelog
 - Fix `cksum` parser to report an error for the digests of `cksum -a` (e.g.
   `cksum -a sha256`), which previously gave wrong checksum values. The
   `hashsum` parser supports them
+- Fix `cksum` parser for `cksum -z`, which gave one record with all the other
+  ones in `filename`
 - Fix `crontab` and `crontab-u` parsers for variables with a name that starts
   with a digit (e.g. `7ZIP_BIN=/opt/7zip`), which were read as a schedule entry
 - Fix `df` parser for a filesystem name that contains a percent value followed
   by a path (e.g. `data 9000 100 8900 2% /mnt/b`). The values of the row were
+- Add `split_nul` option to `jc.utils.splitlines()` for commands with
+  NUL-terminated output
   taken from the name since v1.27.1
 - Fix `df` parser for the sizes of BusyBox `df -Ph`, which were read as powers
   of 1000 and were about 7% too low
