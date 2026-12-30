@@ -1,0 +1,12 @@
+Filesystem                                      1024-blocks    Used    Avail Capacity  Mounted on
+/dev/gpt/rootfs                                    19257596 2790612 14926380    16%    /
+devfs                                                     1       0        1     0%    /dev
+/dev/gpt/efiboot0                                     32764     651    32113     2%    /boot/efi
+/dev/vtbd2                                           761372   20520   679944     3%    /mnt/data
+/dev/vtbd3                                           761372   20520   679944     3%    /mnt/with space
+/dev/md7                                              63004   20520    37444    35%    /mnt/md
+tmpfs                                                 32768       4    32764     0%    /mnt/tmp
+/usr/share                                         19257596 2790612 14926380    16%    /mnt/null
+tank                                                 122725      25   122700     0%    /tank
+tank/data                                            122724      24   122700     0%    /tank/data
+tank/a rather long dataset name for the listing      122724      24   122700     0%    /tank/a rather long dataset name for the listing

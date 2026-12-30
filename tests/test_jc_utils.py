@@ -528,6 +528,31 @@ class MyTests(unittest.TestCase):
         self.assertEqual(jc.utils.splitlines(data, split_cr=True), ['a', '', 'b', '', 'c'])
 
 
+    def test_utils_splitlines_split_nul(self):
+        """
+        Test splitlines with split_nul: text that ends with NUL is only split
+        on NUL
+        """
+        data = 'a\0b\nc\r\nd\r\0\0e\0'
+        self.assertEqual(jc.utils.splitlines(data, split_nul=True), ['a', 'b\nc\r\nd\r', '', 'e'])
+        self.assertEqual(jc.utils.splitlines(data, split_nul=True, split_cr=True), ['a', 'b\nc\r\nd\r', '', 'e'])
+        self.assertEqual(
+            jc.utils.splitlines(data, split_nul=True, keepends=True),
+            ['a\0', 'b\nc\r\nd\r\0', '\0', 'e\0']
+        )
+
+
+    def test_utils_splitlines_split_nul_other_text(self):
+        """
+        Test that split_nul changes nothing for text that does not end with
+        NUL, and that NUL is not a line terminator without it
+        """
+        for data in ('', '\n', 'a\nb', 'a\r\nb\n', 'a\0b\nc\n'):
+            self.assertEqual(jc.utils.splitlines(data, split_nul=True), jc.utils.splitlines(data))
+
+        self.assertEqual(jc.utils.splitlines('a\0b\nc\0'), ['a\0b', 'c\0'])
+
+
     def test_utils_line_slice_string_positive_slice(self):
         """
         Test line_slice of a string with a positive start and end

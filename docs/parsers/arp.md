@@ -5,7 +5,7 @@
 
 jc - JSON Convert `arp` command output parser
 
-Supports `arp` and `arp -a` output.
+Supports `arp` and `arp -a` output, and `arp -al` output on macOS.
 
 Usage (cli):
 
@@ -24,16 +24,24 @@ Schema:
 
     [
       {
-        "name":         string,
-        "address":      string,
-        "hwtype":       string,
-        "hwaddress":    string,
-        "flags_mask":   string,
-        "iface":        string,
-        "permanent":    boolean,
-        "expires":      integer
+        "name":           string,
+        "address":        string,
+        "hwtype":         string,
+        "hwaddress":      string,
+        "flags_mask":     string,
+        "iface":          string,
+        "permanent":      boolean,
+        "expires":        integer,
+        "expires_out":    integer/null,    # [0]
+        "expires_in":     integer/null,    # [0]
+        "refs":           integer/null,    # [1]
+        "probes":         integer/null     # [1]
       }
     ]
+
+    [0] only with `arp -al` on macOS: seconds until the entry expires for
+        outgoing and incoming traffic. 0 if expired, null if it doesn't expire
+    [1] only with `arp -al` on macOS: null if blank
 
 Examples:
 
@@ -142,4 +150,4 @@ Compatibility:  linux, aix, freebsd, darwin
 
 Source: [`jc/parsers/arp.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/arp.py)
 
-Version 1.14 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.15 by Kelly Brazil (kellyjonbrazil@gmail.com)

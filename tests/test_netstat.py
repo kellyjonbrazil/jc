@@ -185,6 +185,21 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd12/netstat-aT.out'), 'r', encoding='utf-8') as f:
         freebsd12_netstat_aT = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd15/netstat-an.out'), 'r', encoding='utf-8') as f:
+        freebsd15_netstat_an = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd15/netstat-anf-unix.out'), 'r', encoding='utf-8') as f:
+        freebsd15_netstat_anf_unix = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd15/netstat-ib.out'), 'r', encoding='utf-8') as f:
+        freebsd15_netstat_ib = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd15/netstat-ibh.out'), 'r', encoding='utf-8') as f:
+        freebsd15_netstat_ibh = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd15/netstat-ih.out'), 'r', encoding='utf-8') as f:
+        freebsd15_netstat_ih = f.read()
+
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-linux-old.out'), 'r', encoding='utf-8') as f:
         generic_netstat_linux_old = f.read()
 
@@ -323,6 +338,15 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd12/netstat-an.json'), 'r', encoding='utf-8') as f:
         freebsd12_netstat_an_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd15/netstat-anf-unix.json'), 'r', encoding='utf-8') as f:
+        freebsd15_netstat_anf_unix_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd15/netstat-ibh.json'), 'r', encoding='utf-8') as f:
+        freebsd15_netstat_ibh_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd15/netstat-ih.json'), 'r', encoding='utf-8') as f:
+        freebsd15_netstat_ih_json = json.loads(f.read())
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-linux-old.json'), 'r', encoding='utf-8') as f:
         generic_netstat_linux_old_json = json.loads(f.read())
@@ -1463,6 +1487,86 @@ class MyTests(unittest.TestCase):
             jc.parsers.netstat.parse(data, quiet=True)
 
         self.assertIn('netstat -L', str(context.exception))
+        self.assertRaises(ParseError, jc.parsers.netstat.parse, data, raw=True, quiet=True)
+
+
+    def test_netstat_anf_unix_freebsd15(self):
+        """
+        Test 'netstat -anf unix' on FreeBSD 15.2
+        """
+        self.assertEqual(jc.parsers.netstat.parse(self.freebsd15_netstat_anf_unix, quiet=True), self.freebsd15_netstat_anf_unix_json)
+
+    def test_netstat_anf_unix_freebsd15_same_as_an(self):
+        """
+        Test 'netstat -anf unix' on FreeBSD 15.2 gives the socket records of 'netstat -an' on the same host
+        """
+        result = jc.parsers.netstat.parse(self.freebsd15_netstat_anf_unix, quiet=True)
+        sockets = [x for x in jc.parsers.netstat.parse(self.freebsd15_netstat_an, quiet=True) if x['kind'] == 'socket']
+        self.assertEqual(len(result), 35)
+        self.assertEqual(result, sockets)
+        raw_sockets = [x for x in jc.parsers.netstat.parse(self.freebsd15_netstat_an, raw=True, quiet=True) if x['kind'] == 'socket']
+        self.assertEqual(jc.parsers.netstat.parse(self.freebsd15_netstat_anf_unix, raw=True, quiet=True), raw_sockets)
+
+
+    def test_netstat_ibh_freebsd15(self):
+        """
+        Test 'netstat -ibh' on FreeBSD 15.2
+        """
+        self.assertEqual(jc.parsers.netstat.parse(self.freebsd15_netstat_ibh, quiet=True), self.freebsd15_netstat_ibh_json)
+
+    def test_netstat_ih_freebsd15(self):
+        """
+        Test 'netstat -ih' on FreeBSD 15.2
+        """
+        self.assertEqual(jc.parsers.netstat.parse(self.freebsd15_netstat_ih, quiet=True), self.freebsd15_netstat_ih_json)
+
+    def test_netstat_ibh_freebsd15_units(self):
+        """
+        Test 'netstat -ibh' on FreeBSD 15.2: Mtu and byte counts are powers of 1024, packet counts powers of 1000
+        """
+        result = jc.parsers.netstat.parse(self.freebsd15_netstat_ibh, quiet=True)
+        self.assertEqual(result[0]['mtu'], 1536)
+        self.assertEqual(result[0]['ipkts'], 49000)
+        self.assertEqual(result[0]['ibytes'], 64 * 1024 * 1024)
+        self.assertEqual(result[0]['opkts'], 25000)
+        self.assertEqual(result[0]['obytes'], int(1.3 * 1024 * 1024))
+        self.assertEqual(result[4]['mtu'], 16384)
+        self.assertEqual(result[4]['ibytes'], 78 * 1024)
+        raw = jc.parsers.netstat.parse(self.freebsd15_netstat_ibh, raw=True, quiet=True)
+        self.assertEqual(raw[0]['mtu'], '1.5K')
+        self.assertEqual(raw[0]['ipkts'], '49k')
+
+    def test_netstat_ibh_freebsd15_close_to_ib(self):
+        """
+        Test 'netstat -ibh' on FreeBSD 15.2 gives the values of 'netstat -ib' of the same moment within the rounding of the units
+        """
+        exact = jc.parsers.netstat.parse(self.freebsd15_netstat_ib, quiet=True)
+        human = jc.parsers.netstat.parse(self.freebsd15_netstat_ibh, quiet=True)
+        self.assertEqual(len(exact), len(human))
+        for exact_row, human_row in zip(exact, human):
+            for key in ('mtu', 'ipkts', 'ierrs', 'idrop', 'ibytes', 'opkts', 'oerrs', 'obytes', 'coll'):
+                if exact_row[key] is None:
+                    self.assertIsNone(human_row[key])
+                else:
+                    self.assertAlmostEqual(human_row[key], exact_row[key], delta=exact_row[key] * 0.05)
+
+
+    def test_netstat_freebsd15_m(self):
+        """
+        Test 'netstat -m' on FreeBSD 15.2 (memory statistics), which is not supported and raises an error
+        """
+        data = (
+            '580/1460/2040 mbufs in use (current/cache/total)\n'
+            '1/507/508/125892 mbuf clusters in use (current/cache/total/max)\n'
+            '1/507 mbuf+clusters out of packet secondary zone in use (current/cache)\n'
+            '1427K/4163K/5590K bytes allocated to network (current/cache/total)\n'
+            '0/0/0 requests for mbufs denied (mbufs/clusters/mbuf+clusters)\n'
+            '0 sendfile syscalls\n'
+        )
+        with self.assertRaises(ParseError) as context:
+            jc.parsers.netstat.parse(data, quiet=True)
+
+        self.assertIn('netstat -m', str(context.exception))
         self.assertRaises(ParseError, jc.parsers.netstat.parse, data, raw=True, quiet=True)
 
 

@@ -158,10 +158,7 @@ def parse(data, raw=False, quiet=False):
     if jc.utils.has_data(data):
 
         # -z/--zero: each record ends with NUL instead of a newline
-        if data.endswith('\0'):
-            lines = list(filter(None, data.split('\0')))
-        else:
-            lines = list(filter(None, jc.utils.splitlines(data)))
+        lines = list(filter(None, jc.utils.splitlines(data, split_nul=True)))
 
         # `md5 -r` prints 'hash name' without a mode character. If a line of
         # the listing has no mode character, none of them has one.

@@ -26,6 +26,7 @@ Schema:
 
     [
       {
+        "label":         string,    # e.g. "firefox (enforce)" for AppArmor
         "uid":           string,
         "pid":           integer,
         "ppid":          integer,
@@ -237,6 +238,18 @@ _STARTED = re.compile(
     r'|[^\W\d]+ \d{1,2})(?= |$)'
 )
 
+# headers of the security context (`ps -Z`, `ps -M`)
+_LABEL_HEADERS = ('label', 'context', 'zone')
+
+# AppArmor prints the mode after the profile name, which can contain spaces
+# (e.g. `MongoDB Compass (unconfined)`). A label without a mode is padded with
+# more than one space, so its row does not match. An SELinux context
+# (user:role:type:level) has no mode and can be longer than its column.
+_APPARMOR_LABEL = re.compile(
+    r'(?![\w.-]+:[\w.-]+:[\w.-]+(?::[^ ]*)? )'
+    r'[^ ]+(?: [^ ]+)*? \((?:enforce|complain|kill|unconfined|mixed|prompt)\)(?= |$)'
+)
+
 # headers of the columns that hold a process name or command line, which can
 # contain spaces (procps prints COMMAND or CMD for comm, ucmd, args and cmd)
 _NAME_HEADERS = {'command', 'cmd', 'comm', 'ucomm', 'args'}
@@ -343,6 +356,23 @@ def _name_fields(text, headers):
     return parts[:name] + parts[name].rsplit(None, len(headers) - name - 1)
 
 
+def _label_row(row, headers, label):
+    """
+    Split a row with an AppArmor label and mode (`firefox (enforce)`) in the
+    column with the index `label`. Returns None for other rows.
+    """
+    parts = row.split(None, label)
+    if len(parts) <= label:
+        return None
+
+    match = _APPARMOR_LABEL.match(parts[label])
+    if not match:
+        return None
+
+    rest = parts[label][match.end():]
+    return parts[:label] + [match.group()] + _split_fields(rest, headers[label + 1:])
+
+
 def _user_pid_row(row, pid_end, headers):
     """
     Split a row whose first two columns are the user and the pid. The user
@@ -429,6 +459,14 @@ def parse(data, raw=False, quiet=False):
         if _name_column(headers) is not None:
             for i, row in enumerate(cleandata[1:]):
                 fields = _name_fields(row, headers)
+                if fields:
+                    raw_output[i] = dict(zip(headers, fields))
+
+        label = next((i for i, header in enumerate(headers) if header in _LABEL_HEADERS), None)
+        # columns with spaces before the label would move it
+        if label is not None and not (_NAME_HEADERS | {'started'}) & set(headers[:label]):
+            for i, row in enumerate(cleandata[1:]):
+                fields = _label_row(row, headers, label)
                 if fields:
                     raw_output[i] = dict(zip(headers, fields))
 
