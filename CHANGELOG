@@ -52,6 +52,10 @@ jc changelog
   `git log` prints more on that line (`--decorate`, `--parents`, `--children`,
   `--source`, `-m`), and add the ref names of `--decorate` as the new `refs`
   field. Note: `commit` previously included this text
+- Fix `git-log` and `git-log-s` parsers for `git log --summary` and `--dirstat`.
+  Their lines were listed as files, or gave an error without `--stat`
+- Fix `git-log` and `git-log-s` parsers to report an error for `git log -z`,
+  which previously gave one record with all the commits in it
 - Fix `git-log` parser to report an error for `git log --graph` and other output
   without commit hashes, which previously gave an empty result or one record
   without a `commit` field
