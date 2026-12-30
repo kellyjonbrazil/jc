@@ -1,0 +1,2 @@
+blog.example.org:80 127.0.0.1 - - [30/Dec/2026:23:43:35 +0000] "GET /?q=1 HTTP/1.1" 200 10926 "-" "curl/8.5.0"
+blog.example.org:80 127.0.0.1 - - [30/Dec/2026:23:43:35 +0000] "GET /none HTTP/1.1" 404 439 "http://example.com/a" "My \"agent\""
