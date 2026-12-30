@@ -121,6 +121,26 @@ class MyTests(unittest.TestCase):
             {'path': '.', 'node': 'dir'}, {'path': './dir', 'node': line}
         ])
 
+    def test_find_ls_bsd_day_first(self):
+        """
+        Test 'find -ls' of FreeBSD's find (on Chimera Linux), which does not
+        escape names, and prints the day first
+        """
+        data = (
+            '234883791        0 drwxr-xr-x    2 root     root           17 30 Dec 21:19 /t/sp ace\n'
+            '218158737        8 -rw-r--r--    1 root     root            2 30 Dec 21:19 /t/new\n'
+            'line\n'
+            '218158739        0 lrwxrwxrwx    1 root     root            1 30 Dec 21:19 /t/lnk -> a\n'
+            '218158743        0 -rw-r--r--    1 root     root            0  2 Jan  2020 /t/old\n'
+        )
+        result = jc.parsers.find.parse(data, quiet=True)
+        self.assertEqual([(x['path'], x['node'], x.get('link_to')) for x in result], [
+            ('/t', 'sp ace', None), ('/t', 'new\nline', None), ('/t', 'lnk', 'a'), ('/t', 'old', None)
+        ])
+        self.assertEqual([(x['size'], x['date']) for x in result], [
+            (17, '30 Dec 21:19'), (2, '30 Dec 21:19'), (1, '30 Dec 21:19'), (0, '2 Jan 2020')
+        ])
+
 
 if __name__ == '__main__':
     unittest.main()

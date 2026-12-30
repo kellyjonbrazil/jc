@@ -98,7 +98,8 @@ _LS_RE = re.compile(
     r' *(?P<inode>[0-9]+) +(?P<blocks>[0-9]+) (?P<flags>[-dclpsbDCMnP?][-r][-w][-xsS][-r][-w][-xsS][-r][-w][-xtT][@+.]?)'
     r' +(?P<links>[0-9]+) (?P<owner>[^ ]+) +(?P<group>[^ ].{0,255}?)'
     r' +(?:(?P<major_number>[0-9]+), +(?P<minor_number>[0-9]+)|(?P<size>[0-9]+))'
-    r' (?P<date>[A-Z][a-z]{2} [ 0-9][0-9] (?:[0-9]{2}:[0-9]{2}| [0-9]{4,})) (?P<name>.+)',
+    # BSD and macOS print the day first in some locales
+    r' (?P<date>(?:[A-Z][a-z]{2} [ 0-9][0-9]|[ 0-9][0-9] [A-Z][a-z]{2}) (?:[0-9]{2}:[0-9]{2}| [0-9]{4,})) (?P<name>.+)',
     re.DOTALL
 )
 
