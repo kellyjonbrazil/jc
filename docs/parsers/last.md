@@ -5,7 +5,8 @@
 
 jc - JSON Convert `last` and `lastb` command output parser
 
-Supports `-w`, `-F`, and `-x` options, and `-y` on macOS and FreeBSD.
+Supports `-w`, `-F`, and `-x` options, and `-y` and `-s` on macOS and
+FreeBSD.
 
 Calculated epoch time fields are naive (i.e. based on the local time of the
 system the parser is run on) since there is no timezone information in the
@@ -36,7 +37,7 @@ Schema:
         "duration":         string,
         "login_epoch":      integer,  # (naive) available w/last -F option
         "logout_epoch":     integer,  # (naive) available w/last -F option
-        "duration_seconds": integer   # available w/last -F option
+        "duration_seconds": integer   # available w/last -F or -s option
       }
     ]
 
@@ -129,4 +130,4 @@ Compatibility:  linux, darwin, aix, freebsd
 
 Source: [`jc/parsers/last.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/last.py)
 
-Version 1.12 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.13 by Kelly Brazil (kellyjonbrazil@gmail.com)
