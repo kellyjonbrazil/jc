@@ -21,6 +21,7 @@ Schema:
         "load":          string,
         "active":        string,
         "sub":           string,
+        "job":           string/null,
         "description":   string
       }
     ]
@@ -34,6 +35,7 @@ Examples:
         "load": "loaded",
         "active": "active",
         "sub": "waiting",
+        "job": null,
         "description": "Arbitrary Executable File Formats File System ..."
       },
       {
@@ -41,6 +43,7 @@ Examples:
         "load": "loaded",
         "active": "active",
         "sub": "plugged",
+        "job": null,
         "description": "LVM PV 3klkIj-w1qk-DkJi-0XBJ-y3o7-i2Ac-vHqWBM o..."
       },
       {
@@ -48,6 +51,7 @@ Examples:
         "load": "loaded",
         "active": "active",
         "sub": "plugged",
+        "job": null,
         "description": "VMware_Virtual_IDE_CDROM_Drive"
       },
       ...
@@ -59,7 +63,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.8'
+    version = '1.9'
     description = '`systemctl` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -116,24 +120,33 @@ def parse(data, raw=False, quiet=False):
 
     if jc.utils.has_data(data):
 
-        # remove the status marker, if any
-        cleandata = []
-        for entry in linedata:
-            cleandata.append(_MARKER_RE.sub('', entry))
+        header_text = linedata[0]
+        header_list = _MARKER_RE.sub('', header_text).lower().split()
 
-        header_text = cleandata[0]
-        header_list = header_text.lower().split()
+        # systemctl only prints the JOB column if any unit has a pending job.
+        # It is blank for the other units, so find it by its position.
+        job_start = None
+        if header_list[4:] == ['job', 'description']:
+            job_start = header_text.index(' JOB ') + 1
+        elif header_list[4:] == ['description']:
+            header_list.insert(4, 'job')
 
         raw_output = []
 
-        for entry in cleandata[1:]:
+        for line in linedata[1:]:
+            # remove the status marker, if any
+            entry = _MARKER_RE.sub('', line)
+
             if entry.startswith(('LOAD   = ', 'Legend:')) or re.match(r'\d+ loaded units listed', entry):
                 break
 
             else:
                 # columns are separated by spaces. Any other whitespace
                 # character is part of the description.
-                entry_list = re.split(' +', entry.strip(' '), maxsplit=4)
+                has_job = job_start is not None and line[job_start:job_start + 1].strip(' ')
+                entry_list = re.split(' +', entry.strip(' '), maxsplit=5 if has_job else 4)
+                if header_list[4:5] == ['job'] and not has_job:
+                    entry_list.insert(4, None)
                 output_line = dict(zip(header_list, entry_list))
                 raw_output.append(output_line)
 
