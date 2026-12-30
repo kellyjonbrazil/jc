@@ -28,6 +28,8 @@ jc changelog
   split at the wrong colon. The file name warning is also silent in quiet mode
 - Fix `file` parser to report an error for `file -b`, which prints no file
   names and previously gave an empty result
+- Fix `find` parser for `find -print0`, which gave joined paths and split names
+  that contain a newline
 - Fix `findmnt` parser to report an error for output without the header line
   (`findmnt -n`), which previously used the first row as the field names
 - Fix `finger` parser for logins of the last six days, which are printed with
