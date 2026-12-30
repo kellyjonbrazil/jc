@@ -248,6 +248,7 @@ Examples:
 """
 import re
 from typing import List, Dict, Any, Optional
+from jc.exceptions import ParseError
 import jc.utils
 
 hash_pattern = re.compile(r'(?:[0-9a-f]{40}|[0-9a-f]{64})')
@@ -605,5 +606,8 @@ def parse(
             output_line['notes'] = _notes_output(notes)
 
         raw_output.append(output_line)
+
+    if jc.utils.has_data(data) and not raw_output:
+        raise ParseError('No commits found. `git log --graph` and formats without a commit hash are not supported.')
 
     return raw_output if raw else _process(raw_output)

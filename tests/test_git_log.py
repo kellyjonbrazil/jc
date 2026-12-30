@@ -1,6 +1,7 @@
 import os
 import unittest
 import json
+from jc.exceptions import ParseError
 import jc.parsers.git_log
 
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -722,6 +723,21 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result[0]['commit'], 'a1353a6a4d32759a40419dc6862e72ad7f29c9f8')
         self.assertEqual(result[0]['refs'], 'HEAD -> dev, origin/dev')
         self.assertEqual(result[0]['message'], 'doc update')
+
+    def test_git_log_graph(self):
+        """
+        Test 'git log --graph' raises ParseError
+        """
+        data = [
+            '*   commit b2c094e795c5a18d1cb4a188567bff254fc2f1e3',
+            r'|\  Merge: 4a2aa52 1ee230e',
+            '| | Author: Jane Doe <jane@example.com>',
+            '| | Date:   Tue Dec 29 13:22:52 2026 -0800',
+            '| | ',
+            '| |     Merge s',
+        ]
+        with self.assertRaises(ParseError):
+            jc.parsers.git_log.parse('\n'.join(data), quiet=True)
 
 
 if __name__ == '__main__':
