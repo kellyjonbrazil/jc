@@ -48,6 +48,9 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/aix-7.1/arp-a.out'), 'r', encoding='utf-8') as f:
         aix_7_1_arp_a = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/windows-11/arp-a.out'), 'r', encoding='utf-8') as f:
+        windows_11_arp_a = f.read()
+
     # output
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/centos-7.7/arp.json'), 'r', encoding='utf-8') as f:
         centos_7_7_arp_json = json.loads(f.read())
@@ -120,6 +123,9 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/arp-linux-a-perm-pub.json'), 'r', encoding='utf-8') as f:
         generic_arp_linux_a_perm_pub_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/windows-11/arp-a.json'), 'r', encoding='utf-8') as f:
+        windows_11_arp_a_json = json.loads(f.read())
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/arp-linux-a-iface-bracket.json'), 'r', encoding='utf-8') as f:
         generic_arp_linux_a_iface_bracket_json = json.loads(f.read())
@@ -279,6 +285,30 @@ class MyTests(unittest.TestCase):
         self.assertEqual(self.generic_arp_linux_a_perm_pub_json[2], {
             'name': 'vip', 'address': '10.0.0.6', 'hwtype': None,
             'hwaddress': None, 'iface': 'eth1', 'permanent': True})
+
+    def test_arp_a_windows_11(self):
+        """
+        Test 'arp -a' on Windows 11 with multiple interface tables, blank
+        physical addresses, and static/dynamic entries.
+        """
+        result = jc.parsers.arp.parse(self.windows_11_arp_a, quiet=True)
+        self.assertEqual(result, self.windows_11_arp_a_json)
+        self.assertEqual(result[0], {
+            'name': None, 'address': '198.18.0.2', 'hwtype': 'ether',
+            'hwaddress': None, 'iface': '198.18.0.1', 'permanent': False})
+        self.assertEqual(result[4], {
+            'name': None, 'address': '10.61.0.1', 'hwtype': 'ether',
+            'hwaddress': '98:f0:83:de:c8:17', 'iface': '10.61.86.253',
+            'permanent': False})
+        self.assertTrue(result[6]['permanent'])
+        self.assertEqual(result[6]['hwaddress'], '01:00:5e:00:00:16')
+
+    def test_arp_a_windows_raw(self):
+        """
+        Test raw 'arp -a' output on Windows 11.
+        """
+        result = jc.parsers.arp.parse(self.windows_11_arp_a, raw=True, quiet=True)
+        self.assertEqual(result, self.windows_11_arp_a_json)
 
 
 if __name__ == '__main__':

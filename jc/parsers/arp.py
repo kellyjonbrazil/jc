@@ -1,6 +1,10 @@
 r"""jc - JSON Convert `arp` command output parser
 
-Supports `arp` and `arp -a` output.
+Supports `arp` and `arp -a` output on Linux, AIX, FreeBSD, macOS, and
+Windows.
+
+On Windows, `iface` is the IP address from the preceding `Interface:` line
+and `hwtype` is `ether`. A blank Physical Address is returned as `null`.
 
 Usage (cli):
 
@@ -119,11 +123,11 @@ import jc.parsers.universal
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.14'
+    version = '1.15'
     description = '`arp` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
-    compatible = ['linux', 'aix', 'freebsd', 'darwin']
+    compatible = ['linux', 'aix', 'freebsd', 'darwin', 'win32']
     magic_commands = ['arp']
     tags = ['command']
 
@@ -189,13 +193,48 @@ def parse(
         if cleandata[-1].startswith('Entries:'):
             cleandata.pop(-1)
 
+        first_row = [x for x in cleandata[0].replace('\t', ' ').split(' ') if x]
+
+        # Windows prints one table per interface. The Interface line contains
+        # the interface IP address and an index; the table rows have no name.
+        if first_row[0] == 'Interface:':
+            iface = None
+            for line in cleandata:
+                stripped = line.strip()
+
+                if stripped.startswith('Interface:'):
+                    iface = stripped.split()[1]
+                    continue
+
+                if stripped.startswith('Internet Address'):
+                    continue
+
+                fields = stripped.split()
+                hwaddress = None
+
+                if len(fields) == 3:
+                    hwaddress = fields[1].lower().replace('-', ':')
+
+                # A missing physical address leaves an empty column, so that
+                # row has only the address and type fields. Ignore anything
+                # else (for example, "No ARP Entries Found.").
+                if len(fields) not in (2, 3) or fields[-1] not in ('dynamic', 'static'):
+                    continue
+
+                raw_output.append({
+                    'name': None,
+                    'address': fields[0],
+                    'hwtype': 'ether',
+                    'hwaddress': hwaddress,
+                    'iface': iface,
+                    'permanent': fields[-1] == 'static'
+                })
+
         # detect if freebsd/osx style was used: `on <iface>` directly after
         # the hwaddress and the bracketed hwtype as a later, last word. (a
         # linux `arp -a` line ends with the interface name, which can also
         # end with a bracket and can contain non-ASCII whitespace)
-        first_row = [x for x in cleandata[0].replace('\t', ' ').split(' ') if x]
-
-        if len(first_row) > 6 and first_row[4] == 'on' and first_row[-1][-1] == ']':
+        elif len(first_row) > 6 and first_row[4] == 'on' and first_row[-1][-1] == ']':
             for line in cleandata:
                 splitline = line.split()
                 output_line: Dict[str, Any] = {

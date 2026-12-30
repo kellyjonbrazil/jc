@@ -1,0 +1,16 @@
+
+Interface: 198.18.0.1 --- 0xf
+  Internet Address      Physical Address      Type
+  198.18.0.2                                  dynamic
+  224.0.0.22                                  static
+  224.0.0.251                                 static
+  224.0.0.252                                 static
+
+Interface: 10.61.86.253 --- 0x11
+  Internet Address      Physical Address      Type
+  10.61.0.1             98-f0-83-de-c8-17     dynamic
+  10.61.226.215         f4-b3-01-50-09-b0     dynamic
+  224.0.0.22            01-00-5e-00-00-16     static
+  224.0.0.251           01-00-5e-00-00-fb     static
+  224.0.0.252           01-00-5e-00-00-fc     static
+  255.255.255.255       ff-ff-ff-ff-ff-ff     static
