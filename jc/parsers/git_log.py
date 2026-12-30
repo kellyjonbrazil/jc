@@ -11,6 +11,7 @@ Additional options supported:
 - `--stat`
 - `--shortstat`
 - `--numstat`
+- `--name-status`
 - `--patch`
 
 The `epoch` calculated timestamp field is naive. (i.e. based on the
@@ -72,7 +73,10 @@ Schema:
               "name":           string,         # [7]
               "lines_changed":  integer,        # [2]
               "insertions":     integer,        # [3]
-              "deletions":      integer         # [3]
+              "deletions":      integer,        # [3]
+              "status":         string,         # [9]
+              "similarity":     integer,        # [10]
+              "old_name":       string          # [10]
             }
           ]
         }
@@ -95,6 +99,13 @@ Schema:
     [8] ref names of the commit as shown with `--decorate`. Only available
         if git printed them. With the `oneline` formats they stay at the
         start of "message"
+    [9] only available with `--name-status`: A (added), C (copied),
+        D (deleted), M (modified), R (renamed), T (type changed), U
+        (unmerged), X (unknown) or B (broken). One letter for each parent
+        for a merge commit with `-c` or `--cc`
+    [10] only available with `--name-status` for copied and renamed
+        files. similarity is a percent value (the dissimilarity for a
+        modified file, which git only prints with `-B`)
 
 Examples:
 
@@ -254,6 +265,7 @@ hash_pattern = re.compile(r'(?:[0-9a-f]{40}|[0-9a-f]{64})')
 short_oneline_pattern = re.compile(r'[0-9a-f]{4,64} ')
 changes_pattern = re.compile(r'^\s*(?P<files>\d+) files? changed(?:, (?P<insertions>\d+) insertions?\(\+\))?(?:, (?P<deletions>\d+) deletions?\(-\))?\s*$')
 numstat_pattern = re.compile(r'^(?P<insertions>\d+|-)\t(?P<deletions>\d+|-)\t(?P<name>.+)$')
+name_status_pattern = re.compile(r'(?P<status>[ABCDMRTUX]+)(?P<similarity>[0-9]*)\t(?P<names>[^\t]+(?:\t[^\t]+)?)')
 patch_start_pattern = re.compile(r'^diff --(?:git|cc|combined) ')
 notes_header_pattern = re.compile(r'Notes(?: \((?P<ref>.+)\))?:')
 hex_word_pattern = re.compile(r'[0-9a-f]+')
@@ -285,7 +297,7 @@ def _process(proc_data: List[Dict]) -> List[Dict]:
 
         List of Dictionaries. Structured to conform to the schema.
     """
-    int_list = {'files_changed', 'insertions', 'deletions', 'lines_changed'}
+    int_list = {'files_changed', 'insertions', 'deletions', 'lines_changed', 'similarity'}
 
     for entry in proc_data:
         if 'date' in entry:
@@ -388,6 +400,26 @@ def _notes_header(line: str) -> Optional[Dict]:
 
 def _notes_output(notes: List[Dict]) -> List[Dict]:
     return [{'ref': note['ref'], 'text': '\n'.join(note['lines'])} for note in notes]
+
+
+def _parse_name_status(line: str) -> Optional[Dict]:
+    # `--name-status` prints the status and the file name with a tab between
+    # them. Renamed and copied files have a similarity after the letter, and
+    # the old name before the new one. git quotes a name that has a tab.
+    match = name_status_pattern.fullmatch(line)
+    if not match:
+        return None
+
+    names = [jc.utils.unquote_git_path(name) for name in match['names'].split('\t')]
+    file_stat = {'name': names[-1], 'status': match['status']}
+
+    if match['similarity']:
+        file_stat['similarity'] = match['similarity']
+
+    if len(names) == 2:
+        file_stat['old_name'] = names[0]
+
+    return file_stat
 
 
 def parse(
@@ -545,6 +577,13 @@ def parse(
                 file_list.append(numstat_name)
                 output_line.setdefault('stats', {})
                 numstat_found = True
+                continue
+
+            name_status = _parse_name_status(line)
+            if name_status:
+                file_stats_list.append(name_status)
+                file_list.append(name_status['name'])
+                output_line.setdefault('stats', {})
                 continue
 
             changes = changes_pattern.match(line) if line.startswith(' ') else None

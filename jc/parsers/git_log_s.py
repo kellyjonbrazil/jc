@@ -14,6 +14,7 @@ Additional options supported:
 - `--stat`
 - `--shortstat`
 - `--numstat`
+- `--name-status`
 - `--patch`
 
 The `epoch` calculated timestamp field is naive. (i.e. based on the
@@ -73,7 +74,10 @@ Schema:
             "name":           string,        # [7]
             "lines_changed":  integer,       # [2]
             "insertions":     integer,       # [3]
-            "deletions":      integer        # [3]
+            "deletions":      integer,       # [3]
+            "status":         string,        # [9]
+            "similarity":     integer,       # [10]
+            "old_name":       string         # [10]
           }
         ]
       }
@@ -102,6 +106,13 @@ Schema:
     [8] ref names of the commit as shown with `--decorate`. Only available
         if git printed them. With the `oneline` formats they stay at the
         start of "message"
+    [9] only available with `--name-status`: A (added), C (copied),
+        D (deleted), M (modified), R (renamed), T (type changed), U
+        (unmerged), X (unknown) or B (broken). One letter for each parent
+        for a merge commit with `-c` or `--cc`
+    [10] only available with `--name-status` for copied and renamed
+        files. similarity is a percent value (the dissimilarity for a
+        modified file, which git only prints with `-B`)
 
 Examples:
 
@@ -115,7 +126,7 @@ from typing import List, Dict, Any, Iterable, Union
 import jc.utils
 from jc.parsers.git_log import (
     _is_short_oneline, _parse_name_email, _notes_header, _notes_output,
-    _commit_line
+    _commit_line, _parse_name_status
 )
 from jc.streaming import (
     add_jc_meta, streaming_input_type_check, streaming_line_input_type_check, raise_or_yield
@@ -155,7 +166,7 @@ def _process(proc_data: Dict) -> Dict:
 
         Dictionary. Structured data to conform to the schema.
     """
-    int_list = {'files_changed', 'insertions', 'deletions', 'lines_changed'}
+    int_list = {'files_changed', 'insertions', 'deletions', 'lines_changed', 'similarity'}
 
     if 'date' in proc_data:
         ts = jc.utils.timestamp(proc_data['date'], format_hint=(1100,))
@@ -364,6 +375,13 @@ def parse(
                 file_list.append(numstat_name)
                 output_line.setdefault('stats', {})
                 numstat_found = True
+                continue
+
+            name_status = _parse_name_status(line.rstrip('\n'))
+            if name_status:
+                file_stats_list.append(name_status)
+                file_list.append(name_status['name'])
+                output_line.setdefault('stats', {})
                 continue
 
             changes = changes_pattern.match(line) if line.startswith(' ') else None
