@@ -462,7 +462,8 @@ Returns:
 ```python
 def splitlines(text: str,
                keepends: bool = False,
-               split_cr: bool = False) -> List[str]
+               split_cr: bool = False,
+               split_nul: bool = False) -> List[str]
 ```
 
 Split text into lines on LF and CRLF only (optionally also on a lone CR).
@@ -479,6 +480,10 @@ Parameters:
     split_cr:    (boolean) also treat a lone CR as a line terminator
                            if True (for files that may use CR-only
                            line endings)
+    split_nul:   (boolean) if True and the text ends with NUL, split on
+                           NUL only, so newlines stay inside the line
+                           (for commands with an option for
+                           NUL-terminated output, e.g. `find -print0`)
 
 Returns:
 

@@ -1,0 +1,28 @@
+vtnet0: flags=1008843<UP,BROADCAST,RUNNING,SIMPLEX,MULTICAST,LOWER_UP> metric 0 mtu 1500
+	options=880028<VLAN_MTU,JUMBO_MTU,LINKSTATE,HWSTATS>
+	ether 52:54:00:12:34:56
+	inet 10.0.2.15/24 broadcast 10.0.2.255
+	inet6 fe80::5054:ff:fe12:3456%vtnet0/64 scopeid 0x1
+	inet6 fec0::5054:ff:fe12:3456/64 autoconf pltime 14400 vltime 86400
+	media: Ethernet autoselect (10Gbase-T <full-duplex>)
+	status: active
+	nd6 options=23<PERFORMNUD,ACCEPT_RTADV,AUTO_LINKLOCAL>
+lo0: flags=1008049<UP,LOOPBACK,RUNNING,MULTICAST,LOWER_UP> metric 0 mtu 16384
+	options=680003<RXCSUM,TXCSUM,LINKSTATE,RXCSUM_IPV6,TXCSUM_IPV6>
+	inet 127.0.0.1/8
+	inet 192.0.2.10/32
+	inet6 ::1/128
+	inet6 fe80::1%lo0/64 scopeid 0x2
+	inet6 2001:db8:ffff::10/128
+	groups: lo
+	nd6 options=21<PERFORMNUD,AUTO_LINKLOCAL>
+epair0a: flags=1008843<UP,BROADCAST,RUNNING,SIMPLEX,MULTICAST,LOWER_UP> metric 0 mtu 1500
+	options=60001b<RXCSUM,TXCSUM,VLAN_MTU,VLAN_HWTAGGING,RXCSUM_IPV6,TXCSUM_IPV6>
+	ether 58:9c:fc:10:48:c2
+	inet 198.51.100.1/30 broadcast 198.51.100.3
+	inet6 fe80::5a9c:fcff:fe10:48c2%epair0a/64 scopeid 0x3
+	inet6 2001:db8:a::1/64
+	groups: epair
+	media: Ethernet 10Gbase-T (10Gbase-T <full-duplex>)
+	status: active
+	nd6 options=23<PERFORMNUD,ACCEPT_RTADV,AUTO_LINKLOCAL>

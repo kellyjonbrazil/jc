@@ -9,6 +9,12 @@ THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 class MyTests(unittest.TestCase):
 
     # input
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd15/arp-an.out'), 'r', encoding='utf-8') as f:
+        freebsd15_arp_an = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd15/arp-an.json'), 'r', encoding='utf-8') as f:
+        freebsd15_arp_an_json = json.loads(f.read())
+
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/centos-7.7/arp.out'), 'r', encoding='utf-8') as f:
         centos_7_7_arp = f.read()
 
@@ -279,6 +285,23 @@ class MyTests(unittest.TestCase):
         self.assertEqual(self.generic_arp_linux_a_perm_pub_json[2], {
             'name': 'vip', 'address': '10.0.0.6', 'hwtype': None,
             'hwaddress': None, 'iface': 'eth1', 'permanent': True})
+
+
+    def test_arp_an_freebsd15(self):
+        """
+        Test 'arp -an' on FreeBSD 15.2 with incomplete entries
+        """
+        self.assertEqual(jc.parsers.arp.parse(self.freebsd15_arp_an, quiet=True), self.freebsd15_arp_an_json)
+
+    def test_arp_an_freebsd15_incomplete(self):
+        """
+        Test 'arp -an' on FreeBSD 15.2: an incomplete entry has a null hwaddress, as on linux
+        """
+        for raw in (False, True):
+            result = jc.parsers.arp.parse(self.freebsd15_arp_an, raw=raw, quiet=True)
+            self.assertEqual([x['hwaddress'] for x in result if x['address'] in ('10.0.2.98', '10.0.2.99')], [None, None])
+            self.assertEqual(result[2]['hwtype'], 'ethernet')
+            self.assertEqual(result[2]['iface'], 'vtnet0')
 
 
 if __name__ == '__main__':

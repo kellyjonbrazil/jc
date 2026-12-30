@@ -5,6 +5,13 @@ jc changelog
   `Description` field (e.g. `apt-cache show` before `apt-get update`). Note:
   `description` previously had only the first line, so it is now longer for
   most records of `pkg-index-deb`
+- Fix `arp` parser for incomplete entries on FreeBSD and macOS. Note:
+  `hwaddress` is now `null` for them, as on Linux, and no longer `(incomplete)`
+- Fix `cksum` parser to report an error for the digests of `cksum -a` (e.g.
+  `cksum -a sha256`), which previously gave wrong checksum values. The
+  `hashsum` parser supports them
+- Fix `cksum` parser for `cksum -z`, which gave one record with all the other
+  ones in `filename`
 - Fix `crontab` and `crontab-u` parsers for variables with a name that starts
   with a digit (e.g. `7ZIP_BIN=/opt/7zip`), which were read as a schedule entry
 - Fix `df` parser for a filesystem name that contains a percent value followed
@@ -12,6 +19,9 @@ jc changelog
   taken from the name since v1.27.1
 - Fix `df` parser for the sizes of BusyBox `df -Ph`, which were read as powers
   of 1000 and were about 7% too low
+- Fix `df` parser for the sizes of FreeBSD `df -h`, which were read as powers
+  of 1000 and were about 7% too low. They are now read as powers of 1024 when
+  a size in the listing has the unit `K`
 - Fix `du`, `env`, and `hashsum` parsers for NUL-terminated output (`du -0`,
   `env -0`, and e.g. `sha256sum -z`), which gave one merged record or left the
   NUL characters in the values
@@ -23,10 +33,14 @@ jc changelog
   split at the wrong colon. The file name warning is also silent in quiet mode
 - Fix `file` parser to report an error for `file -b`, which prints no file
   names and previously gave an empty result
+- Fix `find` parser for `find -print0`, which gave joined paths and split names
+  that contain a newline
 - Fix `findmnt` parser to report an error for output without the header line
   (`findmnt -n`), which previously used the first row as the field names
 - Fix `finger` parser for logins of the last six days, which are printed with
   the weekday (e.g. `Mon    18:18`). `login_time` was previously missing
+- Fix `finger` parser to report an error for the long format (`finger -l` and
+  `finger <user>`), which previously gave meaningless records
 - Fix `git-log` and `git-log-s` parsers to keep only the hash in `commit` when
   `git log` prints more on that line (`--decorate`, `--parents`, `--children`,
   `--source`, `-m`), and add the ref names of `--decorate` as the new `refs`
@@ -37,6 +51,12 @@ jc changelog
 - Fix `id` parser to report an error for output without a `uid`, `gid`, or
   `groups` field (e.g. `id -p` on macOS, `id -u`, `id -Gn`). Note: this
   previously gave an empty result
+- Fix `ifconfig` parser for interface names that end with a letter (e.g.
+  `epair0a`), which left the scope ID on the link-local IPv6 address
+- Fix `ifconfig` parser for `ifconfig -f inet6:cidr` on FreeBSD, which gave no
+  IPv6 addresses
+- Fix `ifconfig` parser to report an error for the interface name lists of
+  `ifconfig -l` and `ifconfig -g`, which previously gave an empty result
 - Enhance `iostat` and `iostat-s` parsers to support `iostat -h`, and to convert
   the sizes of `iostat --human` to the unit in the field name, with new
   `<field>_bytes` fields. Note: `28.4G` in `kb_read` was previously `28`, and
@@ -44,6 +64,8 @@ jc changelog
 - Fix `iostat` parser for `iostat -hd`, which previously gave an empty result
 - Fix `iptables` parser to report an error for the output of `iptables -S` and
   `iptables-save`, which previously gave an empty result
+- Fix `last` parser for `last -s` on macOS and FreeBSD, which left `duration`
+  empty. The value is now also in `duration_seconds`
 - Fix `ls` and `ls-s` parsers to report an error for long listings without the
   owner or group column (e.g. `ls -g`, `ls -o`, or `ls -lG` with GNU `ls`),
   which previously gave shifted fields and an empty `filename`
@@ -60,6 +82,12 @@ jc changelog
   row printed after the `Active Multipath Internet connections` title
 - Fix `netstat` parser to report an error for the listen queue sizes of
   `netstat -L` on macOS and FreeBSD, which previously gave an empty result
+- Fix `netstat` parser for `netstat -f unix` on FreeBSD, which gave an empty
+  result
+- Fix `netstat` parser for the values with a unit of `netstat -ih` on FreeBSD
+  (e.g. `64M`), which were cut to the number before the unit
+- Fix `netstat` parser to report an error for the memory statistics of
+  `netstat -m`, which previously gave an empty result
 - Fix `netstat` parser to add the `g` (`GLOBAL`) and `d` (`DONE`) route flags of
   macOS to `route_flags_pretty`
 - Fix `nftables` parser for the size of a set or map that `nft` 1.1.6 and later
@@ -123,6 +151,8 @@ jc changelog
   `ruamel.yaml` versions older than 0.17.29
 - Fix the minimum `ruamel.yaml` version in the package requirements. It is now
   0.15.60, the lowest version the `yaml` parser works with
+- Add `split_nul` option to `jc.utils.splitlines()` for commands with
+  NUL-terminated output
 
 20261228 v1.27.1
 - Add `sevenzip` command parser for `7z l -slt`

@@ -30,6 +30,15 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result[0]['node'], 'a\rb\x0bc\x0cd\x1ce\x1df\x1eg\x85h\u2028i\u2029j')
         self.assertEqual(result[1]['node'], 'b')
 
+    def test_find_print0(self):
+        """Test find -print0 with a newline in a file name."""
+        data = './one\0./two\nlines\0'
+        self.assertEqual(jc.parsers.find.parse(data, raw=True, quiet=True), ['./one', './two\nlines'])
+        self.assertEqual(jc.parsers.find.parse(data, quiet=True), [
+            {'path': '.', 'node': 'one'},
+            {'path': '.', 'node': 'two\nlines'}
+        ])
+
     def test_find_nodata(self):
         """
         Test 'find' with no data

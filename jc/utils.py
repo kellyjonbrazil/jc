@@ -1055,7 +1055,8 @@ def char_width(char: str) -> int:
 def splitlines(
     text: str,
     keepends: bool = False,
-    split_cr: bool = False
+    split_cr: bool = False,
+    split_nul: bool = False
 ) -> List[str]:
     """
     Split text into lines on LF and CRLF only (optionally also on a lone CR).
@@ -1072,6 +1073,10 @@ def splitlines(
         split_cr:    (boolean) also treat a lone CR as a line terminator
                                if True (for files that may use CR-only
                                line endings)
+        split_nul:   (boolean) if True and the text ends with NUL, split on
+                               NUL only, so newlines stay inside the line
+                               (for commands with an option for
+                               NUL-terminated output, e.g. `find -print0`)
 
     Returns:
 
@@ -1079,6 +1084,14 @@ def splitlines(
         does not produce an empty final line.
     """
     lines: List[str]
+
+    if split_nul and text.endswith('\0'):
+        lines = text[:-1].split('\0')
+
+        if keepends:
+            lines = [line + '\0' for line in lines]
+
+        return lines
 
     # fast path: str.split() is much faster than iterating regex matches
     if not keepends:
