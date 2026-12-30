@@ -120,6 +120,9 @@ jc changelog
 - Fix `proc-interrupts` parser for ARM systems with more than one CPU, which
   gave an error. Note: `type` is now `null` for the `ERR` and `MIS` rows. It had
   the value of the row before them
+- Fix `ps` parser for AppArmor labels with a mode (e.g. `firefox (enforce)` with
+  `ps -Z` on Ubuntu). The mode was read as the next column, which shifted the
+  other values
 - Fix `ps` parser for process names with spaces when other columns follow the
   name (e.g. `Web Content` with `ps -eo pid,comm,pcpu,pmem`). The later fields
   were previously shifted or null
