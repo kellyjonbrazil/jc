@@ -25,11 +25,27 @@ Schema:
 
     [
       {
-        "path":     string,
-        "node":     string,
-        "error":    string
+        "path":           string,
+        "node":           string,
+        "error":          string,
+        "link_to":        string,       # [0]
+        "inode":          integer,      # [1]
+        "blocks":         integer,      # [1]
+        "flags":          string,       # [1]
+        "links":          integer,      # [1]
+        "owner":          string,       # [1]
+        "group":          string,       # [1]
+        "size":           integer,      # [1]
+        "major_number":   integer,      # [2]
+        "minor_number":   integer,      # [2]
+        "date":           string        # [1]
       }
     ]
+
+    [0] only exists for symbolic links if -ls is used
+    [1] only exists if -ls is used
+    [2] only exists for block (b) and character (c) device entries if -ls is
+        used, in place of size
 
 Examples:
 
@@ -49,6 +65,23 @@ Examples:
           "error":  "find: './inaccessible': Permission denied"
         }
         ...
+    ]
+
+    $ find . -ls | jc --find -p
+    [
+      {
+        "path": "./docs",
+        "node": "read me.txt",
+        "inode": 2605316,
+        "blocks": 4,
+        "flags": "-rw-r--r--",
+        "links": 1,
+        "owner": "root",
+        "group": "root",
+        "size": 120,
+        "date": "Dec 30 19:55"
+      },
+      ...
     ]
 
     $ find | jc --find -p -r
