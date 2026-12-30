@@ -1,0 +1,15 @@
+Name      Mtu Network                Address                                       Ipkts Ierrs Idrop     Ibytes    Opkts Oerrs     Obytes  Coll
+vtnet0   1.5K <Link#1>               52:54:00:12:34:56                               49k     0     0        64M      25k     0       1.3M     0
+vtnet0      - fe80::%vtnet0/64       fe80::5054:ff:fe12:3456%vtnet0                    0     -     -          0        3     -        224     -
+vtnet0      - fec0::/64              fec0::5054:ff:fe12:3456                           0     -     -          0        0     -          0     -
+vtnet0      - 10.0.2.0/24            10.0.2.15                                       49k     -     -        63M      25k     -       1.0M     -
+lo0       16K <Link#2>               lo0                                             224     0     0        78K      224     0        78K     0
+lo0         - localhost              localhost                                        30     -     -        11K       30     -        11K     -
+lo0         - fe80::%lo0/64          fe80::1%lo0                                       0     -     -          0        0     -          0     -
+lo0         - your-net               localhost                                        69     -     -        22K       99     -        32K     -
+lo0         - 192.0.2.10/32          a-rather-long-client-host-name.example.com       60     -     -        21K       60     -        21K     -
+lo0         - 2001:db8:ffff::10/128  2001:db8:ffff::10                                35     -     -        14K       35     -        14K     -
+epair0a  1.5K <Link#3>               58:9c:fc:10:48:c2                                10     0     0        820        7     2        666     0
+epair0a     - fe80::%epair0a/64      fe80::5a9c:fcff:fe10:48c2%epair0a                 0     -     -          0        3     -        248     -
+epair0a     - 198.51.100.0/30        198.51.100.1                                      1     -     -         84        1     -         84     -
+epair0a     - 2001:db8:a::/64        2001:db8:a::1                                     0     -     -          0        0     -          0     -
