@@ -85,4 +85,4 @@ Compatibility:  linux
 
 Source: [`jc/parsers/find.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/find.py)
 
-Version 1.1 by Solomon Leang (solomonleang@gmail.com)
+Version 1.2 by Solomon Leang (solomonleang@gmail.com)
