@@ -31,9 +31,9 @@ Schema:
         "interrupts": [
                                     integer
         ],
-        "type":                     string,     # [0]
+        "type":                     string/null,    # [0]
         "device": [
-                                    string      # [1]
+                                    string          # [1]
         ]
       }
     ]
