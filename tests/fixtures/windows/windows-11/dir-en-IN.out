@@ -1,0 +1,13 @@
+ Volume in drive E has no label.
+ Volume Serial Number is 1234-5678
+
+ Directory of E:\demo
+
+31-12-2026  01:17 AM    <DIR>          .
+31-12-2026  01:17 AM    <DIR>          ..
+31-12-2026  01:17 AM                 6 a.txt
+31-12-2026  01:17 AM         1,536,000 big file.bin
+31-12-2026  01:17 AM    <JUNCTION>     junc [E:\demo\sub dir]
+31-12-2026  01:17 AM    <DIR>          sub dir
+               2 File(s)      1,536,006 bytes
+               4 Dir(s)  101,152,256,000 bytes free
