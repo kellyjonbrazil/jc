@@ -739,6 +739,32 @@ class MyTests(unittest.TestCase):
         with self.assertRaises(ParseError):
             jc.parsers.git_log.parse('\n'.join(data), quiet=True)
 
+    def test_git_log_graph_stat(self):
+        """
+        Test 'git log --graph --stat' raises ParseError
+        """
+        data = [
+            '* commit 0397d878a34bd8753bd20dd3f978dd217b76971a',
+            '| Author: Joe User <joeuser@example.com>',
+            '| Date:   Tue Jan 2 07:15:00 2024 -0800',
+            '| ',
+            '|     Add the readme',
+            '| ',
+            '|  README.md | 1 +',
+            '|  1 file changed, 1 insertion(+)',
+            '| ',
+            '* commit cc5cf9675fe8a1716a4137a7ffe3c9bea3d1d4f1',
+            '  Author: Joe User <joeuser@example.com>',
+            '  Date:   Mon Jan 1 10:15:00 2024 -0800',
+            '  ',
+            '      First commit',
+            '  ',
+            '   src/main.c | 4 ++++',
+            '   1 file changed, 4 insertions(+)',
+        ]
+        with self.assertRaises(ParseError):
+            jc.parsers.git_log.parse('\n'.join(data), quiet=True)
+
 
 if __name__ == '__main__':
     unittest.main()

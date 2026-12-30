@@ -13,6 +13,9 @@ Additional options supported:
 - `--numstat`
 - `--patch`
 
+> Note: `git log --graph` and `git log --color=always` are not supported and
+> give an error.
+
 The `epoch` calculated timestamp field is naive. (i.e. based on the
 local time of the system the parser is run on)
 
@@ -607,7 +610,8 @@ def parse(
 
         raw_output.append(output_line)
 
-    if jc.utils.has_data(data) and not raw_output:
+    # the file lines of `git log --graph --stat` give a record without a commit
+    if jc.utils.has_data(data) and not any('commit' in entry for entry in raw_output):
         raise ParseError('No commits found. `git log --graph` and formats without a commit hash are not supported.')
 
     return raw_output if raw else _process(raw_output)
