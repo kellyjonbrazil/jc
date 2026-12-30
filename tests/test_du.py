@@ -92,6 +92,13 @@ class MyTests(unittest.TestCase):
         """
         self.assertEqual(jc.parsers.du.parse(self.osx_10_14_6_du, quiet=True), self.osx_10_14_6_du_json)
 
+    def test_du_null_terminated(self):
+        data = '4\t./a b\0' '8\t./new\nline\0'
+        self.assertEqual(jc.parsers.du.parse(data, quiet=True), [
+            {'size': 4, 'name': './a b'},
+            {'size': 8, 'name': './new\nline'}
+        ])
+
 
 if __name__ == '__main__':
     unittest.main()
