@@ -24,6 +24,9 @@ jc changelog
 - Fix `df` parser for the sizes of FreeBSD `df -h`, which were read as powers
   of 1000 and were about 7% too low. They are now read as powers of 1024 when
   a size in the listing has the unit `K`
+- Fix `df` parser for `df -i` on Linux to convert `inodes` to an integer, and add
+  the `iused_percent` field. Note: `inodes` was a string before. `iuse%` is
+  unchanged
 - Fix `du`, `env`, and `hashsum` parsers for NUL-terminated output (`du -0`,
   `env -0`, and e.g. `sha256sum -z`), which gave one merged record or left the
   NUL characters in the values
