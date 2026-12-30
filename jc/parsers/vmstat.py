@@ -2,9 +2,6 @@ r"""jc - JSON Convert `vmstat` command output parser
 
 Options supported: `-a`, `-w`, `-d`, `-t`, `-s`, `-D`, `-f`, `-S`
 
-The `-s`, `-D` and `-f` options print one value per line and give a list with
-one object. The counters in it are totals since boot.
-
 > Note: The `-m` and `-p` options are not supported.
 
 The `epoch` calculated timestamp field is naive. (i.e. based on the local
@@ -81,6 +78,12 @@ Schema:
         "paged_out":                         integer,     # [3]
         "pages_swapped_in":                  integer,     # [3]
         "pages_swapped_out":                 integer,     # [3]
+        "pages_alloc_dma":                   integer,     # [3]
+        "pages_alloc_dma32":                 integer,     # [3]
+        "pages_alloc_high":                  integer,     # [3]
+        "pages_alloc_movable":               integer,     # [3]
+        "pages_alloc_normal":                integer,     # [3]
+        "pages_freed":                       integer,     # [3]
         "boot_time":                         integer,     # [3]
         "forks":                             integer,     # [4]
         "disks":                             integer,     # [5]
@@ -184,7 +187,7 @@ COUNTER_RE = re.compile(r'(-?[0-9]+|[0-9]+(\.[0-9]+)?[kmgtpe])$')
 
 # the lines of `vmstat -s`, `-D` and `-f`: a value, the unit of a memory value,
 # and a label
-STATS_LINE_RE = re.compile(r' *([0-9]+) (?:([A-Za-z]) )?([A-Za-z][A-Za-z -]*[A-Za-z]) *$')
+STATS_LINE_RE = re.compile(r' *([0-9]+) (?:([A-Za-z]) )?([A-Za-z][A-Za-z0-9 -]*[A-Za-z0-9]) *$')
 STATS_LABELS = {
     'total memory': 'total_mem',
     'used memory': 'used_mem',
@@ -213,6 +216,13 @@ STATS_LABELS = {
     'paged out': 'paged_out',
     'pages swapped in': 'pages_swapped_in',
     'pages swapped out': 'pages_swapped_out',
+    # procps-ng 4.0.6 and later
+    'pages alloc in dma': 'pages_alloc_dma',
+    'pages alloc in dma32': 'pages_alloc_dma32',
+    'pages alloc in high': 'pages_alloc_high',
+    'pages alloc in movable': 'pages_alloc_movable',
+    'pages alloc in normal': 'pages_alloc_normal',
+    'pages free': 'pages_freed',
     'interrupts': 'interrupts',
     'CPU context switches': 'context_switches',
     'boot time': 'boot_time',

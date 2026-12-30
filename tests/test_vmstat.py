@@ -252,6 +252,39 @@ class MyTests(unittest.TestCase):
                 with self.assertRaises(ParseError):
                     jc.parsers.vmstat.parse(data, quiet=True)
 
+    def test_vmstat_s_procps_4_0_6(self):
+        """
+        Test 'vmstat -s' (procps-ng 4.0.6, some lines left out), which also
+        prints the page allocation counters
+        """
+        data = (
+            '     16473216 K total memory\n'
+            '         1200 pages swapped in\n'
+            '         3400 pages swapped out\n'
+            '          256 pages alloc in dma\n'
+            '       678400 pages alloc in dma32\n'
+            '            0 pages alloc in high\n'
+            '            0 pages alloc in movable\n'
+            '      1856000 pages alloc in normal\n'
+            '      2601000 pages free\n'
+            '   1798659667 boot time\n'
+            '         6093 forks\n'
+        )
+        self.assertEqual(jc.parsers.vmstat.parse(data, quiet=True), [{
+            'memory_unit': 'K',
+            'total_mem': 16473216,
+            'pages_swapped_in': 1200,
+            'pages_swapped_out': 3400,
+            'pages_alloc_dma': 256,
+            'pages_alloc_dma32': 678400,
+            'pages_alloc_high': 0,
+            'pages_alloc_movable': 0,
+            'pages_alloc_normal': 1856000,
+            'pages_freed': 2601000,
+            'boot_time': 1798659667,
+            'forks': 6093
+        }])
+
 
 if __name__ == '__main__':
     unittest.main()
