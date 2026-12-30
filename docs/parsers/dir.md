@@ -14,8 +14,13 @@ Options supported:
 The "Magic" syntax is not supported since the `dir` command is a shell
 builtin.
 
+The dates and times are read in the formats of the different Windows regions
+(e.g. `12/31/2026  01:13 PM`, `31/12/2026  13:13`, or `31-12-2026  01:13 PM`).
+Only the output of an English Windows is supported.
+
 The `epoch` calculated timestamp field is naive. (i.e. based on the local
-time of the system the parser is run on)
+time of the system the parser is run on) It is only set for the format of the
+United States region and for `2026-12-31  13:13`.
 
 Usage (cli):
 
@@ -32,7 +37,7 @@ Schema:
       {
         "date":         string,
         "time":         string,
-        "epoch":        integer,      # naive timestamp
+        "epoch":        integer/null, # naive timestamp
         "dir":          boolean,      # true for <DIR>, <JUNCTION>, <SYMLINKD>
         "size":         integer,
         "filename":     string,
@@ -146,4 +151,4 @@ Compatibility:  win32
 
 Source: [`jc/parsers/dir.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/dir.py)
 
-Version 1.9 by Rasheed Elsaleh (rasheed@rebelliondefense.com)
+Version 1.10 by Rasheed Elsaleh (rasheed@rebelliondefense.com)
