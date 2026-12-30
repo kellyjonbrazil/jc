@@ -7,6 +7,9 @@ jc changelog
   most records of `pkg-index-deb`
 - Fix `arp` parser for incomplete entries on FreeBSD and macOS. Note:
   `hwaddress` is now `null` for them, as on Linux, and no longer `(incomplete)`
+- Fix `cksum` parser to report an error for the digests of `cksum -a` (e.g.
+  `cksum -a sha256`), which previously gave wrong checksum values. The
+  `hashsum` parser supports them
 - Fix `crontab` and `crontab-u` parsers for variables with a name that starts
   with a digit (e.g. `7ZIP_BIN=/opt/7zip`), which were read as a schedule entry
 - Fix `df` parser for a filesystem name that contains a percent value followed
