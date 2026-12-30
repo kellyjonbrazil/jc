@@ -91,6 +91,9 @@ Field definitions from https://git.gnupg.org/cgi-bin/gitweb.cgi?p=gnupg.git;a=bl
         keep the standard field names: the item name is in `validity` and
         its value is in `key_length`
 
+    `user_id`, and the `group` and `members` of a 'cfg' group item, are
+    reported with the backslash escapes of the colon listing decoded.
+
 Examples:
 
     $ gpg --with-colons --show-keys file.gpg | jc --gpg -p
@@ -146,4 +149,4 @@ Compatibility:  linux
 
 Source: [`jc/parsers/gpg.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/gpg.py)
 
-Version 1.2 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.3 by Kelly Brazil (kellyjonbrazil@gmail.com)
