@@ -328,7 +328,15 @@ def _normalize_entry(line):
         file_flags = match.group(2)
         line = match.group(1) + line[match.end():]
 
-    match = _CONTEXT_RE.match(line) or _CONTEXT_NO_STAT_RE.match(line)
+    match = None
+
+    # most lines have no context: a time and an SELinux context have at least
+    # three colons
+    if line.count(':') > 2:
+        match = _CONTEXT_RE.match(line)
+
+    if not match and '?' in line:
+        match = _CONTEXT_RE.match(line) or _CONTEXT_NO_STAT_RE.match(line)
 
     if match:
         security_context = match.group(2)
