@@ -42,7 +42,19 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ps-eo-user-pid-comm.out'), 'r', encoding='utf-8') as f:
         generic_ps_eo_user_pid_comm = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/ubuntu-26.04/ps-eZ.out'), 'r', encoding='utf-8') as f:
+        ubuntu_26_04_ps_eZ = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/ubuntu-26.04/ps-efZ.out'), 'r', encoding='utf-8') as f:
+        ubuntu_26_04_ps_efZ = f.read()
+
     # output
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/ubuntu-26.04/ps-eZ.json'), 'r', encoding='utf-8') as f:
+        ubuntu_26_04_ps_eZ_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/ubuntu-26.04/ps-efZ.json'), 'r', encoding='utf-8') as f:
+        ubuntu_26_04_ps_efZ_json = json.loads(f.read())
+
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/centos-7.7/ps-ef.json'), 'r', encoding='utf-8') as f:
         centos_7_7_ps_ef_json = json.loads(f.read())
 
@@ -327,6 +339,69 @@ class MyTests(unittest.TestCase):
                 {'user': 'jane doe', 'pid': 403, 'started': 'Dec 24', 'cmd': '12 monkeys'}
             ]
         )
+
+    def test_ps_apparmor_label(self):
+        """
+        Test 'ps -eZ' and 'ps -efZ' on Ubuntu: the AppArmor label has a space
+        before the mode
+        """
+        self.assertEqual(jc.parsers.ps.parse(self.ubuntu_26_04_ps_eZ, quiet=True), self.ubuntu_26_04_ps_eZ_json)
+        self.assertEqual(jc.parsers.ps.parse(self.ubuntu_26_04_ps_efZ, quiet=True), self.ubuntu_26_04_ps_efZ_json)
+
+    def test_ps_label_without_mode(self):
+        """
+        Test 'ps -Z' rows with a label that has no mode, a profile name with a
+        space, and a mode in the command
+        """
+        data = (
+            'LABEL                               PID TTY          TIME CMD\n'
+            'unconfined                            1 ?        00:00:03 grep (enforce) file\n'
+            'MongoDB Compass (unconfined)       2301 ?        00:00:09 mongodb-compass\n'
+            'system_u:system_r:init_t:s0           7 ?        00:00:03 systemd\n'
+        )
+        self.assertEqual(
+            [(x['label'], x['pid'], x['cmd']) for x in jc.parsers.ps.parse(data, quiet=True)],
+            [
+                ('unconfined', 1, 'grep (enforce) file'),
+                ('MongoDB Compass (unconfined)', 2301, 'mongodb-compass'),
+                ('system_u:system_r:init_t:s0', 7, 'systemd')
+            ]
+        )
+
+    def test_ps_label_after_pid(self):
+        """
+        Test an AppArmor label between other columns and before a start time
+        """
+        data = (
+            '    PID LABEL                                            STARTED COMMAND         STAT\n'
+            '      1 bwrap (enforce)                 Wed Dec 30 07:55:23 2026 bwrap           SNs\n'
+        )
+        self.assertEqual(jc.parsers.ps.parse(data, quiet=True), [
+            {'pid': 1, 'label': 'bwrap (enforce)', 'started': 'Wed Dec 30 07:55:23 2026', 'command': 'bwrap', 'stat': 'SNs'}
+        ])
+
+    def test_ps_selinux_label_mode_in_command(self):
+        """
+        Test 'ps -eo label,pid,args' on Fedora 44: a long SELinux context is
+        followed by one space, and a command can contain an AppArmor mode
+        """
+        data = (
+            'LABEL                               PID COMMAND\n'
+            'unconfined_u:unconfined_r:unconfined_t:s0-s0:c0.c1023 1602405 foo (enforce) bar 20\n'
+        )
+        self.assertEqual(jc.parsers.ps.parse(data, quiet=True), [
+            {'label': 'unconfined_u:unconfined_r:unconfined_t:s0-s0:c0.c1023', 'pid': 1602405, 'command': 'foo (enforce) bar 20'}
+        ])
+
+    def test_ps_lxd_apparmor_label(self):
+        """
+        Test an AppArmor label of an LXD container, which contains colons
+        """
+        label = 'lxd-c1_</var/snap/lxd/common/lxd>//&:lxd-c1_<var-snap-lxd-common-lxd>:unconfined (enforce)'
+        data = 'LABEL                               PID TTY          TIME CMD\n' + label + ' 2301 ? 00:00:00 init\n'
+        self.assertEqual(jc.parsers.ps.parse(data, quiet=True), [
+            {'label': label, 'pid': 2301, 'tty': None, 'time': '00:00:00', 'cmd': 'init'}
+        ])
 
 
 if __name__ == '__main__':
