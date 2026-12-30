@@ -19,6 +19,7 @@ Additional options supported:
 - `--stat`
 - `--shortstat`
 - `--numstat`
+- `--name-status`
 - `--patch`
 
 The `epoch` calculated timestamp field is naive. (i.e. based on the
@@ -78,7 +79,10 @@ Schema:
             "name":           string,        # [7]
             "lines_changed":  integer,       # [2]
             "insertions":     integer,       # [3]
-            "deletions":      integer        # [3]
+            "deletions":      integer,       # [3]
+            "status":         string,        # [9]
+            "similarity":     integer,       # [10]
+            "old_name":       string         # [10]
           }
         ]
       }
@@ -107,6 +111,13 @@ Schema:
     [8] ref names of the commit as shown with `--decorate`. Only available
         if git printed them. With the `oneline` formats they stay at the
         start of "message"
+    [9] only available with `--name-status`: A (added), C (copied),
+        D (deleted), M (modified), R (renamed), T (type changed), U
+        (unmerged), X (unknown) or B (broken). One letter for each parent
+        for a merge commit with `-c` or `--cc`
+    [10] only available with `--name-status` for copied and renamed
+        files. similarity is a percent value (the dissimilarity for a
+        modified file, which git only prints with `-B`)
 
 Examples:
 
