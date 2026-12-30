@@ -33,6 +33,7 @@ Schema:
         "used":              integer,
         "available":         integer,
         "capacity_percent":  integer,
+        "inodes":            integer,
         "ifree":             integer,
         "iused":             integer,
         "use_percent":       integer,
@@ -133,9 +134,9 @@ def _process(proc_data):
 
         List of Dictionaries. Structured data to conform to the schema:
     """
-    int_list = {'use_percent', 'capacity_percent', 'ifree', 'iused', 'iused_percent'}
+    int_list = {'use_percent', 'capacity_percent', 'inodes', 'ifree', 'iused', 'iused_percent'}
     size_list = {'size', 'used', 'available'}
-    inode_list = {'ifree', 'iused'}
+    inode_list = {'inodes', 'ifree', 'iused'}
     posix_mode = False
 
     for entry in proc_data:
@@ -154,6 +155,7 @@ def _process(proc_data):
 
         # GNU `df -i` has an `IUse%` column instead of `Use%`
         if 'iuse%' in entry:
+            entry['iused_percent'] = entry.pop('iuse%')
             posix_mode = True
 
         if 'capacity' in entry:

@@ -63,7 +63,13 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/df-linux-ih.json'), 'r', encoding='utf-8') as f:
         generic_df_linux_ih_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/ubuntu-26.04/df-iT.out'), 'r', encoding='utf-8') as f:
+        ubuntu_26_04_df_iT = f.read()
+
     # output
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/ubuntu-26.04/df-iT.json'), 'r', encoding='utf-8') as f:
+        ubuntu_26_04_df_iT_json = json.loads(f.read())
+
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/centos-7.7/df.json'), 'r', encoding='utf-8') as f:
         centos_7_7_df_json = json.loads(f.read())
 
@@ -250,6 +256,25 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result, self.generic_df_linux_ih_json)
         self.assertEqual([x['iused'] for x in result], [20480, 1536, 121])
         self.assertEqual([x['ifree'] for x in result], [499, 3040870, 779])
+        self.assertEqual([x['inodes'] for x in result], [20480, 3040870, 900])
+
+    def test_df_inodes(self):
+        """
+        Test 'df -iT' on Linux: all counts and the percent value are integers
+        """
+        self.assertEqual(jc.parsers.df.parse(self.ubuntu_26_04_df_iT, quiet=True), self.ubuntu_26_04_df_iT_json)
+
+    def test_df_inodes_no_percent(self):
+        """
+        Test 'df -i' for a filesystem without a fixed number of inodes (btrfs)
+        """
+        data = (
+            'Filesystem     Inodes IUsed IFree IUse% Mounted on\n'
+            '/dev/sda2           0     0     0     - /\n'
+        )
+        self.assertEqual(jc.parsers.df.parse(data, quiet=True), [
+            {'filesystem': '/dev/sda2', 'inodes': 0, 'iused': 0, 'ifree': 0, 'iused_percent': None, 'mounted_on': '/'}
+        ])
 
     def test_df_long_filesystem_same_placeholder(self):
         """
