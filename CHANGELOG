@@ -27,6 +27,10 @@ jc changelog
 - Fix `df` parser for `df -i` on Linux to convert `inodes` to an integer, and add
   the `iused_percent` field. Note: `inodes` was a string before. `iuse%` is
   unchanged
+- Fix `dir` parser for the date, time, and size formats of other Windows regions
+  (e.g. `31.12.2026  13:13`), which gave an empty result or wrong values. `epoch`
+  is `null` for formats other than the one of the United States and
+  `2026-12-31  13:13`. Output of a Windows in another language gives an error
 - Fix `du`, `env`, and `hashsum` parsers for NUL-terminated output (`du -0`,
   `env -0`, and e.g. `sha256sum -z`), which gave one merged record or left the
   NUL characters in the values
