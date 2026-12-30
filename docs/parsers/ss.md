@@ -148,8 +148,6 @@ field names
         (--numeric) is used.
     [3] only exists if -m is used
 
-    tcp_info and skmem are not available in one-line mode (-O).
-
 Examples:
 
       $ sudo ss -a | jc --ss -p
