@@ -112,6 +112,28 @@ class MyTests(unittest.TestCase):
         ]
         self.assertEqual(jc.parsers.systemctl.parse(data, quiet=True), expected)
 
+    def test_systemctl_pending_job(self):
+        """
+        Test 'systemctl' (systemd 255) while a unit has a pending job, which
+        adds a JOB column that is blank for the other units
+        """
+        data = (
+            '  UNIT                LOAD      ACTIVE     SUB     JOB   DESCRIPTION\n'
+            '  dbus.service        loaded    active     running       D-Bus User Message Bus\n'
+            '\u25cf docker.service      not-found inactive   dead          docker.service\n'
+            '  example-job.service loaded    activating start   start Example job\n'
+            '  basic.target        loaded    active     active        Basic System\n'
+            '\n'
+            '4 loaded units listed.\n'
+        )
+        expected = [
+            {'unit': 'dbus.service', 'load': 'loaded', 'active': 'active', 'sub': 'running', 'job': None, 'description': 'D-Bus User Message Bus'},
+            {'unit': 'docker.service', 'load': 'not-found', 'active': 'inactive', 'sub': 'dead', 'job': None, 'description': 'docker.service'},
+            {'unit': 'example-job.service', 'load': 'loaded', 'active': 'activating', 'sub': 'start', 'job': 'start', 'description': 'Example job'},
+            {'unit': 'basic.target', 'load': 'loaded', 'active': 'active', 'sub': 'active', 'job': None, 'description': 'Basic System'}
+        ]
+        self.assertEqual(jc.parsers.systemctl.parse(data, quiet=True), expected)
+
 
 if __name__ == '__main__':
     unittest.main()
