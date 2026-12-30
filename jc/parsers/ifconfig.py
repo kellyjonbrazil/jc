@@ -2,8 +2,8 @@ r"""jc - JSON Convert `ifconfig` command output parser
 
 No `ifconfig` options are supported.
 
-> Note: The interface name lists of `ifconfig -l` and `ifconfig -g` raise
-> an error.
+> Note: The interface name lists of `ifconfig -l` and `ifconfig -g`, and the
+> interface table of `ifconfig -s` raise an error.
 
 Consider using the `ip` command instead of `ifconfig` as it supports native
 JSON output.
@@ -233,6 +233,9 @@ class info():
 
 
 __version__ = info.version
+
+# the header line of `ifconfig -s` on Linux
+_INTERFACE_TABLE_RE = re.compile(r'^Iface[ ]+MTU[ ]', re.MULTILINE)
 
 # a line of the interface name lists of `ifconfig -l` (all names on one line)
 # and `ifconfig -g GROUP` (one name per line) on FreeBSD and macOS. The lines
@@ -810,6 +813,11 @@ def parse(
                 interface_item['lanes'] = lane_info
             raw_output.append(interface_item)
             hex_flags.append(item_hex_flags)
+
+        # the interface table has the format of `netstat -i`
+        if not raw_output and _INTERFACE_TABLE_RE.search(data):
+            raise ParseError('The interface table of `ifconfig -s` is not supported. Use `netstat -i` with the '
+                             '`netstat` parser instead.')
 
         # the interface name lists have no parser
         if not raw_output and all(_NAME_LIST_RE.fullmatch(line) for line in filter(None, jc.utils.splitlines(data))):
