@@ -2,6 +2,7 @@ import os
 import json
 import unittest
 import jc.parsers.finger
+from jc.exceptions import ParseError
 
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -40,6 +41,26 @@ class MyTests(unittest.TestCase):
         Test plain 'finger' with no data
         """
         self.assertEqual(jc.parsers.finger.parse('', quiet=True), [])
+
+    def test_finger_long_format(self):
+        """
+        Test 'finger -m root' on macOS 26.5.2, which prints the long format
+        """
+        data = (
+            'Login: root           \t\t\tName: System Administrator\n'
+            'Directory: /var/root                \tShell: /bin/sh\n'
+            'Last login Thu Jan  1 10:00 (UTC) on ttys001\n'
+            'No Mail.\n'
+            'No Plan.\n'
+        )
+        with self.assertRaisesRegex(ParseError, 'finger -s'):
+            jc.parsers.finger.parse(data, quiet=True)
+
+    def test_finger_no_logins(self):
+        """
+        Test 'finger' when nobody is logged in
+        """
+        self.assertEqual(jc.parsers.finger.parse('No one logged on.\n', quiet=True), [])
 
     def test_finger_centos_7_7(self):
         """
