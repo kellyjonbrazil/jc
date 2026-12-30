@@ -76,6 +76,7 @@ Schema:
       "file_flags": [                # [0]
                         string
       ],
+      "security_context": string,    # [7]
       "size":           integer,
       "size_bytes":     integer,     # [4]
       "major_number":   integer,     # [1]
@@ -118,6 +119,8 @@ Schema:
         (`ls -l@` on macOS). size_bytes only exists as described in [4].
     [6] only exists if an access control list is printed below the entry
         (`ls -le` on macOS)
+    [7] only exists if the security context column is printed (`ls -lZ` on
+        Linux). Null if the entry has no security context.
 
 Examples:
 
