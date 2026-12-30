@@ -135,7 +135,8 @@ jc changelog
   (`swapon --noheadings`)
 - Fix `systemctl` parser for output with a `JOB` column, which is printed while
   any unit has a pending job. The description of the other units was read as the
-  `job` value. `job` is now null for them
+  `job` value. Note: all records now have a `job` field, which is `null` for a
+  unit without a pending job
 - Fix `time` parser to support `time -h` on macOS and FreeBSD (e.g.
   `1m1.00s real`), which previously gave an empty result
 - Fix `time` parser to support the output of BusyBox `time` (e.g. on Alpine).
