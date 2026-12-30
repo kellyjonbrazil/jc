@@ -7,8 +7,8 @@ jc - JSON Convert `ifconfig` command output parser
 
 No `ifconfig` options are supported.
 
-> Note: The interface name lists of `ifconfig -l` and `ifconfig -g` raise
-> an error.
+> Note: The interface name lists of `ifconfig -l` and `ifconfig -g`, and the
+> interface table of `ifconfig -s` raise an error.
 
 Consider using the `ip` command instead of `ifconfig` as it supports native
 JSON output.

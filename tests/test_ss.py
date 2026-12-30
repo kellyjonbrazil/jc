@@ -304,8 +304,8 @@ class MyTests(unittest.TestCase):
     def test_ss_cgroup_trailing_tokens(self):
         """
         Test 'ss -e' with the tokens printed after the cgroup path: v6only,
-        fwmark, the shutdown markers, and the one-line (-O) fields after the
-        marker
+        fwmark, the shutdown markers, and the one-line (-O) details after the
+        marker, which are not options
         """
         header = 'Netid State  Recv-Q Send-Q Local Address:Port  Peer Address:PortProcess\n'
         row = 'tcp   LISTEN 0      5               [::]:19003         [::]:*    uid:1000 ino:5 sk:a006 '
@@ -319,7 +319,7 @@ class MyTests(unittest.TestCase):
             'cgroup:/a <-> uid:0 <->': {'cgroup': '/a <-> uid:0'},
             'cgroup:/a <-> uid:0': {'cgroup': '/a <-> uid:0'},
             'cgroup:/a b <-> skmem:(r0,rb131072) ts sack cubic wscale:7,7':
-                {'cgroup': '/a b', 'skmem': '(r0,rb131072)', 'wscale': '7,7'}
+                {'cgroup': '/a b'}
         }
 
         for opts_text, expected in cases.items():
@@ -538,6 +538,102 @@ class MyTests(unittest.TestCase):
         Test 'ss -a -e -i -m' where indented detail lines follow each socket row
         """
         self.assertEqual(jc.parsers.ss.parse(self.generic_ss_linux_detail_lines, quiet=True), self.generic_ss_linux_detail_lines_json)
+
+    def test_ss_tcp_info_fixtures(self):
+        """
+        Test the internal TCP information and socket memory usage of 'ss -tianemop', 'ss -tiame',
+        'ss -tuxapem', and one-line mode ('ss -tianemopO') on Ubuntu 24.04
+        """
+        for name in ('ss-tianemop', 'ss-tiame', 'ss-tuxapem', 'ss-tianemop-one-line'):
+            path = os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/ubuntu-24.04', name)
+            with self.subTest(name=name):
+                with open(path + '.out', 'r', encoding='utf-8') as f:
+                    data = f.read()
+                with open(path + '.json', 'r', encoding='utf-8') as f:
+                    self.assertEqual(jc.parsers.ss.parse(data, quiet=True), json.loads(f.read()))
+
+    def test_ss_one_line(self):
+        """
+        Test that one-line mode ('ss -O') gives the same records as the normal output. It prints a
+        space where the normal output has a newline and a tab
+        """
+        for name in ('ss-tianemop', 'ss-tiame', 'ss-tuxapem'):
+            path = os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/ubuntu-24.04', name)
+            with open(path + '.out', 'r', encoding='utf-8') as f:
+                data = f.read()
+            for raw in (False, True):
+                with self.subTest(name=name, raw=raw):
+                    self.assertIn('\n\t', data)
+                    self.assertEqual(
+                        jc.parsers.ss.parse(data.replace('\n\t', ' '), raw=raw, quiet=True),
+                        jc.parsers.ss.parse(data, raw=raw, quiet=True)
+                    )
+
+    def test_ss_one_line_names(self):
+        """
+        Test that text in a unix socket name, a process name, or a cgroup path is not read as
+        socket details
+        """
+        header = 'Netid State  Recv-Q Send-Q Local Address:Port  Peer Address:Port Process\n'
+        rows = [
+            'u_str LISTEN 0      5      /run/a skmem:(r1,rb2) 77777            * 0    \n',
+            'u_str LISTEN 0      5      /run/a skmem:(r1,rb2) 77777            * 0     skmem:(r0,rb212992)\n',
+            'tcp   LISTEN 0      5          127.0.0.1:5001       0.0.0.0:*     users:(("a rto:9 b",pid=4,fd=3))\n',
+            'tcp   LISTEN 0      5          127.0.0.1:5001       0.0.0.0:*     ino:5 sk:1 cgroup:/a rto:9 b <-> reno cwnd:10\n',
+        ]
+        data = jc.parsers.ss.parse(header + ''.join(rows), quiet=True)
+        self.assertEqual([row.get('path') for row in data], ['/run/a skmem:(r1,rb2)'] * 2 + [None] * 2)
+        self.assertEqual([row.get('skmem') for row in data], [None, {'rmem_alloc': 0, 'rcv_buf': 212992}, None, None])
+        self.assertEqual([row.get('tcp_info') for row in data], [None, None, None, {'flags': [], 'cong_alg': 'reno', 'cwnd': 10}])
+        self.assertEqual(data[2]['opts']['process_id'], {'4': {'user': 'a rto:9 b', 'file_descriptor': '3'}})
+        self.assertEqual(data[3]['opts']['cgroup'], '/a rto:9 b')
+
+    def test_ss_tcp_info_raw(self):
+        """
+        Test that the raw output of 'ss -tim' keeps the values as ss prints them
+        """
+        data = (
+            'State Recv-Q Send-Q Local Address:Port  Peer Address:Port Process\n'
+            'ESTAB 0      0          127.0.0.1:22       127.0.0.1:50000 \n'
+            '\t skmem:(r0,rb131072,t0) ts cubic wscale:7,10 rto:1.2e+06 send 71.3Mbps '
+            'pacing_rate 143Mbps/1Gbps busy:104ms rwnd_limited:12ms(11.5%) retrans:0/2\n'
+        )
+        row = jc.parsers.ss.parse(data, raw=True, quiet=True)[0]
+        self.assertEqual(row['skmem'], {'rmem_alloc': '0', 'rcv_buf': '131072', 'wmem_alloc': '0'})
+        self.assertEqual(row['tcp_info'], {
+            'flags': ['ts'], 'cong_alg': 'cubic', 'snd_wscale': '7', 'rcv_wscale': '10', 'rto': '1.2e+06',
+            'send': '71.3Mbps', 'pacing_rate': '143Mbps', 'pacing_rate_max': '1Gbps', 'busy': '104',
+            'rwnd_limited': '12', 'rwnd_limited_percent': '11.5', 'retrans': '0', 'retrans_total': '2'
+        })
+        self.assertEqual(jc.parsers.ss.parse(data, quiet=True)[0]['tcp_info'], {
+            'flags': ['ts'], 'cong_alg': 'cubic', 'snd_wscale': 7, 'rcv_wscale': 10, 'rto': 1200000.0,
+            'send': 71300000, 'pacing_rate': 143000000, 'pacing_rate_max': 1000000000, 'busy': 104,
+            'rwnd_limited': 12, 'rwnd_limited_percent': 11.5, 'retrans': 0, 'retrans_total': 2
+        })
+
+    def test_ss_tcp_info_other_text(self):
+        """
+        Test 'ss -i' lines with text that is not TCP information. The lines are
+        written after the print functions of ss, not copied from real output
+        """
+        header = ('Netid State Recv-Q Send-Q Local Address:Port  Peer Address:Port Process\n')
+        row = 'ESTAB 0      0          127.0.0.1:22       127.0.0.1:50000 \n'
+        details = {
+            # a word that is not after the start of the line is no algorithm name
+            '\t cubic cwnd:10 newword newkey:5 tcp-ulp-tls version: 1.3 rxconf: sw cwnd:3\n':
+                {'flags': [], 'cong_alg': 'cubic', 'cwnd': 10},
+            '\t tos:0x10 class_id:0 dctcp rto:200 dctcp:(ce_state:0,alpha:1024,ab_ecn:0,ab_tot:0)\n':
+                {'flags': [], 'cong_alg': 'dctcp', 'rto': 200.0, 'dctcp_ce_state': 0, 'dctcp_alpha': 1024,
+                 'dctcp_ab_ecn': 0, 'dctcp_ab_tot': 0},
+            '\t newkey:5 newword\n': None,
+            '\t \n': None,
+        }
+        for detail, expected in details.items():
+            with self.subTest(detail=detail):
+                self.assertEqual(jc.parsers.ss.parse(header + 'tcp   ' + row + detail, quiet=True)[0].get('tcp_info'), expected)
+
+        # only TCP sockets have TCP information
+        self.assertNotIn('tcp_info', jc.parsers.ss.parse(header + 'udp   ' + row + '\t cubic cwnd:10\n', quiet=True)[0])
 
     def test_ss_linux_detail_lines_not_records(self):
         """

@@ -1,0 +1,14 @@
+Netid State  Recv-Q Send-Q     Local Address:Port    Peer Address:Port   Process                                                                                                            
+u_str LISTEN 0      5      /run/app one.sock 9424524            * 0       users:(("python3",pid=4,fd=7)) skmem:(r0,rb212992,t0,tb212992,f0,w0,o0,bl0,d0) <-> ino:88223790 dev:0/74 peers:   
+u_str ESTAB  0      0      /run/app one.sock 9424526            * 9424525 users:(("python3",pid=4,fd=9)) skmem:(r0,rb212992,t0,tb212992,f0,w0,o0,bl0,d0) <-> ino:88223790 dev:0/74          
+u_str ESTAB  0      0                      * 9424525            * 9424526 users:(("python3",pid=4,fd=8)) skmem:(r0,rb212992,t0,tb212992,f0,w0,o0,bl0,d0) <->                                
+udp   UNCONN 0      0              127.0.0.1:mdns         0.0.0.0:*       users:(("python3",pid=4,fd=10)) ino:9424527 sk:b0 cgroup:/ <->
+	 skmem:(r0,rb212992,t0,tb212992,f0,w0,o0,bl0,d0)  
+tcp   LISTEN 0      5              127.0.0.1:5001         0.0.0.0:*       users:(("python3",pid=4,fd=3)) ino:9424520 sk:311a cgroup:/ <->
+	 skmem:(r0,rb131072,t0,tb16384,f0,w0,o0,bl0,d0)  
+tcp   LISTEN 0      5              127.0.0.1:5002         0.0.0.0:*       users:(("python3",pid=4,fd=4)) ino:9424521 sk:311b cgroup:/ <->
+	 skmem:(r0,rb131072,t0,tb16384,f0,w0,o0,bl0,d0)  
+tcp   ESTAB  0      0              127.0.0.1:5001       127.0.0.1:40001   users:(("python3",pid=4,fd=6)) ino:9424523 sk:311c cgroup:/ <->
+	 skmem:(r0,rb131072,t0,tb2626560,f0,w0,o0,bl0,d0)
+tcp   ESTAB  0      0              127.0.0.1:40001      127.0.0.1:5001    users:(("python3",pid=4,fd=5)) timer:(keepalive,119min,0) ino:9424522 sk:311d cgroup:/ <->
+	 skmem:(r0,rb131072,t0,tb2626560,f0,w0,o0,bl0,d0)
