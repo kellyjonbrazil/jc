@@ -12,6 +12,9 @@ jc changelog
   taken from the name since v1.27.1
 - Fix `df` parser for the sizes of BusyBox `df -Ph`, which were read as powers
   of 1000 and were about 7% too low
+- Fix `du`, `env`, and `hashsum` parsers for NUL-terminated output (`du -0`,
+  `env -0`, and e.g. `sha256sum -z`), which gave one merged record or left the
+  NUL characters in the values
 - Fix `file` parser for `file -0`, which left the NUL character at the end of
   `filename`, and support `file -00`
 - Fix `file` parser for descriptions that start with `setuid`, `setgid`, or
