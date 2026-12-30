@@ -1,0 +1,21 @@
+           CPU0       CPU1       CPU2       CPU3       
+  9:          0          0          0          0     GICv2  25 Level     vgic
+ 10:          0          0          0          0     GICv2  30 Level     kvm guest ptimer
+ 11:          0          0          0          0     GICv2  27 Level     kvm guest vtimer
+ 12:      10711       9322      10033       8752     GICv2  26 Level     arch_timer
+ 13:       1621          0          0          0     GICv2 153 Level     uart-pl011
+ 14:      37248          0          0          0     GICv2 261 Level     xhci-hcd:usb1, xhci-hcd:usb3
+ 15:        204          0          0          0     GICv2 305 Level     mmc1
+ 16:        579          0          0          0     GICv2 306 Level     mmc0
+ 17:          0          0          0          0     GICv2  48 Level     arm-pmu
+ 18:          0          0          0          0     GICv2  49 Level     arm-pmu
+ 19:          0          0          0          0     GICv2  50 Level     arm-pmu
+ 20:          0          0          0          0     GICv2  51 Level     arm-pmu
+IPI0:       691        675        785        840       Rescheduling interrupts
+IPI1:      4037       5296       7495       6521       Function call interrupts
+IPI2:         0          0          0          0       CPU stop interrupts
+IPI3:         0          0          0          0       CPU stop (for crash dump) interrupts
+IPI4:         0          0          0          0       Timer broadcast interrupts
+IPI5:         0          2          4          4       IRQ work interrupts
+IPI6:         0          0          0          0       CPU wake-up interrupts
+Err:          0

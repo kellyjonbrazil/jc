@@ -31,12 +31,15 @@ Schema:
         "interrupts": [
                                     integer
         ],
-        "type":                     string,
+        "type":                     string,     # [0]
         "device": [
-                                    string
+                                    string      # [1]
         ]
       }
     ]
+
+    [0] null for the ERR, Err, MIS, and FIQ rows, which have no description
+    [1] null if there is no device. This is the handler name in the FIQ row
 
 Examples:
 
@@ -102,13 +105,13 @@ Examples:
       ...
     ]
 """
-from typing import List, Dict
+from typing import List, Dict, Optional
 import jc.utils
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.1'
+    version = '1.2'
     description = '`/proc/interrupts` file parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -174,13 +177,24 @@ def parse(
                 continue
 
             # process data lines
-            split_line = line.split()
-            irq = split_line[0][:-1]
-            rest = split_line[1:]
+            # The name ends at the colon. A count with 10 digits can follow it
+            # without a space on ARM (e.g. `IPI0:2768808080`)
+            name, _, values = line.partition(':')
+            irq = name.strip()
+            rest = values.split()
 
-            interrupts = []
-            if irq == 'ERR' or irq == 'MIS':
-                interrupts.extend(rest)
+            interrupt_type: Optional[str] = None
+            device: List[str] = []
+
+            # one count for the whole system and no description. ARM prints
+            # `Err`, other architectures `ERR`
+            if irq in ('ERR', 'Err', 'MIS'):
+                interrupts = rest
+
+            # 32-bit ARM prints only the name of the FIQ handler
+            elif irq == 'FIQ':
+                interrupts = []
+                device = rest
 
             elif irq.isdigit():
                 if len(rest) <= cpu_num:
@@ -196,7 +210,6 @@ def parse(
 
                 interrupts = rest[:cpu_num]
                 interrupt_type = ' '.join(rest[cpu_num:])
-                device = []
 
             raw_output.append(
                 {

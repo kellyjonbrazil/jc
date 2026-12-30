@@ -1,0 +1,23 @@
+           CPU0       CPU1       CPU2       CPU3
+ 16:          0          0          0          0     GICv2  29 Level     arch_timer
+ 17:      41124      14496      10648      11508     GICv2  30 Level     arch_timer
+ 22:        999          0          0          0     GICv2 114 Level     DMA IRQ
+ 30:       1784          0          0          0     GICv2  65 Level     fe00b880.mailbox
+ 33:       7253          0          0          0     GICv2 153 Level     uart-pl011
+ 36:          0          0          0          0     GICv2  72 Level     dwc_otg, dwc_otg_pcd, dwc_otg_hcd:usb3
+ 37:          0          0          0          0     GICv2 169 Level     brcmstb_thermal
+ 38:     328053          0          0          0     GICv2 158 Level     mmc1, mmc0
+ 44:          0          0          0          0     GICv2 106 Level     v3d
+ 46:      17234          0          0          0     GICv2 189 Level     eth0
+ 47:          0          0          0          0     GICv2 190 Level     eth0
+ 52:         33          0          0          0     GICv2  66 Level     VCHIQ doorbell
+ 55:       8711          0          0          0  Brcm_MSI 524288 Edge      xhci_hcd
+FIQ:              usb_fiq
+IPI0:          0          0          0          0  CPU wakeup interrupts
+IPI1:          0          0          0          0  Timer broadcast interrupts
+IPI2:       6856      38844      11303      30037  Rescheduling interrupts
+IPI3:        470       1345       2658       1177  Function call interrupts
+IPI4:          0          0          0          0  CPU stop interrupts
+IPI5:      16040        623        684       1514  IRQ work interrupts
+IPI6:          0          0          0          0  completion interrupts
+Err:          0
