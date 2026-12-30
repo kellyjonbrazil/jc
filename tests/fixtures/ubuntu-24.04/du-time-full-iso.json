@@ -1,0 +1,198 @@
+[
+  {
+    "size": 4,
+    "date": "1980-01-02 00:00:00.000000000 +0000",
+    "epoch": 315648000,
+    "epoch_utc": 315619200,
+    "name": "apt/sources.list.d/docker.list"
+  },
+  {
+    "size": 4,
+    "date": "1980-01-02 00:00:00.000000000 +0000",
+    "epoch": 315648000,
+    "epoch_utc": 315619200,
+    "name": "apt/sources.list.d/ubuntu.sources"
+  },
+  {
+    "size": 12,
+    "date": "1980-01-02 00:00:00.000000000 +0000",
+    "epoch": 315648000,
+    "epoch_utc": 315619200,
+    "name": "apt/sources.list.d"
+  },
+  {
+    "size": 4,
+    "date": "2026-11-02 12:55:21.000000000 +0000",
+    "epoch": 1793652921,
+    "epoch_utc": 1793624121,
+    "name": "apt/auth.conf.d"
+  },
+  {
+    "size": 4,
+    "date": "2023-11-28 01:43:02.000000000 +0000",
+    "epoch": 1701164582,
+    "epoch_utc": 1701135782,
+    "name": "apt/trusted.gpg.d/ubuntu-keyring-2018-archive.gpg"
+  },
+  {
+    "size": 4,
+    "date": "2023-11-28 01:43:02.000000000 +0000",
+    "epoch": 1701164582,
+    "epoch_utc": 1701135782,
+    "name": "apt/trusted.gpg.d/ubuntu-keyring-2012-cdimage.gpg"
+  },
+  {
+    "size": 12,
+    "date": "2026-12-19 13:57:31.000000000 +0000",
+    "epoch": 1797717451,
+    "epoch_utc": 1797688651,
+    "name": "apt/trusted.gpg.d"
+  },
+  {
+    "size": 4,
+    "date": "1980-01-02 00:00:00.000000000 +0000",
+    "epoch": 315648000,
+    "epoch_utc": 315619200,
+    "name": "apt/keyrings/docker.asc"
+  },
+  {
+    "size": 4,
+    "date": "1980-01-02 00:00:00.000000000 +0000",
+    "epoch": 315648000,
+    "epoch_utc": 315619200,
+    "name": "apt/keyrings/deadsnakes.asc"
+  },
+  {
+    "size": 12,
+    "date": "1980-01-02 00:00:00.000000000 +0000",
+    "epoch": 315648000,
+    "epoch_utc": 315619200,
+    "name": "apt/keyrings"
+  },
+  {
+    "size": 4,
+    "date": "1980-01-02 00:00:00.000000000 +0000",
+    "epoch": 315648000,
+    "epoch_utc": 315619200,
+    "name": "apt/apt.conf.d/docker-clean"
+  },
+  {
+    "size": 4,
+    "date": "1980-01-02 00:00:00.000000000 +0000",
+    "epoch": 315648000,
+    "epoch_utc": 315619200,
+    "name": "apt/apt.conf.d/docker-disable-periodic-update"
+  },
+  {
+    "size": 4,
+    "date": "1980-01-02 00:00:00.000000000 +0000",
+    "epoch": 315648000,
+    "epoch_utc": 315619200,
+    "name": "apt/apt.conf.d/docker-autoremove-suggests"
+  },
+  {
+    "size": 4,
+    "date": "1980-01-02 00:00:00.000000000 +0000",
+    "epoch": 315648000,
+    "epoch_utc": 315619200,
+    "name": "apt/apt.conf.d/docker-gzip-indexes"
+  },
+  {
+    "size": 4,
+    "date": "2026-11-02 12:55:21.000000000 +0000",
+    "epoch": 1793652921,
+    "epoch_utc": 1793624121,
+    "name": "apt/apt.conf.d/01autoremove"
+  },
+  {
+    "size": 4,
+    "date": "1980-01-02 00:00:00.000000000 +0000",
+    "epoch": 315648000,
+    "epoch_utc": 315619200,
+    "name": "apt/apt.conf.d/docker-no-languages"
+  },
+  {
+    "size": 4,
+    "date": "1980-01-02 00:00:00.000000000 +0000",
+    "epoch": 315648000,
+    "epoch_utc": 315619200,
+    "name": "apt/apt.conf.d/patched-versions"
+  },
+  {
+    "size": 4,
+    "date": "2026-12-19 13:57:31.000000000 +0000",
+    "epoch": 1797717451,
+    "epoch_utc": 1797688651,
+    "name": "apt/apt.conf.d/02autoremove-postgresql"
+  },
+  {
+    "size": 4,
+    "date": "1980-01-02 00:00:00.000000000 +0000",
+    "epoch": 315648000,
+    "epoch_utc": 315619200,
+    "name": "apt/apt.conf.d/give-back"
+  },
+  {
+    "size": 4,
+    "date": "2026-11-02 12:55:21.000000000 +0000",
+    "epoch": 1793652921,
+    "epoch_utc": 1793624121,
+    "name": "apt/apt.conf.d/01-vendor-ubuntu"
+  },
+  {
+    "size": 4,
+    "date": "2023-11-08 20:35:41.000000000 +0000",
+    "epoch": 1699504541,
+    "epoch_utc": 1699475741,
+    "name": "apt/apt.conf.d/20packagekit"
+  },
+  {
+    "size": 4,
+    "date": "2026-12-19 13:57:31.000000000 +0000",
+    "epoch": 1797717451,
+    "epoch_utc": 1797688651,
+    "name": "apt/apt.conf.d/70debconf"
+  },
+  {
+    "size": 4,
+    "date": "1980-01-02 00:00:00.000000000 +0000",
+    "epoch": 315648000,
+    "epoch_utc": 315619200,
+    "name": "apt/apt.conf.d/99retry-no-delay"
+  },
+  {
+    "size": 56,
+    "date": "2026-12-19 13:57:31.000000000 +0000",
+    "epoch": 1797717451,
+    "epoch_utc": 1797688651,
+    "name": "apt/apt.conf.d"
+  },
+  {
+    "size": 4,
+    "date": "1980-01-02 00:00:00.000000000 +0000",
+    "epoch": 315648000,
+    "epoch_utc": 315619200,
+    "name": "apt/preferences.d/patched-versions"
+  },
+  {
+    "size": 8,
+    "date": "1980-01-02 00:00:00.000000000 +0000",
+    "epoch": 315648000,
+    "epoch_utc": 315619200,
+    "name": "apt/preferences.d"
+  },
+  {
+    "size": 4,
+    "date": "1980-01-02 00:00:00.000000000 +0000",
+    "epoch": 315648000,
+    "epoch_utc": 315619200,
+    "name": "apt/sources.list"
+  },
+  {
+    "size": 112,
+    "date": "2026-12-19 13:57:31.000000000 +0000",
+    "epoch": 1797717451,
+    "epoch_utc": 1797688651,
+    "name": "apt"
+  }
+]
