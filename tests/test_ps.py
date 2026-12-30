@@ -42,7 +42,13 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ps-eo-user-pid-comm.out'), 'r', encoding='utf-8') as f:
         generic_ps_eo_user_pid_comm = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/osx-27.3.1/ps-M.out'), 'r', encoding='utf-8') as f:
+        osx_27_3_1_ps_M = f.read()
+
     # output
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/osx-27.3.1/ps-M.json'), 'r', encoding='utf-8') as f:
+        osx_27_3_1_ps_M_json = json.loads(f.read())
+
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/centos-7.7/ps-ef.json'), 'r', encoding='utf-8') as f:
         centos_7_7_ps_ef_json = json.loads(f.read())
 
@@ -326,6 +332,31 @@ class MyTests(unittest.TestCase):
                 {'user': 'jane', 'pid': 402, 'started': '11:01:51', 'cmd': 'sleep 600'},
                 {'user': 'jane doe', 'pid': 403, 'started': 'Dec 24', 'cmd': '12 monkeys'}
             ]
+        )
+
+    def test_ps_M_osx_27_3_1(self):
+        """
+        Test 'ps -M' on macOS: the USER, TT, and COMMAND columns are blank after
+        the first thread of a process
+        """
+        self.assertEqual(jc.parsers.ps.parse(self.osx_27_3_1_ps_M, quiet=True), self.osx_27_3_1_ps_M_json)
+
+    def test_ps_Mj_osx(self):
+        """
+        Test 'ps -Mj' on macOS: more columns follow the blank COMMAND column
+        """
+        data = (
+            'USER      PID   TT   %CPU STAT PRI     STIME     UTIME COMMAND  PPID  PGID   SESS JOBC      TIME\n'
+            'root        1   ??    0.0 S    31T   0:00.00   0:00.00 /sbin/l     0     1      0    0   0:18.02\n'
+            '            1         0.4 S    37T   0:00.00   0:00.00             0     1      0    0   0:18.02\n'
+        )
+        self.assertEqual(
+            jc.parsers.ps.parse(data, quiet=True)[1],
+            {
+                'user': None, 'pid': 1, 'tt': None, 'stat': 'S', 'pri': '37T', 'stime': '0:00.00',
+                'utime': '0:00.00', 'command': None, 'ppid': 0, 'pgid': '1', 'sess': '0', 'jobc': '0',
+                'time': '0:18.02', 'cpu_percent': 0.4
+            }
         )
 
 
