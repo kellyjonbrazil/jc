@@ -18,6 +18,9 @@ Additional options supported:
 - `--numstat`
 - `--patch`
 
+> Note: `git log --graph` and `git log --color=always` are not supported and
+> give an error.
+
 The `epoch` calculated timestamp field is naive. (i.e. based on the
 local time of the system the parser is run on)
 
