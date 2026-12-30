@@ -58,9 +58,97 @@ field names
           "cookie":                   string,
           "cgroup":                   string,
           "v6only":                   string,
+        },
+        "tcp_info": {                              # [0]
+          "flags": [
+                                      string       # [1]
+          ],
+          "cong_alg":                 string,
+          "snd_wscale":               integer,
+          "rcv_wscale":               integer,
+          "rto":                      float,
+          "backoff":                  integer,
+          "rtt":                      float,
+          "rttvar":                   float,
+          "ato":                      float,
+          "qack":                     integer,
+          "mss":                      integer,
+          "pmtu":                     integer,
+          "rcvmss":                   integer,
+          "advmss":                   integer,
+          "cwnd":                     integer,
+          "ssthresh":                 integer,
+          "bytes_sent":               integer,
+          "bytes_retrans":            integer,
+          "bytes_acked":              integer,
+          "bytes_received":           integer,
+          "segs_out":                 integer,
+          "segs_in":                  integer,
+          "data_segs_out":            integer,
+          "data_segs_in":             integer,
+          "bbr_bw":                   integer,     # [2]
+          "bbr_mrtt":                 float,
+          "bbr_pacing_gain":          float,
+          "bbr_cwnd_gain":            float,
+          "dctcp_ce_state":           integer,
+          "dctcp_alpha":              integer,
+          "dctcp_ab_ecn":             integer,
+          "dctcp_ab_tot":             integer,
+          "send":                     integer,     # [2]
+          "lastsnd":                  integer,
+          "lastrcv":                  integer,
+          "lastack":                  integer,
+          "pacing_rate":              integer,     # [2]
+          "pacing_rate_max":          integer,     # [2]
+          "delivery_rate":            integer,     # [2]
+          "delivered":                integer,
+          "delivered_ce":             integer,
+          "busy":                     integer,
+          "rwnd_limited":             integer,
+          "rwnd_limited_percent":     float,
+          "sndbuf_limited":           integer,
+          "sndbuf_limited_percent":   float,
+          "unacked":                  integer,
+          "retrans":                  integer,
+          "retrans_total":            integer,
+          "lost":                     integer,
+          "sacked":                   integer,
+          "dsack_dups":               integer,
+          "fackets":                  integer,
+          "reordering":               integer,
+          "reord_seen":               integer,
+          "rcv_rtt":                  float,
+          "rcv_space":                integer,
+          "rcv_ssthresh":             integer,
+          "notsent":                  integer,
+          "minrtt":                   float,
+          "rcv_ooopack":              integer,
+          "snd_wnd":                  integer,
+          "rcv_wnd":                  integer,
+          "rehash":                   integer
+        },
+        "skmem": {                                 # [3]
+          "rmem_alloc":               integer,
+          "rcv_buf":                  integer,
+          "wmem_alloc":               integer,
+          "snd_buf":                  integer,
+          "fwd_alloc":                integer,
+          "wmem_queued":              integer,
+          "opt_mem":                  integer,
+          "back_log":                 integer,
+          "sock_drop":                integer
         }
       }
     ]
+
+    [0] only exists for TCP sockets if -i is used, with the fields that ss
+        prints. Times are in milliseconds.
+    [1] words that ss prints without a value (e.g. ts, sack, app_limited)
+    [2] in bits per second. ss rounds the value to three digits unless -n
+        (--numeric) is used.
+    [3] only exists if -m is used
+
+    tcp_info and skmem are not available in one-line mode (-O).
 
 Examples:
 
@@ -321,4 +409,4 @@ Compatibility:  linux
 
 Source: [`jc/parsers/ss.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/ss.py)
 
-Version 1.13 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.14 by Kelly Brazil (kellyjonbrazil@gmail.com)
