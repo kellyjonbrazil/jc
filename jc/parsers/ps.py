@@ -3,6 +3,11 @@ r"""jc - JSON Convert `ps` command output parser
 `ps` options supported:
 - `ef`
 - `axu`
+- `M` (macOS)
+
+`ps -M` on macOS prints a row for each thread, and leaves the user, terminal,
+and command blank after the first thread of a process. `user`, `tt`, and
+`command` are `null` in those rows.
 
 Usage (cli):
 
@@ -249,6 +254,9 @@ _APPARMOR_LABEL = re.compile(
 # contain spaces (procps prints COMMAND or CMD for comm, ucmd, args and cmd)
 _NAME_HEADERS = {'command', 'cmd', 'comm', 'ucomm', 'args'}
 
+# columns that `ps -M` on macOS only prints for the first thread of a process
+_THREAD_BLANK_HEADERS = {'user', 'tt', 'command'}
+
 
 def _process(proc_data):
     """
@@ -402,6 +410,23 @@ def _user_pid_row(row, pid_end, headers):
     return fields
 
 
+def _thread_row(row, headers):
+    """
+    Split a row for a single thread of `ps -M` on macOS, which leaves the
+    USER, TT, and COMMAND columns blank. They are None in the result. Returns
+    None for other rows.
+    """
+    if headers[:3] != ['user', 'pid', 'tt'] or not row.startswith(' '):
+        return None
+
+    values = row.split()
+
+    if len(values) != sum(header not in _THREAD_BLANK_HEADERS for header in headers):
+        return None
+
+    return [None if header in _THREAD_BLANK_HEADERS else values.pop(0) for header in headers]
+
+
 def parse(data, raw=False, quiet=False):
     """
     Main text parsing function
@@ -448,7 +473,7 @@ def parse(data, raw=False, quiet=False):
         header_match = _USER_PID_HEADER.match(cleandata[0])
         if header_match:
             for i, row in enumerate(cleandata[1:]):
-                fields = _user_pid_row(row, header_match.end(), headers)
+                fields = _user_pid_row(row, header_match.end(), headers) or _thread_row(row, headers)
                 if fields:
                     raw_output[i] = dict(zip(headers, fields))
 
