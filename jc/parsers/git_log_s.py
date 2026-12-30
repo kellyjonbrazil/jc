@@ -18,7 +18,7 @@ Additional options supported:
 - `--patch`
 
 > Note: Options that print other lines are not supported and give an error
-> (e.g. `git log --graph`, `--color=always`, `--name-only`, or `--raw`).
+> (e.g. `git log --graph`, `--color=always`, `-z`, `--name-only`, or `--raw`).
 
 The `epoch` calculated timestamp field is naive. (i.e. based on the
 local time of the system the parser is run on)
@@ -129,7 +129,7 @@ from typing import List, Dict, Any, Iterable, Union
 import jc.utils
 from jc.parsers.git_log import (
     _is_short_oneline, _parse_name_email, _notes_header, _notes_output,
-    _commit_line, _parse_name_status, _parse_stat
+    _commit_line, _parse_name_status, _parse_stat, nul_commit_pattern
 )
 from jc.streaming import (
     add_jc_meta, streaming_input_type_check, streaming_line_input_type_check, raise_or_yield
@@ -268,6 +268,9 @@ def parse(
 
             if line == '' or line == '\n':
                 continue
+
+            if nul_commit_pattern.search(line):
+                raise ParseError('The NUL-separated output of `git log -z` is not supported.')
 
             line_list = line.rstrip().split(maxsplit=1)
 

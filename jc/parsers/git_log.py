@@ -14,7 +14,7 @@ Additional options supported:
 - `--name-status`
 - `--patch`
 
-> Note: `git log --graph`, and `--color=always` are not supported and
+> Note: `git log --graph`, `--color=always`, and `-z` are not supported and
 > give an error. The additional lines of other options (e.g. `--name-only`,
 > `--raw`, `--summary`, or `--walk-reflogs`) are left out.
 
@@ -273,6 +273,8 @@ numstat_pattern = re.compile(r'^(?P<insertions>\d+|-)\t(?P<deletions>\d+|-)\t(?P
 name_status_pattern = re.compile(r'(?P<status>[ABCDMRTUX]+)(?P<similarity>[0-9]*)\t(?P<names>[^\t]+(?:\t[^\t]+)?)')
 patch_start_pattern = re.compile(r'^diff --(?:git|cc|combined) ')
 stat_pattern = re.compile(r' *(?:[0-9.]+(?: |$)|Bin(?: |$)|Unmerged)')
+# `-z` separates the commits with NUL instead of a newline
+nul_commit_pattern = re.compile(r'\0(?:commit )?[0-9a-f]{4,64}(?:[ \n]|$)')
 notes_header_pattern = re.compile(r'Notes(?: \((?P<ref>.+)\))?:')
 hex_word_pattern = re.compile(r'[0-9a-f]+')
 commit_line_pattern = re.compile(r'(?P<commit>[0-9a-f]+)(?: [0-9a-f]+)*(?: \(from [0-9a-f]+\))?(?:\t\S+)?(?: \((?P<refs>.+)\))?')
@@ -463,6 +465,9 @@ def parse(
     """
     jc.utils.compatibility(__name__, info.compatible, quiet)
     jc.utils.input_type_check(data)
+
+    if nul_commit_pattern.search(data):
+        raise ParseError('The NUL-separated output of `git log -z` is not supported.')
 
     raw_output: List = []
     output_line: Dict = {}

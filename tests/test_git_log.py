@@ -827,6 +827,20 @@ class MyTests(unittest.TestCase):
                     'message': 'first'
                 }])
 
+    def test_git_log_z(self):
+        """
+        Test that 'git log -z' raises ParseError
+        """
+        hashes = ('c0d55079ca038e1d1a89953cc3c6f1d2e0f60aca', '9fa23f22807050379dfbae9e2fb52028a055b018')
+        for data in (
+            'commit %s\nAuthor: Jane Doe <jane@example.com>\n\n    second\n\0commit %s\nAuthor: Jane Doe <jane@example.com>\n\n    first\n' % hashes,
+            '%s second\0%s first\0' % hashes,
+            'c0d5507 second\x009fa23f2 first\0'
+        ):
+            with self.subTest(data=data):
+                with self.assertRaises(ParseError):
+                    jc.parsers.git_log.parse(data, quiet=True)
+
 
 if __name__ == '__main__':
     unittest.main()
