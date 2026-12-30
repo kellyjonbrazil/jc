@@ -18,6 +18,9 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/gpg-list-config.out'), 'r', encoding='utf-8') as f:
         gpg_list_config = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/gpg-escaped-uid.out'), 'r', encoding='utf-8') as f:
+        gpg_escaped_uid = f.read()
+
     # output
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/gpg.json'), 'r', encoding='utf-8') as f:
         gpg_json = json.loads(f.read())
@@ -27,6 +30,9 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/gpg-list-config.json'), 'r', encoding='utf-8') as f:
         gpg_list_config_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/gpg-escaped-uid.json'), 'r', encoding='utf-8') as f:
+        gpg_escaped_uid_json = json.loads(f.read())
 
 
     def test_gpg_line_separators(self):
@@ -74,6 +80,21 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result[1]['type'], 'cfg')
         self.assertEqual(result[1]['validity'], 'ciphername')
         self.assertEqual(result[1]['key_length'], 'IDEA;3DES;CAST5')
+
+    def test_gpg_escaped_uid(self):
+        """
+        Test 'gpg --with-colons --list-keys' with a colon, a backslash and a
+        tab in the user IDs
+        """
+        self.assertEqual(jc.parsers.gpg.parse(self.gpg_escaped_uid, quiet=True), self.gpg_escaped_uid_json)
+
+    def test_gpg_escaped_cfg_group(self):
+        """
+        Test 'gpg --with-colons --list-config group' with a colon in the group name
+        """
+        result = jc.parsers.gpg.parse('cfg:group:my\\x3agroup:alice@example.com\n', quiet=True)
+        self.assertEqual(result[0]['group'], 'my:group')
+        self.assertEqual(result[0]['members'], 'alice@example.com')
 
     def test_gpg_list_config_other_item_first_line(self):
         """

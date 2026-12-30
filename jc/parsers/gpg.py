@@ -86,6 +86,9 @@ Field definitions from https://git.gnupg.org/cgi-bin/gitweb.cgi?p=gnupg.git;a=bl
         keep the standard field names: the item name is in `validity` and
         its value is in `key_length`
 
+    `user_id`, and the `group` and `members` of a 'cfg' group item, are
+    reported with the `\xHH` escapes of the colon listing decoded.
+
 Examples:
 
     $ gpg --with-colons --show-keys file.gpg | jc --gpg -p
@@ -116,13 +119,14 @@ Examples:
       ...
     ]
 """
+import re
 from typing import List, Dict, Optional
 import jc.utils
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.2'
+    version = '1.3'
     description = '`gpg --with-colons` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -147,6 +151,24 @@ def _process(proc_data: List[Dict]) -> List[Dict]:
         List of Dictionaries. Structured to conform to the schema.
     """
     return proc_data
+
+
+# gpg writes the text fields of the colon listing with es_write_sanitized(),
+# which escapes a backslash, the `:` that delimits the fields, and every
+# control character as `\xHH`
+_HEX_ESCAPE = re.compile(r'\\x([0-9a-fA-F]{2})')
+
+
+def _unescape(value: Optional[str]) -> Optional[str]:
+    r"""
+    Decode the `\xHH` escapes of a text field. The escapes are decoded in
+    one left-to-right pass, so the backslash of a decoded `\x5c` does not
+    start another escape.
+    """
+    if value is None or '\\x' not in value:
+        return value
+
+    return _HEX_ESCAPE.sub(lambda match: chr(int(match.group(1), 16)), value)
 
 
 def _list_get(my_list: List, index: int, default_val=None) -> Optional[str]:
@@ -194,7 +216,7 @@ def parse(
                 'expiration_date': _list_get(values, 6),
                 'certsn_uidhash_trustinfo': _list_get(values, 7),
                 'owner_trust': _list_get(values, 8),
-                'user_id': _list_get(values, 9),
+                'user_id': _unescape(_list_get(values, 9)),
                 'signature_class': _list_get(values, 10),
                 'key_capabilities': _list_get(values, 11),
                 'cert_fingerprint_other': _list_get(values, 12),
@@ -321,8 +343,8 @@ def parse(
                     # cfg:group:mynames:patti;joe;0x12345678;paige
                     line_obj = {
                         'type': temp_obj['type'],
-                        'group': temp_obj['key_length'],
-                        'members': temp_obj['pub_key_alg']
+                        'group': _unescape(temp_obj['key_length']),
+                        'members': _unescape(temp_obj['pub_key_alg'])
                     }
 
                 elif temp_obj['validity'] == 'curve':
