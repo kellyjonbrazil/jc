@@ -1,0 +1,8 @@
+Neighbor                Linklayer Address Expire(O) Expire(I)          Netif Refs Prbs
+192.168.1.1             0:11:32:ab:4:c0   1m21s     58s            en0    1
+192.168.1.10            2:42:ac:11:0:2    1m13s     1m13s          en0    1
+192.168.1.69            a0:36:9f:1c:22:7e 2m10s     1m31s          en0    1
+192.168.1.175           de:ad:be:ef:0:1   1m40s     expired        en0    1
+192.168.1.183           8c:85:90:3a:5:91  2m53s     2m42s          en0    1
+224.0.0.251             1:0:5e:0:0:fb     (none)    (none)         en0
+239.255.255.250         1:0:5e:7f:ff:fa   (none)    (none)         en0
