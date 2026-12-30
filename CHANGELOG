@@ -112,6 +112,9 @@ jc changelog
   for `ping6 -H`, which left a comma at the end of `response_ip`
 - Fix `pip-list` parser to report an error for `pip list --format=freeze` and
   `--format=json`, which previously gave wrong records or an empty result
+- Fix `proc-interrupts` parser for ARM systems with more than one CPU, which
+  gave an error. Note: `type` is now `null` for the `ERR` and `MIS` rows. It had
+  the value of the row before them
 - Fix `ps` parser for process names with spaces when other columns follow the
   name (e.g. `Web Content` with `ps -eo pid,comm,pcpu,pmem`). The later fields
   were previously shifted or null
