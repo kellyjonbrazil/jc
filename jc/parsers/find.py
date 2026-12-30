@@ -97,7 +97,7 @@ import jc.utils
 _LS_RE = re.compile(
     r' *(?P<inode>[0-9]+) +(?P<blocks>[0-9]+) (?P<flags>[-dclpsbDCMnP?][-r][-w][-xsS][-r][-w][-xsS][-r][-w][-xtT][@+.]?)'
     r' +(?P<links>[0-9]+) (?P<owner>[^ ]+) +(?P<group>[^ ].{0,255}?)'
-    r' +(?:(?P<major_number>[0-9]+), +(?P<minor_number>[0-9]+)|(?P<size>[0-9]+))'
+    r' +(?:(?P<major_number>[0-9]+), +(?P<minor_number>[0-9]+)|(?P<device>0x[0-9a-f]+)|(?P<size>[0-9]+))'
     # BSD and macOS print the day first in some locales
     r' (?P<date>(?:[A-Z][a-z]{2} [ 0-9][0-9]|[ 0-9][0-9] [A-Z][a-z]{2}) (?:[0-9]{2}:[0-9]{2}| [0-9]{4,})) (?P<name>.+)',
     re.DOTALL
@@ -206,6 +206,14 @@ def _process_ls(entries):
 
         if names[1]:
             proc_line['link_to'] = names[1]
+
+        # macOS prints a device number as one hex value, and as `0` if it is zero
+        device = entry.pop('device')
+        if entry['flags'][0] in 'bc' and (device or entry['size']):
+            number = int(device or entry['size'], 16)
+            entry['size'] = None
+            entry['major_number'] = str(number >> 24)
+            entry['minor_number'] = str(number & 0xffffff)
 
         # a single-digit day is padded with a space
         entry['date'] = ' '.join(entry['date'].split())

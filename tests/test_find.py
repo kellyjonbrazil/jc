@@ -141,6 +141,21 @@ class MyTests(unittest.TestCase):
             (17, '30 Dec 21:19'), (2, '30 Dec 21:19'), (1, '30 Dec 21:19'), (0, '2 Jan 2020')
         ])
 
+    def test_find_ls_macos_devices(self):
+        """
+        Test 'find -ls' on macOS 26.7.3, which prints a device number as one
+        hex value
+        """
+        data = (
+            '56938200        0 lrwxr-xr-x    1 joeuser          staff                  10 Dec 30 14:10 t/lnk -> two  words\n'
+            '   336        0 crw-rw-rw-    1 root             wheel            0x3000002 Dec 30 14:10 /dev/null\n'
+            '   625        0 brw-r-----    1 root             operator         0x1000005 Nov 23 19:00 /dev/disk0\n'
+        )
+        result = jc.parsers.find.parse(data, quiet=True)
+        self.assertEqual([(x['node'], x.get('link_to')) for x in result], [('lnk', 'two  words'), ('null', None), ('disk0', None)])
+        self.assertEqual([(x.get('size'), x.get('major_number'), x.get('minor_number')) for x in result],
+                         [(10, None, None), (None, 3, 2), (None, 1, 5)])
+
 
 if __name__ == '__main__':
     unittest.main()
