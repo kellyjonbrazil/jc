@@ -1,6 +1,7 @@
 import os
 import unittest
 import json
+from jc.exceptions import ParseError
 import jc.parsers.git_log
 
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -722,6 +723,47 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result[0]['commit'], 'a1353a6a4d32759a40419dc6862e72ad7f29c9f8')
         self.assertEqual(result[0]['refs'], 'HEAD -> dev, origin/dev')
         self.assertEqual(result[0]['message'], 'doc update')
+
+    def test_git_log_graph(self):
+        """
+        Test 'git log --graph' raises ParseError
+        """
+        data = [
+            '*   commit b2c094e795c5a18d1cb4a188567bff254fc2f1e3',
+            r'|\  Merge: 4a2aa52 1ee230e',
+            '| | Author: Jane Doe <jane@example.com>',
+            '| | Date:   Tue Dec 29 13:22:52 2026 -0800',
+            '| | ',
+            '| |     Merge s',
+        ]
+        with self.assertRaises(ParseError):
+            jc.parsers.git_log.parse('\n'.join(data), quiet=True)
+
+    def test_git_log_graph_stat(self):
+        """
+        Test 'git log --graph --stat' raises ParseError
+        """
+        data = [
+            '* commit 0397d878a34bd8753bd20dd3f978dd217b76971a',
+            '| Author: Joe User <joeuser@example.com>',
+            '| Date:   Tue Jan 2 07:15:00 2024 -0800',
+            '| ',
+            '|     Add the readme',
+            '| ',
+            '|  README.md | 1 +',
+            '|  1 file changed, 1 insertion(+)',
+            '| ',
+            '* commit cc5cf9675fe8a1716a4137a7ffe3c9bea3d1d4f1',
+            '  Author: Joe User <joeuser@example.com>',
+            '  Date:   Mon Jan 1 10:15:00 2024 -0800',
+            '  ',
+            '      First commit',
+            '  ',
+            '   src/main.c | 4 ++++',
+            '   1 file changed, 4 insertions(+)',
+        ]
+        with self.assertRaises(ParseError):
+            jc.parsers.git_log.parse('\n'.join(data), quiet=True)
 
 
 if __name__ == '__main__':
