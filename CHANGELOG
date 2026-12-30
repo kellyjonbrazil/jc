@@ -16,8 +16,6 @@ jc changelog
   with a digit (e.g. `7ZIP_BIN=/opt/7zip`), which were read as a schedule entry
 - Fix `df` parser for a filesystem name that contains a percent value followed
   by a path (e.g. `data 9000 100 8900 2% /mnt/b`). The values of the row were
-- Add `split_nul` option to `jc.utils.splitlines()` for commands with
-  NUL-terminated output
   taken from the name since v1.27.1
 - Fix `df` parser for the sizes of BusyBox `df -Ph`, which were read as powers
   of 1000 and were about 7% too low
@@ -149,6 +147,8 @@ jc changelog
   `ruamel.yaml` versions older than 0.17.29
 - Fix the minimum `ruamel.yaml` version in the package requirements. It is now
   0.15.60, the lowest version the `yaml` parser works with
+- Add `split_nul` option to `jc.utils.splitlines()` for commands with
+  NUL-terminated output
 
 20261228 v1.27.1
 - Add `sevenzip` command parser for `7z l -slt`
