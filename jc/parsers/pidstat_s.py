@@ -34,8 +34,8 @@ Schema:
       "time":                  integer,
       "uid":                   integer,
       "pid":                   integer,
-      "tgid":                  integer,    # null on thread rows of -t
-      "tid":                   integer,    # null on process rows of -t
+      "tgid":                  integer/null,
+      "tid":                   integer/null,
       "percent_usr":           float,
       "percent_system":        float,
       "percent_guest":         float,
