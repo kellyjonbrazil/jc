@@ -73,6 +73,8 @@ jc changelog
   which previously gave shifted fields and an empty `filename`
 - Fix `ls` and `ls-s` parsers to not be slow with `ls -lh` since v1.27.1. `df`,
   `free`, `lsblk`, and `top` also convert sizes faster
+- Fix `ls` and `ls-s` parsers for `ls -lZ`, which gave shifted fields. The
+  security context is in the new `security_context` field
 - Fix `lsattr` parser to report an error for `lsattr -l`, `-p`, and `-v`, which
   previously gave an empty result
 - Enhance `lsof` parser to add a `protocol` field for network files (e.g.

@@ -71,6 +71,7 @@ Schema:
       "file_flags": [                # [0]
                         string
       ],
+      "security_context": string,    # [7]
       "size":           integer,
       "size_bytes":     integer,     # [4]
       "major_number":   integer,     # [1]
@@ -113,6 +114,8 @@ Schema:
         (`ls -l@` on macOS). size_bytes only exists as described in [4].
     [6] only exists if an access control list is printed below the entry
         (`ls -le` on macOS)
+    [7] only exists if the security context column is printed (`ls -lZ` on
+        Linux). Null if the entry has no security context.
 
 Examples:
 
@@ -326,6 +329,9 @@ def _process(proc_data):
     if 'file_flags' in proc_data:
         proc_data['file_flags'] = [] if proc_data['file_flags'] == '-' else proc_data['file_flags'].split(',')
 
+    if proc_data.get('security_context') == '?':
+        proc_data['security_context'] = None
+
     _process_date(proc_data)
 
     return proc_data
@@ -423,7 +429,7 @@ def parse(data, raw=False, quiet=False, ignore_exceptions=False):
 
             last_entry = line
             last_output = None
-            entry, file_flags = _normalize_entry(line)
+            entry, file_flags, security_context = _normalize_entry(line)
 
             # entries `ls` cannot stat have a single '?' in each field
             # and no link target
@@ -487,6 +493,9 @@ def parse(data, raw=False, quiet=False, ignore_exceptions=False):
 
             if file_flags is not None:
                 output_line['file_flags'] = file_flags
+
+            if security_context is not None:
+                output_line['security_context'] = security_context
 
             if device:
                 output_line['major_number'] = parsed_line[4].rstrip(',')

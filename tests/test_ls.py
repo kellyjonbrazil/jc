@@ -1267,6 +1267,34 @@ class MyTests(unittest.TestCase):
                 output = jc.parsers.ls.parse(line + '\n', quiet=True)
                 self.assertEqual(tuple(output[0].get(key) for key in ('owner', 'group', 'size', 'date')), expected)
 
+    def test_ls_lZ(self):
+        """
+        Test the security context column of 'ls -lZ' (coreutils 9.4 on Ubuntu 24.04, which
+        has no SELinux, and an SELinux context), and an entry that can't be stat'ed
+        """
+        data = (
+            'total 8\n'
+            'crw-rw-rw- 1 root root ?   1, 3 Dec 27 02:13 null\n'
+            '-rw-r--r-- 1 root root ? 2.9K Dec 30 19:23 passwd\n'
+            '-rw-r--r--. 1 root root unconfined_u:object_r:user_home_t:s0:c1,c2 81 Dec 30 19:01 my file\n'
+            '-????????? ? ? ? ? ?            ? ? x\n'
+        )
+        output = jc.parsers.ls.parse(data, quiet=True)
+        fields = ('filename', 'group', 'security_context', 'size', 'major_number', 'date')
+        self.assertEqual([tuple(e.get(key) for key in fields) for e in output], [
+            ('null', 'root', None, None, 1, 'Dec 27 02:13'),
+            ('passwd', 'root', None, 2, None, 'Dec 30 19:23'),
+            ('my file', 'root', 'unconfined_u:object_r:user_home_t:s0:c1,c2', 81, None, 'Dec 30 19:01'),
+            ('? x', None, None, None, None, None)
+        ])
+        self.assertTrue(all('security_context' in e for e in output))
+
+        # without -Z
+        data = 'total 0\n-????????? ? ? ? ?            ? ? x\n-rw-r--r-- 1 root root 81 Dec 30 19:01 a:b:c 1\n'
+        output = jc.parsers.ls.parse(data, quiet=True)
+        self.assertEqual([e['filename'] for e in output], ['? x', 'a:b:c 1'])
+        self.assertFalse(any('security_context' in e for e in output))
+
 
 if __name__ == '__main__':
     unittest.main()

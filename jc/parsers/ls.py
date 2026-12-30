@@ -1,7 +1,7 @@
 r"""jc - JSON Convert `ls` and `vdir` command output parser
 
 Options supported:
-- `lbaR1`
+- `lbaR1Z`
 - `--time-style=full-iso`
 - `--time-style=long-iso`
 - `T` (macOS and BSD)
@@ -74,6 +74,7 @@ Schema:
         "file_flags": [              # [0]
                         string
         ],
+        "security_context": string,  # [7]
         "size":         integer,
         "size_bytes":   integer,     # [4]
         "major_number": integer,     # [1]
@@ -110,6 +111,8 @@ Schema:
         (`ls -l@` on macOS). size_bytes only exists as described in [4].
     [6] only exists if an access control list is printed below the entry
         (`ls -le` on macOS)
+    [7] only exists if the security context column is printed (`ls -lZ` on
+        Linux). Null if the entry has no security context.
 
 Examples:
 
@@ -228,6 +231,14 @@ _FILE_FLAG = (r'(?:arch|compressed|dataless|datavault|hidden|nodump|opaque|restr
 _FILE_FLAGS_RE = re.compile(
     r'((?:[^ \t]+[ \t]+){4})(-|' + _FILE_FLAG + r'(?:,' + _FILE_FLAG + r')*)[ \t]+(?=[0-9?])'
 )
+# the security context column that GNU `ls -Z` prints between the group and the
+# size: an SELinux context, or `?` if there is none
+_CONTEXT_RE = re.compile(
+    r'((?:[^ \t]+[ \t]+){4})(\?|[^ \t:]+:[^ \t:]+:[^ \t]+)[ \t]+(?=[0-9])'
+)
+# the same for an entry `ls` cannot stat. Its fields are all `?`, and the size
+# (after the context) is followed by the padding of the date column
+_CONTEXT_NO_STAT_RE = re.compile(r'(.\?{9}(?:[ ]+\?){3}[ ]+)(\?)[ ]+(?=\?[ ]{2,}\?[ ])')
 # macOS prints a device number as one hex value, and as `0` if it is zero
 _SINGLE_DEVICE_RE = re.compile(r'([bc](?:[^ \t]+[ \t]+){4})(0(?:x[0-9a-fA-F]+)?)(?=[ \t])')
 # extended attribute (`ls -l@`) and access control list (`ls -le`) lines that
@@ -303,16 +314,24 @@ def _size_to_bytes(size):
 
 def _normalize_entry(line):
     """
-    Return an `ls -l` entry line with the columns that only macOS and BSD
-    print changed to the common format, and the file flags. The file flags
-    column is removed from the line (the file flags are None if there is no
-    such column), and a single device number is changed to `major, minor`.
+    Return an `ls -l` entry line with the columns that only some versions or
+    options print changed to the common format, the file flags, and the
+    security context. The file flags and security context columns are removed
+    from the line (the value is None if there is no such column), and a single
+    device number is changed to `major, minor`.
     """
     file_flags = None
+    security_context = None
     match = _FILE_FLAGS_RE.match(line)
 
     if match:
         file_flags = match.group(2)
+        line = match.group(1) + line[match.end():]
+
+    match = _CONTEXT_RE.match(line) or _CONTEXT_NO_STAT_RE.match(line)
+
+    if match:
+        security_context = match.group(2)
         line = match.group(1) + line[match.end():]
 
     match = _SINGLE_DEVICE_RE.match(line)
@@ -321,7 +340,7 @@ def _normalize_entry(line):
         number = int(match.group(2), 16)
         line = f'{match.group(1)}{number >> 24}, {number & 0xffffff}{line[match.end():]}'
 
-    return line, file_flags
+    return line, file_flags, security_context
 
 
 def _split_entry(line, field_count):
@@ -607,6 +626,9 @@ def _process(proc_data):
         if 'file_flags' in entry:
             entry['file_flags'] = [] if entry['file_flags'] == '-' else entry['file_flags'].split(',')
 
+        if entry.get('security_context') == '?':
+            entry['security_context'] = None
+
         _process_date(entry)
 
     return proc_data
@@ -750,7 +772,7 @@ def parse(data, raw=False, quiet=False):
 
                 new_section = False
                 last_entry = entry
-                entry, file_flags = _normalize_entry(entry)
+                entry, file_flags, security_context = _normalize_entry(entry)
 
                 # entries `ls` cannot stat have a single '?' in each field
                 # and no link target
@@ -827,6 +849,9 @@ def parse(data, raw=False, quiet=False):
 
                 if file_flags is not None:
                     output_line['file_flags'] = file_flags
+
+                if security_context is not None:
+                    output_line['security_context'] = security_context
 
                 if device:
                     output_line['major_number'] = parsed_line[4].rstrip(',')
