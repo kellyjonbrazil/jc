@@ -21,7 +21,7 @@ Schema:
         "load":          string,
         "active":        string,
         "sub":           string,
-        "job":           string,       # [0]
+        "job":           string/null,  # [0]
         "description":   string
       }
     ]
