@@ -219,11 +219,12 @@ import re
 from typing import List, Dict
 from jc.jc_types import JSONDictType
 import jc.utils
+from jc.exceptions import ParseError
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.1'
+    version = '1.2'
     description = '`getfacl` command parser'
     author = 'Tung Lam'
     author_email = '53996158+tunglambk@users.noreply.github.com'
@@ -244,6 +245,11 @@ _entry_re = re.compile(
     r'(?P<name>[^:]*):'
     r'(?P<permissions>[r-][w-][x-])$'
 )
+
+# an entry line of the tabular format (`getfacl -t`), which has upper case names
+# for the owner and the owning group
+_tabular_re = re.compile(r'^(?:USER|GROUP)[ ]+[^ ].*[ ][r-][w-][x-]', re.MULTILINE)
+
 _effective_re = re.compile(r'^effective:(?P<effective>[r-][w-][x-])$')
 
 # getfacl writes a backslash as `\\` and the characters below as `\ooo`
@@ -347,5 +353,8 @@ def parse(
                 'effective': effective,
                 'default': bool(match.group('default')),
             })
+
+        if not raw_output and _tabular_re.search(data):
+            raise ParseError('The tabular format of `getfacl -t` is not supported.')
 
     return raw_output if raw else _process(raw_output)

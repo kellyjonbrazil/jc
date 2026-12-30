@@ -43,6 +43,8 @@ jc changelog
   the weekday (e.g. `Mon    18:18`). `login_time` was previously missing
 - Fix `finger` parser to report an error for the long format (`finger -l` and
   `finger <user>`), which previously gave meaningless records
+- Fix `getfacl` parser to report an error for `getfacl -t`, which previously gave
+  an empty result
 - Fix `git-log` and `git-log-s` parsers to keep only the hash in `commit` when
   `git log` prints more on that line (`--decorate`, `--parents`, `--children`,
   `--source`, `-m`), and add the ref names of `--decorate` as the new `refs`
@@ -57,6 +59,8 @@ jc changelog
   `epair0a`), which left the scope ID on the link-local IPv6 address
 - Fix `ifconfig` parser for `ifconfig -f inet6:cidr` on FreeBSD, which gave no
   IPv6 addresses
+- Fix `ifconfig` parser to report an error for the interface table of
+  `ifconfig -s`, which previously gave an empty result
 - Fix `ifconfig` parser to report an error for the interface name lists of
   `ifconfig -l` and `ifconfig -g`, which previously gave an empty result
 - Enhance `iostat` and `iostat-s` parsers to support `iostat -h`, and to convert
@@ -88,6 +92,8 @@ jc changelog
   result
 - Fix `netstat` parser for the values with a unit of `netstat -ih` on FreeBSD
   (e.g. `64M`), which were cut to the number before the unit
+- Fix `netstat` parser to report an error for `netstat -s` and `netstat -g`, which
+  previously gave an empty result
 - Fix `netstat` parser to report an error for the memory statistics of
   `netstat -m`, which previously gave an empty result
 - Fix `netstat` parser to add the `g` (`GLOBAL`) and `d` (`DONE`) route flags of

@@ -378,6 +378,10 @@ WINDOWS_NETSTAT_HEADER = "Active Connections"
 LISTEN_QUEUE_HEADER = "Current listen queue sizes"
 # the first line of the memory statistics of `netstat -m` on FreeBSD/OSX
 MBUF_STATS_RE = re.compile(r'[0-9]+(?:/[0-9]+)* mbufs in use\b')
+# the first section title of `netstat -s` (e.g. `Ip:` or `Tcp:`)
+PROTOCOL_STATS_RE = re.compile(r'[A-Za-z][A-Za-z0-9]*:\Z')
+# the title of `netstat -g` on Linux
+LINUX_GROUPS_TITLE = 'IPv6/IPv4 Group Memberships'
 
 # a value of the interface table that `netstat -h` on FreeBSD prints with a
 # unit (humanize_number). The Mtu and the byte counts are powers of 1024,
@@ -480,6 +484,14 @@ def parse(data, raw=False, quiet=False):
         # the memory statistics of `netstat -m` on FreeBSD/OSX have no parser
         if MBUF_STATS_RE.match(cleandata[0]):
             raise ParseError('The output of `netstat -m` (memory statistics) is not supported.')
+
+        # the protocol statistics of `netstat -s` and the multicast groups of
+        # `netstat -g` have no parser
+        if PROTOCOL_STATS_RE.match(cleandata[0]):
+            raise ParseError('The output of `netstat -s` (protocol statistics) is not supported.')
+
+        if cleandata[0].startswith(LINUX_GROUPS_TITLE):
+            raise ParseError('The output of `netstat -g` (multicast group memberships) is not supported.')
 
         # check for FreeBSD/OSX vs Linux
         # is this from FreeBSD/OSX?
