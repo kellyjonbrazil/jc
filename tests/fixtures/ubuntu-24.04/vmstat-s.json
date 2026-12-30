@@ -1,0 +1,33 @@
+[
+  {
+    "memory_unit": "K",
+    "total_mem": 16473216,
+    "used_mem": 406304,
+    "active_mem": 262440,
+    "inactive_mem": 712972,
+    "free_mem": 15324900,
+    "buffer_mem": 34108,
+    "cache_mem": 967744,
+    "total_swap": 0,
+    "used_swap": 0,
+    "free_swap": 0,
+    "user_ticks": 5338,
+    "nice_user_ticks": 0,
+    "system_ticks": 1523,
+    "idle_ticks": 305124,
+    "io_wait_ticks": 1990,
+    "irq_ticks": 0,
+    "softirq_ticks": 414,
+    "stolen_ticks": 55,
+    "guest_ticks": 0,
+    "nice_guest_ticks": 0,
+    "paged_in": 499449,
+    "paged_out": 1022696,
+    "pages_swapped_in": 0,
+    "pages_swapped_out": 0,
+    "interrupts": 357826,
+    "context_switches": 469220,
+    "boot_time": 1798659667,
+    "forks": 6093
+  }
+]

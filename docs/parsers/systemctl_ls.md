@@ -24,6 +24,7 @@ Schema:
     [
       {
         "listen":       string,
+        "type":         string,     # exists if --show-types is used
         "unit":         string,
         "activates":    string
       }
@@ -76,4 +77,4 @@ Compatibility:  linux
 
 Source: [`jc/parsers/systemctl_ls.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/systemctl_ls.py)
 
-Version 1.7 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.8 by Kelly Brazil (kellyjonbrazil@gmail.com)

@@ -1,0 +1,17 @@
+[
+  {
+    "disks": 17,
+    "partitions": 0,
+    "total_reads": 12424,
+    "merged_reads": 9025,
+    "sectors_read": 998898,
+    "reading_ms": 46763,
+    "total_writes": 7332,
+    "merged_writes": 30350,
+    "sectors_written": 2045392,
+    "writing_ms": 6421,
+    "current_io": 0,
+    "io_ms": 19,
+    "weighted_io_ms": 54
+  }
+]

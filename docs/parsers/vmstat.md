@@ -5,7 +5,9 @@
 
 jc - JSON Convert `vmstat` command output parser
 
-Options supported: `-a`, `-w`, `-d`, `-t`
+Options supported: `-a`, `-w`, `-d`, `-t`, `-s`, `-D`, `-f`, `-S`
+
+> Note: The `-m` and `-p` options are not supported.
 
 The `epoch` calculated timestamp field is naive. (i.e. based on the local
 time of the system the parser is run on)
@@ -61,6 +63,38 @@ Schema:
         "writing_ms":                        integer,
         "current_io":                        integer,
         "io_seconds":                        integer,
+        "memory_unit":                       string,      # [3]
+        "total_mem":                         integer,     # [3]
+        "used_mem":                          integer,     # [3]
+        "total_swap":                        integer,     # [3]
+        "used_swap":                         integer,     # [3]
+        "free_swap":                         integer,     # [3]
+        "user_ticks":                        integer,     # [3]
+        "nice_user_ticks":                   integer,     # [3]
+        "system_ticks":                      integer,     # [3]
+        "idle_ticks":                        integer,     # [3]
+        "io_wait_ticks":                     integer,     # [3]
+        "irq_ticks":                         integer,     # [3]
+        "softirq_ticks":                     integer,     # [3]
+        "stolen_ticks":                      integer,     # [3]
+        "guest_ticks":                       integer,     # [3]
+        "nice_guest_ticks":                  integer,     # [3]
+        "paged_in":                          integer,     # [3]
+        "paged_out":                         integer,     # [3]
+        "pages_swapped_in":                  integer,     # [3]
+        "pages_swapped_out":                 integer,     # [3]
+        "pages_alloc_dma":                   integer,     # [3]
+        "pages_alloc_dma32":                 integer,     # [3]
+        "pages_alloc_high":                  integer,     # [3]
+        "pages_alloc_movable":               integer,     # [3]
+        "pages_alloc_normal":                integer,     # [3]
+        "pages_freed":                       integer,     # [3]
+        "boot_time":                         integer,     # [3]
+        "forks":                             integer,     # [4]
+        "disks":                             integer,     # [5]
+        "partitions":                        integer,     # [5]
+        "io_ms":                             integer,     # [5]
+        "weighted_io_ms":                    integer,     # [5]
         "timestamp":                         string,
         "timezone":                          string,
         "epoch":                             integer,     # [0]
@@ -71,6 +105,12 @@ Schema:
     [0] naive timestamp if -t flag is used
     [1] aware timestamp if -t flag is used and UTC TZ
     [2] only exists if the `gu` column is printed
+    [3] only exists if -s is used. The memory and swap fields (including
+        free_mem, active_mem, inactive_mem, buffer_mem and cache_mem) are in
+        the unit of memory_unit, which is K by default. paged_in and paged_out
+        are in KiB. boot_time is a number of seconds since the epoch.
+    [4] only exists if -s or -f is used
+    [5] only exists if -D is used
 
 Examples:
 
@@ -98,6 +138,19 @@ Examples:
         "stolen_time": 0,
         "timestamp": null,
         "timezone": null
+      }
+    ]
+
+    $ vmstat -s | jc --vmstat -p
+    [
+      {
+        "memory_unit": "K",
+        "total_mem": 16473216,
+        "used_mem": 394568,
+        "active_mem": 262600,
+        ...
+        "boot_time": 1798659667,
+        "forks": 6048
       }
     ]
 
@@ -153,4 +206,4 @@ Compatibility:  linux
 
 Source: [`jc/parsers/vmstat.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/vmstat.py)
 
-Version 1.7 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.8 by Kelly Brazil (kellyjonbrazil@gmail.com)

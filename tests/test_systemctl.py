@@ -54,7 +54,7 @@ class MyTests(unittest.TestCase):
         )
         self.assertEqual(jc.parsers.systemctl.parse(data, quiet=True), [{
             'unit': 'logrotate.service', 'load': 'loaded', 'active': 'failed',
-            'sub': 'failed', 'description': 'Rotate log files'
+            'sub': 'failed', 'job': None, 'description': 'Rotate log files'
         }])
 
     def test_systemctl_no_units_listed(self):
@@ -106,9 +106,31 @@ class MyTests(unittest.TestCase):
             '3 loaded units listed.\n'
         )
         expected = [
-            {'unit': 'cron.service', 'load': 'loaded', 'active': 'active', 'sub': 'running', 'description': 'Caf\u00e9 \u30d0\u30c3\u30af\u30a2\u30c3\u30d7'},
-            {'unit': 'auditd.service', 'load': 'loaded', 'active': 'failed', 'sub': 'failed', 'description': 'Audit\u00a0Daemon Service'},
-            {'unit': 'fwd.service', 'load': 'not-found', 'active': 'inactive', 'sub': 'dead', 'description': 'fwd.service'}
+            {'unit': 'cron.service', 'load': 'loaded', 'active': 'active', 'sub': 'running', 'job': None, 'description': 'Caf\u00e9 \u30d0\u30c3\u30af\u30a2\u30c3\u30d7'},
+            {'unit': 'auditd.service', 'load': 'loaded', 'active': 'failed', 'sub': 'failed', 'job': None, 'description': 'Audit\u00a0Daemon Service'},
+            {'unit': 'fwd.service', 'load': 'not-found', 'active': 'inactive', 'sub': 'dead', 'job': None, 'description': 'fwd.service'}
+        ]
+        self.assertEqual(jc.parsers.systemctl.parse(data, quiet=True), expected)
+
+    def test_systemctl_pending_job(self):
+        """
+        Test 'systemctl' (systemd 255) while a unit has a pending job, which
+        adds a JOB column that is blank for the other units
+        """
+        data = (
+            '  UNIT                LOAD      ACTIVE     SUB     JOB   DESCRIPTION\n'
+            '  dbus.service        loaded    active     running       D-Bus User Message Bus\n'
+            '\u25cf docker.service      not-found inactive   dead          docker.service\n'
+            '  example-job.service loaded    activating start   start Example job\n'
+            '  basic.target        loaded    active     active        Basic System\n'
+            '\n'
+            '4 loaded units listed.\n'
+        )
+        expected = [
+            {'unit': 'dbus.service', 'load': 'loaded', 'active': 'active', 'sub': 'running', 'job': None, 'description': 'D-Bus User Message Bus'},
+            {'unit': 'docker.service', 'load': 'not-found', 'active': 'inactive', 'sub': 'dead', 'job': None, 'description': 'docker.service'},
+            {'unit': 'example-job.service', 'load': 'loaded', 'active': 'activating', 'sub': 'start', 'job': 'start', 'description': 'Example job'},
+            {'unit': 'basic.target', 'load': 'loaded', 'active': 'active', 'sub': 'active', 'job': None, 'description': 'Basic System'}
         ]
         self.assertEqual(jc.parsers.systemctl.parse(data, quiet=True), expected)
 

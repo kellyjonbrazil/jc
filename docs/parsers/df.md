@@ -35,13 +35,17 @@ Schema:
         "used":              integer,
         "available":         integer,
         "capacity_percent":  integer,
+        "inodes":            integer,
         "ifree":             integer,
         "iused":             integer,
         "use_percent":       integer,
-        "iused_percent":     integer,
+        "iused_percent":     integer/null,
+        "iuse%":             string,          # [0]
         "mounted_on":        string
       }
     ]
+
+    [0] only for `df -i` on Linux. Use iused_percent instead
 
 Examples:
 
