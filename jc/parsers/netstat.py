@@ -8,6 +8,8 @@ Caveats:
   (e.g. `netstat -aL`)
 - The `m` option (memory statistics) is not supported on OSX and FreeBSD
   (e.g. `netstat -m`)
+- The `s` (protocol statistics) and `g` (multicast groups) options, and the
+  `e` option on Windows are not supported
 
 Usage (cli):
 
@@ -380,8 +382,11 @@ LISTEN_QUEUE_HEADER = "Current listen queue sizes"
 MBUF_STATS_RE = re.compile(r'[0-9]+(?:/[0-9]+)* mbufs in use\b')
 # the first section title of `netstat -s` (e.g. `Ip:` or `Tcp:`)
 PROTOCOL_STATS_RE = re.compile(r'[A-Za-z][A-Za-z0-9]*:\Z')
-# the title of `netstat -g` on Linux
-LINUX_GROUPS_TITLE = 'IPv6/IPv4 Group Memberships'
+# the first title of `netstat -s` and `netstat -e` on Windows (e.g.
+# `IPv4 Statistics` or `TCP Statistics for IPv4`)
+WINDOWS_STATS_RE = re.compile(r'(?:Interface|(?:IP|ICMP|TCP|UDP)(?:v[46])?) Statistics\b')
+# the first title of `netstat -g` on Linux and macOS
+GROUPS_TITLE_RE = re.compile(r'(?:IPv6/IPv4|(?:Link-layer|IPv4|IPv6) Multicast) Group Memberships')
 
 # a value of the interface table that `netstat -h` on FreeBSD prints with a
 # unit (humanize_number). The Mtu and the byte counts are powers of 1024,
@@ -490,7 +495,10 @@ def parse(data, raw=False, quiet=False):
         if PROTOCOL_STATS_RE.match(cleandata[0]):
             raise ParseError('The output of `netstat -s` (protocol statistics) is not supported.')
 
-        if cleandata[0].startswith(LINUX_GROUPS_TITLE):
+        if WINDOWS_STATS_RE.match(cleandata[0]):
+            raise ParseError('The output of `netstat -s` and `netstat -e` (statistics) is not supported.')
+
+        if GROUPS_TITLE_RE.match(cleandata[0]):
             raise ParseError('The output of `netstat -g` (multicast group memberships) is not supported.')
 
         # check for FreeBSD/OSX vs Linux

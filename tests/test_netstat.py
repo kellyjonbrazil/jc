@@ -1584,6 +1584,22 @@ class MyTests(unittest.TestCase):
                 with self.assertRaisesRegex(ParseError, option):
                     jc.parsers.netstat.parse(data, quiet=True)
 
+    def test_netstat_statistics_windows_and_macos(self):
+        """
+        Test that 'netstat -s' and '-e' on Windows 11 and 'netstat -g' on macOS
+        26.7.3 raise ParseError
+        """
+        for data in (
+            '\r\nIPv4 Statistics\r\n\r\n  Packets Received                   = 69816\r\n',
+            'Interface Statistics\r\n\r\n                           Received            Sent\r\n\r\n'
+            'Bytes                      79369208         3827768\r\n',
+            'Link-layer Multicast Group Memberships\nGroup               \tLink-layer Address\tNetif\n'
+            '1:0:5e:0:0:1        \t<none>\ten0\n',
+        ):
+            with self.subTest(data=data):
+                with self.assertRaises(ParseError):
+                    jc.parsers.netstat.parse(data, quiet=True)
+
 
 if __name__ == '__main__':
     unittest.main()
