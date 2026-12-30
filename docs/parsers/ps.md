@@ -26,6 +26,7 @@ Schema:
 
     [
       {
+        "label":         string,    # e.g. "firefox (enforce)" for AppArmor
         "uid":           string,
         "pid":           integer,
         "ppid":          integer,
