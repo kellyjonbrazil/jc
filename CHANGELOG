@@ -177,6 +177,9 @@ jc changelog
   This previously gave an empty result, or an error for `time -v`
 - Fix `traceroute` and `traceroute-s` parsers for `traceroute6` on macOS without
   `-n`, which prints only the name of a hop. `name` was previously `null`
+- Enhance `vmstat` parser to support the `-s`, `-D`, and `-f` options, which
+  previously gave an empty result. Output without a `vmstat` header (e.g.
+  `vmstat -m` and `vmstat -p`) now gives an error instead of an empty result
 - Fix `w` parser to report an error for output without a header line (e.g.
   `w -h`, BusyBox `w`). Note: a session was previously used as the field names
 - Fix `w` parser for sessions without a terminal, which have a blank TTY column
