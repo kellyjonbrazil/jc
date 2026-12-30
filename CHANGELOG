@@ -64,6 +64,8 @@ jc changelog
 - Fix `iostat` parser for `iostat -hd`, which previously gave an empty result
 - Fix `iptables` parser to report an error for the output of `iptables -S` and
   `iptables-save`, which previously gave an empty result
+- Fix `last` parser for `last -s` on macOS and FreeBSD, which left `duration`
+  empty. The value is now also in `duration_seconds`
 - Fix `ls` and `ls-s` parsers to report an error for long listings without the
   owner or group column (e.g. `ls -g`, `ls -o`, or `ls -lG` with GNU `ls`),
   which previously gave shifted fields and an empty `filename`
