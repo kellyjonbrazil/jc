@@ -4,6 +4,9 @@ This parser works with the following checksum calculation utilities:
 - `sum`
 - `cksum`
 
+> Note: The digests of `cksum -a` (e.g. `cksum -a sha256`) are not supported
+> by this parser and give an error. Use the `hashsum` parser instead.
+
 Usage (cli):
 
     $ cksum file.txt | jc --cksum
@@ -52,11 +55,12 @@ Examples:
 import re
 
 import jc.utils
+from jc.exceptions import ParseError
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.7'
+    version = '1.8'
     description = '`cksum` and `sum` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -66,6 +70,8 @@ class info():
 
 
 __version__ = info.version
+
+_CHECKSUM_RE = re.compile(r'[ \t]*[0-9]+[ \t]+[0-9]+(?:[ \t]|\Z)')
 
 
 def _process(proc_data):
@@ -112,6 +118,11 @@ def parse(data, raw=False, quiet=False):
     if jc.utils.has_data(data):
 
         for line in filter(None, jc.utils.splitlines(data)):
+            # `cksum -a` prints `SHA256 (file) = <digest>`, or
+            # `<digest>  file` with --untagged
+            if not _CHECKSUM_RE.match(line):
+                raise ParseError('Not a checksum and a number of blocks or bytes. For digests (e.g. `cksum -a sha256`) use the hashsum parser.')
+
             checksum, rest = re.split(r'[ \t]+', line.lstrip(' \t'), maxsplit=1)
             # Consume only the delimiter after the blocks field so whitespace
             # at the start of the filename is kept.

@@ -2,6 +2,7 @@ import os
 import unittest
 import json
 import jc.parsers.cksum
+from jc.exceptions import ParseError
 
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -90,6 +91,42 @@ class MyTests(unittest.TestCase):
             jc.parsers.cksum.parse('32856 1', quiet=True),
             [{'filename': None, 'checksum': 32856, 'blocks': 1}]
         )
+
+    def test_cksum_digest(self):
+        """
+        Test 'cksum -a' of coreutils 9.12, which prints a digest instead of a
+        checksum and a number of bytes
+        """
+        for data in (
+            # cksum -a sha256
+            'SHA256 (f1) = 98ea6e4f216f2fb4b69fff9b3a44842c38686ca685f3f55dc48c5d3fb1107be4\n',
+            # cksum -a md5
+            'MD5 (f1) = 764efa883dda1e11db47671c4a3bbd9e\n',
+            # cksum -a sha256 --untagged
+            '98ea6e4f216f2fb4b69fff9b3a44842c38686ca685f3f55dc48c5d3fb1107be4  f1\n',
+            # cksum -a sha256 --base64
+            'SHA256 (f1) = mOpuTyFvL7S2n/+bOkSELDhobKaF8/VdxIxdP7EQe+Q=\n',
+        ):
+            with self.subTest(data=data):
+                with self.assertRaisesRegex(ParseError, 'hashsum'):
+                    jc.parsers.cksum.parse(data, quiet=True)
+
+    def test_cksum_algorithms(self):
+        """
+        Test the algorithms of 'cksum -a' that print a checksum and a number
+        (coreutils 9.12)
+        """
+        for data, checksum, blocks in (
+            ('219 1 f1\n', 219, 1),            # cksum -a sysv
+            ('32856     1 f1\n', 32856, 1),    # cksum -a bsd
+            ('1479881546 3 f1\n', 1479881546, 3),  # cksum -a crc
+            ('3983506042 3 f1\n', 3983506042, 3),  # cksum -a crc32b
+        ):
+            with self.subTest(data=data):
+                self.assertEqual(
+                    jc.parsers.cksum.parse(data, quiet=True),
+                    [{'filename': 'f1', 'checksum': checksum, 'blocks': blocks}]
+                )
 
     def test_cksum_centos_7_7(self):
         """
