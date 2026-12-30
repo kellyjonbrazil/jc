@@ -142,6 +142,10 @@ _EPOCH_RE = re.compile(
     re.IGNORECASE
 )
 
+# a date with the day first, as in e.g. the Australian region. Its other rows
+# can look like the ones of the United States region (`10/11/2026  01:13 PM`).
+_DAY_FIRST_RE = re.compile(r'(?:1[3-9]|2\d|3[01])/')
+
 # the <DIR> column is padded to this width, followed by one space
 _TYPE_COLUMN_WIDTH = 14
 
@@ -221,11 +225,13 @@ def _process(proc_data):
 
         List of Dictionaries. Structured data to conform to the schema.
     """
+    day_first = any(_DAY_FIRST_RE.match(entry['date']) for entry in proc_data)
+
     for entry in proc_data:
         # add timestamps
         dt = entry['date'] + ' ' + entry['time']
         entry['epoch'] = None
-        if _EPOCH_RE.fullmatch(dt):
+        if _EPOCH_RE.fullmatch(dt) and not (day_first and '/' in entry['date']):
             entry['epoch'] = jc.utils.timestamp(dt, format_hint=(1600, 1500)).naive
 
         # add ints. The size has no decimals, so a period separates thousands

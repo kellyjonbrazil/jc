@@ -268,6 +268,22 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result[0]['size'], 8196)
         self.assertEqual(result[0]['epoch'], 1714781640)
 
+    def test_dir_regions_day_first(self):
+        """
+        Test that there is no epoch for `10/11/2026  01:13 PM` if another row
+        of the listing shows that the day is first (Windows 11, Australian
+        region)
+        """
+        data = (
+            ' Directory of C:\\demo\n\n'
+            '10/11/2026  01:13 PM                 5 a.txt\n'
+            '30/12/2026  02:14 PM         1,536,000 big.bin\n'
+        )
+        self.assertEqual([x['epoch'] for x in jc.parsers.dir.parse(data, quiet=True)], [None, None])
+
+        data = data.replace('30/12/2026', '12/30/2026')
+        self.assertTrue(all(x['epoch'] for x in jc.parsers.dir.parse(data, quiet=True)))
+
     def test_dir_regions_link(self):
         """
         Test that a row with a 24-hour clock keeps its type and link target
