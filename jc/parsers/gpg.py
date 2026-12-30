@@ -87,7 +87,7 @@ Field definitions from https://git.gnupg.org/cgi-bin/gitweb.cgi?p=gnupg.git;a=bl
         its value is in `key_length`
 
     `user_id`, and the `group` and `members` of a 'cfg' group item, are
-    reported with the `\xHH` escapes of the colon listing decoded.
+    reported with the backslash escapes of the colon listing decoded.
 
 Examples:
 
@@ -154,21 +154,28 @@ def _process(proc_data: List[Dict]) -> List[Dict]:
 
 
 # gpg writes the text fields of the colon listing with es_write_sanitized(),
-# which escapes a backslash, the `:` that delimits the fields, and every
-# control character as `\xHH`
-_HEX_ESCAPE = re.compile(r'\\x([0-9a-fA-F]{2})')
+# which escapes a backslash, the `:` that delimits the fields, and control
+# characters as `\xHH`, or as one of these letters
+_ESCAPE = re.compile(r'\\(?:x([0-9a-fA-F]{2})|([nrfvb0]))')
+_ESCAPE_LETTERS = {'n': '\n', 'r': '\r', 'f': '\f', 'v': '\v', 'b': '\b', '0': '\0'}
 
 
 def _unescape(value: Optional[str]) -> Optional[str]:
     r"""
-    Decode the `\xHH` escapes of a text field. The escapes are decoded in
-    one left-to-right pass, so the backslash of a decoded `\x5c` does not
-    start another escape.
+    Decode the backslash escapes of a text field. They are decoded in one
+    left-to-right pass, so the backslash of a decoded `\x5c` does not start
+    another escape.
     """
-    if value is None or '\\x' not in value:
+    if value is None or '\\' not in value:
         return value
 
-    return _HEX_ESCAPE.sub(lambda match: chr(int(match.group(1), 16)), value)
+    def _decode(match):
+        if match.group(1):
+            return chr(int(match.group(1), 16))
+
+        return _ESCAPE_LETTERS[match.group(2)]
+
+    return _ESCAPE.sub(_decode, value)
 
 
 def _list_get(my_list: List, index: int, default_val=None) -> Optional[str]:
