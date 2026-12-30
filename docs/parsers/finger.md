@@ -5,7 +5,9 @@
 
 jc - JSON Convert `finger` command output parser
 
-Supports `-s` output option. Does not support the `-l` detail option.
+Supports `-s` output option. Does not support the `-l` detail option, which
+is also the default for `finger <user>`, and gives an error for it. Use
+`finger -s <user>` instead.
 
 Usage (cli):
 

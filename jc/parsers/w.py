@@ -1,5 +1,8 @@
 r"""jc - JSON Convert `w` command output parser
 
+> Note: The process list of `w -d` (FreeBSD, macOS) is not supported and
+> gives an error.
+
 Usage (cli):
 
     $ w | jc --w
@@ -181,6 +184,11 @@ def parse(data, raw=False, quiet=False):
         for entry in cleandata[1:]:
             if not entry.strip():
                 continue
+
+            # `w -d` prints the processes of each session on lines that
+            # start with tabs
+            if entry.startswith('\t'):
+                raise ParseError('The process list of `w -d` is not supported')
 
             output_line = {}
             blank_cols = []

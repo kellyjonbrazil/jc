@@ -3565,6 +3565,7 @@ systemctl -a | jc --systemctl -p          # or:  jc -p systemctl -a
     "load": "loaded",
     "active": "active",
     "sub": "waiting",
+    "job": null,
     "description": "Arbitrary Executable File Formats File System Automount Point"
   },
   {
@@ -3572,6 +3573,7 @@ systemctl -a | jc --systemctl -p          # or:  jc -p systemctl -a
     "load": "loaded",
     "active": "active",
     "sub": "plugged",
+    "job": null,
     "description": "LVM PV 3klkIj-w1qk-DkJi-0XBJ-y3o7-i2Ac-vHqWBM on /dev/sda2 2"
   },
   {
@@ -3579,6 +3581,7 @@ systemctl -a | jc --systemctl -p          # or:  jc -p systemctl -a
     "load": "loaded",
     "active": "active",
     "sub": "plugged",
+    "job": null,
     "description": "VMware_Virtual_IDE_CDROM_Drive"
   }
 ]

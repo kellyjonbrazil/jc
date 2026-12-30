@@ -2,6 +2,7 @@ import os
 import json
 import unittest
 import jc.parsers.ifconfig
+from jc.exceptions import ParseError
 
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -93,6 +94,18 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/ifconfig-free-text.json'), 'r', encoding='utf-8') as f:
         generic_ifconfig_free_text_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd15/ifconfig-a.out'), 'r', encoding='utf-8') as f:
+        freebsd15_ifconfig_a = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd15/ifconfig-a.json'), 'r', encoding='utf-8') as f:
+        freebsd15_ifconfig_a_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd15/ifconfig-f-cidr-a.out'), 'r', encoding='utf-8') as f:
+        freebsd15_ifconfig_f_cidr_a = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd15/ifconfig-f-cidr-a.json'), 'r', encoding='utf-8') as f:
+        freebsd15_ifconfig_f_cidr_a_json = json.loads(f.read())
 
     def test_ifconfig_nodata(self):
         """
@@ -310,6 +323,72 @@ class MyTests(unittest.TestCase):
         self.assertEqual([x['name'] for x in result], ['em0', 'enc0'])
         self.assertEqual([x['nd6_options'] for x in result], [41, 33])
         self.assertEqual(result[1]['mtu'], 1536)
+
+
+    def test_ifconfig_a_freebsd15(self):
+        """
+        Test 'ifconfig -a' on FreeBSD 15.2 with an epair interface
+        """
+        self.assertEqual(jc.parsers.ifconfig.parse(self.freebsd15_ifconfig_a, quiet=True), self.freebsd15_ifconfig_a_json)
+
+    def test_ifconfig_a_freebsd15_scope_id(self):
+        """
+        Test 'ifconfig -a' on FreeBSD 15.2: the scope id of a link-local address is split off also when the interface name ends in a letter
+        """
+        result = jc.parsers.ifconfig.parse(self.freebsd15_ifconfig_a, quiet=True)
+        self.assertEqual(result[2]['name'], 'epair0a')
+        self.assertEqual(result[2]['ipv6'][0]['address'], 'fe80::5a9c:fcff:fe10:48c2')
+        self.assertEqual(result[2]['ipv6'][0]['scope_id'], 'epair0a')
+        self.assertEqual(result[0]['ipv6'][0]['scope_id'], 'vtnet0')
+
+    def test_ifconfig_freebsd_vlan_scope_id(self):
+        """
+        Test a FreeBSD VLAN interface name with a dot in the scope id (hand-made from 'ifconfig -a' on FreeBSD 15.2)
+        """
+        data = (
+            'vtnet0.100: flags=1008843<UP,BROADCAST,RUNNING,SIMPLEX,MULTICAST,LOWER_UP> metric 0 mtu 1500\n'
+            '\toptions=80000<LINKSTATE>\n'
+            '\tether 52:54:00:12:34:56\n'
+            '\tinet6 fe80::5054:ff:fe12:3456%vtnet0.100 prefixlen 64 scopeid 0x5\n'
+            '\tgroups: vlan\n'
+            '\tnd6 options=21<PERFORMNUD,AUTO_LINKLOCAL>\n'
+        )
+        result = jc.parsers.ifconfig.parse(data, quiet=True)
+        self.assertEqual(result[0]['name'], 'vtnet0.100')
+        self.assertEqual(result[0]['ipv6'], [{'address': 'fe80::5054:ff:fe12:3456', 'scope_id': 'vtnet0.100', 'mask': 64, 'scope': '0x5'}])
+        self.assertEqual(result[0]['ipv6_addr'], 'fe80::5054:ff:fe12:3456')
+        self.assertEqual(result[0]['ipv6_scope_id'], 'vtnet0.100')
+
+
+    def test_ifconfig_f_cidr_a_freebsd15(self):
+        """
+        Test 'ifconfig -f inet:cidr,inet6:cidr -a' on FreeBSD 15.2
+        """
+        self.assertEqual(jc.parsers.ifconfig.parse(self.freebsd15_ifconfig_f_cidr_a, quiet=True), self.freebsd15_ifconfig_f_cidr_a_json)
+
+    def test_ifconfig_f_cidr_a_freebsd15_same_as_a(self):
+        """
+        Test 'ifconfig -f inet:cidr,inet6:cidr -a' on FreeBSD 15.2 gives the same records as 'ifconfig -a' on the same host
+        """
+        result = jc.parsers.ifconfig.parse(self.freebsd15_ifconfig_f_cidr_a, quiet=True)
+        self.assertEqual(result, jc.parsers.ifconfig.parse(self.freebsd15_ifconfig_a, quiet=True))
+        self.assertEqual(result[1]['ipv6'][1], {'address': 'fe80::1', 'scope_id': 'lo0', 'mask': 64, 'scope': '0x2'})
+        self.assertEqual(result[0]['ipv6'][1], {'address': 'fec0::5054:ff:fe12:3456', 'scope_id': None, 'mask': 64, 'scope': None})
+        raw = jc.parsers.ifconfig.parse(self.freebsd15_ifconfig_f_cidr_a, raw=True, quiet=True)
+        raw_prefixlen = jc.parsers.ifconfig.parse(self.freebsd15_ifconfig_a, raw=True, quiet=True)
+        self.assertEqual([x['ipv6'] for x in raw], [x['ipv6'] for x in raw_prefixlen])
+
+
+    def test_ifconfig_freebsd15_name_lists(self):
+        """
+        Test 'ifconfig -l' and 'ifconfig -g epair' on FreeBSD 15.2 (interface names only), which are not supported and raise an error
+        """
+        for data in ('vtnet0 lo0 epair0a\n', 'epair0a\n'):
+            with self.assertRaises(ParseError) as context:
+                jc.parsers.ifconfig.parse(data, quiet=True)
+
+            self.assertIn('ifconfig -l', str(context.exception))
+            self.assertRaises(ParseError, jc.parsers.ifconfig.parse, data, raw=True, quiet=True)
 
 
 if __name__ == '__main__':

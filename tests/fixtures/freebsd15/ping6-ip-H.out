@@ -1,0 +1,7 @@
+PING(56=40+8+8 bytes) 2001:db8:a::1 --> r1v6.example.com
+16 bytes from r1v6.example.com, icmp_seq=0 hlim=64 time=0.104 ms
+16 bytes from r1v6.example.com, icmp_seq=1 hlim=64 time=0.140 ms
+
+--- 2001:db8:a::2 ping statistics ---
+2 packets transmitted, 2 packets received, 0.0% packet loss
+round-trip min/avg/max/stddev = 0.104/0.122/0.140/0.018 ms

@@ -1399,6 +1399,49 @@ class MyTests(unittest.TestCase):
             list(jc.parsers.ping_s.parse(data[:1] + ['10:44:32.489748 64 bytes from 192.0.2.9: icmp_seq=3 ttl=64 time='], quiet=True))
 
 
+    def test_ping_s_freebsd15(self):
+        """
+        Test 'ping6 -v <ip>' on FreeBSD 15.2 ('dst=<addr>' before 'time=') and 'ping -H <ip>' (sender as '<name> (<ip>)')
+        and 'ping6 -H <ip>' (sender as '<name>,')
+        """
+        for name in ('ping6-ip-v', 'ping-ip-H', 'ping6-ip-H'):
+            with self.subTest(name):
+                path = os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/freebsd15/' + name)
+                with open(path + '.out', 'r', encoding='utf-8') as f:
+                    data = f.read()
+                with open(path + '-streaming.json', 'r', encoding='utf-8') as f:
+                    expected = json.loads(f.read())
+                self.assertEqual(list(jc.parsers.ping_s.parse(data.splitlines(), quiet=True)), expected)
+
+    def test_ping6_s_bsd_v_dst_other_lines(self):
+        """
+        Test 'ping6 -v' reply lines with '(DUP!)' after the time and without 'time=' (small payload)
+        """
+        data = [
+            'PING(56=40+8+8 bytes) 2001:db8:a::1 --> 2001:db8:a::2',
+            '16 bytes from 2001:db8:a::2, icmp_seq=0 hlim=64 dst=2001:db8:a::1%3 time=0.337 ms(DUP!)',
+            '8 bytes from 2001:db8:a::2, icmp_seq=1 hlim=64 dst=2001:db8:a::1%3'
+        ]
+        result = list(jc.parsers.ping_s.parse(data, quiet=True))
+        self.assertEqual([(r['icmp_seq'], r['time_ms']) for r in result], [(0, 0.337), (1, None)])
+
+        with self.assertRaises(IndexError):
+            list(jc.parsers.ping_s.parse(data[:1] + ['16 bytes from 2001:db8:a::2, icmp_seq=2 hlim=64 dst=2001:db8:a::1%3 time='], quiet=True))
+
+    def test_ping6_s_bsd_H_v_names(self):
+        """
+        Test a 'ping6 -H -v' reply line where both the sender and 'dst=' are names
+        """
+        data = [
+            'PING(56=40+8+8 bytes) 2001:db8:a::1 --> r1v6.example.com',
+            '16 bytes from r1v6.example.com, icmp_seq=0 hlim=64 dst=host.example.com time=0.104 ms'
+        ]
+        self.assertEqual(
+            list(jc.parsers.ping_s.parse(data, quiet=True)),
+            [{'type': 'reply', 'destination_ip': 'r1v6.example.com', 'sent_bytes': 56, 'pattern': None,
+              'response_bytes': 16, 'response_ip': 'r1v6.example.com', 'icmp_seq': 0, 'ttl': 64, 'time_ms': 0.104}]
+        )
+
     def test_ping6_s_busybox(self):
         """
         Test BusyBox 'ping -6' and 'ping6', which print the address followed by ':' as for IPv4: loopback, host name
