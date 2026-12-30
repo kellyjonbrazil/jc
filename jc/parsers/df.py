@@ -34,10 +34,13 @@ Schema:
         "ifree":             integer,
         "iused":             integer,
         "use_percent":       integer,
-        "iused_percent":     integer,
+        "iused_percent":     integer/null,
+        "iuse%":             string,          # [0]
         "mounted_on":        string
       }
     ]
+
+    [0] only for `df -i` on Linux. Use iused_percent instead
 
 Examples:
 
@@ -163,7 +166,8 @@ def _process(proc_data):
 
         # GNU `df -i` has an `IUse%` column instead of `Use%`
         if 'iuse%' in entry:
-            entry['iused_percent'] = entry.pop('iuse%')
+            # keep `iuse%`, which was the only field for this value before 1.27.2
+            entry['iused_percent'] = entry['iuse%']
             posix_mode = True
 
         if 'capacity' in entry:

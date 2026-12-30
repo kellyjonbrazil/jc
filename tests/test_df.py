@@ -281,7 +281,8 @@ class MyTests(unittest.TestCase):
 
     def test_df_inodes(self):
         """
-        Test 'df -iT' on Linux: all counts and the percent value are integers
+        Test 'df -iT' on Linux: all counts and iused_percent are integers. iuse% is
+        kept as printed
         """
         self.assertEqual(jc.parsers.df.parse(self.ubuntu_26_04_df_iT, quiet=True), self.ubuntu_26_04_df_iT_json)
 
@@ -294,7 +295,7 @@ class MyTests(unittest.TestCase):
             '/dev/sda2           0     0     0     - /\n'
         )
         self.assertEqual(jc.parsers.df.parse(data, quiet=True), [
-            {'filesystem': '/dev/sda2', 'inodes': 0, 'iused': 0, 'ifree': 0, 'iused_percent': None, 'mounted_on': '/'}
+            {'filesystem': '/dev/sda2', 'inodes': 0, 'iused': 0, 'ifree': 0, 'iuse%': '-', 'iused_percent': None, 'mounted_on': '/'}
         ])
 
     def test_df_long_filesystem_same_placeholder(self):
