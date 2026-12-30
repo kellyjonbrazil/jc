@@ -304,8 +304,8 @@ class MyTests(unittest.TestCase):
     def test_ss_cgroup_trailing_tokens(self):
         """
         Test 'ss -e' with the tokens printed after the cgroup path: v6only,
-        fwmark, the shutdown markers, and the one-line (-O) fields after the
-        marker
+        fwmark, the shutdown markers, and the one-line (-O) details after the
+        marker, which are not options
         """
         header = 'Netid State  Recv-Q Send-Q Local Address:Port  Peer Address:PortProcess\n'
         row = 'tcp   LISTEN 0      5               [::]:19003         [::]:*    uid:1000 ino:5 sk:a006 '
@@ -319,7 +319,7 @@ class MyTests(unittest.TestCase):
             'cgroup:/a <-> uid:0 <->': {'cgroup': '/a <-> uid:0'},
             'cgroup:/a <-> uid:0': {'cgroup': '/a <-> uid:0'},
             'cgroup:/a b <-> skmem:(r0,rb131072) ts sack cubic wscale:7,7':
-                {'cgroup': '/a b', 'skmem': '(r0,rb131072)', 'wscale': '7,7'}
+                {'cgroup': '/a b'}
         }
 
         for opts_text, expected in cases.items():
@@ -541,15 +541,52 @@ class MyTests(unittest.TestCase):
 
     def test_ss_tcp_info_fixtures(self):
         """
-        Test the internal TCP information and socket memory usage of 'ss -tianemop' and 'ss -tiame' on Ubuntu 24.04
+        Test the internal TCP information and socket memory usage of 'ss -tianemop', 'ss -tiame',
+        'ss -tuxapem', and one-line mode ('ss -tianemopO') on Ubuntu 24.04
         """
-        for name in ('ss-tianemop', 'ss-tiame'):
+        for name in ('ss-tianemop', 'ss-tiame', 'ss-tuxapem', 'ss-tianemop-one-line'):
             path = os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/ubuntu-24.04', name)
             with self.subTest(name=name):
                 with open(path + '.out', 'r', encoding='utf-8') as f:
                     data = f.read()
                 with open(path + '.json', 'r', encoding='utf-8') as f:
                     self.assertEqual(jc.parsers.ss.parse(data, quiet=True), json.loads(f.read()))
+
+    def test_ss_one_line(self):
+        """
+        Test that one-line mode ('ss -O') gives the same records as the normal output. It prints a
+        space where the normal output has a newline and a tab
+        """
+        for name in ('ss-tianemop', 'ss-tiame', 'ss-tuxapem'):
+            path = os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/ubuntu-24.04', name)
+            with open(path + '.out', 'r', encoding='utf-8') as f:
+                data = f.read()
+            for raw in (False, True):
+                with self.subTest(name=name, raw=raw):
+                    self.assertIn('\n\t', data)
+                    self.assertEqual(
+                        jc.parsers.ss.parse(data.replace('\n\t', ' '), raw=raw, quiet=True),
+                        jc.parsers.ss.parse(data, raw=raw, quiet=True)
+                    )
+
+    def test_ss_one_line_names(self):
+        """
+        Test that text in a unix socket name, a process name, or a cgroup path is not read as
+        socket details
+        """
+        header = 'Netid State  Recv-Q Send-Q Local Address:Port  Peer Address:Port Process\n'
+        rows = [
+            'u_str LISTEN 0      5      /run/a skmem:(r1,rb2) 77777            * 0    \n',
+            'u_str LISTEN 0      5      /run/a skmem:(r1,rb2) 77777            * 0     skmem:(r0,rb212992)\n',
+            'tcp   LISTEN 0      5          127.0.0.1:5001       0.0.0.0:*     users:(("a rto:9 b",pid=4,fd=3))\n',
+            'tcp   LISTEN 0      5          127.0.0.1:5001       0.0.0.0:*     ino:5 sk:1 cgroup:/a rto:9 b <-> reno cwnd:10\n',
+        ]
+        data = jc.parsers.ss.parse(header + ''.join(rows), quiet=True)
+        self.assertEqual([row.get('path') for row in data], ['/run/a skmem:(r1,rb2)'] * 2 + [None] * 2)
+        self.assertEqual([row.get('skmem') for row in data], [None, {'rmem_alloc': 0, 'rcv_buf': 212992}, None, None])
+        self.assertEqual([row.get('tcp_info') for row in data], [None, None, None, {'flags': [], 'cong_alg': 'reno', 'cwnd': 10}])
+        self.assertEqual(data[2]['opts']['process_id'], {'4': {'user': 'a rto:9 b', 'file_descriptor': '3'}})
+        self.assertEqual(data[3]['opts']['cgroup'], '/a rto:9 b')
 
     def test_ss_tcp_info_raw(self):
         """
