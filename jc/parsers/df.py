@@ -30,13 +30,17 @@ Schema:
         "used":              integer,
         "available":         integer,
         "capacity_percent":  integer,
+        "inodes":            integer,
         "ifree":             integer,
         "iused":             integer,
         "use_percent":       integer,
-        "iused_percent":     integer,
+        "iused_percent":     integer/null,
+        "iuse%":             string,          # [0]
         "mounted_on":        string
       }
     ]
+
+    [0] only for `df -i` on Linux. Use iused_percent instead
 
 Examples:
 
@@ -132,9 +136,9 @@ def _process(proc_data):
 
         List of Dictionaries. Structured data to conform to the schema:
     """
-    int_list = {'use_percent', 'capacity_percent', 'ifree', 'iused', 'iused_percent'}
+    int_list = {'use_percent', 'capacity_percent', 'inodes', 'ifree', 'iused', 'iused_percent'}
     size_list = {'size', 'used', 'available'}
-    inode_list = {'ifree', 'iused'}
+    inode_list = {'inodes', 'ifree', 'iused'}
     posix_mode = False
 
     # FreeBSD `df -h` prints powers of 1024 with the units `B K M G` and
@@ -162,6 +166,8 @@ def _process(proc_data):
 
         # GNU `df -i` has an `IUse%` column instead of `Use%`
         if 'iuse%' in entry:
+            # keep `iuse%`, which was the only field for this value before 1.27.2
+            entry['iused_percent'] = entry['iuse%']
             posix_mode = True
 
         if 'capacity' in entry:
