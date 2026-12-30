@@ -1,0 +1,364 @@
+[
+  {
+    "state": "LISTEN",
+    "recv_q": 0,
+    "send_q": 5,
+    "local_address": "127.0.0.1",
+    "local_port": "5001",
+    "peer_address": "0.0.0.0",
+    "peer_port": "*",
+    "opts": {
+      "process_id": {
+        "13285": {
+          "user": "python3",
+          "file_descriptor": "3"
+        }
+      },
+      "inode_number": "15887",
+      "cookie": "100a",
+      "cgroup": "/"
+    },
+    "skmem": {
+      "rmem_alloc": 0,
+      "rcv_buf": 16384,
+      "wmem_alloc": 0,
+      "snd_buf": 16384,
+      "fwd_alloc": 0,
+      "wmem_queued": 0,
+      "opt_mem": 0,
+      "back_log": 0,
+      "sock_drop": 0
+    },
+    "tcp_info": {
+      "flags": [],
+      "cong_alg": "cubic",
+      "cwnd": 10
+    },
+    "local_port_num": 5001
+  },
+  {
+    "state": "LISTEN",
+    "recv_q": 0,
+    "send_q": 5,
+    "local_address": "127.0.0.1",
+    "local_port": "5002",
+    "peer_address": "0.0.0.0",
+    "peer_port": "*",
+    "opts": {
+      "process_id": {
+        "13285": {
+          "user": "python3",
+          "file_descriptor": "5"
+        }
+      },
+      "inode_number": "15888",
+      "cookie": "100b",
+      "cgroup": "/"
+    },
+    "skmem": {
+      "rmem_alloc": 0,
+      "rcv_buf": 131072,
+      "wmem_alloc": 0,
+      "snd_buf": 16384,
+      "fwd_alloc": 0,
+      "wmem_queued": 0,
+      "opt_mem": 0,
+      "back_log": 0,
+      "sock_drop": 0
+    },
+    "tcp_info": {
+      "flags": [],
+      "cong_alg": "reno",
+      "cwnd": 10
+    },
+    "local_port_num": 5002
+  },
+  {
+    "state": "ESTAB",
+    "recv_q": 12288,
+    "send_q": 0,
+    "local_address": "127.0.0.1",
+    "local_port": "5001",
+    "peer_address": "127.0.0.1",
+    "peer_port": "39710",
+    "opts": {
+      "process_id": {
+        "13285": {
+          "user": "python3",
+          "file_descriptor": "4"
+        }
+      },
+      "inode_number": "14028",
+      "cookie": "100c",
+      "cgroup": "/"
+    },
+    "skmem": {
+      "rmem_alloc": 13120,
+      "rcv_buf": 16384,
+      "wmem_alloc": 0,
+      "snd_buf": 2626560,
+      "fwd_alloc": 3264,
+      "wmem_queued": 0,
+      "opt_mem": 0,
+      "back_log": 0,
+      "sock_drop": 6
+    },
+    "tcp_info": {
+      "flags": [
+        "ts",
+        "sack",
+        "app_limited"
+      ],
+      "cong_alg": "cubic",
+      "snd_wscale": 10,
+      "rcv_wscale": 0,
+      "rto": 200.0,
+      "rtt": 0.017,
+      "rttvar": 0.008,
+      "ato": 124.0,
+      "mss": 32768,
+      "pmtu": 65535,
+      "rcvmss": 4096,
+      "advmss": 65483,
+      "cwnd": 10,
+      "bytes_received": 376832,
+      "segs_out": 62,
+      "segs_in": 100,
+      "data_segs_in": 98,
+      "send": 154202352941,
+      "lastsnd": 1508,
+      "lastrcv": 4,
+      "lastack": 4,
+      "pacing_rate": 308404705880,
+      "delivered": 1,
+      "rcv_rtt": 0.191,
+      "rcv_space": 20480,
+      "rcv_ssthresh": 9487,
+      "minrtt": 0.017,
+      "snd_wnd": 65536
+    },
+    "local_port_num": 5001,
+    "peer_port_num": 39710
+  },
+  {
+    "state": "ESTAB",
+    "recv_q": 0,
+    "send_q": 2916352,
+    "local_address": "127.0.0.1",
+    "local_port": "39710",
+    "peer_address": "127.0.0.1",
+    "peer_port": "5001",
+    "opts": {
+      "process_id": {
+        "13285": {
+          "user": "python3",
+          "file_descriptor": "7"
+        }
+      },
+      "timer": {
+        "timer_name": "on",
+        "expire_time": "224ms",
+        "retrans": "0"
+      },
+      "inode_number": "15889",
+      "cookie": "100d",
+      "cgroup": "/"
+    },
+    "skmem": {
+      "rmem_alloc": 0,
+      "rcv_buf": 131072,
+      "wmem_alloc": 0,
+      "snd_buf": 3939840,
+      "fwd_alloc": 768,
+      "wmem_queued": 3505408,
+      "opt_mem": 0,
+      "back_log": 0,
+      "sock_drop": 0
+    },
+    "tcp_info": {
+      "flags": [
+        "ts",
+        "sack"
+      ],
+      "cong_alg": "cubic",
+      "snd_wscale": 0,
+      "rcv_wscale": 10,
+      "rto": 228.0,
+      "rtt": 26.346,
+      "rttvar": 18.314,
+      "mss": 4096,
+      "pmtu": 65535,
+      "rcvmss": 536,
+      "advmss": 65483,
+      "cwnd": 10,
+      "bytes_sent": 401408,
+      "bytes_retrans": 24576,
+      "bytes_acked": 372737,
+      "segs_out": 100,
+      "segs_in": 63,
+      "data_segs_out": 98,
+      "send": 12437562,
+      "lastsnd": 4,
+      "lastrcv": 1508,
+      "lastack": 4,
+      "pacing_rate": 24874648,
+      "delivery_rate": 1519528,
+      "delivered": 98,
+      "busy": 1508,
+      "rwnd_limited": 1484,
+      "rwnd_limited_percent": 98.4,
+      "unacked": 1,
+      "retrans": 0,
+      "retrans_total": 6,
+      "dsack_dups": 6,
+      "rcv_space": 65495,
+      "rcv_ssthresh": 65495,
+      "notsent": 2912256,
+      "minrtt": 0.021,
+      "snd_wnd": 4096
+    },
+    "local_port_num": 39710,
+    "peer_port_num": 5001
+  },
+  {
+    "state": "ESTAB",
+    "recv_q": 0,
+    "send_q": 0,
+    "local_address": "127.0.0.1",
+    "local_port": "38350",
+    "peer_address": "127.0.0.1",
+    "peer_port": "5002",
+    "opts": {
+      "process_id": {
+        "13285": {
+          "user": "python3",
+          "file_descriptor": "8"
+        }
+      },
+      "inode_number": "15890",
+      "cookie": "100e",
+      "cgroup": "/"
+    },
+    "skmem": {
+      "rmem_alloc": 0,
+      "rcv_buf": 131072,
+      "wmem_alloc": 0,
+      "snd_buf": 3939840,
+      "fwd_alloc": 0,
+      "wmem_queued": 0,
+      "opt_mem": 0,
+      "back_log": 0,
+      "sock_drop": 0
+    },
+    "tcp_info": {
+      "flags": [
+        "ts",
+        "sack"
+      ],
+      "cong_alg": "reno",
+      "snd_wscale": 10,
+      "rcv_wscale": 10,
+      "rto": 204.0,
+      "rtt": 0.207,
+      "rttvar": 0.276,
+      "mss": 65483,
+      "pmtu": 65535,
+      "rcvmss": 536,
+      "advmss": 65483,
+      "cwnd": 9,
+      "ssthresh": 9,
+      "bytes_sent": 4130966,
+      "bytes_retrans": 130966,
+      "bytes_acked": 4000001,
+      "segs_out": 79,
+      "segs_in": 42,
+      "data_segs_out": 77,
+      "send": 22776695652,
+      "lastsnd": 1504,
+      "lastrcv": 1508,
+      "lastack": 1504,
+      "pacing_rate": 27282609760,
+      "delivery_rate": 26193200000,
+      "delivered": 76,
+      "busy": 4,
+      "rwnd_limited": 4,
+      "rwnd_limited_percent": 100.0,
+      "retrans": 0,
+      "retrans_total": 2,
+      "rcv_space": 65495,
+      "rcv_ssthresh": 65495,
+      "minrtt": 0.008,
+      "snd_wnd": 1071104
+    },
+    "local_port_num": 38350,
+    "peer_port_num": 5002
+  },
+  {
+    "state": "ESTAB",
+    "recv_q": 0,
+    "send_q": 0,
+    "local_address": "127.0.0.1",
+    "local_port": "5002",
+    "peer_address": "127.0.0.1",
+    "peer_port": "38350",
+    "opts": {
+      "process_id": {
+        "13285": {
+          "user": "python3",
+          "file_descriptor": "6"
+        }
+      },
+      "inode_number": "16705",
+      "cookie": "100f",
+      "cgroup": "/"
+    },
+    "skmem": {
+      "rmem_alloc": 0,
+      "rcv_buf": 3477209,
+      "wmem_alloc": 0,
+      "snd_buf": 2626560,
+      "fwd_alloc": 0,
+      "wmem_queued": 0,
+      "opt_mem": 0,
+      "back_log": 0,
+      "sock_drop": 2
+    },
+    "tcp_info": {
+      "flags": [
+        "ts",
+        "sack",
+        "app_limited"
+      ],
+      "cong_alg": "reno",
+      "snd_wscale": 10,
+      "rcv_wscale": 10,
+      "rto": 200.0,
+      "rtt": 0.013,
+      "rttvar": 0.006,
+      "ato": 40.0,
+      "mss": 32768,
+      "pmtu": 65535,
+      "rcvmss": 65483,
+      "advmss": 65483,
+      "cwnd": 10,
+      "bytes_received": 4000000,
+      "segs_out": 41,
+      "segs_in": 79,
+      "data_segs_in": 77,
+      "send": 201649230769,
+      "lastsnd": 1508,
+      "lastrcv": 1504,
+      "lastack": 1504,
+      "pacing_rate": 403298461536,
+      "delivered": 1,
+      "rcv_rtt": 0.051,
+      "rcv_space": 504877,
+      "rcv_ssthresh": 1155362,
+      "minrtt": 0.013,
+      "rcv_ooopack": 2,
+      "snd_wnd": 65536
+    },
+    "local_port_num": 5002,
+    "peer_port_num": 38350
+  }
+]
