@@ -1,0 +1,1122 @@
+[
+  {
+    "cpu": null,
+    "vendor_id": "GenuineIntel",
+    "sections": [
+      {
+        "name": "version information",
+        "leaf": "1/eax",
+        "values": {
+          "processor_type": "primary processor (0)",
+          "family": 6,
+          "model": 7,
+          "stepping_id": 2,
+          "extended_family": 0,
+          "extended_model": 9,
+          "family_synth": 6,
+          "model_synth": 151,
+          "simple_synth": "Intel Atom (Alder Lake-S) [Golden Cove], 10nm"
+        }
+      },
+      {
+        "name": "miscellaneous",
+        "leaf": "1/ebx",
+        "values": {
+          "process_local_apic_physical_id": 0,
+          "maximum_ids_for_cpus_in_pkg": 128,
+          "clflush_line_size": 8,
+          "brand_index": 0
+        }
+      },
+      {
+        "name": "feature information",
+        "leaf": "1/edx",
+        "values": {
+          "x87_fpu_on_chip": true,
+          "vme_virtual_8086_mode_enhancement": true,
+          "de_debugging_extensions": true,
+          "pse_page_size_extensions": true,
+          "tsc_time_stamp_counter": true,
+          "rdmsr_and_wrmsr_support": true,
+          "pae_physical_address_extensions": true,
+          "mce_machine_check_exception": true,
+          "cmpxchg8b_inst": true,
+          "apic_on_chip": true,
+          "sysenter_and_sysexit": true,
+          "mtrr_memory_type_range_registers": true,
+          "pte_global_bit": true,
+          "mca_machine_check_architecture": true,
+          "cmov_conditional_move_compare_instr": true,
+          "pat_page_attribute_table": true,
+          "pse_36_page_size_extension": true,
+          "psn_processor_serial_number": false,
+          "clflush_instruction": true,
+          "ds_debug_store": true,
+          "acpi_thermal_monitor_and_clock_ctrl": true,
+          "mmx_technology": true,
+          "fxsave_fxrstor": true,
+          "sse_extensions": true,
+          "sse2_extensions": true,
+          "ss_self_snoop": true,
+          "hyper_threading_multi_core_supported": true,
+          "tm_therm_monitor": true,
+          "ia64": false,
+          "pbe_pending_break_event": true
+        }
+      },
+      {
+        "name": "feature information",
+        "leaf": "1/ecx",
+        "values": {
+          "pni_sse3_prescott_new_instructions": true,
+          "pclmuldq_instruction": true,
+          "dtes64_64_bit_debug_store": true,
+          "monitor_mwait": true,
+          "cpl_qualified_debug_store": true,
+          "vmx_virtual_machine_extensions": true,
+          "smx_safer_mode_extensions": true,
+          "enhanced_intel_speedstep_technology": true,
+          "tm2_thermal_monitor_2": true,
+          "ssse3_extensions": true,
+          "context_id_adaptive_or_shared_l1_data": false,
+          "sdbg_ia32_debug_interface": true,
+          "fma_instruction": true,
+          "cmpxchg16b_instruction": true,
+          "xtpr_disable": true,
+          "pdcm_perfmon_and_debug": true,
+          "pcid_process_context_identifiers": true,
+          "dca_direct_cache_access": false,
+          "sse4_1_extensions": true,
+          "sse4_2_extensions": true,
+          "x2apic_extended_xapic_support": true,
+          "movbe_instruction": true,
+          "popcnt_instruction": true,
+          "time_stamp_counter_deadline": true,
+          "aes_instruction": true,
+          "xsave_xstor_states": true,
+          "os_enabled_xsave_xstor": true,
+          "avx_advanced_vector_extensions": true,
+          "f16c_half_precision_convert_instruction": true,
+          "rdrand_instruction": true,
+          "hypervisor_guest_status": false
+        }
+      },
+      {
+        "name": "cache and TLB information",
+        "leaf": "2",
+        "descriptors": [
+          {
+            "code": "0xff",
+            "descriptions": [
+              "cache data is in CPUID leaf 4"
+            ]
+          },
+          {
+            "code": "0xfe",
+            "descriptions": [
+              "TLB data is in CPUID leaf 0x18"
+            ]
+          },
+          {
+            "code": "0xf0",
+            "descriptions": [
+              "64 byte prefetching"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "deterministic cache parameters",
+        "leaf": "4",
+        "items": [
+          {
+            "type": "cache",
+            "id": 0,
+            "cache_type": "data cache (1)",
+            "cache_level": 1,
+            "self_initializing_cache_level": true,
+            "fully_associative_cache": false,
+            "maximum_ids_for_cpus_sharing_cache": 1,
+            "maximum_ids_for_cores_in_pkg": 63,
+            "system_coherency_line_size": 64,
+            "physical_line_partitions": 1,
+            "ways_of_associativity": 12,
+            "number_of_sets": 64,
+            "wbinvd_invd_acts_on_lower_caches": false,
+            "inclusive_to_lower_caches": false,
+            "complex_cache_indexing": false,
+            "number_of_sets_s": 64,
+            "size_synth": 49152
+          },
+          {
+            "type": "cache",
+            "id": 1,
+            "cache_type": "instruction cache (2)",
+            "cache_level": 1,
+            "self_initializing_cache_level": true,
+            "fully_associative_cache": false,
+            "maximum_ids_for_cpus_sharing_cache": 1,
+            "maximum_ids_for_cores_in_pkg": 63,
+            "system_coherency_line_size": 64,
+            "physical_line_partitions": 1,
+            "ways_of_associativity": 8,
+            "number_of_sets": 64,
+            "wbinvd_invd_acts_on_lower_caches": false,
+            "inclusive_to_lower_caches": false,
+            "complex_cache_indexing": false,
+            "number_of_sets_s": 64,
+            "size_synth": 32768
+          },
+          {
+            "type": "cache",
+            "id": 2,
+            "cache_type": "unified cache (3)",
+            "cache_level": 2,
+            "self_initializing_cache_level": true,
+            "fully_associative_cache": false,
+            "maximum_ids_for_cpus_sharing_cache": 7,
+            "maximum_ids_for_cores_in_pkg": 63,
+            "system_coherency_line_size": 64,
+            "physical_line_partitions": 1,
+            "ways_of_associativity": 10,
+            "number_of_sets": 2048,
+            "wbinvd_invd_acts_on_lower_caches": false,
+            "inclusive_to_lower_caches": false,
+            "complex_cache_indexing": false,
+            "number_of_sets_s": 2048,
+            "size_synth": 1310720
+          },
+          {
+            "type": "cache",
+            "id": 3,
+            "cache_type": "unified cache (3)",
+            "cache_level": 3,
+            "self_initializing_cache_level": true,
+            "fully_associative_cache": false,
+            "maximum_ids_for_cpus_sharing_cache": 127,
+            "maximum_ids_for_cores_in_pkg": 63,
+            "system_coherency_line_size": 64,
+            "physical_line_partitions": 1,
+            "ways_of_associativity": 10,
+            "number_of_sets": 40960,
+            "wbinvd_invd_acts_on_lower_caches": false,
+            "inclusive_to_lower_caches": false,
+            "complex_cache_indexing": true,
+            "number_of_sets_s": 40960,
+            "size_synth": 26214400
+          }
+        ]
+      },
+      {
+        "name": "MONITOR/MWAIT",
+        "leaf": "5",
+        "values": {
+          "smallest_monitor_line_size_bytes": 64,
+          "largest_monitor_line_size_bytes": 64,
+          "enum_of_monitor_mwait_exts_supported": true,
+          "supports_intrs_as_break_event_for_mwait": true,
+          "number_of_c0_sub_c_states_using_mwait": 0,
+          "number_of_c1_sub_c_states_using_mwait": 2,
+          "number_of_c2_sub_c_states_using_mwait": 0,
+          "number_of_c3_sub_c_states_using_mwait": 2,
+          "number_of_c4_sub_c_states_using_mwait": 0,
+          "number_of_c5_sub_c_states_using_mwait": 1,
+          "number_of_c6_sub_c_states_using_mwait": 0,
+          "number_of_c7_sub_c_states_using_mwait": 1
+        }
+      },
+      {
+        "name": "Thermal and Power Management Features",
+        "leaf": "6",
+        "values": {
+          "digital_thermometer": true,
+          "intel_turbo_boost_technology": true,
+          "arat_always_running_apic_timer": true,
+          "pln_power_limit_notification": true,
+          "ecmd_extended_clock_modulation_duty": true,
+          "ptm_package_thermal_management": true,
+          "hwp_base_registers": true,
+          "hwp_notification": true,
+          "hwp_activity_window": true,
+          "hwp_energy_performance_preference": true,
+          "hwp_package_level_request": true,
+          "hdc_base_registers": false,
+          "intel_turbo_boost_max_technology_3_0": true,
+          "hwp_capabilities": true,
+          "hwp_peci_override": true,
+          "flexible_hwp": true,
+          "ia32_hwp_request_msr_fast_access_mode": true,
+          "hw_feedback_msrs_supported": true,
+          "ignoring_idle_logical_processor_hwp_req": true,
+          "enhanced_hardware_feedback_interface": true,
+          "digital_thermometer_thresholds": 2,
+          "hardware_coordination_feedback": true,
+          "acnt2_available": false,
+          "performance_energy_bias_capability": false,
+          "number_of_enh_hardware_feedback_classes": 4,
+          "performance_capability_reporting": true,
+          "energy_efficiency_capability_reporting": true,
+          "size_of_feedback_struct_4kb_pages": 1,
+          "index_of_cpu_s_row_in_feedback_struct": 0
+        }
+      },
+      {
+        "name": "extended feature flags",
+        "leaf": "7",
+        "values": {
+          "fsgsbase_instructions": true,
+          "ia32_tsc_adjust_msr_supported": true,
+          "sgx_software_guard_extensions_supported": false,
+          "bmi1_instructions": true,
+          "hle_hardware_lock_elision": false,
+          "avx2_advanced_vector_extensions_2": true,
+          "fdp_excptn_only": true,
+          "smep_supervisor_mode_exec_protection": true,
+          "bmi2_instructions": true,
+          "enhanced_rep_movsb_stosb": true,
+          "invpcid_instruction": true,
+          "rtm_restricted_transactional_memory": false,
+          "rdt_cmt_pqos_cache_monitoring": false,
+          "deprecated_fpu_cs_ds": true,
+          "mpx_intel_memory_protection_extensions": false,
+          "rdt_cat_pqe_cache_allocation": false,
+          "avx512f_avx_512_foundation_instructions": false,
+          "avx512dq_double_quadword_instructions": false,
+          "rdseed_instruction": true,
+          "adx_instructions": true,
+          "smap_supervisor_mode_access_prevention": true,
+          "avx512ifma_fused_multiply_add": false,
+          "pcommit_instruction": false,
+          "clflushopt_instruction": true,
+          "clwb_instruction": true,
+          "intel_processor_trace": true,
+          "avx512pf_prefetch_instructions": false,
+          "avx512er_exponent_reciprocal_instrs": false,
+          "avx512cd_conflict_detection_instrs": false,
+          "sha_instructions": true,
+          "avx512bw_byte_word_instructions": false,
+          "avx512vl_vector_length": false,
+          "prefetchwt1": false,
+          "avx512vbmi_vector_byte_manipulation": false,
+          "umip_user_mode_instruction_prevention": true,
+          "pku_protection_keys_for_user_mode": true,
+          "ospke_cr4_pke_and_rdpkru_wrpkru": true,
+          "waitpkg_instructions": true,
+          "avx512_vbmi2_byte_vpcompress_vpexpand": false,
+          "cet_ss_cet_shadow_stack": true,
+          "gfni_galois_field_new_instructions": true,
+          "vaes_instructions": true,
+          "vpclmulqdq_instruction": true,
+          "avx512_vnni_neural_network_instructions": false,
+          "avx512_bitalg_bit_count_shiffle": false,
+          "tme_total_memory_encryption": true,
+          "avx512_vpopcntdq_instruction": false,
+          "5_level_paging": false,
+          "bndldx_bndstx_mawau_value_in_64_bit_mode": 0,
+          "rdpid_read_processor_d_supported": true,
+          "kl_key_locker": true,
+          "cldemote_supports_cache_line_demote": false,
+          "movdiri_instruction": true,
+          "movdir64b_instruction": true,
+          "enqcmd_instruction": false,
+          "sgx_lc_sgx_launch_config_supported": false,
+          "pks_supervisor_protection_keys": true,
+          "avx512_4vnniw_neural_network_instrs": false,
+          "avx512_4fmaps_multiply_acc_single_prec": false,
+          "fast_short_rep_mov": true,
+          "uintr_user_interrupts": false,
+          "avx512_vp2intersect_intersect_mask_regs": false,
+          "srbds_mitigation_msr_available": false,
+          "verw_md_clear_microcode_support": true,
+          "serialize_instruction": true,
+          "hybrid_part": true,
+          "tsxldtrk_tsx_suspend_load_addr_tracking": false,
+          "pconfig_instruction": true,
+          "lbr_architectural_last_branch_records": true,
+          "cet_ibt_cet_indirect_branch_tracking": true,
+          "amx_bf16_tile_bfloat16_support": false,
+          "avx512_fp16_fp16_support": false,
+          "amx_tile_tile_architecture_support": false,
+          "amx_int8_tile_8_bit_integer_support": false,
+          "ibrs_ibpb_indirect_branch_restrictions": true,
+          "stibp_1_thr_indirect_branch_predictor": true,
+          "l1d_flush_ia32_flush_cmd_msr": true,
+          "ia32_arch_capabilities_msr": true,
+          "ia32_core_capabilities_msr": true,
+          "ssbd_speculative_store_bypass_disable": true,
+          "avx_vnni_avx_vnni_neural_network_instrs": true,
+          "avx512_bf16_bfloat16_instructions": false,
+          "zero_length_movsb": false,
+          "fast_short_stosb": true,
+          "fast_short_cmpsb_scasb": false,
+          "hreset_history_reset_support": true
+        }
+      },
+      {
+        "name": "Direct Cache Access Parameters",
+        "leaf": "9",
+        "values": {
+          "platform_dca_cap_msr_bits": 0
+        }
+      },
+      {
+        "name": "Architecture Performance Monitoring Features",
+        "leaf": "0xa",
+        "values": {
+          "version_id": 5,
+          "number_of_counters_per_logical_processor": 6,
+          "bit_width_of_counter": 48,
+          "length_of_ebx_bit_vector": 7,
+          "core_cycle_event_not_available": false,
+          "instruction_retired_event_not_available": false,
+          "reference_cycles_event_not_available": false,
+          "last_level_cache_ref_event_not_available": false,
+          "last_level_cache_miss_event_not_avail": false,
+          "branch_inst_retired_event_not_available": false,
+          "branch_mispred_retired_event_not_avail": false,
+          "fixed_counter_0_supported": true,
+          "fixed_counter_1_supported": true,
+          "fixed_counter_2_supported": true,
+          "fixed_counter_3_supported": false,
+          "fixed_counter_4_supported": false,
+          "fixed_counter_5_supported": false,
+          "fixed_counter_6_supported": false,
+          "fixed_counter_7_supported": false,
+          "fixed_counter_8_supported": false,
+          "fixed_counter_9_supported": false,
+          "fixed_counter_10_supported": false,
+          "fixed_counter_11_supported": false,
+          "fixed_counter_12_supported": false,
+          "fixed_counter_13_supported": false,
+          "fixed_counter_14_supported": false,
+          "fixed_counter_15_supported": false,
+          "fixed_counter_16_supported": false,
+          "fixed_counter_17_supported": false,
+          "fixed_counter_18_supported": false,
+          "fixed_counter_19_supported": false,
+          "fixed_counter_20_supported": false,
+          "fixed_counter_21_supported": false,
+          "fixed_counter_22_supported": false,
+          "fixed_counter_23_supported": false,
+          "fixed_counter_24_supported": false,
+          "fixed_counter_25_supported": false,
+          "fixed_counter_26_supported": false,
+          "fixed_counter_27_supported": false,
+          "fixed_counter_28_supported": false,
+          "fixed_counter_29_supported": false,
+          "fixed_counter_30_supported": false,
+          "fixed_counter_31_supported": false,
+          "number_of_fixed_counters": 3,
+          "bit_width_of_fixed_counters": 48,
+          "anythread_deprecation": true
+        }
+      },
+      {
+        "name": "x2APIC features / processor topology",
+        "leaf": "0xb",
+        "values": {
+          "extended_apic_id": 0
+        },
+        "items": [
+          {
+            "type": "level",
+            "id": 0,
+            "level_number": 0,
+            "level_type": "thread (1)",
+            "bit_width_of_level": 1,
+            "number_of_logical_processors_at_level": 2
+          },
+          {
+            "type": "level",
+            "id": 1,
+            "level_number": 1,
+            "level_type": "core (2)",
+            "bit_width_of_level": 7,
+            "number_of_logical_processors_at_level": 20
+          }
+        ]
+      },
+      {
+        "name": "XSAVE features",
+        "leaf": "0xd/0",
+        "values": {
+          "xcr0_lower_32_bits_valid_bit_field_mask": "0x00000207",
+          "xcr0_upper_32_bits_valid_bit_field_mask": "0x00000000",
+          "xcr0_supported_x87_state": true,
+          "xcr0_supported_sse_state": true,
+          "xcr0_supported_avx_state": true,
+          "xcr0_supported_mpx_bndregs": false,
+          "xcr0_supported_mpx_bndcsr": false,
+          "xcr0_supported_avx_512_opmask": false,
+          "xcr0_supported_avx_512_zmm_hi256": false,
+          "xcr0_supported_avx_512_hi16_zmm": false,
+          "ia32_xss_supported_pt_state": false,
+          "xcr0_supported_pkru_state": true,
+          "xcr0_supported_cet_u_state": false,
+          "xcr0_supported_cet_s_state": false,
+          "ia32_xss_supported_hdc_state": false,
+          "ia32_xss_supported_uintr_state": false,
+          "lbr_supported": false,
+          "ia32_xss_supported_hwp_state": false,
+          "xtilecfg_supported": false,
+          "xtiledata_supported": false,
+          "bytes_required_by_fields_in_xcr0": 2696,
+          "bytes_required_by_xsave_xrstor_area": 2696
+        }
+      },
+      {
+        "name": "XSAVE features",
+        "leaf": "0xd/1",
+        "values": {
+          "xsaveopt_instruction": true,
+          "xsavec_instruction": true,
+          "xgetbv_instruction": true,
+          "xsaves_xrstors_instructions": true,
+          "xfd_extended_feature_disable_supported": false,
+          "save_area_size_in_bytes": 1648,
+          "ia32_xss_lower_32_bits_valid_bit_field_mask": "0x00019900",
+          "ia32_xss_upper_32_bits_valid_bit_field_mask": "0x00000000"
+        }
+      },
+      {
+        "name": "AVX/YMM features",
+        "leaf": "0xd/2",
+        "values": {
+          "avx_ymm_save_state_byte_size": 256,
+          "avx_ymm_save_state_byte_offset": 576,
+          "supported_in_ia32_xss_or_xcr0": "XCR0 (user state)",
+          "64_byte_alignment_in_compacted_xsave": false,
+          "xfd_faulting_supported": false
+        }
+      },
+      {
+        "name": "PT features",
+        "leaf": "0xd/8",
+        "values": {
+          "pt_save_state_byte_size": 128,
+          "pt_save_state_byte_offset": 0,
+          "supported_in_ia32_xss_or_xcr0": "IA32_XSS (supervisor state)",
+          "64_byte_alignment_in_compacted_xsave": false,
+          "xfd_faulting_supported": false
+        }
+      },
+      {
+        "name": "PKRU features",
+        "leaf": "0xd/9",
+        "values": {
+          "pkru_save_state_byte_size": 8,
+          "pkru_save_state_byte_offset": 2688,
+          "supported_in_ia32_xss_or_xcr0": "XCR0 (user state)",
+          "64_byte_alignment_in_compacted_xsave": false,
+          "xfd_faulting_supported": false
+        }
+      },
+      {
+        "name": "CET_U state features",
+        "leaf": "0xd/0xb",
+        "values": {
+          "cet_u_state_save_state_byte_size": 16,
+          "cet_u_state_save_state_byte_offset": 0,
+          "supported_in_ia32_xss_or_xcr0": "IA32_XSS (supervisor state)",
+          "64_byte_alignment_in_compacted_xsave": false,
+          "xfd_faulting_supported": false
+        }
+      },
+      {
+        "name": "CET_S state features",
+        "leaf": "0xd/0xc",
+        "values": {
+          "cet_s_state_save_state_byte_size": 24,
+          "cet_s_state_save_state_byte_offset": 0,
+          "supported_in_ia32_xss_or_xcr0": "IA32_XSS (supervisor state)",
+          "64_byte_alignment_in_compacted_xsave": false,
+          "xfd_faulting_supported": false
+        }
+      },
+      {
+        "name": "LBR features",
+        "leaf": "0xd/0xf",
+        "values": {
+          "lbr_save_state_byte_size": 808,
+          "lbr_save_state_byte_offset": 0,
+          "supported_in_ia32_xss_or_xcr0": "IA32_XSS (supervisor state)",
+          "64_byte_alignment_in_compacted_xsave": false,
+          "xfd_faulting_supported": false
+        }
+      },
+      {
+        "name": "HWP state features",
+        "leaf": "0xd/0x10",
+        "values": {
+          "hwp_state_save_state_byte_size": 8,
+          "hwp_state_save_state_byte_offset": 0,
+          "supported_in_ia32_xss_or_xcr0": "IA32_XSS (supervisor state)",
+          "64_byte_alignment_in_compacted_xsave": false,
+          "xfd_faulting_supported": false
+        }
+      },
+      {
+        "name": "Quality of Service Monitoring Resource Type",
+        "leaf": "0xf/0",
+        "values": {
+          "maximum_range_of_rmid": 0,
+          "supports_l3_cache_qos_monitoring": false
+        }
+      },
+      {
+        "name": "Resource Director Technology Allocation",
+        "leaf": "0x10/0",
+        "values": {
+          "l3_cache_allocation_technology_supported": false,
+          "l2_cache_allocation_technology_supported": false,
+          "memory_bandwidth_allocation_supported": false
+        }
+      },
+      {
+        "name": "Software Guard Extensions (SGX) capability",
+        "leaf": "0x12/0",
+        "values": {
+          "sgx1_supported": false,
+          "sgx2_supported": false,
+          "sgx_enclv_e_virtchild_esetcontext": false,
+          "sgx_encls_etrackc_erdinfo_eldbc_elduc": false,
+          "miscselect_exinfo_supported_pf_gp": false,
+          "miscselect_cpinfo_supported_cp": false,
+          "maxenclavesize_not64_log2": 0,
+          "maxenclavesize_64_log2": 0
+        }
+      },
+      {
+        "name": "Intel Processor Trace",
+        "leaf": "0x14",
+        "values": {
+          "ia32_rtit_cr3_match_is_accessible": true,
+          "configurable_psb_cycle_accurate": true,
+          "ip_tracestop_filtering_pt_preserve": true,
+          "mtc_timing_packet_suppress_cofi_based": true,
+          "ptwrite_support": true,
+          "power_event_trace_support": false,
+          "topa_output_scheme_support": true,
+          "topa_can_hold_many_output_entries": true,
+          "single_range_output_scheme_support": true,
+          "output_to_trace_transport": false,
+          "ip_payloads_have_lip_values_cs": false,
+          "configurable_address_ranges": 2,
+          "supported_mtc_periods_bitmask": 585,
+          "supported_cycle_threshold_bitmask": 63,
+          "supported_config_psb_freq_bitmask": 63
+        }
+      },
+      {
+        "name": "Time Stamp Counter/Core Crystal Clock Information",
+        "leaf": "0x15",
+        "values": {
+          "tsc_clock_ratio": "188/2",
+          "nominal_core_crystal_clock": "38400000 Hz"
+        }
+      },
+      {
+        "name": "Processor Frequency Information",
+        "leaf": "0x16",
+        "values": {
+          "core_base_frequency_mhz": 3600,
+          "core_maximum_frequency_mhz": 5000,
+          "bus_reference_frequency_mhz": 100
+        }
+      },
+      {
+        "name": "System-On-Chip Vendor Attribute",
+        "leaf": "0x17/0",
+        "values": {
+          "vendor_id": "0x0 (0)",
+          "vendor_scheme": "assigned by intel",
+          "project_id": 0,
+          "stepping_id": 0
+        }
+      },
+      {
+        "name": "Deterministic Address Translation Parameters",
+        "leaf": "0x18/0",
+        "values": {
+          "4kb_page_size_entries_supported": false,
+          "2mb_page_size_entries_supported": false,
+          "4mb_page_size_entries_supported": false,
+          "1gb_page_size_entries_supported": false,
+          "partitioning": "soft between logical processors",
+          "ways_of_associativity": 0,
+          "number_of_sets": 0,
+          "translation_cache_type": "invalid (0)",
+          "translation_cache_level": 1,
+          "fully_associative": false,
+          "maximum_number_of_addressible_ids": 0
+        }
+      },
+      {
+        "name": "Deterministic Address Translation Parameters",
+        "leaf": "0x18/1",
+        "values": {
+          "4kb_page_size_entries_supported": true,
+          "2mb_page_size_entries_supported": false,
+          "4mb_page_size_entries_supported": false,
+          "1gb_page_size_entries_supported": false,
+          "partitioning": "soft between logical processors",
+          "ways_of_associativity": 8,
+          "number_of_sets": 32,
+          "translation_cache_type": "instruction TLB",
+          "translation_cache_level": 2,
+          "fully_associative": false,
+          "maximum_number_of_addressible_ids": 1
+        }
+      },
+      {
+        "name": "Deterministic Address Translation Parameters",
+        "leaf": "0x18/2",
+        "values": {
+          "4kb_page_size_entries_supported": false,
+          "2mb_page_size_entries_supported": true,
+          "4mb_page_size_entries_supported": true,
+          "1gb_page_size_entries_supported": false,
+          "partitioning": "soft between logical processors",
+          "ways_of_associativity": 8,
+          "number_of_sets": 4,
+          "translation_cache_type": "instruction TLB",
+          "translation_cache_level": 2,
+          "fully_associative": false,
+          "maximum_number_of_addressible_ids": 1
+        }
+      },
+      {
+        "name": "Deterministic Address Translation Parameters",
+        "leaf": "0x18/3",
+        "values": {
+          "4kb_page_size_entries_supported": true,
+          "2mb_page_size_entries_supported": true,
+          "4mb_page_size_entries_supported": true,
+          "1gb_page_size_entries_supported": true,
+          "partitioning": "soft between logical processors",
+          "ways_of_associativity": 16,
+          "number_of_sets": 1,
+          "translation_cache_type": "store-only TLB",
+          "translation_cache_level": 2,
+          "fully_associative": true,
+          "maximum_number_of_addressible_ids": 1
+        }
+      },
+      {
+        "name": "Deterministic Address Translation Parameters",
+        "leaf": "0x18/4",
+        "values": {
+          "4kb_page_size_entries_supported": true,
+          "2mb_page_size_entries_supported": false,
+          "4mb_page_size_entries_supported": false,
+          "1gb_page_size_entries_supported": false,
+          "partitioning": "soft between logical processors",
+          "ways_of_associativity": 4,
+          "number_of_sets": 16,
+          "translation_cache_type": "load-only TLB",
+          "translation_cache_level": 2,
+          "fully_associative": false,
+          "maximum_number_of_addressible_ids": 1
+        }
+      },
+      {
+        "name": "Deterministic Address Translation Parameters",
+        "leaf": "0x18/5",
+        "values": {
+          "4kb_page_size_entries_supported": false,
+          "2mb_page_size_entries_supported": true,
+          "4mb_page_size_entries_supported": true,
+          "1gb_page_size_entries_supported": false,
+          "partitioning": "soft between logical processors",
+          "ways_of_associativity": 4,
+          "number_of_sets": 8,
+          "translation_cache_type": "load-only TLB",
+          "translation_cache_level": 2,
+          "fully_associative": false,
+          "maximum_number_of_addressible_ids": 1
+        }
+      },
+      {
+        "name": "Deterministic Address Translation Parameters",
+        "leaf": "0x18/6",
+        "values": {
+          "4kb_page_size_entries_supported": false,
+          "2mb_page_size_entries_supported": false,
+          "4mb_page_size_entries_supported": false,
+          "1gb_page_size_entries_supported": true,
+          "partitioning": "soft between logical processors",
+          "ways_of_associativity": 8,
+          "number_of_sets": 1,
+          "translation_cache_type": "load-only TLB",
+          "translation_cache_level": 2,
+          "fully_associative": true,
+          "maximum_number_of_addressible_ids": 1
+        }
+      },
+      {
+        "name": "Deterministic Address Translation Parameters",
+        "leaf": "0x18/7",
+        "values": {
+          "4kb_page_size_entries_supported": true,
+          "2mb_page_size_entries_supported": true,
+          "4mb_page_size_entries_supported": true,
+          "1gb_page_size_entries_supported": false,
+          "partitioning": "soft between logical processors",
+          "ways_of_associativity": 8,
+          "number_of_sets": 128,
+          "translation_cache_type": "unified TLB",
+          "translation_cache_level": 3,
+          "fully_associative": false,
+          "maximum_number_of_addressible_ids": 1
+        }
+      },
+      {
+        "name": "Deterministic Address Translation Parameters",
+        "leaf": "0x18/8",
+        "values": {
+          "4kb_page_size_entries_supported": true,
+          "2mb_page_size_entries_supported": false,
+          "4mb_page_size_entries_supported": false,
+          "1gb_page_size_entries_supported": true,
+          "partitioning": "soft between logical processors",
+          "ways_of_associativity": 8,
+          "number_of_sets": 128,
+          "translation_cache_type": "unified TLB",
+          "translation_cache_level": 3,
+          "fully_associative": false,
+          "maximum_number_of_addressible_ids": 1
+        }
+      },
+      {
+        "name": "Key Locker information",
+        "leaf": "0x19",
+        "values": {
+          "cpl0_only_restriction_supported": true,
+          "no_encrypt_restriction_supported": true,
+          "no_decrypt_restriction_supported": true,
+          "aeskle_aes_instructions": false,
+          "aes_wide_instructions": true,
+          "msrs_iwkey_backups": true,
+          "loadiwkey_nobackup_parameter": true,
+          "iwkey_randomization_supported": true
+        }
+      },
+      {
+        "name": "Hybrid Information",
+        "leaf": "0x1a/0",
+        "values": {
+          "native_model_id_of_core": 1,
+          "core_type": "Intel Core"
+        }
+      },
+      {
+        "name": "PCONFIG information",
+        "leaf": "0x1b/n",
+        "values": {
+          "sub_leaf_type": "target identifier (1)",
+          "identifier_of_target_1": 1,
+          "identifier_of_target_2": 0,
+          "identifier_of_target_3": 0
+        }
+      },
+      {
+        "name": "Architectural LBR Capabilities",
+        "leaf": "0x1c/0",
+        "values": {
+          "ia32_lbr_depth_depth_8_supported": true,
+          "ia32_lbr_depth_depth_16_supported": true,
+          "ia32_lbr_depth_depth_24_supported": false,
+          "ia32_lbr_depth_depth_32_supported": true,
+          "ia32_lbr_depth_depth_40_supported": false,
+          "ia32_lbr_depth_depth_48_supported": false,
+          "ia32_lbr_depth_depth_56_supported": false,
+          "ia32_lbr_depth_depth_64_supported": false,
+          "deep_c_state_reset_supported": true,
+          "lbr_ip_values_contain": "EIP (0)",
+          "cpl_filtering_supported": true,
+          "branch_filtering_supported": true,
+          "call_stack_mode_supported": true,
+          "mispredict_bit_supported": true,
+          "timed_lbrs_supported": true,
+          "branch_type_field_supported": true
+        }
+      },
+      {
+        "name": "Tile Information",
+        "leaf": "0x1d/0",
+        "values": {
+          "max_palette": 0
+        }
+      },
+      {
+        "name": "TMUL Information",
+        "leaf": "0x1e/0",
+        "values": {
+          "tmul_maxk": 0,
+          "tmul_maxn": 0
+        }
+      },
+      {
+        "name": "V2 extended topology",
+        "leaf": "0x1f",
+        "values": {
+          "x2apic_id_of_logical_processor": 0
+        },
+        "items": [
+          {
+            "type": "level",
+            "id": 0,
+            "level_number": 0,
+            "level_type": "thread (1)",
+            "bit_width_of_level": 1,
+            "number_of_logical_processors_at_level": 2
+          },
+          {
+            "type": "level",
+            "id": 1,
+            "level_number": 1,
+            "level_type": "core (2)",
+            "bit_width_of_level": 7,
+            "number_of_logical_processors_at_level": 20
+          },
+          {
+            "type": "level",
+            "id": 2,
+            "level_number": 2,
+            "level_type": "invalid (0)",
+            "bit_width_of_level": 0,
+            "number_of_logical_processors_at_level": 0
+          }
+        ]
+      },
+      {
+        "name": "Processor History Reset information",
+        "leaf": "0x20",
+        "values": {
+          "hreset_supported_ehfi_history": true
+        }
+      },
+      {
+        "name": "extended feature flags",
+        "leaf": "0x80000001/edx",
+        "values": {
+          "syscall_and_sysret_instructions": true,
+          "execution_disable": true,
+          "1_gb_large_page_support": true,
+          "rdtscp": true,
+          "64_bit_extensions_technology_available": true
+        }
+      },
+      {
+        "name": "Intel feature flags",
+        "leaf": "0x80000001/ecx",
+        "values": {
+          "lahf_sahf_supported_in_64_bit_mode": true,
+          "lzcnt_advanced_bit_manipulation": true,
+          "3dnow_prefetch_prefetchw_instructions": true
+        }
+      },
+      {
+        "name": "L1 TLB/cache information: 2M/4M pages & L1 TLB",
+        "leaf": "0x80000005/eax",
+        "values": {
+          "instruction_entries": 0,
+          "instruction_associativity": 0,
+          "data_entries": 0,
+          "data_associativity": 0
+        }
+      },
+      {
+        "name": "L1 TLB/cache information: 4K pages & L1 TLB",
+        "leaf": "0x80000005/ebx",
+        "values": {
+          "instruction_entries": 0,
+          "instruction_associativity": 0,
+          "data_entries": 0,
+          "data_associativity": 0
+        }
+      },
+      {
+        "name": "L1 data cache information",
+        "leaf": "0x80000005/ecx",
+        "values": {
+          "line_size_bytes": 0,
+          "lines_per_tag": 0,
+          "associativity": 0,
+          "size_kb": 0
+        }
+      },
+      {
+        "name": "L1 instruction cache information",
+        "leaf": "0x80000005/edx",
+        "values": {
+          "line_size_bytes": 0,
+          "lines_per_tag": 0,
+          "associativity": 0,
+          "size_kb": 0
+        }
+      },
+      {
+        "name": "L2 TLB/cache information: 2M/4M pages & L2 TLB",
+        "leaf": "0x80000006/eax",
+        "values": {
+          "instruction_entries": 0,
+          "instruction_associativity": "L2 off (0)",
+          "data_entries": 0,
+          "data_associativity": "L2 off (0)"
+        }
+      },
+      {
+        "name": "L2 TLB/cache information: 4K pages & L2 TLB",
+        "leaf": "0x80000006/ebx",
+        "values": {
+          "instruction_entries": 0,
+          "instruction_associativity": "L2 off (0)",
+          "data_entries": 0,
+          "data_associativity": "L2 off (0)"
+        }
+      },
+      {
+        "name": "L2 unified cache information",
+        "leaf": "0x80000006/ecx",
+        "values": {
+          "line_size_bytes": 64,
+          "lines_per_tag": 0,
+          "associativity": 7,
+          "size_kb": 1280
+        }
+      },
+      {
+        "name": "L3 cache information",
+        "leaf": "0x80000006/edx",
+        "values": {
+          "line_size_bytes": 0,
+          "lines_per_tag": 0,
+          "associativity": "L2 off (0)",
+          "size_in_512kb_units": 0
+        }
+      },
+      {
+        "name": "RAS Capability",
+        "leaf": "0x80000007/ebx",
+        "values": {
+          "mca_overflow_recovery_support": false,
+          "succor_support": false,
+          "hwa_hardware_assert_support": false,
+          "scalable_mca_support": false
+        }
+      },
+      {
+        "name": "Advanced Power Management Features",
+        "leaf": "0x80000007/ecx",
+        "values": {
+          "cmpunitpwrsampletimeratio": 0
+        }
+      },
+      {
+        "name": "Advanced Power Management Features",
+        "leaf": "0x80000007/edx",
+        "values": {
+          "ts_temperature_sensing_diode": false,
+          "fid_frequency_id_control": false,
+          "vid_voltage_id_control": false,
+          "ttp_thermal_trip": false,
+          "tm_thermal_monitor": false,
+          "stc_software_thermal_control": false,
+          "100_mhz_multiplier_control": false,
+          "hardware_p_state_control": false,
+          "tscinvariant": true,
+          "cpb_core_performance_boost": false,
+          "read_only_effective_frequency_interface": false,
+          "processor_feedback_interface": false,
+          "apm_power_reporting": false,
+          "connected_standby": false,
+          "rapl_running_average_power_limit": false
+        }
+      },
+      {
+        "name": "Physical Address and Linear Address Size",
+        "leaf": "0x80000008/eax",
+        "values": {
+          "maximum_physical_address_bits": 46,
+          "maximum_linear_virtual_address_bits": 48,
+          "maximum_guest_physical_address_bits": 0
+        }
+      },
+      {
+        "name": "Extended Feature Extensions ID",
+        "leaf": "0x80000008/ebx",
+        "values": {
+          "clzero_instruction": false,
+          "instructions_retired_count_support": false,
+          "always_save_restore_error_pointers": false,
+          "rdpru_instruction": false,
+          "memory_bandwidth_enforcement": false,
+          "wbnoinvd_instruction": false,
+          "ibpb_indirect_branch_prediction_barrier": false,
+          "ibrs_indirect_branch_restr_speculation": false,
+          "stibp_1_thr_indirect_branch_predictor": false,
+          "stibp_always_on_preferred_mode": false,
+          "ppin_processor_id_number_supported": false,
+          "ssbd_speculative_store_bypass_disable": false,
+          "virtualized_ssbd": false,
+          "ssbd_fixed_in_hardware": false
+        }
+      },
+      {
+        "name": "Size Identifiers",
+        "leaf": "0x80000008/ecx",
+        "values": {
+          "number_of_cpu_cores": 1,
+          "apicidcoreidsize": 0,
+          "performance_time_stamp_counter_size": 0
+        }
+      },
+      {
+        "name": "Feature Extended Size",
+        "leaf": "0x80000008/edx",
+        "values": {
+          "rdpru_instruction_max_input_support": 0
+        }
+      }
+    ],
+    "brand_id": "0x00 (0): unknown",
+    "processor_serial_number": "0009-0672-0000-0000-0000-0000",
+    "raw_leaves": [
+      {
+        "leaf": "0x00000011",
+        "subleaf": "0x00",
+        "eax": "0x00000000",
+        "ebx": "0x00000000",
+        "ecx": "0x00000000",
+        "edx": "0x00000000"
+      },
+      {
+        "leaf": "0x00000013",
+        "subleaf": "0x00",
+        "eax": "0x00000000",
+        "ebx": "0x00000000",
+        "ecx": "0x00000000",
+        "edx": "0x00000000"
+      }
+    ],
+    "brand": "12th Gen Intel(R) Core(TM) i7-12700K",
+    "multi_processing_synth": "multi-core (c=20), hyper-threaded (t=2)",
+    "multi_processing_method": "Intel leaf 0x1f",
+    "apic_widths_synth": {
+      "core_width": 7,
+      "smt_width": 1
+    },
+    "apic_synth": {
+      "pkg_id": 0,
+      "core_id": 0,
+      "smt_id": 0
+    },
+    "uarch_synth": "Intel Golden Cove, 10nm",
+    "synth": "Intel Atom (Alder Lake-S) [Golden Cove], 10nm",
+    "codename": "Alder Lake-S",
+    "uarch": "Golden Cove",
+    "uarch_family": null,
+    "process": "10nm"
+  }
+]
