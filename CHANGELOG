@@ -50,6 +50,9 @@ jc changelog
 - Fix `git-log` parser to report an error for `git log --graph` and other output
   without commit hashes, which previously gave an empty result or one record
   without a `commit` field
+- Fix `gpg` parser to decode the escapes of user IDs and of `cfg` group names
+  (e.g. `\x3a` for a colon). Note: `user_id` changes for keys with these
+  characters
 - Fix `hash` parser to report an error for `hash -l`, `hash -t`, and the `hash`
   output of other shells than bash, which previously used the first line as
   the field names
