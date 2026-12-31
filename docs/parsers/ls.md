@@ -45,7 +45,8 @@ reliably. Use `--time-style=long-iso` or `--time-style=full-iso` instead.
 
 > Note: Long listings need the owner and group columns. Listings without
 > one or both of them (e.g. `ls -g`, `ls -o`, or `ls -lG` with GNU `ls`)
-> raise a `ParseError`.
+> raise a `ParseError`. So do long listings with inode numbers or block counts
+> (e.g. `ls -li` or `ls -ls`).
 
 The `epoch` calculated timestamp field is naive. (i.e. based on the local
 time of the system the parser is run on)
