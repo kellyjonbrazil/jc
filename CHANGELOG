@@ -186,6 +186,8 @@ jc changelog
   on Ubuntu 25.10). This previously gave the whole record in `file`
 - Fix `swapon` parser to report an error for output without the header line
   (`swapon --noheadings`)
+- Fix `sysctl` parser for `sysctl -e` on macOS and FreeBSD, which previously gave
+  an error
 - Fix `syslog` and `syslog-s` parsers to not be slow with many `[` characters in
   the structured data
 - Fix `systemctl` parser for output with a `JOB` column, which is printed while
