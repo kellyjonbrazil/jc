@@ -207,6 +207,9 @@ jc changelog
   any unit has a pending job. The description of the other units was read as the
   `job` value. Note: all records now have a `job` field, which is `null` for a
   unit without a pending job
+- Fix `systemctl` parser for a list with no units on older systemd versions,
+  which print no header (e.g. `systemctl --failed` with systemd 237). The text
+  below the list was read as a unit
 - Fix `systemctl-ls` parser for `systemctl list-sockets --show-types`, which gave
   shifted fields. The socket type is in the new `type` field
 - Fix `time` parser to support `time -h` on macOS and FreeBSD (e.g.
