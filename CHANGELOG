@@ -27,6 +27,8 @@ jc changelog
 - Fix `df` parser for `df -i` on Linux to convert `inodes` to an integer, and add
   the `iused_percent` field. Note: `inodes` was a string before. `iuse%` is
   unchanged
+- Fix `dig` parser for `dig +ttlunits`. A `ttl` such as `1h30m` is now converted
+  to seconds, and was previously read as `130`
 - Fix `dir` parser for the date, time, and size formats of other Windows regions
   (e.g. `31.12.2026  13:13`), which gave an empty result or wrong values. `epoch`
   is `null` for formats other than the one of the United States and
@@ -92,6 +94,10 @@ jc changelog
 - Fix `iostat` parser for `iostat -hd`, which previously gave an empty result
 - Fix `iptables` parser to report an error for the output of `iptables -S` and
   `iptables-save`, which previously gave an empty result
+- Fix `last` parser to report an error for `last -a`, which previously gave the
+  hostname in `duration` or left it out
+- Fix `last` parser to report an error for `last --time-format=iso` and
+  `--time-format=notime`, which previously gave shifted fields
 - Fix `last` parser for `last -s` on macOS and FreeBSD, which left `duration`
   empty. The value is now also in `duration_seconds`
 - Fix `ls` and `ls-s` parsers to report an error for long listings without the
@@ -108,6 +114,9 @@ jc changelog
   and left out devices. The escapes in it (e.g. `\x20`) are decoded
 - Fix `lsattr` parser to report an error for `lsattr -l`, `-p`, and `-v`, which
   previously gave an empty result
+- Fix `lspci` parser to report an error for output of other options than `-mmv`,
+  `-nmmv`, and `-nnmmv` (e.g. `lspci`), which previously gave one object for all
+  devices
 - Enhance `lsof` parser to add a `protocol` field for network files (e.g.
   `lsof -i`), where the `NODE` column has `TCP` or `UDP`. `node` is `null` there
 - Fix `lsof` parser to report an error for output without a header row (e.g. of
@@ -177,6 +186,10 @@ jc changelog
   on Ubuntu 25.10). This previously gave the whole record in `file`
 - Fix `swapon` parser to report an error for output without the header line
   (`swapon --noheadings`)
+- Fix `sysctl` parser for `sysctl -e` on macOS and FreeBSD, which previously gave
+  an error
+- Fix `syslog` and `syslog-s` parsers to not be slow with many `[` characters in
+  the structured data
 - Fix `systemctl` parser for output with a `JOB` column, which is printed while
   any unit has a pending job. The description of the other units was read as the
   `job` value. Note: all records now have a `job` field, which is `null` for a

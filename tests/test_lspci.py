@@ -3,6 +3,7 @@ import unittest
 import json
 from typing import Dict
 import jc.parsers.lspci
+from jc.exceptions import ParseError
 
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -58,6 +59,21 @@ class MyTests(unittest.TestCase):
         """
         self.assertEqual(jc.parsers.lspci.parse(self.f_in['ubuntu_20_10_lspci_nnmmv'], quiet=True),
                                                 self.f_json['ubuntu_20_10_lspci_nnmmv'])
+
+    def test_lspci_unsupported_options(self):
+        """
+        Test 'lspci', 'lspci -mm' and 'lspci -vm', which raise a ParseError instead of giving one
+        object for all devices
+        """
+        for data in (
+            '00:00.0 Host bridge: Intel Corporation Coffee Lake HOST and DRAM Controller (rev 0b)\n'
+            '00:14.2 RAM memory: Intel Corporation Cannon Point-LP Shared SRAM (rev 30)\n',
+            '00:14.2 "RAM memory" "Intel Corporation" "Cannon Point-LP Shared SRAM" -r30 "" ""\n',
+            'Device:\t00:14.2\nClass:\tRAM memory\nVendor:\tIntel Corporation\n'
+        ):
+            with self.subTest(data=data):
+                with self.assertRaisesRegex(ParseError, 'Not lspci -mmv data'):
+                    jc.parsers.lspci.parse(data, quiet=True)
 
 
 if __name__ == '__main__':
