@@ -1,6 +1,7 @@
 r"""jc - JSON Convert `host` command output parser
 
-Supports parsing of the most commonly used RR types (A, AAAA, MX, TXT)
+Supports parsing of the most commonly used RR types (A, AAAA, MX, PTR,
+TXT)
 
 Usage (cli):
 
@@ -31,13 +32,16 @@ Schema:
         ],
         "text": [
                         string          # [1]
+        ],
+        "pointer": [
+                        string          # [2]
         ]
       }
     ]
 
     [
       {
-        "nameserver":   string,         # [2]
+        "nameserver":   string,         # [3]
         "zone":         string,
         "mname":        string,
         "rname":        string,
@@ -53,7 +57,8 @@ Schema:
         are compared case-insensitively and the first spelling is kept
     [1] a TXT record of several strings keeps the separators between
         them, e.g. `v=spf1 include:a.example" "-all`
-    [2] with `host -C`, a nameserver that did not answer with an SOA
+    [2] the names of an address, e.g. for `host 8.8.8.8`
+    [3] with `host -C`, a nameserver that did not answer with an SOA
         record (e.g. `not found: 5(REFUSED)`) has only this field
 
 Examples:
@@ -98,7 +103,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.3'
+    version = '1.4'
     description = '`host` command parser'
     author = 'Pettai'
     author_email = 'pettai@sunet.se'
@@ -226,6 +231,15 @@ def parse(data: str, raw: bool = False, quiet: bool = False):
                 record = _owner_record(hosts, raw_output, hostname)
                 record.setdefault('hostname', hostname)
                 record.setdefault('mail', []).append(mx)
+                continue
+
+            if rrtype.startswith('domain name pointer '):
+                linedata = line.split(' ', maxsplit=4)
+                hostname = linedata[0]
+                pointer = linedata[4]
+                record = _owner_record(hosts, raw_output, hostname)
+                record.setdefault('hostname', hostname)
+                record.setdefault('pointer', []).append(pointer)
                 continue
 
             # -C / SOA parsing

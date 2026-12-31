@@ -37,7 +37,10 @@ class MyTests(unittest.TestCase):
                 'fixtures/generic/host-concatenated.json'),
             'txt_strings': (
                 'fixtures/generic/host-txt-strings.out',
-                'fixtures/generic/host-txt-strings.json')
+                'fixtures/generic/host-txt-strings.json'),
+            'ptr': (
+                'fixtures/generic/host-ptr.out',
+                'fixtures/generic/host-ptr.json')
         }
 
         for file, filepaths in fixtures.items():
@@ -316,6 +319,33 @@ class MyTests(unittest.TestCase):
         self.assertEqual(
             parse(data, quiet=True)[0]['text'],
             ['v=spf1 +a" "ll', '" "v=spf1 -all', 'say \\"hi\\"']
+        )
+
+    def test_host_ptr(self):
+        """
+        Test the reverse lookup of 'host 8.8.8.8'
+        """
+        self.assertEqual(
+            parse(self.f_in['ptr'], quiet=True),
+            self.f_json['ptr']
+        )
+
+    def test_host_ptr_several(self):
+        """
+        Test 'host' with an address that has more than one name
+        """
+        data = (
+            '1.0.0.10.in-addr.arpa domain name pointer a.example.com.\n'
+            '1.0.0.10.in-addr.arpa domain name pointer b.example.com.\n'
+        )
+        self.assertEqual(
+            parse(data, quiet=True),
+            [
+                {
+                    'hostname': '1.0.0.10.in-addr.arpa',
+                    'pointer': ['a.example.com.', 'b.example.com.']
+                }
+            ]
         )
 
     def test_host_unknown_format_quiet(self):

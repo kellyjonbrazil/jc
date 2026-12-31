@@ -90,6 +90,8 @@ jc changelog
 - Fix `id` parser to report an error for output without a `uid`, `gid`, or
   `groups` field (e.g. `id -p` on macOS, `id -u`, `id -Gn`). Note: this
   previously gave an empty result
+- Enhance `host` parser to support reverse lookups (e.g. `host 8.8.8.8`), which
+  gave an empty object, with a new `pointer` field
 - Fix `ifconfig` parser for interface names that end with a letter (e.g.
   `epair0a`), which left the scope ID on the link-local IPv6 address
 - Fix `ifconfig` parser for `ifconfig -f inet6:cidr` on FreeBSD, which gave no
