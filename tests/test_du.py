@@ -149,6 +149,23 @@ class MyTests(unittest.TestCase):
             {'size': 4, 'size_bytes': 4096, 'name': './tmp'}
         ])
 
+    def test_du_time_lines_without_date(self):
+        """
+        Test 'du -c --time' of uutils (Ubuntu 25.10), which prints the total without a date, and a
+        file name with a newline
+        """
+        data = '4\t2026-12-31 09:01\t/w/a\n4\t2026-12-31 09:01\t/w\n8\ttotal\n'
+        result = jc.parsers.du.parse(data, raw=True, quiet=True)
+        self.assertEqual(result, [
+            {'size': '4', 'date': '2026-12-31 09:01', 'name': '/w/a'},
+            {'size': '4', 'date': '2026-12-31 09:01', 'name': '/w'},
+            {'size': '8', 'name': 'total'}
+        ])
+
+        data = '0\t2026-12-31 09:01\t/nl/n\nl\n0\t2026-12-31 09:01\t/nl\n'
+        result = jc.parsers.du.parse(data, raw=True, quiet=True)
+        self.assertEqual([x.get('name') for x in result], ['/nl/n', None, '/nl'])
+
     def test_du_name_with_date_and_tab(self):
         """
         Test 'du' with a file name that starts with a date and a tab, in a listing without dates

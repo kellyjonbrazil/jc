@@ -156,17 +156,24 @@ def _size_to_bytes(size):
 def _split_dates(entries):
     """
     Move the dates of `du --time` from the name field to the date field.
-    Names can contain tabs, so all of the entries must have a date.
+    Names can contain tabs, so all of the entries must have a date, except
+    for the total of uutils `du -c` and a line of a name with a newline.
     """
-    split = [entry.get('name', '').split('\t', maxsplit=1) for entry in entries]
+    output = []
+    has_dates = False
 
-    if not all(len(x) == 2 and _DATE_RE.match(x[0]) for x in split):
-        return entries
+    for i, entry in enumerate(entries):
+        date, tab, name = entry.get('name', '').partition('\t')
 
-    return [
-        {'size': entry['size'], 'date': date, 'name': name}
-        for entry, (date, name) in zip(entries, split)
-    ]
+        if tab and _DATE_RE.match(date):
+            output.append({'size': entry['size'], 'date': date, 'name': name})
+            has_dates = True
+        elif 'name' not in entry or (i == len(entries) - 1 and entry['name'] == 'total'):
+            output.append(entry)
+        else:
+            return entries
+
+    return output if has_dates else entries
 
 
 def _process(proc_data):
