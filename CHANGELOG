@@ -108,6 +108,8 @@ jc changelog
   hostname in `duration` or left it out
 - Fix `last` parser to report an error for `last --time-format=iso` and
   `--time-format=notime`, which previously gave shifted fields
+- Fix `last` parser for dates with the day first, which macOS and FreeBSD print in
+  some locales (e.g. `en_GB`)
 - Fix `last` parser for `last -s` on macOS and FreeBSD, which left `duration`
   empty. The value is now also in `duration_seconds`
 - Fix `ls` and `ls-s` parsers to report an error for long listings without the
@@ -132,6 +134,8 @@ jc changelog
 - Fix `lsof` parser to report an error for output without a header row (e.g. of
   BusyBox on Alpine). Note: the first file was previously used as the field
   names
+- Fix `lsusb` parser for a hub port without status names (e.g. a port without
+  power), which gave an error
 - Fix `netstat` parser for `netstat -an` on macOS, which left out the `icm6`
   row printed after the `Active Multipath Internet connections` title
 - Fix `netstat` parser to report an error for the listen queue sizes of
@@ -194,6 +198,8 @@ jc changelog
   strings in `opts`
 - Fix `stat` and `stat-s` parsers to support the output of uutils `stat` (e.g.
   on Ubuntu 25.10). This previously gave the whole record in `file`
+- Fix `stat` and `stat-s` parsers to report an error for `stat -f`, which
+  previously gave the whole record in `file`
 - Fix `swapon` parser to report an error for output without the header line
   (`swapon --noheadings`)
 - Fix `sysctl` parser for `sysctl -e` on macOS and FreeBSD, which previously gave
