@@ -78,6 +78,13 @@ Schema:
             "status":                   string
           }
         ],
+        "history_voltage":[
+          {
+            "time":                     integer,
+            "voltage":                  float,
+            "status":                   string
+          }
+        ],
         "daemon_version":               string,
         "on_battery":                   boolean,
         "lid_is_closed":                boolean,
@@ -223,4 +230,4 @@ Compatibility:  linux
 
 Source: [`jc/parsers/upower.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/upower.py)
 
-Version 1.5 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.6 by Kelly Brazil (kellyjonbrazil@gmail.com)

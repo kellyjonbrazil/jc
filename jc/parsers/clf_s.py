@@ -8,6 +8,10 @@ https://www.w3.org/Daemon/User/Config/Logging.html#common-logfile-format.
 
 Combined Log Format is also supported. (Referer and User Agent fields added)
 
+Lines that start with the virtual host and its port are supported, too (e.g.
+the `vhost_combined` format of `other_vhosts_access.log` on Debian and
+Ubuntu).
+
 Extra fields may be present and will be enclosed in the `extra` field as
 a single string.
 
@@ -37,6 +41,8 @@ Schema:
     Empty strings and `-` values are converted to `null`/`None`.
 
     {
+      "virtual_host":                 string,   # [3]
+      "port":                         integer,  # [3]
       "host":                         string,
       "ident":                        string,
       "authuser":                     string,
@@ -74,6 +80,7 @@ Schema:
     [2] exists if the line was not able to be parsed. With -qq or
         ignore_exceptions=True the line is reported in the _jc_meta object
         instead.
+    [3] only exists if the line starts with it
 
 Examples:
 
@@ -99,7 +106,7 @@ from jc.exceptions import ParseError
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.2'
+    version = '1.3'
     description = 'Common and Combined Log Format file streaming parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -123,7 +130,7 @@ def _process(proc_data: JSONDictType) -> JSONDictType:
 
         Dictionary. Structured data to conform to the schema.
     """
-    int_list = {'day', 'year', 'hour', 'minute', 'second', 'status', 'bytes'}
+    int_list = {'port', 'day', 'year', 'hour', 'minute', 'second', 'status', 'bytes'}
 
     for key, val in proc_data.items():
 
@@ -175,7 +182,8 @@ def parse(
     # backslash. The plain lazy match is kept as a fallback for logs that
     # do not escape quotes.
     clf_pattern = re.compile(r'''
-        ^(?P<host>-|\S+)\s
+        ^(?:(?P<virtual_host>\[[^\s\]]+\]|[^\s:]+):(?P<port>\d+)\s(?!-\s))?
+        (?P<host>-|\S+)\s
         (?P<ident>-|\S+)\s
         (?P<authuser>-|\S+|(?<=\s-\s)(?:\\"|[^"])+?)\s  # spaces allowed if ident is '-'
         \[
@@ -221,6 +229,9 @@ def parse(
 
             if clf_match:
                 output_line = clf_match.groupdict()
+
+                if output_line['port'] is None:
+                    del output_line['virtual_host'], output_line['port']
 
                 if output_line.get('request', None):
                     request_string = output_line['request']

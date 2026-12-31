@@ -13,6 +13,10 @@ https://www.w3.org/Daemon/User/Config/Logging.html#common-logfile-format.
 
 Combined Log Format is also supported. (Referer and User Agent fields added)
 
+Lines that start with the virtual host and its port are supported, too (e.g.
+the `vhost_combined` format of `other_vhosts_access.log` on Debian and
+Ubuntu).
+
 Extra fields may be present and will be enclosed in the `extra` field as
 a single string.
 
@@ -42,6 +46,8 @@ Schema:
     Empty strings and `-` values are converted to `null`/`None`.
 
     {
+      "virtual_host":                 string,   # [3]
+      "port":                         integer,  # [3]
       "host":                         string,
       "ident":                        string,
       "authuser":                     string,
@@ -79,6 +85,7 @@ Schema:
     [2] exists if the line was not able to be parsed. With -qq or
         ignore_exceptions=True the line is reported in the _jc_meta object
         instead.
+    [3] only exists if the line starts with it
 
 Examples:
 
@@ -126,4 +133,4 @@ Compatibility:  linux, darwin, cygwin, win32, aix, freebsd
 
 Source: [`jc/parsers/clf_s.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/clf_s.py)
 
-Version 1.2 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.3 by Kelly Brazil (kellyjonbrazil@gmail.com)

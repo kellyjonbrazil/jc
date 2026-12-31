@@ -5,6 +5,8 @@ Options supported:
 - `/O sortorder`
 - `/C, /-C`
 - `/S`
+- `/Q`
+- `/X`
 
 The "Magic" syntax is not supported since the `dir` command is a shell
 builtin.
@@ -16,6 +18,9 @@ Only the output of an English Windows is supported.
 The `epoch` calculated timestamp field is naive. (i.e. based on the local
 time of the system the parser is run on) It is only set for the format of the
 United States region and for `2026-12-31  13:13`.
+
+The `/Q` option cuts off the `owner` after 23 characters. (e.g.
+`NT SERVICE\TrustedInsta`)
 
 Usage (cli):
 
@@ -35,6 +40,8 @@ Schema:
         "epoch":        integer/null, # naive timestamp
         "dir":          boolean,      # true for <DIR>, <JUNCTION>, <SYMLINKD>
         "size":         integer,
+        "short_name":   string/null,  # /X only. null if there is none
+        "owner":        string/null,  # /Q only. null if `dir` can't read it
         "filename":     string,
         "link_to":      string/null,  # <JUNCTION>, <SYMLINKD>, <SYMLINK> only
         "parent":       string
@@ -149,6 +156,18 @@ _DAY_FIRST_RE = re.compile(r'(?:1[3-9]|2\d|3[01])/')
 # the <DIR> column is padded to this width, followed by one space
 _TYPE_COLUMN_WIDTH = 14
 
+# the `/X` and `/Q` columns are padded to these widths. A longer owner is cut
+# off, and there is no space between it and the filename.
+_SHORT_NAME_WIDTH = 13
+_OWNER_WIDTH = 23
+
+# `/Q` prints this if it can't read the owner
+_UNKNOWN_OWNER = '...'
+
+# start of an owner (e.g. `NT AUTHORITY\SYSTEM`). A filename can't contain a
+# backslash, and a link target has a bracket before it.
+_OWNER_START_RE = re.compile(r'[^\\\[]+\\')
+
 # junctions and directory symbolic links have the directory attribute too
 # (`dir /AD` lists them)
 _DIR_TYPES = {'<DIR>', '<JUNCTION>', '<SYMLINKD>'}
@@ -191,6 +210,51 @@ def _filename(line, match):
     return rest[min(spaces, pad):]
 
 
+def _has_short_names(names):
+    """
+    Return True if all of the names start with the `/X` column: a short name
+    or, for the files that don't have one, only spaces.
+    """
+    columns = []
+
+    for name in names:
+        column = name[:_SHORT_NAME_WIDTH].rstrip(' ')
+        if (len(name) <= _SHORT_NAME_WIDTH or name[_SHORT_NAME_WIDTH - 1] != ' '
+                or ' ' in column or '\\' in column or column == _UNKNOWN_OWNER):
+            return False
+        columns.append(column)
+
+    # `REPORT01.TXT copy.txt` could also be the name of a file
+    return any(not column or '~' in column for column in columns)
+
+
+def _has_owners(names):
+    """
+    Return True if the names start with the `/Q` column. If one of the rows
+    has an owner, then all of them have the column.
+    """
+    if any(_OWNER_START_RE.match(name[:_OWNER_WIDTH]) for name in names):
+        return True
+
+    unknown = _UNKNOWN_OWNER.ljust(_OWNER_WIDTH)
+    return bool(names) and all(name.startswith(unknown) for name in names)
+
+
+def _split_columns(rows):
+    """
+    Move the `/X` and `/Q` columns from the start of the filenames to the
+    `short_name` and `owner` fields.
+    """
+    for field, width, has_column in (
+        ('short_name', _SHORT_NAME_WIDTH, _has_short_names),
+        ('owner', _OWNER_WIDTH, _has_owners)
+    ):
+        if has_column([row['filename'] for row in rows]):
+            for row in rows:
+                row[field] = row['filename'][:width].rstrip(' ')
+                row['filename'] = row['filename'][width:]
+
+
 def _split_link(name):
     """
     Split `name [target]` into the name and the link target. File names
@@ -228,6 +292,12 @@ def _process(proc_data):
     day_first = any(_DAY_FIRST_RE.match(entry['date']) for entry in proc_data)
 
     for entry in proc_data:
+        if entry.get('short_name') == '':
+            entry['short_name'] = None
+
+        if entry.get('owner') == _UNKNOWN_OWNER:
+            entry['owner'] = None
+
         # add timestamps
         dt = entry['date'] + ' ' + entry['time']
         entry['epoch'] = None
@@ -276,25 +346,21 @@ def parse(data, raw=False, quiet=False):
                 raise ParseError('No "Directory of" line before the first row. Only the output of an English Windows is supported.')
 
             date, time, size = match.groups()
-            filename = _filename(line, match)
 
-            output_line = {
+            raw_output.append({
                 "date": date,
                 "time": " ".join(time.split()),
                 "dir": size in _DIR_TYPES,
-                "size": None if size == "<DIR>" else size
-            }
+                "size": None if size == "<DIR>" else size,
+                "filename": _filename(line, match),
+                "parent": parent_dir
+            })
 
-            if size in _LINK_TYPES:
-                filename, link_to = _split_link(filename)
-                output_line["filename"] = filename
-                output_line["link_to"] = link_to
-            else:
-                output_line["filename"] = filename
+        _split_columns(raw_output)
 
-            output_line["parent"] = parent_dir
-
-            raw_output.append(output_line)
+        for row in raw_output:
+            if row["size"] in _LINK_TYPES:
+                row["filename"], row["link_to"] = _split_link(row["filename"])
 
     if raw:
         return raw_output

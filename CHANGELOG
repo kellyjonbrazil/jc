@@ -14,6 +14,9 @@ jc changelog
   `hashsum` parser supports them
 - Fix `cksum` parser for `cksum -z`, which gave one record with all the other
   ones in `filename`
+- Enhance `clf` and `clf-s` parsers to support lines that start with the virtual
+  host and its port (e.g. `other_vhosts_access.log` of Apache on Debian and
+  Ubuntu), with new `virtual_host` and `port` fields
 - Fix `crontab` and `crontab-u` parsers for variables with a name that starts
   with a digit (e.g. `7ZIP_BIN=/opt/7zip`), which were read as a schedule entry
 - Fix `df` parser for a filesystem name that contains a percent value followed
@@ -33,9 +36,16 @@ jc changelog
   (e.g. `31.12.2026  13:13`), which gave an empty result or wrong values. `epoch`
   is `null` for formats other than the one of the United States and
   `2026-12-31  13:13`. Output of a Windows in another language gives an error
+- Enhance `dir` parser to support the `/Q` and `/X` options, with new `owner` and
+  `short_name` fields. Both were previously read as a part of `filename`
+- Enhance `du` parser to support sizes with a unit (e.g. `du -h`) with a new
+  `size_bytes` field, and dates (`du --time`) with new `date`, `epoch`, and
+  `epoch_utc` fields. Note: the date was previously in `name`, also with `--raw`
 - Fix `du`, `env`, and `hashsum` parsers for NUL-terminated output (`du -0`,
   `env -0`, and e.g. `sha256sum -z`), which gave one merged record or left the
   NUL characters in the values
+- Fix `ethtool` parser for `Auto-negotiation: on`, which gave `false` in
+  `auto_negotiation`. `jc.utils.convert_to_bool()` now converts `on` to `true`
 - Fix `file` parser for `file -0`, which left the NUL character at the end of
   `filename`, and support `file -00`
 - Fix `file` parser for descriptions that start with `setuid`, `setgid`, or
@@ -202,6 +212,9 @@ jc changelog
   This previously gave an empty result, or an error for `time -v`
 - Fix `traceroute` and `traceroute-s` parsers for `traceroute6` on macOS without
   `-n`, which prints only the name of a hop. `name` was previously `null`
+- Fix `upower` parser for upower 1.91.1 and later, which prints a voltage history.
+  The voltages were added to `history_rate`, and are now in the new
+  `history_voltage` field
 - Enhance `vmstat` parser to support the `-s`, `-D`, and `-f` options, which
   previously gave an empty result. Output without a `vmstat` header (e.g.
   `vmstat -m` and `vmstat -p`) now gives an error instead of an empty result

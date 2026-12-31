@@ -104,7 +104,7 @@ Examples:
       "port": "Twisted Pair",
       "phyad": "0",
       "transceiver": "internal",
-      "auto_negotiation": false,
+      "auto_negotiation": true,
       "mdi_x": "off (auto)",
       "supports_wake_on": "umbg",
       "wake_on": "d",
@@ -194,4 +194,4 @@ Compatibility:  linux
 
 Source: [`jc/parsers/ethtool.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/ethtool.py)
 
-Version 1.2 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.3 by Kelly Brazil (kellyjonbrazil@gmail.com)

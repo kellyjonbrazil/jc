@@ -99,6 +99,83 @@ class MyTests(unittest.TestCase):
             {'size': 8, 'name': './new\nline'}
         ])
 
+    def test_du_h_time(self):
+        """
+        Test 'du -h --time' on Ubuntu 24.04
+        """
+        with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/ubuntu-24.04/du-h-time.out'), 'r', encoding='utf-8') as f:
+            data = f.read()
+        with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/ubuntu-24.04/du-h-time.json'), 'r', encoding='utf-8') as f:
+            expected = json.loads(f.read())
+        self.assertEqual(jc.parsers.du.parse(data, quiet=True), expected)
+
+    def test_du_time_full_iso(self):
+        """
+        Test 'du -a --time --time-style=full-iso' on Ubuntu 24.04
+        """
+        with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/ubuntu-24.04/du-time-full-iso.out'), 'r', encoding='utf-8') as f:
+            data = f.read()
+        with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/ubuntu-24.04/du-time-full-iso.json'), 'r', encoding='utf-8') as f:
+            expected = json.loads(f.read())
+        self.assertEqual(jc.parsers.du.parse(data, quiet=True), expected)
+
+    def test_du_time_raw(self):
+        """
+        Test 'du -h --time --time-style=iso' with raw output
+        """
+        self.assertEqual(
+            jc.parsers.du.parse('12K\t2026-12-19\t./gzip\n', raw=True, quiet=True),
+            [{'size': '12K', 'date': '2026-12-19', 'name': './gzip'}]
+        )
+
+    def test_du_units(self):
+        """
+        Test 'du' with the units of -h, --si and --block-size, and with bytes in the same listing
+        """
+        for size, size_bytes in {
+            '12K': 12288, '1.5M': 1572864, '1,5M': 1572864, '1,234K': 1263616, '0B': 0, '512B': 512,
+            '4.1k': 4100, '4MB': 4000000, '4kB': 4000, '4MiB': 4194304, '2T': 2199023255552
+        }.items():
+            result = jc.parsers.du.parse(f'{size}\t./a\n100\t./b\n', quiet=True)
+            self.assertEqual(result[0]['size_bytes'], size_bytes)
+            self.assertEqual(result[1], {'size': 100, 'size_bytes': 100, 'name': './b'})
+
+    def test_du_decimal_comma(self):
+        """
+        Test 'du -h' in a locale with a decimal comma
+        """
+        self.assertEqual(jc.parsers.du.parse('1,2G\t./toolchains\n4,0K\t./tmp\n', quiet=True), [
+            {'size': 1, 'size_bytes': 1288490188, 'name': './toolchains'},
+            {'size': 4, 'size_bytes': 4096, 'name': './tmp'}
+        ])
+
+    def test_du_time_lines_without_date(self):
+        """
+        Test 'du -c --time' of uutils (Ubuntu 25.10), which prints the total without a date, and a
+        file name with a newline
+        """
+        data = '4\t2026-12-31 09:01\t/w/a\n4\t2026-12-31 09:01\t/w\n8\ttotal\n'
+        result = jc.parsers.du.parse(data, raw=True, quiet=True)
+        self.assertEqual(result, [
+            {'size': '4', 'date': '2026-12-31 09:01', 'name': '/w/a'},
+            {'size': '4', 'date': '2026-12-31 09:01', 'name': '/w'},
+            {'size': '8', 'name': 'total'}
+        ])
+
+        data = '0\t2026-12-31 09:01\t/nl/n\nl\n0\t2026-12-31 09:01\t/nl\n'
+        result = jc.parsers.du.parse(data, raw=True, quiet=True)
+        self.assertEqual([x.get('name') for x in result], ['/nl/n', None, '/nl'])
+
+    def test_du_name_with_date_and_tab(self):
+        """
+        Test 'du' with a file name that starts with a date and a tab, in a listing without dates
+        """
+        data = '4\t2026-12-19\tnotes\n8\t.\n'
+        self.assertEqual(jc.parsers.du.parse(data, quiet=True), [
+            {'size': 4, 'name': '2026-12-19\tnotes'},
+            {'size': 8, 'name': '.'}
+        ])
+
 
 if __name__ == '__main__':
     unittest.main()

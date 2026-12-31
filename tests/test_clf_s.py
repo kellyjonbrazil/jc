@@ -118,7 +118,10 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result[1]['date'], '20/Oct/2026:10:00:00 +0000')
         self.assertEqual(result[1]['request_url'], '/b')
         self.assertEqual(result[1]['status'], 200)
-        for i in (2, 3, 4):
+        self.assertEqual(result[2]['virtual_host'], 'www.example.com')
+        self.assertEqual(result[2]['port'], 80)
+        self.assertEqual(result[2]['host'], '203.0.113.9')
+        for i in (3, 4):
             self.assertEqual(result[i], {'unparsable': self.LINES_AUTHUSER_SPACE[i]})
 
 
@@ -130,6 +133,43 @@ class MyTests(unittest.TestCase):
             list(parse(self.f_in['clf_s_request_version'].splitlines(), quiet=True)),
             self.f_json['clf_s_request_version']
         )
+
+
+    def test_clf_s_virtual_host(self):
+        """
+        Test 'clf-s' with the other_vhosts_access.log of Apache on Ubuntu (vhost_combined format)
+        """
+        with open(os.path.join(THIS_DIR, 'fixtures/ubuntu-24.04/clf-vhost-combined.log'), 'r', encoding='utf-8') as f:
+            log = f.read()
+        with open(os.path.join(THIS_DIR, 'fixtures/ubuntu-24.04/clf-vhost-combined-streaming.json'), 'r', encoding='utf-8') as f:
+            expected = json.loads(f.read())
+        self.assertEqual(list(parse(log.splitlines(), quiet=True)), expected)
+
+
+    def test_clf_s_no_virtual_host(self):
+        """
+        Test 'clf-s' with a client address that ends with a colon and a number, which is not a virtual host
+        """
+        rest = ' [20/Oct/2026:10:00:00 +0000] "GET / HTTP/1.1" 200 1'
+        for host in ('2001:db8::1', '203.0.113.9:5678'):
+            for users in ('- -', '- john', '- john doe', 'identd john'):
+                line = f'{host} {users}{rest}'
+                result = list(parse(line.splitlines(), quiet=True))
+                self.assertEqual(result[0]['host'], host)
+                self.assertNotIn('virtual_host', result[0])
+                self.assertNotIn('port', result[0])
+
+    def test_clf_s_text_before_the_host(self):
+        """
+        Test 'clf-s' with an IPv6 virtual host, and with a date before the line, which is not a virtual host
+        """
+        rest = '203.0.113.9 - - [20/Oct/2026:10:00:00 +0000] "GET / HTTP/1.1" 200 1'
+        line = '[2001:db8::1]:443 ' + rest
+        result = list(parse([line], quiet=True))
+        self.assertEqual(result[0]['virtual_host'], '[2001:db8::1]')
+        self.assertEqual(result[0]['port'], 443)
+        line = '2026-10-20T10:00:00 ' + rest
+        self.assertEqual(list(parse([line], quiet=True)), [{'unparsable': line}])
 
 
 if __name__ == '__main__':
