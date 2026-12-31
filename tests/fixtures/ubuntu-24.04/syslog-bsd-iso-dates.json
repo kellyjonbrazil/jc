@@ -4,76 +4,98 @@
     "date": "2026-12-30T23:43:31.984659+00:00",
     "hostname": "vm",
     "tag": "rsyslogd",
-    "content": "rsyslogd's groupid changed to 106"
+    "content": "rsyslogd's groupid changed to 106",
+    "epoch": 1798703011,
+    "epoch_utc": 1798674211
   },
   {
     "priority": null,
     "date": "2026-12-30T23:43:31.984668+00:00",
     "hostname": "vm",
     "tag": "rsyslogd",
-    "content": "rsyslogd's userid changed to 105"
+    "content": "rsyslogd's userid changed to 105",
+    "epoch": 1798703011,
+    "epoch_utc": 1798674211
   },
   {
     "priority": null,
     "date": "2026-12-30T23:43:31.984670+00:00",
     "hostname": "vm",
     "tag": "rsyslogd",
-    "content": "[origin software=\"rsyslogd\" swVersion=\"8.2312.0\" x-pid=\"25032\" x-info=\"https://www.rsyslog.com\"] start"
+    "content": "[origin software=\"rsyslogd\" swVersion=\"8.2312.0\" x-pid=\"25032\" x-info=\"https://www.rsyslog.com\"] start",
+    "epoch": 1798703011,
+    "epoch_utc": 1798674211
   },
   {
     "priority": null,
     "date": "2026-12-30T23:43:32.988688+00:00",
     "hostname": "vm",
     "tag": "myapp",
-    "content": "hello world"
+    "content": "hello world",
+    "epoch": 1798703012,
+    "epoch_utc": 1798674212
   },
   {
     "priority": null,
     "date": "2026-12-30T23:43:32.992170+00:00",
     "hostname": "vm",
     "tag": "cron",
-    "content": "job: x: y"
+    "content": "job: x: y",
+    "epoch": 1798703012,
+    "epoch_utc": 1798674212
   },
   {
     "priority": null,
     "date": "2026-12-30T23:43:32.993910+00:00",
     "hostname": "vm",
     "tag": "kernel",
-    "content": "[77]: [ 12.3] eth0: up"
+    "content": "[77]: [ 12.3] eth0: up",
+    "epoch": 1798703012,
+    "epoch_utc": 1798674212
   },
   {
     "priority": null,
     "date": "2026-12-30T23:43:32.995600+00:00",
     "hostname": "vm",
     "tag": "foo",
-    "content": "-bar.service: with (parens)[1]: z"
+    "content": "-bar.service: with (parens)[1]: z",
+    "epoch": 1798703012,
+    "epoch_utc": 1798674212
   },
   {
     "priority": null,
     "date": "2026-12-30T23:43:32.997849+00:00",
     "hostname": "vm",
     "tag": "root",
-    "content": "plain"
+    "content": "plain",
+    "epoch": 1798703012,
+    "epoch_utc": 1798674212
   },
   {
     "priority": null,
     "date": "2026-12-30T23:43:33.010058+00:00",
     "hostname": "vm",
     "tag": "CRON",
-    "content": "[25080]: (root) CMD (cd / && run-parts --report /etc/cron.hourly)"
+    "content": "[25080]: (root) CMD (cd / && run-parts --report /etc/cron.hourly)",
+    "epoch": 1798703013,
+    "epoch_utc": 1798674213
   },
   {
     "priority": null,
     "date": "2026-12-30T23:43:32.990553+00:00",
     "hostname": "vm",
     "tag": "myapp",
-    "content": "[25075]: Failed: bad key"
+    "content": "[25075]: Failed: bad key",
+    "epoch": 1798703012,
+    "epoch_utc": 1798674212
   },
   {
     "priority": null,
     "date": "2026-12-30T23:43:33.010027+00:00",
     "hostname": "vm",
     "tag": "sshd",
-    "content": "[25080]: Accepted publickey for bob from 192.0.2.5 port 50000 ssh2: ED25519 SHA256:abc"
+    "content": "[25080]: Accepted publickey for bob from 192.0.2.5 port 50000 ssh2: ED25519 SHA256:abc",
+    "epoch": 1798703013,
+    "epoch_utc": 1798674213
   }
 ]

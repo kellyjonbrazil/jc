@@ -102,7 +102,13 @@ class MyTests(unittest.TestCase):
         """
         Test 'syslog_bsd_s' with different forms of ISO dates, with and without a priority
         """
-        for date in ('2026-12-31T22:14:15Z', '2026-12-31T22:14:15+0100', '2026-12-31T22:14:15.003-05:30'):
+        dates = {
+            '2026-12-31T22:14:15Z': 1798755255,
+            '2026-12-31T22:14:15.003000+00:00': 1798755255,
+            '2026-12-31T22:14:15+0100': None,
+            '2026-12-31T22:14:15.003+05:30': None
+        }
+        for date, epoch_utc in dates.items():
             for prefix, priority in (('', None), ('<34>', 34)):
                 line = f'{prefix}{date} mymachine su: failed for bob'
                 result = list(jc.parsers.syslog_bsd_s.parse([line], quiet=True))
@@ -111,8 +117,20 @@ class MyTests(unittest.TestCase):
                     'date': date,
                     'hostname': 'mymachine',
                     'tag': 'su',
-                    'content': 'failed for bob'
+                    'content': 'failed for bob',
+                    'epoch': 1798784055,
+                    'epoch_utc': epoch_utc
                 }])
+
+
+    def test_syslog_bsd_s_epoch_only_with_a_year(self):
+        """
+        Test 'syslog_bsd_s' without timestamp fields for a date that has no year, and in the raw output
+        """
+        line = 'Dec 31 22:14:15 mymachine su: failed for bob'
+        self.assertNotIn('epoch', list(jc.parsers.syslog_bsd_s.parse([line], quiet=True))[0])
+        line = '2026-12-31T22:14:15Z mymachine su: failed for bob'
+        self.assertNotIn('epoch', list(jc.parsers.syslog_bsd_s.parse([line], raw=True, quiet=True))[0])
 
 
 if __name__ == '__main__':

@@ -31,7 +31,9 @@ Schema:
       "hostname":                   string,
       "tag":                        string/null,
       "content":                    string,
-      "unparsable":                 string,  # [0]
+      "epoch":                      integer,       # [1]
+      "epoch_utc":                  integer/null,  # [2]
+      "unparsable":                 string,        # [0]
 
       # below object only exists if using -qq or ignore_exceptions=True
       "_jc_meta": {
@@ -44,6 +46,10 @@ Schema:
     [0] this field exists if the syslog line is not parsable. The value
         is the original syslog line. With -qq or ignore_exceptions=True
         the line is reported in the _jc_meta object instead.
+    [1] only exists if the date has a year (e.g.
+        2026-12-31T22:14:15.003000+01:00). Naive timestamp
+    [2] same as [1], but a timezone-aware timestamp. Null if the date is not
+        UTC
 
 Examples:
 
@@ -64,6 +70,7 @@ from jc.streaming import (
     add_jc_meta, streaming_input_type_check, streaming_line_input_type_check, raise_or_yield
 )
 from jc.exceptions import ParseError
+from jc.parsers.syslog_bsd import _add_epoch
 
 
 class info():
@@ -97,6 +104,8 @@ def _process(proc_data: Dict) -> Dict:
     for key in proc_data:
             if key in int_list:
                 proc_data[key] = jc.utils.convert_to_int(proc_data[key])
+
+    _add_epoch(proc_data)
 
     return proc_data
 

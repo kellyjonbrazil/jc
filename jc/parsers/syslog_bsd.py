@@ -26,12 +26,18 @@ Schema:
         "hostname":                   string,
         "tag":                        string/null,
         "content":                    string,
-        "unparsable":                 string,  # [0]
+        "epoch":                      integer,       # [1]
+        "epoch_utc":                  integer/null,  # [2]
+        "unparsable":                 string         # [0]
       }
     ]
 
     [0] this field exists if the syslog line is not parsable. The value
         is the original syslog line.
+    [1] only exists if the date has a year (e.g.
+        2026-12-31T22:14:15.003000+01:00). Naive timestamp
+    [2] same as [1], but a timezone-aware timestamp. Null if the date is not
+        UTC
 
 Examples:
 
@@ -75,6 +81,19 @@ class info():
 __version__ = info.version
 
 
+def _add_epoch(item: Dict) -> None:
+    """
+    Add the timestamp fields to a record with an ISO date. A date such as
+    `Oct 11 22:14:15` has no year, so there is no timestamp for it.
+    """
+    date = item.get('date')
+
+    if date and date[0].isdigit():
+        ts = jc.utils.timestamp(date, format_hint=(1310, 1330, 1350, 1340))
+        item['epoch'] = ts.naive
+        item['epoch_utc'] = ts.utc
+
+
 def _process(proc_data: List[Dict]) -> List[Dict]:
     """
     Final processing to conform to the schema.
@@ -93,6 +112,8 @@ def _process(proc_data: List[Dict]) -> List[Dict]:
         for key in item:
                 if key in int_list:
                     item[key] = jc.utils.convert_to_int(item[key])
+
+        _add_epoch(item)
 
     return proc_data
 
