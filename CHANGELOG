@@ -110,6 +110,9 @@ jc changelog
   and left out devices. The escapes in it (e.g. `\x20`) are decoded
 - Fix `lsattr` parser to report an error for `lsattr -l`, `-p`, and `-v`, which
   previously gave an empty result
+- Fix `lspci` parser to report an error for output of other options than `-mmv`,
+  `-nmmv`, and `-nnmmv` (e.g. `lspci`), which previously gave one object for all
+  devices
 - Enhance `lsof` parser to add a `protocol` field for network files (e.g.
   `lsof -i`), where the `NODE` column has `TCP` or `UDP`. `node` is `null` there
 - Fix `lsof` parser to report an error for output without a header row (e.g. of
