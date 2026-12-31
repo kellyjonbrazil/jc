@@ -40,7 +40,8 @@ reliably. Use `--time-style=long-iso` or `--time-style=full-iso` instead.
 
 > Note: Long listings need the owner and group columns. Listings without
 > one or both of them (e.g. `ls -g`, `ls -o`, or `ls -lG` with GNU `ls`)
-> raise a `ParseError`.
+> raise a `ParseError`. So do long listings with inode numbers or block counts
+> (e.g. `ls -li` or `ls -ls`).
 
 The `epoch` calculated timestamp field is naive. (i.e. based on the local
 time of the system the parser is run on)
@@ -195,6 +196,7 @@ import jc.utils
 from jc.exceptions import ParseError
 
 _MISSING_COLUMN_MSG = 'Long listings need the owner and group columns: use ls -l without -g, -o, or -G'
+_COUNT_COLUMN_MSG = 'Long listings with inode numbers or block counts are not supported: use ls -l without -i or -s'
 
 _PERM_RE = re.compile(r'[-dclpsbDCMnP?](([-r][-w][-xsS]){2}([-r][-w][-xtT])|\?{9})[+]?')
 # entries `ls` cannot stat print '?' for the permissions and every field
@@ -206,6 +208,9 @@ _NO_STAT_RE = re.compile(r'[-dclpsbDCMnP?]\?{9}')
 _TOTAL_RE = re.compile(r"total [0-9]+([.,'\u2019\u00a0\u202f][0-9]+)*(?: ?[kKMGTPEZYRQ]?(?:iB|B)|[kKMGTPEZYRQ])? *\Z")
 # an entry that starts with a block count (-s) or an inode number (-i)
 _COUNT_FIRST_RE = re.compile(r"[ ]*[0-9]+([.,'\u2019\u00a0\u202f][0-9]+)*[kKMGTPEZYRQ]?(iB|B)? ")
+# the block count and inode number columns before the permissions in a long
+# listing (`ls -ls`, `ls -li`, or both). They are '?' if `ls` cannot stat the entry
+_COUNT_COLUMNS_RE = re.compile(r'(?:' + _COUNT_FIRST_RE.pattern + r'|[ ]*\? ){1,2}[ ]*(?=' + _PERM_RE.pattern + r')')
 _LONG_ISO_DATE_RE = re.compile(r'^-?\d{3,}-\d{2}-\d{2}$')
 _LONG_ISO_TIME_RE = re.compile(r'^\d{2}:\d{2}$')
 # the time and year that `ls -lT` prints on macOS and BSD (e.g. the end of
@@ -706,6 +711,13 @@ def parse(data, raw=False, quiet=False):
             # for each of them, so if the first one has it there are no
             # entries. Otherwise these lines are plain 'ls' filenames
             long_format = has_total
+
+        if not long_format and long_start < line_count and _COUNT_COLUMNS_RE.match(linedata[long_start]):
+            counts = [_COUNT_COLUMNS_RE.match(line) for line in linedata]
+            entries = [line[count.end():] if count else line for line, count in zip(linedata, counts)]
+
+            if long_total or _all_entries_long(entries, long_start):
+                raise ParseError(_COUNT_COLUMN_MSG)
 
         if long_format:
             start = long_start

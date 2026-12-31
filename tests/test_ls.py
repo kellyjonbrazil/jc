@@ -717,16 +717,15 @@ class MyTests(unittest.TestCase):
         result = jc.parsers.ls.parse(data, quiet=True)
         self.assertEqual(result, [{'filename': 'total 1.php'}, {'filename': '-rw-r--r-- 1 root root 0 Jan  1 10:00 readme.txt'}, {'filename': 'invoice.pdf'}])
 
-    def test_ls_s_and_i_total_line(self):
+    def test_ls_s_total_line(self):
         """
-        Test 'ls -s' and 'ls -li' output (not supported): the 'total' line is
-        not reported as a filename
+        Test 'ls -s' output (not supported): the 'total' line is not reported
+        as a filename
         """
         for data in (
             'total 8\n4 file1\n4 file2\n',
             'total 8\n   4 file1\n  12 file2\n',
-            'total 8.0K\n4.0K file1\n',
-            'total 8\n1234 -rw-r--r-- 1 u g 0 Jan  1 10:00 a\n'
+            'total 8.0K\n4.0K file1\n'
         ):
             with self.subTest(data=data):
                 result = jc.parsers.ls.parse(data, quiet=True)
@@ -1249,6 +1248,42 @@ class MyTests(unittest.TestCase):
             with self.subTest(name):
                 with self.assertRaisesRegex(ParseError, 'owner and group columns'):
                     jc.parsers.ls.parse(data, quiet=True)
+
+    def test_ls_l_inode_or_block_count_column(self):
+        """
+        Test long listings with inode numbers or block counts (e.g. 'ls -li' or
+        'ls -ls'), which raise a ParseError instead of reading each line as a
+        filename. Real output of macOS 27.2
+        """
+        listings = {
+            '-li': (
+                'total 13984\n'
+                '1152921500312611924 -rwxr-xr-x  2 root  wheel   166816 Nov  6 10:22 [\n'
+                '1152921500312611926 -r-xr-xr-x  1 root  wheel  1961872 Nov  6 10:22 bash\n'
+            ),
+            '-lsh': (
+                'total 13984\n'
+                '  48 -rwxr-xr-x  2 root  wheel   163K Nov  6 10:22 [\n'
+                '2080 -r-xr-xr-x  1 root  wheel   1.9M Nov  6 10:22 bash\n'
+            ),
+            '-lis, files': (
+                '1152921500312611928  48 -rwxr-xr-x  1 root  wheel  184336 Nov  6 10:22 /bin/cat\n'
+                '1152921500312611962 112 -rwxr-xr-x  1 root  wheel  252512 Nov  6 10:22 /bin/ls\n'
+            )
+        }
+
+        for name, data in listings.items():
+            with self.subTest(name):
+                with self.assertRaisesRegex(ParseError, 'inode numbers or block counts'):
+                    jc.parsers.ls.parse(data, quiet=True)
+
+    def test_ls_filename_like_inode_column(self):
+        """
+        Test that a filename of plain 'ls' can look like a line of 'ls -li'
+        """
+        data = '12 -rwxr-xr-x  1 root  wheel  5 Nov  6 10:22 a\nb\n'
+        expected = [{'filename': name} for name in data.splitlines()]
+        self.assertEqual(jc.parsers.ls.parse(data, quiet=True), expected)
 
     def test_ls_l_numbers_like_dates(self):
         """

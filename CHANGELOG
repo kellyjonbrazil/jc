@@ -97,6 +97,9 @@ jc changelog
 - Fix `ls` and `ls-s` parsers to report an error for long listings without the
   owner or group column (e.g. `ls -g`, `ls -o`, or `ls -lG` with GNU `ls`),
   which previously gave shifted fields and an empty `filename`
+- Fix `ls` parser to report an error for long listings with inode numbers or
+  block counts (`ls -li` and `ls -ls`), which previously gave each line as a
+  filename
 - Fix `ls` and `ls-s` parsers to not be slow with `ls -lh` since v1.27.1. `df`,
   `free`, `lsblk`, and `top` also convert sizes faster
 - Fix `ls` and `ls-s` parsers for `ls -lZ`, which gave shifted fields. The
