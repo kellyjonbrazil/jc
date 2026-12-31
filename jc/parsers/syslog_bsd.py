@@ -4,6 +4,10 @@ This parser accepts a single syslog line string or multiple syslog lines
 separated by newlines. A warning message to `STDERR` will be printed if an
 unparsable line is found unless `--quiet` or `quiet=True` is used.
 
+Dates like `2026-12-31T22:14:15.003000+01:00` are also supported. `rsyslog`
+writes them to the log files of current Debian and Ubuntu releases, and
+`journalctl -o short-iso` prints them.
+
 Usage (cli):
 
     $ echo '<34>Oct 11 22:14:15 mymachine su: su root...' | jc --syslog-bsd
@@ -22,12 +26,18 @@ Schema:
         "hostname":                   string,
         "tag":                        string/null,
         "content":                    string,
-        "unparsable":                 string,  # [0]
+        "epoch":                      integer,       # [1]
+        "epoch_utc":                  integer/null,  # [2]
+        "unparsable":                 string         # [0]
       }
     ]
 
     [0] this field exists if the syslog line is not parsable. The value
         is the original syslog line.
+    [1] only exists if the date has a year (e.g.
+        2026-12-31T22:14:15.003000+01:00). Naive timestamp
+    [2] same as [1], but a timezone-aware timestamp. Null if the date is not
+        UTC
 
 Examples:
 
@@ -60,7 +70,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.2'
+    version = '1.3'
     description = 'Syslog RFC 3164 string parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -69,6 +79,19 @@ class info():
 
 
 __version__ = info.version
+
+
+def _add_epoch(item: Dict) -> None:
+    """
+    Add the timestamp fields to a record with an ISO date. A date such as
+    `Oct 11 22:14:15` has no year, so there is no timestamp for it.
+    """
+    date = item.get('date')
+
+    if date and date[0].isdigit():
+        ts = jc.utils.timestamp(date, format_hint=(1310, 1330, 1350, 1340))
+        item['epoch'] = ts.naive
+        item['epoch_utc'] = ts.utc
 
 
 def _process(proc_data: List[Dict]) -> List[Dict]:
@@ -89,6 +112,8 @@ def _process(proc_data: List[Dict]) -> List[Dict]:
         for key in item:
                 if key in int_list:
                     item[key] = jc.utils.convert_to_int(item[key])
+
+        _add_epoch(item)
 
     return proc_data
 
@@ -122,7 +147,10 @@ def parse(
         (?!\s)
         (?P<priority><\d{1,3}>)?
         (?P<header>
-            (?P<date>[A-Z][a-z][a-z]\s{1,2}\d{1,2}\s\d{2}?:\d{2}:\d{2})?\s
+            (?P<date>
+                [A-Z][a-z][a-z]\s{1,2}\d{1,2}\s\d{2}?:\d{2}:\d{2}|
+                \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:?\d{2})
+            )?\s
             (?P<host>[\w][\w\d\.:@-]*)?\s
         )
         (?P<msg>
