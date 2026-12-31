@@ -1,0 +1,29 @@
+ Volume in drive C is OS
+ Volume Serial Number is 1234-5678
+
+ Directory of C:\Users\Default
+
+25-07-2025  11:44 PM    <DIR>                       NT AUTHORITY\SYSTEM    .
+25-07-2026  08:25 PM    <DIR>                       NT AUTHORITY\SYSTEM    ..
+25-07-2025  11:40 PM    <DIR>                       NT AUTHORITY\SYSTEM    AppData
+25-07-2025  11:44 PM    <JUNCTION>     APPLIC~1     NT AUTHORITY\SYSTEM    Application Data [C:\Users\Default\AppData\Roaming]
+25-07-2025  11:44 PM    <JUNCTION>                  NT AUTHORITY\SYSTEM    Cookies [C:\Users\Default\AppData\Local\Microsoft\Windows\INetCookies]
+07-05-2022  10:54 AM    <DIR>                       NT AUTHORITY\SYSTEM    Desktop
+14-01-2024  01:53 AM    <DIR>          DOCUME~1     NT AUTHORITY\SYSTEM    Documents
+07-05-2022  10:54 AM    <DIR>          DOWNLO~1     NT AUTHORITY\SYSTEM    Downloads
+07-05-2022  10:54 AM    <DIR>          FAVORI~1     NT AUTHORITY\SYSTEM    Favorites
+07-05-2022  10:54 AM    <DIR>                       NT AUTHORITY\SYSTEM    Links
+25-07-2025  11:44 PM    <JUNCTION>     LOCALS~1     NT AUTHORITY\SYSTEM    Local Settings [C:\Users\Default\AppData\Local]
+07-05-2022  10:54 AM    <DIR>                       NT AUTHORITY\SYSTEM    Music
+25-07-2025  11:44 PM    <JUNCTION>     MYDOCU~1     NT AUTHORITY\SYSTEM    My Documents [C:\Users\Default\Documents]
+25-07-2025  11:44 PM    <JUNCTION>                  NT AUTHORITY\SYSTEM    NetHood [C:\Users\Default\AppData\Roaming\Microsoft\Windows\Network Shortcuts]
+07-05-2022  10:54 AM    <DIR>                       NT AUTHORITY\SYSTEM    Pictures
+25-07-2025  11:44 PM    <JUNCTION>     PRINTH~1     NT AUTHORITY\SYSTEM    PrintHood [C:\Users\Default\AppData\Roaming\Microsoft\Windows\Printer Shortcuts]
+25-07-2025  11:44 PM    <JUNCTION>                  NT AUTHORITY\SYSTEM    Recent [C:\Users\Default\AppData\Roaming\Microsoft\Windows\Recent]
+07-05-2022  10:54 AM    <DIR>                       NT AUTHORITY\SYSTEM    Saved Games
+25-07-2025  11:44 PM    <JUNCTION>                  NT AUTHORITY\SYSTEM    SendTo [C:\Users\Default\AppData\Roaming\Microsoft\Windows\SendTo]
+25-07-2025  11:44 PM    <JUNCTION>     STARTM~1     NT AUTHORITY\SYSTEM    Start Menu [C:\Users\Default\AppData\Roaming\Microsoft\Windows\Start Menu]
+25-07-2025  11:44 PM    <JUNCTION>     TEMPLA~1     NT AUTHORITY\SYSTEM    Templates [C:\Users\Default\AppData\Roaming\Microsoft\Windows\Templates]
+07-05-2022  10:54 AM    <DIR>                       NT AUTHORITY\SYSTEM    Videos
+               0 File(s)              0 bytes
+              22 Dir(s)   6,795,542,528 bytes free
