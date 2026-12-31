@@ -94,6 +94,8 @@ jc changelog
   `iptables-save`, which previously gave an empty result
 - Fix `last` parser to report an error for `last -a`, which previously gave the
   hostname in `duration` or left it out
+- Fix `last` parser to report an error for `last --time-format=iso` and
+  `--time-format=notime`, which previously gave shifted fields
 - Fix `last` parser for `last -s` on macOS and FreeBSD, which left `duration`
   empty. The value is now also in `duration_seconds`
 - Fix `ls` and `ls-s` parsers to report an error for long listings without the
