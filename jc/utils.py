@@ -507,7 +507,7 @@ def convert_to_bool(value: object) -> bool:
     #   if float converts, then bool the result
     #   if float does not convert then look for truthy string and bool True
     #   else False
-    truthy = ['y', 'yes', 'true', '*']
+    truthy = ['y', 'yes', 'true', 'on', '*']
 
     if isinstance(value, (int, float)):
         return bool(value)
@@ -521,7 +521,7 @@ def convert_to_bool(value: object) -> bool:
             pass
 
         if value:
-            return value.lower() in truthy
+            return value.strip().lower() in truthy
 
     return False
 
