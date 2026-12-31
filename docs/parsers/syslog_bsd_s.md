@@ -12,6 +12,10 @@ This parser accepts a single syslog line string or multiple syslog lines
 separated by newlines. A warning message to `STDERR` will be printed if an
 unparsable line is found unless `--quiet` or `quiet=True` is used.
 
+Dates like `2026-12-31T22:14:15.003000+01:00` are also supported. `rsyslog`
+writes them to the log files of current Debian and Ubuntu releases, and
+`journalctl -o short-iso` prints them.
+
 Usage (cli):
 
     $ echo '<34>Oct 11 22:14:15 mymachine su: su ro...' | jc --syslog-bsd-s
@@ -32,7 +36,9 @@ Schema:
       "hostname":                   string,
       "tag":                        string/null,
       "content":                    string,
-      "unparsable":                 string,  # [0]
+      "epoch":                      integer,       # [1]
+      "epoch_utc":                  integer/null,  # [2]
+      "unparsable":                 string,        # [0]
 
       # below object only exists if using -qq or ignore_exceptions=True
       "_jc_meta": {
@@ -45,6 +51,10 @@ Schema:
     [0] this field exists if the syslog line is not parsable. The value
         is the original syslog line. With -qq or ignore_exceptions=True
         the line is reported in the _jc_meta object instead.
+    [1] only exists if the date has a year (e.g.
+        2026-12-31T22:14:15.003000+01:00). Naive timestamp
+    [2] same as [1], but a timezone-aware timestamp. Null if the date is not
+        UTC
 
 Examples:
 
@@ -90,4 +100,4 @@ Compatibility:  linux, darwin, cygwin, win32, aix, freebsd
 
 Source: [`jc/parsers/syslog_bsd_s.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/syslog_bsd_s.py)
 
-Version 1.2 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.3 by Kelly Brazil (kellyjonbrazil@gmail.com)
