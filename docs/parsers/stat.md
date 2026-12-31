@@ -27,6 +27,9 @@ fields, and prints the `type` in title case (e.g. `Regular File`).
 > such a name, but a name that contains whole, well-formed `stat` records
 > cannot be detected.
 
+> Note: `stat -f` prints the status of the file system instead of the file,
+> which raises a `ParseError`.
+
 Usage (cli):
 
     $ stat * | jc --stat
