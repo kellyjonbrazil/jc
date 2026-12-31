@@ -318,12 +318,16 @@ Examples:
       }
     ]
 """
+import re
 import jc.utils
+
+# a TTL of `+ttlunits`, e.g. `1h30m`
+_TTL_UNITS_RE = re.compile(r'(?:(\d+)w)?(?:(\d+)d)?(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?')
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '2.7'
+    version = '2.8'
     description = '`dig` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -333,6 +337,16 @@ class info():
 
 
 __version__ = info.version
+
+
+def _ttl_to_int(ttl):
+    """Return the number of seconds of a TTL, which can have units"""
+    units = _TTL_UNITS_RE.fullmatch(ttl)
+    if not ttl or not units:
+        return jc.utils.convert_to_int(ttl)
+
+    weeks, days, hours, minutes, seconds = (int(value or 0) for value in units.groups())
+    return (((weeks * 7 + days) * 24 + hours) * 60 + minutes) * 60 + seconds
 
 
 def _process(proc_data):
@@ -357,7 +371,7 @@ def _process(proc_data):
 
         if 'axfr' in entry:
             for ax in entry['axfr']:
-                ax['ttl'] = jc.utils.convert_to_int(ax['ttl'])
+                ax['ttl'] = _ttl_to_int(ax['ttl'])
 
         if 'opt_pseudosection' in entry:
             if 'edns' in entry['opt_pseudosection']:
@@ -371,15 +385,15 @@ def _process(proc_data):
 
         if 'answer' in entry:
             for ans in entry['answer']:
-                ans['ttl'] = jc.utils.convert_to_int(ans['ttl'])
+                ans['ttl'] = _ttl_to_int(ans['ttl'])
 
         if 'additional' in entry:
             for add in entry['additional']:
-                add['ttl'] = jc.utils.convert_to_int(add['ttl'])
+                add['ttl'] = _ttl_to_int(add['ttl'])
 
         if 'authority' in entry:
             for auth in entry['authority']:
-                auth['ttl'] = jc.utils.convert_to_int(auth['ttl'])
+                auth['ttl'] = _ttl_to_int(auth['ttl'])
 
         if 'when' in entry:
             ts = jc.utils.timestamp(entry['when'], format_hint=(1000, 7000))

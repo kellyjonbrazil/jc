@@ -27,6 +27,8 @@ jc changelog
 - Fix `df` parser for `df -i` on Linux to convert `inodes` to an integer, and add
   the `iused_percent` field. Note: `inodes` was a string before. `iuse%` is
   unchanged
+- Fix `dig` parser for `dig +ttlunits`. A `ttl` such as `1h30m` is now converted
+  to seconds, and was previously read as `130`
 - Fix `dir` parser for the date, time, and size formats of other Windows regions
   (e.g. `31.12.2026  13:13`), which gave an empty result or wrong values. `epoch`
   is `null` for formats other than the one of the United States and
