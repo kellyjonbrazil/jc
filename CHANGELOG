@@ -200,6 +200,9 @@ jc changelog
   an error
 - Fix `syslog` and `syslog-s` parsers to not be slow with many `[` characters in
   the structured data
+- Fix `syslog-bsd` and `syslog-bsd-s` parsers to support the ISO dates that
+  `rsyslog` writes on current Debian and Ubuntu releases, which were unparsable.
+  These records also have the new `epoch` and `epoch_utc` fields
 - Fix `systemctl` parser for output with a `JOB` column, which is printed while
   any unit has a pending job. The description of the other units was read as the
   `job` value. Note: all records now have a `job` field, which is `null` for a
