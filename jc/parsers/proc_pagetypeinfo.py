@@ -45,13 +45,15 @@ Schema:
           "movable":                  integer,
           "reclaimable":              integer,
           "high_atomic":              integer,
-          "isolate":                  integer
+          "cma":                      integer,  # [1]
+          "isolate":                  integer   # [1]
         }
       ]
     }
 
     [0] array index correlates to the Order number.
         E.g. free[0] is the value for Order 0
+    [1] only if the kernel was built with this type
 
 Examples:
 
@@ -111,13 +113,13 @@ Examples:
       ]
     }
 """
-from typing import Dict
+from typing import Dict, List
 import jc.utils
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.1'
+    version = '1.2'
     description = '`/proc/pagetypeinfo` file parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -167,6 +169,7 @@ def parse(
 
     raw_output: Dict = {}
     section = ''
+    block_types: List[str] = []
 
     if jc.utils.has_data(data):
 
@@ -188,6 +191,11 @@ def parse(
             if line.startswith('Number of blocks type'):
                 section = 'num_blocks_type'
                 raw_output['num_blocks_type'] = []
+                # the types and their order depend on the kernel
+                block_types = [
+                    'high_atomic' if x == 'HighAtomic' else x.lower()
+                    for x in line.split()[4:]
+                ]
                 continue
 
             # Free pages count per migrate type at order       0      1      2      3      4      5      6      7      8      9     10
@@ -212,13 +220,9 @@ def parse(
 
                 output_line = {
                     'node': int(split_line[1]),
-                    'zone': split_line[3],
-                    'unmovable': int(split_line[4]),
-                    'movable': int(split_line[5]),
-                    'reclaimable': int(split_line[6]),
-                    'high_atomic': int(split_line[7]),
-                    'isolate': int(split_line[8]),
+                    'zone': split_line[3]
                 }
+                output_line.update(zip(block_types, map(int, split_line[4:])))
 
                 raw_output['num_blocks_type'].append(output_line)
                 continue
