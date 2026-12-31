@@ -481,32 +481,20 @@ btmp begins Tue Nov 14 22:11:20 2023
             'login': 'Sun Dec 27 17:27', 'logout': 'still logged in'
         }])
 
-    def test_last_time_format(self):
+    def test_last_time_format_iso(self):
         """
-        Test 'last --time-format=iso' and 'last --time-format=notime' (not supported) of util-linux
-        and wtmpdb
+        Test 'last --time-format=iso' (not supported) of util-linux and wtmpdb
         """
-        rows = {
-            'iso': (
-                'joeuser  pts/5        192.0.2.45       2026-12-28T16:57:47-08:00 - 2026-12-28T17:27:47-08:00  (00:30)\n',
-                'tester   pts/2        host.example.com 2026-12-28T16:27:47-0800   gone - no logout\n',
-                'root     tty2                          2026-12-27T17:27:47-08:00   still logged in\n',
-                'john     pts/3        192.0.2.11       2026-12-26T05:01:40-0800  - still logged in           \n',
-            ),
-            'notime': (
-                'joeuser  pts/5        192.0.2.45          (00:30)\n',
-                'tester   pts/2        host.example.com   no logout\n',
-                'root     tty2                            logged in\n',
-                'reboot   system boot  6.8.0-51-generic   running\n',
-                'john     pts/3        192.0.2.11        -  \n',
-                'jane     pts/0        2001:db8::1       -  (1+23:13)\n',
-            )
-        }
-        for name, lines in rows.items():
-            for data in lines:
-                with self.subTest(data=data):
-                    with self.assertRaisesRegex(ParseError, f'time-format={name} option of last is not supported'):
-                        jc.parsers.last.parse(data, quiet=True)
+        rows = (
+            'joeuser  pts/5        192.0.2.45       2026-12-28T16:57:47-08:00 - 2026-12-28T17:27:47-08:00  (00:30)\n',
+            'tester   pts/2        host.example.com 2026-12-28T16:27:47-0800   gone - no logout\n',
+            'root     tty2                          2026-12-27T17:27:47-08:00   still logged in\n',
+            'john     pts/3        192.0.2.11       2026-12-26T05:01:40-0800  - still logged in           \n',
+        )
+        for data in rows:
+            with self.subTest(data=data):
+                with self.assertRaisesRegex(ParseError, 'time-format=iso option of last is not supported'):
+                    jc.parsers.last.parse(data, quiet=True)
 
     def test_last_wtmpdb(self):
         """

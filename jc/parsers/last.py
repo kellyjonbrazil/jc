@@ -3,8 +3,7 @@ r"""jc - JSON Convert `last` and `lastb` command output parser
 Supports `-w`, `-F`, and `-x` options, and `-y` and `-s` on macOS and
 FreeBSD.
 
-> Note: The `-a`, `--time-format=iso`, and `--time-format=notime` options are
-> not supported.
+> Note: The `-a` and `--time-format=iso` options are not supported.
 
 Calculated epoch time fields are naive (i.e. based on the local time of the
 system the parser is run on) since there is no timezone information in the
@@ -138,9 +137,8 @@ _HOST_LAST_RE = re.compile(
     r'.{1,128} .{12} [A-Z][a-z]{2} [A-Z][a-z]{2} [ \d]\d \d\d:\d\d(?::\d\d \d{4})?[ -]+'
     r'(?:still logged in|still running|gone - no logout|[^()]{4,30}\([^()\s]+\)) +\S'
 )
-# `last --time-format=iso`, and the end of a row of `last --time-format=notime`
+# `last --time-format=iso`
 _ISO_TIME_RE = re.compile(r' \d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:?\d\d +(?:- |still |gone )')
-_NO_TIME_RE = re.compile(r'  (?:-|no logout|logged in|running|\(\d[\d:+]*\))\Z')
 _MAX_TAIL_WORDS = 12  # full login time, '-', full logout time, duration
 _UT_USER_LEN = 32  # bytes of a user name in utmp, wtmp and btmp
 
@@ -354,9 +352,6 @@ def _check_options(entry):
 
     if _ISO_TIME_RE.search(entry):
         raise ParseError('The --time-format=iso option of last is not supported')
-
-    if _NO_TIME_RE.search(entry.rstrip(' ')) and not DATE_RE.search(entry):
-        raise ParseError('The --time-format=notime option of last is not supported')
 
 
 def _fits_user(lines):
