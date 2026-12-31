@@ -53,12 +53,13 @@ Examples:
     }
 """
 import math
+import re
 import jc.utils
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.4'
+    version = '1.5'
     description = '`sysctl` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -120,7 +121,10 @@ def parse(data, raw=False, quiet=False):
 
         # linux uses = and bsd uses :
         # the first one in the line counts, since values can contain the other one
-        if ' = ' in data[0].split(': ', maxsplit=1)[0]:
+        # sysctl -e on macos and freebsd uses = without spaces
+        if re.match(r'[^\s:=]+=', data[0]):
+            delim = '='
+        elif ' = ' in data[0].split(': ', maxsplit=1)[0]:
             delim = ' = '
         else:
             delim = ': '

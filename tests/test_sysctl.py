@@ -122,6 +122,28 @@ class MyTests(unittest.TestCase):
         expected = {'kernel.core_pattern': '|/bin/handler: %p = %e', 'kernel.pid_max': 32768}
         self.assertEqual(jc.parsers.sysctl.parse(data, quiet=True), expected)
 
+    def test_sysctl_e(self):
+        """
+        Test 'sysctl -e' on macOS and FreeBSD, which prints = without spaces
+        """
+        data = (
+            'kern.boottime={ sec = 1700000000, usec = 123456 } Tue Nov 14 14:13:20 2023\n'
+            'kern.ostype=Darwin\n'
+            'kern.version=Darwin Kernel Version 23.1.0: Mon Oct  9 21:27:24 PDT 2023; root:xnu-10002.41.9~6/RELEASE_ARM64\n'
+            'kern.maxproc=4000\n'
+            'kern.bootargs=\n'
+        )
+        with_colon = '\n'.join(line.replace('=', ': ', 1) for line in data.splitlines()) + '\n'
+        expected = {
+            'kern.boottime': '{ sec = 1700000000, usec = 123456 } Tue Nov 14 14:13:20 2023',
+            'kern.ostype': 'Darwin',
+            'kern.version': 'Darwin Kernel Version 23.1.0: Mon Oct  9 21:27:24 PDT 2023; root:xnu-10002.41.9~6/RELEASE_ARM64',
+            'kern.maxproc': 4000,
+            'kern.bootargs': ''
+        }
+        self.assertEqual(jc.parsers.sysctl.parse(data, quiet=True), expected)
+        self.assertEqual(jc.parsers.sysctl.parse(with_colon, quiet=True), expected)
+
 
 if __name__ == '__main__':
     unittest.main()
