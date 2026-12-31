@@ -380,6 +380,33 @@ class MyTests(unittest.TestCase):
         result = jc.parsers.dig.parse(data, quiet=True)
         self.assertEqual(result[0]['question'], {'name': 'old.shop.example.', 'class': 'IN', 'type': 'A'})
 
+    def test_dig_ttlunits(self):
+        """
+        Test 'dig +ttlunits', which prints the TTL with units (e.g. 1h30m)
+        """
+        data = (
+            '; <<>> DiG 9.18.51 <<>> @127.0.0.1 example.com A +noedns +ttlunits\n'
+            ';; ANSWER SECTION:\n'
+            't0.example.com.\t\t0s\tIN\tA\t192.0.2.1\n'
+            't300.example.com.\t5m\tIN\tA\t192.0.2.7\n'
+            't3600.example.com.\t1h\tIN\tA\t192.0.2.9\n'
+            't694861.example.com.\t1w1d1h1m1s IN\tA\t192.0.2.15\n'
+            't2147483647.example.com. 3550w5d3h14m7s\tIN A\t192.0.2.17\n'
+            '\n'
+            ';; AUTHORITY SECTION:\n'
+            'example.com.\t\t1h30m\tIN\tNS\tns1.example.com.\n'
+            '\n'
+            ';; ADDITIONAL SECTION:\n'
+            'ns1.example.com.\t1d1h1m1s IN\tA\t192.0.2.53\n'
+        )
+        result = jc.parsers.dig.parse(data, quiet=True)[0]
+        self.assertEqual([x['ttl'] for x in result['answer']], [0, 300, 3600, 694861, 2147483647])
+        self.assertEqual(result['authority'][0]['ttl'], 5400)
+        self.assertEqual(result['additional'][0]['ttl'], 90061)
+
+        raw = jc.parsers.dig.parse(data, raw=True, quiet=True)[0]
+        self.assertEqual(raw['answer'][3]['ttl'], '1w1d1h1m1s')
+
 
 if __name__ == '__main__':
     unittest.main()

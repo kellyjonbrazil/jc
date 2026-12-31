@@ -2,6 +2,7 @@ import os
 import json
 import unittest
 import jc.parsers.last
+from jc.exceptions import ParseError
 
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -448,6 +449,64 @@ btmp begins Tue Nov 14 22:11:20 2023
             jc.parsers.last.parse(data, quiet=True),
             [{'user': 'kbrazil', 'tty': 'console', 'hostname': None, 'login': 'Thu Jan 1 2026 10:00', 'logout': 'crash', 'duration': '172800', 'duration_seconds': 172800}]
         )
+
+    def test_last_a(self):
+        """
+        Test 'last -a', 'last -aF' and 'lastb -a' (not supported), which print the hostname at the
+        end of the row
+        """
+        rows = (
+            'joeuser  pts/3        Mon Dec 28 19:22    gone - no logout  tmux(8801).%0\n',
+            'joeuser  pts/5        Mon Dec 28 16:57   still logged in    192.0.2.45\n',
+            'joeuser  pts/0        Wed Dec 23 19:27 - 21:27  (02:00)     192.0.2.44\n',
+            'tester   pts/2        Mon Nov 23 19:27 - down  (1+00:00)    a-very-long-hostname.subdomain.example.com\n',
+            'reboot   system boot  Fri Dec 25 19:27   still running      6.8.0-51-generic\n',
+            'joeuser  ssh:notty    Tue Dec 22 21:13 - 21:13  (00:00)     192.0.2.3\n',
+            'joeuser  pts/3        Mon Dec 28 19:22:47 2026   gone - no logout                      192.0.2.44\n',
+            'joeuser  pts/0        Wed Dec 23 19:27:47 2026 - Wed Dec 23 21:27:47 2026  (02:00)     192.0.2.44\n',
+            'joeuser  pts/0        Wed Nov 25 19:27:47 2026 - crash                    (3+00:00)    198.51.100.23\n',
+            '\u65e5\u672c\u8a9e pts/2        Tue Dec 22 20:59    gone - no logout  192.0.2.2\n',
+        )
+        no_host = 'root     tty2         Sun Dec 27 17:27   still logged in\n'
+
+        for row in rows:
+            for data in (row, no_host + row + '\nwtmp begins Sun Nov 23 19:27:47 2025\n'):
+                with self.subTest(data=data):
+                    with self.assertRaisesRegex(ParseError, 'option of last is not supported'):
+                        jc.parsers.last.parse(data, quiet=True)
+
+        # rows without a hostname are the same as without -a
+        self.assertEqual(jc.parsers.last.parse(no_host, quiet=True), [{
+            'user': 'root', 'tty': 'tty2', 'hostname': None,
+            'login': 'Sun Dec 27 17:27', 'logout': 'still logged in'
+        }])
+
+    def test_last_time_format(self):
+        """
+        Test 'last --time-format=iso' and 'last --time-format=notime' (not supported) of util-linux
+        and wtmpdb
+        """
+        rows = {
+            'iso': (
+                'joeuser  pts/5        192.0.2.45       2026-12-28T16:57:47-08:00 - 2026-12-28T17:27:47-08:00  (00:30)\n',
+                'tester   pts/2        host.example.com 2026-12-28T16:27:47-0800   gone - no logout\n',
+                'root     tty2                          2026-12-27T17:27:47-08:00   still logged in\n',
+                'john     pts/3        192.0.2.11       2026-12-26T05:01:40-0800  - still logged in           \n',
+            ),
+            'notime': (
+                'joeuser  pts/5        192.0.2.45          (00:30)\n',
+                'tester   pts/2        host.example.com   no logout\n',
+                'root     tty2                            logged in\n',
+                'reboot   system boot  6.8.0-51-generic   running\n',
+                'john     pts/3        192.0.2.11        -  \n',
+                'jane     pts/0        2001:db8::1       -  (1+23:13)\n',
+            )
+        }
+        for name, lines in rows.items():
+            for data in lines:
+                with self.subTest(data=data):
+                    with self.assertRaisesRegex(ParseError, f'time-format={name} option of last is not supported'):
+                        jc.parsers.last.parse(data, quiet=True)
 
     def test_last_wtmpdb(self):
         """
