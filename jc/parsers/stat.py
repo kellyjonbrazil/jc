@@ -22,6 +22,9 @@ fields, and prints the `type` in title case (e.g. `Regular File`).
 > such a name, but a name that contains whole, well-formed `stat` records
 > cannot be detected.
 
+> Note: `stat -f` prints the status of the file system instead of the file,
+> which raises a `ParseError`.
+
 Usage (cli):
 
     $ stat * | jc --stat
@@ -220,6 +223,9 @@ _LINUX_ACCESS_RE = re.compile(
 # The `File:` field of a symbolic link in uutils `stat`: "name" -> "target"
 _UUTILS_LINK_RE = re.compile(r'".*?" -> ".*"\Z', re.DOTALL)
 
+# The second line of a `stat -f` record, which has no `  Size:` line
+_FILE_SYSTEM_RE = re.compile(r'    ID: \S+ +Namelen: ')
+
 # The second line of the Linux format. uutils `stat` prints `  size:`.
 _SIZE_LABELS = ('  Size:', '  size:')
 
@@ -314,6 +320,15 @@ def _linux_record_changed(changed, labels):
     line, or is missing the Size:, Device: or Access: (permissions) line.
     """
     return changed or not {'size', 'device', 'access'} <= labels
+
+
+def _check_file_system(name_lines):
+    """
+    Raise a ParseError if a Linux record without a Size: line is the output
+    of `stat -f`. `name_lines` are the lines from its `File:` line on.
+    """
+    if any(_FILE_SYSTEM_RE.match(line) for line in name_lines[1:]):
+        raise ParseError('The output of `stat -f` (file system status) is not supported.')
 
 
 def _join_name(output_line, name_lines):
@@ -411,6 +426,7 @@ def parse(data, raw=False, quiet=False):
             if line.find('File:') == 2:
                 if output_line:  # Reached a new file stat info.
                     if in_name:
+                        _check_file_system(name_lines)
                         _join_name(output_line, name_lines)
 
                     if _linux_record_changed(changed, labels):
@@ -511,6 +527,7 @@ def parse(data, raw=False, quiet=False):
 
         if output_line:
             if in_name:
+                _check_file_system(name_lines)
                 _join_name(output_line, name_lines)
 
             if _linux_record_changed(changed, labels):

@@ -420,6 +420,51 @@ btmp begins Tue Nov 14 22:11:20 2023
             ]
         )
 
+    def test_last_day_first(self):
+        """
+        Test 'last', 'last -y', and 'last -s' on macOS 27.2.1 in the en_IN locale, which print the day before the month (also en_GB and en_AU)
+        """
+        data = (
+            'user       ttys000                         Thu 31 Dec 15:29   still logged in\n'
+            'user       ttys001                         Wed 30 Dec 15:08 - 15:08  (00:00)\n'
+            'reboot time                                Tue  8 Dec 07:09\n'
+            'user       ttys001                         Tue  8 Dec 06:03 - crash  (01:05)\n'
+            'user       console                         Sat  5 Dec 11:35 - crash (2+19:34)\n'
+        )
+        expected = [
+            {"user":"user","tty":"ttys000","hostname":None,"login":"Thu 31 Dec 15:29","logout":"still logged in"},
+            {"user":"user","tty":"ttys001","hostname":None,"login":"Wed 30 Dec 15:08","logout":"15:08","duration":"00:00"},
+            {"user":"reboot time","tty":None,"hostname":None,"login":"Tue 8 Dec 07:09"},
+            {"user":"user","tty":"ttys001","hostname":None,"login":"Tue 8 Dec 06:03","logout":"crash","duration":"01:05"},
+            {"user":"user","tty":"console","hostname":None,"login":"Sat 5 Dec 11:35","logout":"crash","duration":"67:34"}
+        ]
+        self.assertEqual(jc.parsers.last.parse(data, quiet=True), expected)
+
+        # the same rows with a hostname
+        data = data.replace('ttys001                 ', 'ttys001  192.168.1.20   ')
+        for entry in expected:
+            if entry['tty'] == 'ttys001':
+                entry['hostname'] = '192.168.1.20'
+        self.assertEqual(jc.parsers.last.parse(data, quiet=True), expected)
+
+        # last -y
+        data = (
+            'user       ttys000                         Thu 31 Dec 2026 15:29   still logged in\n'
+            'user       ttys001                         Wed 30 Dec 2026 15:08 - 15:08  (00:00)\n'
+        )
+        expected = [
+            {"user":"user","tty":"ttys000","hostname":None,"login":"Thu 31 Dec 2026 15:29","logout":"still logged in"},
+            {"user":"user","tty":"ttys001","hostname":None,"login":"Wed 30 Dec 2026 15:08","logout":"15:08","duration":"00:00"}
+        ]
+        self.assertEqual(jc.parsers.last.parse(data, quiet=True), expected)
+
+        # last -s
+        data = 'user       ttys000                         Wed 30 Dec 14:18 - 14:18  (       0)\n'
+        expected = [
+            {"user":"user","tty":"ttys000","hostname":None,"login":"Wed 30 Dec 14:18","logout":"14:18","duration":"0","duration_seconds":0}
+        ]
+        self.assertEqual(jc.parsers.last.parse(data, quiet=True), expected)
+
     def test_last_s(self):
         """
         Test 'last -s' and 'last -s -y' on macOS 26.5.2, which print the

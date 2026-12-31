@@ -68,6 +68,17 @@ class MyTests(unittest.TestCase):
         )
         self.assertEqual(jc.parsers.systemctl.parse(data, quiet=True), [])
 
+    def test_systemctl_no_units_and_no_header(self):
+        """
+        Test 'systemctl --failed' with no failed units on systemd 237 and older,
+        which print no header (written after the source of systemd 237)
+        """
+        data = (
+            '0 loaded units listed. Pass --all to see loaded but inactive units, too.\n'
+            "To show all installed unit files use 'systemctl list-unit-files'.\n"
+        )
+        self.assertEqual(jc.parsers.systemctl.parse(data, quiet=True), [])
+
     def test_systemctl_nodata(self):
         """
         Test 'systemctl' with no data

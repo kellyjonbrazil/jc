@@ -360,7 +360,7 @@ from jc.exceptions import ParseError
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '2.1'
+    version = '2.2'
     description = '`lsusb` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -574,7 +574,8 @@ class _LsUsb:
         port_field = first_split[0].strip()
         second_split = first_split[1].split(maxsplit=1)
         port_val = second_split[0]
-        attributes = second_split[1].split()
+        # a port with all status bits off has no attributes: Port 1: 0000.0000
+        attributes = second_split[1].split() if len(second_split) > 1 else []
 
         self.stack[-1][1][port_field] = {
             'value': port_val,

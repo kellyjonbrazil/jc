@@ -121,6 +121,11 @@ def parse(data, raw=False, quiet=False):
     if jc.utils.has_data(data):
 
         header_text = linedata[0]
+
+        # older systemd versions (e.g. 237) print no header if no units are listed
+        if header_text.startswith('0 loaded units listed'):
+            return raw_output
+
         header_list = _MARKER_RE.sub('', header_text).lower().split()
 
         # systemctl only prints the JOB column if any unit has a pending job.
