@@ -78,7 +78,7 @@ from jc.exceptions import ParseError
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.4'
+    version = '1.5'
     description = 'PLIST file parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -200,7 +200,7 @@ def _fix_value(value, _memo):
 
 def _fix_objects(obj, _memo=None):
     """
-    Recursively traverse the nested dictionary or list and convert objects
+    Traverse the nested dictionary or list iteratively and convert objects
     into JSON serializable types.
 
     Objects referenced more than once (binary plist object references) are
@@ -213,53 +213,62 @@ def _fix_objects(obj, _memo=None):
     if not isinstance(obj, (dict, list)):
         return _fix_value(obj, _memo)
 
-    # converted objects keyed by id(): [original, converted, finished]
+    # converted objects keyed by id(): (original, converted)
     # The original is kept so its id cannot be reused during the walk.
-    obj_id = id(obj)
-    if obj_id in _memo:
-        if not _memo[obj_id][2]:
+    in_progress = set()
+    stack = []
+
+    def enter(container):
+        obj_id = id(container)
+        if obj_id in in_progress:
             raise ParseError('Plist contains a circular reference.')
-        return _memo[obj_id][1]
+        if obj_id in _memo:
+            return _memo[obj_id][1]
 
-    if isinstance(obj, dict):
-        entry = [obj, obj, False]
-        _memo[obj_id] = entry
+        in_progress.add(obj_id)
+        is_dict = isinstance(container, dict)
+        if is_dict:
+            converted = container
+            items = iter(list(container.items()))
+        else:
+            converted = [None] * len(container)
+            items = enumerate(container)
 
-        for k, v in obj.copy().items():
+        _memo[obj_id] = (container, converted)
+        stack.append((obj_id, converted, is_dict, items))
+        return converted
 
-            if isinstance(v, datetime):
-                iso = v.isoformat()
-                v = int(round(v.timestamp()))
-                obj.update({k: v})
+    root = enter(obj)
+
+    while stack:
+        obj_id, target, is_dict, items = stack[-1]
+        try:
+            key, val = next(items)
+        except StopIteration:
+            stack.pop()
+            in_progress.remove(obj_id)
+            continue
+
+        if is_dict:
+            if isinstance(val, datetime):
+                iso = val.isoformat()
+                dict.__setitem__(target, key, int(round(val.timestamp())))
                 # do not replace a key of the same name from the document
-                if f'{k}_iso' not in obj:
-                    obj.update({f'{k}_iso': iso})
-                continue
+                if f'{key}_iso' not in target:
+                    dict.__setitem__(target, f'{key}_iso', iso)
+            elif isinstance(val, (bytes, bytearray, _UID)):
+                dict.__setitem__(target, key, _fix_value(val, _memo))
+            elif isinstance(val, (dict, list)):
+                dict.__setitem__(target, key, enter(val))
+            elif isinstance(val, float) and not math.isfinite(val):
+                dict.__setitem__(target, key, None)
+        else:
+            if isinstance(val, (dict, list)):
+                target[key] = enter(val)
+            else:
+                target[key] = _fix_value(val, _memo)
 
-            if isinstance(v, (bytes, bytearray, _UID)):
-                obj.update({k: _fix_value(v, _memo)})
-                continue
-
-            if isinstance(v, (dict, list)):
-                obj.update({k: _fix_objects(v, _memo)})
-                continue
-
-            if isinstance(v, float) and not math.isfinite(v):
-                obj.update({k: None})
-                continue
-
-        entry[2] = True
-        return obj
-
-    new_list = []
-    entry = [obj, new_list, False]
-    _memo[obj_id] = entry
-
-    for i in obj:
-        new_list.append(_fix_objects(i, _memo))
-
-    entry[2] = True
-    return new_list
+    return root
 
 
 def _binary_size_check(data: bytes) -> None:
@@ -372,6 +381,9 @@ def parse(
         except ParseError:
             raise
 
+        except RecursionError:
+            raise ParseError('Plist is nested too deeply.') from None
+
         except Exception:
             # Try parsing as an old-style NeXTSTEP Plist format
             # pbPlist library only works on file paths, not strings :(
@@ -389,7 +401,12 @@ def parse(
                     plist_file.write(data)
                     plist_file.seek(0)
                     parsed_plist = PBPlist(plist_file_name)
+                    if parsed_plist.root is None:
+                        raise ParseError('Could not parse plist data.')
                     raw_output = parsed_plist.root.nativeType()
+
+            except RecursionError:
+                raise ParseError('Plist is nested too deeply.') from None
 
             finally:
                 if os.path.exists(plist_file_name):

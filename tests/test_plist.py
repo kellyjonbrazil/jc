@@ -556,6 +556,83 @@ class MyTests(unittest.TestCase):
             self.assertIs(sys.path, entries)
             self.assertEqual(sys.path, expected)
 
+    def test_plist_xml_deep_nesting(self):
+        """
+        Test XML plist nested deeper than the Python recursion limit
+        """
+        depth = 1200
+        array_data = (
+            '<?xml version="1.0"?><plist version="1.0">'
+            + '<array>' * depth + '<data>AP8=</data><real>nan</real><string>ok</string>' + '</array>' * depth
+            + '</plist>'
+        )
+        node = jc.parsers.plist.parse(array_data, quiet=True)
+        for _ in range(depth - 1):
+            self.assertIsInstance(node, list)
+            self.assertEqual(len(node), 1)
+            node = node[0]
+        self.assertEqual(node, ['00:ff', None, 'ok'])
+
+        dict_data = (
+            '<?xml version="1.0"?><plist version="1.0">'
+            + '<dict><key>a</key>' * depth + '<string>ok</string>' + '</dict>' * depth
+            + '</plist>'
+        )
+        node = jc.parsers.plist.parse(dict_data, quiet=True)
+        for _ in range(depth):
+            self.assertIsInstance(node, dict)
+            self.assertIn('a', node)
+            node = node['a']
+        self.assertEqual(node, 'ok')
+
+    def test_plist_bin_deep_nesting(self):
+        """
+        Test binary plist nested deeper than the Python recursion limit
+        """
+        depth = 1200
+        buf = bytearray(b'bplist00')
+        offsets = []
+        for i in range(depth - 1):
+            offsets.append(len(buf))
+            buf.append(0xA1)
+            buf.extend(struct.pack('>H', i + 1))
+        offsets.append(len(buf))
+        buf.append(0xA0)
+        table_start = len(buf)
+        for off in offsets:
+            buf.extend(struct.pack('>H', off))
+        buf.extend(struct.pack('>6xBBQQQ', 2, 2, depth, 0, table_start))
+        self.assertRaisesRegex(ParseError, 'nested too deeply', jc.parsers.plist.parse, bytes(buf), quiet=True)
+
+    def test_plist_nextstep_deep_nesting(self):
+        """
+        Test NeXTSTEP plists nested deeper than the Python recursion limit
+        """
+        depth = 1200
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            with mock.patch.object(tempfile, 'tempdir', tmp_dir):
+                for data in ('(' * depth + ')' * depth, '{a=' * depth + '1' + ';}' * depth):
+                    with self.subTest(data[:3]):
+                        self.assertRaisesRegex(ParseError, 'nested too deeply', jc.parsers.plist.parse, data, quiet=True)
+                self.assertEqual([], os.listdir(tmp_dir))
+
+    def test_plist_malformed_xml_and_binary(self):
+        """
+        Test malformed XML and binary plists report ParseError instead of
+        crashing in the NeXTSTEP fallback
+        """
+        for data in ('<?xml version="1.0"?><plist><bad', b'bplist00invalid'):
+            with self.subTest(data):
+                self.assertRaises(ParseError, jc.parsers.plist.parse, data, quiet=True)
+
+    def test_plist_bin_circular_dict_reference(self):
+        """
+        Test binary plist with a multi-hop circular reference (array -> dict -> array)
+        """
+        # object 0: [1], object 1: {'k': 0}, object 2: 'k'
+        data = self._bin_plist([b'\xa1\x01', b'\xd1\x02\x00', b'\x51k'])
+        self.assertRaisesRegex(ParseError, 'circular reference', jc.parsers.plist.parse, data, quiet=True)
+
 
 if __name__ == '__main__':
     unittest.main()
