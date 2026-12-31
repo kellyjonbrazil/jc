@@ -160,6 +160,29 @@ class MyTests(unittest.TestCase):
         """
         self.assertEqual(jc.parsers.lsusb.parse(self.generic_lsusb_audio_midi_class, quiet=True), self.generic_lsusb_audio_midi_class_json)
 
+    def test_lsusb_hub_port_no_attributes(self):
+        """
+        Test 'lsusb -v' with a hub port that has all status bits off (e.g. no power)
+        """
+        data = '''Bus 001 Device 002: ID 1d6b:0002 Linux Foundation 2.0 root hub
+Hub Descriptor:
+  bLength               9
+  nNbrPorts             3
+ Hub Port Status:
+   Port 1: 0000.0100 power
+   Port 2: 0000.0000
+   Port 3: 0000.0103 power enable connect
+Device Status:     0x0001
+  Self Powered
+'''
+        expected = {
+            'Port 1': {'value': '0000.0100', 'attributes': ['power']},
+            'Port 2': {'value': '0000.0000', 'attributes': []},
+            'Port 3': {'value': '0000.0103', 'attributes': ['power', 'enable', 'connect']}
+        }
+        result = jc.parsers.lsusb.parse(data, quiet=True)
+        self.assertEqual(result[0]['hub_descriptor']['hub_port_status'], expected)
+        self.assertEqual(result[0]['device_status'], {'value': '0x0001', 'description': 'Self Powered'})
 
     def test_lsusb_line_separator(self):
         """
