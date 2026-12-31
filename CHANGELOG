@@ -106,8 +106,8 @@ jc changelog
   `iptables-save`, which previously gave an empty result
 - Fix `last` parser to report an error for `last -a`, which previously gave the
   hostname in `duration` or left it out
-- Fix `last` parser to report an error for `last --time-format=iso` and
-  `--time-format=notime`, which previously gave shifted fields
+- Fix `last` parser to report an error for `last --time-format=iso`, which
+  previously gave shifted fields
 - Fix `last` parser for dates with the day first, which macOS and FreeBSD print in
   some locales (e.g. `en_GB`)
 - Fix `last` parser for `last -s` on macOS and FreeBSD, which left `duration`
