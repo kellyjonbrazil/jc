@@ -1,0 +1,7 @@
+NEXT                            LEFT LAST                          PASSED UNIT                           ACTIVATES
+Thu 2026-12-31 01:17:15 UTC       3s Thu 2026-12-31 01:17:11 UTC 52ms ago jc-sample.timer                jc-sample.service
+Thu 2026-12-31 01:21:38 UTC 4min 26s -                                  - launchpadlib-cache-clean.timer launchpadlib-cache-clean.service
+Thu 2026-12-31 01:21:38 UTC 4min 26s -                                  - ubuntu-insights-collect.timer  ubuntu-insights-collect.service
+Thu 2026-12-31 01:24:38 UTC     7min -                                  - ubuntu-insights-upload.timer   ubuntu-insights-upload.service
+
+4 timers listed.

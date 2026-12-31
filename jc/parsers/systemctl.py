@@ -59,6 +59,7 @@ Examples:
 """
 import re
 import jc.utils
+from jc.exceptions import ParseError
 
 
 class info():
@@ -121,7 +122,21 @@ def parse(data, raw=False, quiet=False):
     if jc.utils.has_data(data):
 
         header_text = linedata[0]
+
+        # older systemd versions (e.g. 237) print no header if no units are listed
+        if header_text.startswith('0 loaded units listed'):
+            return raw_output
+
         header_list = _MARKER_RE.sub('', header_text).lower().split()
+
+        # other systemctl commands print other tables (e.g. `list-timers`)
+        if header_list[:4] != ['unit', 'load', 'active', 'sub']:
+            raise ParseError(
+                'Missing the header line of the unit list (UNIT LOAD ACTIVE SUB '
+                '...). Use the systemctl-lj, systemctl-ls, systemctl-lt, and '
+                'systemctl-luf parsers for list-jobs, list-sockets, '
+                'list-timers, and list-unit-files.'
+            )
 
         # systemctl only prints the JOB column if any unit has a pending job.
         # It is blank for the other units, so find it by its position.

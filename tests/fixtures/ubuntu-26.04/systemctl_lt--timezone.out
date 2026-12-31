@@ -1,0 +1,15 @@
+NEXT                            LEFT LAST                        PASSED UNIT                         ACTIVATES
+Thu 2026-12-31 07:01:36 IST    14min -                                - systemd-tmpfiles-clean.timer systemd-tmpfiles-clean.service
+Thu 2026-12-31 07:16:10 IST    28min Wed 2026-12-09 13:05:44 IST      - logrotate.timer              logrotate.service
+Thu 2026-12-31 07:22:18 IST    35min Wed 2026-12-09 13:08:44 IST      - apt-daily-upgrade.timer      apt-daily-upgrade.service
+Thu 2026-12-31 12:14:21 IST 5h 27min Wed 2026-12-09 13:12:51 IST      - apt-daily.timer              apt-daily.service
+Thu 2026-12-31 14:02:16 IST       7h Wed 2026-12-09 13:14:44 IST      - motd-news.timer              motd-news.service
+Thu 2026-12-31 17:29:00 IST      10h Wed 2026-12-09 13:41:44 IST      - man-db.timer                 man-db.service
+Fri 2027-01-01 05:30:00 IST      22h Thu 2026-12-31 06:42:55 IST      - dpkg-db-backup.timer         dpkg-db-backup.service
+Sun 2027-01-03 08:40:37 IST   3 days Mon 2026-12-28 22:32:11 IST      - e2scrub_all.timer            e2scrub_all.service
+-                                  - -                                - apport-autoreport.timer      apport-autoreport.service
+-                                  - -                                - fstrim.timer                 fstrim.service
+-                                  - -                                - snapd.snap-repair.timer      snapd.snap-repair.service
+-                                  - -                                - ua-timer.timer               ua-timer.service
+
+12 timers listed.
