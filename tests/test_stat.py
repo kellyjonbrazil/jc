@@ -72,6 +72,20 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/stat-linux-uutils.json'), 'r', encoding='utf-8') as f:
         generic_stat_linux_uutils_json = json.loads(f.read())
 
+    # real output of 'stat -f . /proc': GNU coreutils 9.4 on Ubuntu 24.04
+    file_system_status = (
+        '  File: "."\n'
+        '    ID: ef7378d1c3397163 Namelen: 255     Type: ext2/ext3\n'
+        'Block size: 4096       Fundamental block size: 4096\n'
+        'Blocks: Total: 66053021   Free: 61684060   Available: 13394591\n'
+        'Inodes: Total: 16777216   Free: 16243727\n'
+        '  File: "/proc"\n'
+        '    ID: 1500000000 Namelen: 255     Type: proc\n'
+        'Block size: 4096       Fundamental block size: 4096\n'
+        'Blocks: Total: 0          Free: 0          Available: 0\n'
+        'Inodes: Total: 0          Free: 0\n'
+    )
+
     def test_stat_line_separators(self):
         """
         Test 'stat' with line-break characters other than LF in a file name
@@ -399,6 +413,28 @@ class MyTests(unittest.TestCase):
         )
         output = jc.parsers.stat.parse(data, raw=True, quiet=True)
         self.assertEqual([e['access'] for e in output], ['4755', '1777'])
+
+    def test_stat_file_system(self):
+        """
+        Test 'stat -f', which prints the file system status and raises a ParseError instead of giving the whole record in 'file'
+        """
+        with self.assertRaisesRegex(ParseError, 'stat -f'):
+            jc.parsers.stat.parse(self.file_system_status, quiet=True)
+
+        # real output for a file name that contains the same text: still a name
+        data = (
+            '  File: a\n'
+            '    ID: 1 Namelen: 255     Type: proc\n'
+            '  Size: 0         \tBlocks: 0          IO Block: 4096   regular empty file\n'
+            'Device: 254,0\tInode: 755696      Links: 1\n'
+            'Access: (0644/-rw-r--r--)  Uid: (    0/    root)   Gid: (    0/    root)\n'
+            'Access: 2026-12-30 09:43:08.858568961 +0000\n'
+            'Modify: 2026-12-30 09:43:08.858568961 +0000\n'
+            'Change: 2026-12-30 09:43:08.858568961 +0000\n'
+            ' Birth: 2026-12-30 09:43:08.853883673 +0000\n'
+        )
+        output = jc.parsers.stat.parse(data, quiet=True)
+        self.assertEqual([entry['file'] for entry in output], ['a\n    ID: 1 Namelen: 255     Type: proc'])
 
 
 if __name__ == '__main__':

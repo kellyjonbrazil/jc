@@ -25,6 +25,9 @@ fields, and prints the `type` in title case (e.g. `Regular File`).
 > such a name, but a name that contains whole, well-formed `stat` records
 > cannot be detected.
 
+> Note: `stat -f` prints the status of the file system instead of the file,
+> which raises a `ParseError`.
+
 Usage (cli):
 
     $ stat * | jc --stat-s
@@ -96,6 +99,7 @@ from jc.streaming import (
 from typing import Dict, Iterable, List, Set
 from jc.jc_types import JSONDictType, StreamingOutputType
 from jc.exceptions import ParseError
+from jc.parsers.stat import _check_file_system
 
 # The default FreeBSD/macOS `stat` format: device, inode, mode, links, user,
 # group, rdev, size, four quoted timestamps, block size, blocks, flags, then
@@ -343,6 +347,7 @@ def parse(
                 if file_line.startswith('  File: '):
                     if output_line:
                         if in_name:
+                            _check_file_system(name_lines)
                             _join_name(output_line, name_lines)
 
                         if _linux_record_changed(changed, labels):
@@ -507,6 +512,7 @@ def parse(
         if output_line:
             if os_type == 'linux':
                 if in_name:
+                    _check_file_system(name_lines)
                     _join_name(output_line, name_lines)
 
                 if _linux_record_changed(changed, labels):
