@@ -3,6 +3,8 @@ r"""jc - JSON Convert `last` and `lastb` command output parser
 Supports `-w`, `-F`, and `-x` options, and `-y` and `-s` on macOS and
 FreeBSD.
 
+> Note: The `-a` option is not supported.
+
 Calculated epoch time fields are naive (i.e. based on the local time of the
 system the parser is run on) since there is no timezone information in the
 `last` command output.
@@ -102,6 +104,7 @@ Examples:
 """
 import re
 import jc.utils
+from jc.exceptions import ParseError
 
 DATE_RE = re.compile(r'[MTWFS][ouerha][nedritnu] [JFMASOND][aepuco][nbrynlgptvc]')
 LAST_F_DATE_RE = re.compile(r'\d\d:\d\d:\d\d \d\d\d\d')
@@ -128,6 +131,12 @@ _HMS_RE = re.compile(r'\d\d:\d\d:\d\d\Z')
 _YEAR_RE = re.compile(r'\d{4}\Z')
 _DURATION_RE = re.compile(r'\([^()\s]+\)\Z')
 _LOGOUT_WORDS = (['still', 'logged', 'in'], ['gone', '-', 'no', 'logout'], ['still', 'running'])
+# `last -a` prints the hostname after the login time, the logout time and the
+# duration. The tty column in front of the login time is 12 characters wide.
+_HOST_LAST_RE = re.compile(
+    r'.{1,128} .{12} [A-Z][a-z]{2} [A-Z][a-z]{2} [ \d]\d \d\d:\d\d(?::\d\d \d{4})?[ -]+'
+    r'(?:still logged in|still running|gone - no logout|[^()]{4,30}\([^()\s]+\)) +\S'
+)
 _MAX_TAIL_WORDS = 12  # full login time, '-', full logout time, duration
 _UT_USER_LEN = 32  # bytes of a user name in utmp, wtmp and btmp
 
@@ -436,6 +445,9 @@ def parse(data, raw=False, quiet=False):
                 for prefix in ['wtmp', 'btmp', 'utx.log', 'wtmpdb']
             ):
                 continue
+
+            if _HOST_LAST_RE.match(entry):
+                raise ParseError('The -a option of last is not supported')
 
             entry = entry.replace('boot time', 'boot_time')
             if entry.startswith('shutdown time '):
