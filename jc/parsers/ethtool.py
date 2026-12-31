@@ -99,7 +99,7 @@ Examples:
       "port": "Twisted Pair",
       "phyad": "0",
       "transceiver": "internal",
-      "auto_negotiation": false,
+      "auto_negotiation": true,
       "mdi_x": "off (auto)",
       "supports_wake_on": "umbg",
       "wake_on": "d",
