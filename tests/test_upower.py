@@ -89,6 +89,38 @@ class MyTests(unittest.TestCase):
         """
         self.assertEqual(jc.parsers.upower.parse(self.generic_upower_i_c_locale, quiet=True), self.generic_upower_i_c_locale_json)
 
+    def test_upower_i_history_voltage(self):
+        """
+        Test 'upower -i' with the voltage history of upower 1.91.1 and later
+        """
+        data = '''  native-path:          BAT0
+  power supply:         yes
+  has history:          yes
+  battery
+    present:             yes
+    percentage:          81%
+    icon-name:          'battery-full-symbolic'
+  History (charge):
+    1767463200\t81.000\tdischarging
+  History (rate):
+    1767463200\t7.250\tdischarging
+  History (voltage):
+    1767463200\t12.345\tdischarging
+    1767463170\t12.350\tdischarging
+
+'''
+        result = jc.parsers.upower.parse(data, quiet=True)
+        self.assertEqual(result[0]['history_charge'], [
+            {'time': 1767463200, 'percent_charged': 81.0, 'status': 'discharging'}
+        ])
+        self.assertEqual(result[0]['history_rate'], [
+            {'time': 1767463200, 'percent_charged': 7.25, 'status': 'discharging'}
+        ])
+        self.assertEqual(result[0]['history_voltage'], [
+            {'time': 1767463200, 'voltage': 12.345, 'status': 'discharging'},
+            {'time': 1767463170, 'voltage': 12.35, 'status': 'discharging'}
+        ])
+
 
 if __name__ == '__main__':
     unittest.main()

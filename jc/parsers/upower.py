@@ -73,6 +73,13 @@ Schema:
             "status":                   string
           }
         ],
+        "history_voltage":[
+          {
+            "time":                     integer,
+            "voltage":                  float,
+            "status":                   string
+          }
+        ],
         "daemon_version":               string,
         "on_battery":                   boolean,
         "lid_is_closed":                boolean,
@@ -198,7 +205,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.5'
+    version = '1.6'
     description = '`upower` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -287,13 +294,16 @@ def _process(proc_data):
                     if value.startswith("'") and value.endswith("'"):
                         entry['detail'][key] = value[1:-1]
 
-        # history_charge and history_rate level convert floats and ints
+        # history_charge, history_rate, and history_voltage level convert
+        # floats and ints
         histories = []
 
         if 'history_charge' in entry:
             histories.append('history_charge')
         if 'history_rate' in entry:
             histories.append('history_rate')
+        if 'history_voltage' in entry:
+            histories.append('history_voltage')
 
         if histories:
             for history_obj_list in histories:
@@ -303,7 +313,7 @@ def _process(proc_data):
                     for key, value in history_obj.items():
                         if key == 'time':
                             new_history_obj[key] = jc.utils.convert_to_int(value)
-                        elif key == 'percent_charged':
+                        elif key in ('percent_charged', 'voltage'):
                             new_history_obj[key] = jc.utils.convert_to_float(value)
                         else:
                             new_history_obj[key] = value
@@ -364,9 +374,10 @@ def parse(data, raw=False, quiet=False):
             # history detail lines
             if line.startswith('    ') and ':' not in line:
                 line_list = line.strip().split()
+                value_key = 'voltage' if history_key == 'history_voltage' else 'percent_charged'
                 history_list_obj = {
                     'time': line_list[0],
-                    'percent_charged': line_list[1],
+                    value_key: line_list[1],
                     'status': line_list[2]
                 }
                 history_list.append(history_list_obj)
@@ -384,11 +395,13 @@ def parse(data, raw=False, quiet=False):
 
             # history detail lines are a special case of detail lines
             # set the history detail key
-            if line.startswith('  History (charge):') or line.startswith('  History (rate):'):
+            if line.startswith(('  History (charge):', '  History (rate):', '  History (voltage):')):
                 if line.startswith('  History (charge):'):
                     history_key = 'history_charge'
                 elif line.startswith('  History (rate):'):
                     history_key = 'history_rate'
+                elif line.startswith('  History (voltage):'):
+                    history_key = 'history_voltage'
 
                 device_obj[history_key] = {}
                 history_list = []
