@@ -169,6 +169,21 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result['timestamp_epoch_utc'], 1797980576)
         self.assertEqual(result['message'], 'hello')
 
+    def test_syslog_5424_brackets_in_structured_data(self):
+        """
+        Test structured data with `[` in a parameter name, and with many of them (which was slow)
+        """
+        cases = {
+            '[a [b="c" d[="e"]': {'[b': 'c', 'd[': 'e'},
+            '[a ' + '[' * 50000 + ' b="c"]': {'b': 'c'}
+        }
+        for structured_data, expected in cases.items():
+            with self.subTest(structured_data[:20]):
+                data = f'<34>1 2026-01-01T00:00:00Z host app 1 ID47 {structured_data} msg'
+                result = jc.parsers.syslog.parse(data, quiet=True)[0]
+                self.assertEqual(result['structured_data'], [{'identity': 'a', 'parameters': expected}])
+                self.assertEqual(result['message'], 'msg')
+
 
 if __name__ == '__main__':
     unittest.main()

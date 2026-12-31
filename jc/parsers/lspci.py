@@ -117,11 +117,12 @@ import re
 from typing import List, Dict, Set
 from jc.jc_types import JSONDictType
 import jc.utils
+from jc.exceptions import ParseError
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.2'
+    version = '1.3'
     description = '`lspci -mmv` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -213,6 +214,9 @@ def parse(
                 device_output['dev'] = dev
                 device_output['function'] = fun
                 continue
+
+            if not device_output:
+                raise ParseError('Not lspci -mmv data. Use the -mmv, -nmmv, or -nnmmv options.')
 
             key, val = line.split(maxsplit=1)
             key = key[:-1].lower()

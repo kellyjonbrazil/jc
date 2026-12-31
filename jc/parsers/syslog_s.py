@@ -96,7 +96,7 @@ from jc.exceptions import ParseError
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.2'
+    version = '1.3'
     description = 'Syslog RFC 5424 string streaming parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -152,8 +152,9 @@ def _extract_ident(struct_string) -> Optional[str]:
 
 
 def _extract_kv(struct_string) -> List[Dict]:
-    # PARAM-VALUE can contain the escapes \", \\ and \]
-    key_vals = re.compile(r'(?:(?<=\[)|(?<=[ \t])|(?<="))(?P<key>[^ \t\]"=]+)=(?P<val>"(?:[^"\\]|\\.)*")', re.DOTALL)
+    # PARAM-VALUE can contain the escapes \", \\ and \]. A name can contain `[`,
+    # so only the `[` that starts the element can come before a name.
+    key_vals = re.compile(r'(?:(?<=\A\[)|(?<=[ \t])|(?<="))(?P<key>[^ \t\]"=]+)=(?P<val>"(?:[^"\\]|\\.)*")', re.DOTALL)
     key_vals_match = key_vals.findall(struct_string)
     kv_list = []
 
