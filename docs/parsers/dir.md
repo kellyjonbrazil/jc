@@ -10,6 +10,8 @@ Options supported:
 - `/O sortorder`
 - `/C, /-C`
 - `/S`
+- `/Q`
+- `/X`
 
 The "Magic" syntax is not supported since the `dir` command is a shell
 builtin.
@@ -21,6 +23,9 @@ Only the output of an English Windows is supported.
 The `epoch` calculated timestamp field is naive. (i.e. based on the local
 time of the system the parser is run on) It is only set for the format of the
 United States region and for `2026-12-31  13:13`.
+
+The `/Q` option cuts off the `owner` after 23 characters. (e.g.
+`NT SERVICE\TrustedInsta`)
 
 Usage (cli):
 
@@ -40,6 +45,8 @@ Schema:
         "epoch":        integer/null, # naive timestamp
         "dir":          boolean,      # true for <DIR>, <JUNCTION>, <SYMLINKD>
         "size":         integer,
+        "short_name":   string/null,  # /X only. null if there is none
+        "owner":        string/null,  # /Q only. null if `dir` can't read it
         "filename":     string,
         "link_to":      string/null,  # <JUNCTION>, <SYMLINKD>, <SYMLINK> only
         "parent":       string
