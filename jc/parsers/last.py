@@ -107,7 +107,8 @@ import re
 import jc.utils
 from jc.exceptions import ParseError
 
-DATE_RE = re.compile(r'[MTWFS][ouerha][nedritnu] [JFMASOND][aepuco][nbrynlgptvc]')
+# macOS and FreeBSD print the day before the month in some locales (e.g. en_GB)
+DATE_RE = re.compile(r'[MTWFS][ouerha][nedritnu] (?: ?\d{1,2} )?[JFMASOND][aepuco][nbrynlgptvc]')
 LAST_F_DATE_RE = re.compile(r'\d\d:\d\d:\d\d \d\d\d\d')
 # a console or X display such as `:0`, `:0.0` or `:pts/0:S.0`, not an IPv6
 # address such as `::1` or `::ffff:203.0.113.5`
@@ -228,8 +229,14 @@ def _process(proc_data):
 
 def _time_len(words, i, full=None):
     """Number of words of the login/logout time at words[i] (4, 5 or 0)"""
-    if len(words) < i + 4 or words[i] not in _DAYS or words[i + 1] not in _MONTHS \
-            or not _DAY_NUM_RE.match(words[i + 2]):
+    if len(words) < i + 4 or words[i] not in _DAYS:
+        return 0
+
+    month, day = words[i + 1:i + 3]
+    if month not in _MONTHS:  # the day is first in some locales
+        month, day = day, month
+
+    if month not in _MONTHS or not _DAY_NUM_RE.match(day):
         return 0
 
     if full is not True and _HM_RE.match(words[i + 3]):
@@ -480,7 +487,7 @@ def parse(data, raw=False, quiet=False):
                 continue
 
             # Adding "-" before the date part.
-            if DATE_RE.match(' '.join(linedata[2:4])):
+            if DATE_RE.match(' '.join(linedata[2:5])):
                 linedata.insert(2, '-')
 
             # freebsd fix
