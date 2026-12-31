@@ -1,0 +1,58 @@
+[
+  {
+    "size": 580,
+    "size_bytes": 593920,
+    "date": "2026-12-30 23:43",
+    "epoch": 1798702980,
+    "epoch_utc": null,
+    "name": "apache2/mods-available"
+  },
+  {
+    "size": 24,
+    "size_bytes": 24576,
+    "date": "2026-12-30 23:43",
+    "epoch": 1798702980,
+    "epoch_utc": null,
+    "name": "apache2/sites-available"
+  },
+  {
+    "size": 4,
+    "size_bytes": 4096,
+    "date": "2026-12-30 23:43",
+    "epoch": 1798702980,
+    "epoch_utc": null,
+    "name": "apache2/conf-enabled"
+  },
+  {
+    "size": 4,
+    "size_bytes": 4096,
+    "date": "2026-12-30 23:43",
+    "epoch": 1798702980,
+    "epoch_utc": null,
+    "name": "apache2/sites-enabled"
+  },
+  {
+    "size": 24,
+    "size_bytes": 24576,
+    "date": "2026-12-30 23:43",
+    "epoch": 1798702980,
+    "epoch_utc": null,
+    "name": "apache2/conf-available"
+  },
+  {
+    "size": 4,
+    "size_bytes": 4096,
+    "date": "2026-12-30 23:43",
+    "epoch": 1798702980,
+    "epoch_utc": null,
+    "name": "apache2/mods-enabled"
+  },
+  {
+    "size": 692,
+    "size_bytes": 708608,
+    "date": "2026-12-30 23:43",
+    "epoch": 1798702980,
+    "epoch_utc": null,
+    "name": "apache2"
+  }
+]
