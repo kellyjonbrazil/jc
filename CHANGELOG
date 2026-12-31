@@ -14,6 +14,9 @@ jc changelog
   `hashsum` parser supports them
 - Fix `cksum` parser for `cksum -z`, which gave one record with all the other
   ones in `filename`
+- Enhance `clf` and `clf-s` parsers to support lines that start with the virtual
+  host and its port (e.g. `other_vhosts_access.log` of Apache on Debian and
+  Ubuntu), with new `virtual_host` and `port` fields
 - Fix `crontab` and `crontab-u` parsers for variables with a name that starts
   with a digit (e.g. `7ZIP_BIN=/opt/7zip`), which were read as a schedule entry
 - Fix `df` parser for a filesystem name that contains a percent value followed
