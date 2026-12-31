@@ -114,6 +114,22 @@ class MyTests(unittest.TestCase):
                 expected = {key: value, 'kern.maxproc': 4000}
                 self.assertEqual(jc.parsers.sysctl.parse(data, quiet=True), expected)
 
+    def test_sysctl_bsd_e_option(self):
+        """
+        Test 'sysctl -e' on macOS and BSD, which separates the name and the value with '='
+        """
+        data = 'kern.maxproc=4000\nkern.ostype=Darwin\n'
+        expected = {'kern.maxproc': 4000, 'kern.ostype': 'Darwin'}
+        self.assertEqual(jc.parsers.sysctl.parse(data, quiet=True), expected)
+
+    def test_sysctl_bsd_e_option_equals_in_first_value(self):
+        """
+        Test 'sysctl -e' with ' = ' inside the value of the first line
+        """
+        data = 'kern.boottime={ sec = 1700000000, usec = 123456 }\nkern.maxproc=4000\n'
+        expected = {'kern.boottime': '{ sec = 1700000000, usec = 123456 }', 'kern.maxproc': 4000}
+        self.assertEqual(jc.parsers.sysctl.parse(data, quiet=True), expected)
+
     def test_sysctl_linux_colon_in_first_value(self):
         """
         Test 'sysctl' on Linux with ': ' in the value of the first line
