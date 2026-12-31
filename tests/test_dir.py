@@ -81,9 +81,17 @@ class MyTests(unittest.TestCase):
                 'r', encoding='utf-8') as f:
         windows_11_dir_en_IN = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/windows/windows-11/dir-AD-Q-X.out'),
+                'r', encoding='utf-8') as f:
+        windows_11_dir_AD_Q_X = f.read()
+
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/windows/windows-11/dir-en-IN.json'),
                 'r', encoding='utf-8') as f:
         windows_11_dir_en_IN_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/windows/windows-11/dir-AD-Q-X.json'),
+                'r', encoding='utf-8') as f:
+        windows_11_dir_AD_Q_X_json = json.loads(f.read())
 
 
     def test_dir_error(self):
@@ -293,6 +301,64 @@ class MyTests(unittest.TestCase):
         self.assertEqual(result[0]['dir'], True)
         self.assertEqual(result[0]['filename'], 'ide-haskell-repl')
         self.assertEqual(result[0]['link_to'], 'Z:\\ide-haskell-repl')
+
+    def test_dir_windows_11_AD_Q_X(self):
+        """
+        Test 'dir /AD /Q /X' (owner and short name columns)
+        """
+        self.assertEqual(jc.parsers.dir.parse(self.windows_11_dir_AD_Q_X, quiet=True),
+                         self.windows_11_dir_AD_Q_X_json)
+
+    def test_dir_owner(self):
+        """
+        Test that `/Q` cuts off a long owner without a space before the
+        filename, and prints `...` if it can't read the owner
+        """
+        data = (' Directory of C:\\\n\n'
+                '01-04-2024  01:03 PM    <JUNCTION>     NT AUTHORITY\\SYSTEM    Documents and Settings [C:\\Users]\n'
+                '26-07-2025  01:05 PM    <DIR>          NT SERVICE\\TrustedInstaProgram Files\n'
+                '17-08-2025  03:05 PM    <DIR>          ...                    Recovery\n'
+                '01-04-2024  12:54 PM               174 BUILTIN\\Administrators  lead.txt\n')
+        result = jc.parsers.dir.parse(data, quiet=True)
+        self.assertEqual([r['owner'] for r in result],
+                         ['NT AUTHORITY\\SYSTEM', 'NT SERVICE\\TrustedInsta', None, 'BUILTIN\\Administrators'])
+        self.assertEqual([r['filename'] for r in result],
+                         ['Documents and Settings', 'Program Files', 'Recovery', ' lead.txt'])
+        self.assertEqual(result[0]['link_to'], 'C:\\Users')
+        self.assertNotIn('short_name', result[0])
+
+        # no owner can be read, so only the padding shows that it is `/Q`
+        result = jc.parsers.dir.parse(''.join(data.splitlines(True)[i] for i in (0, 4)), quiet=True)
+        self.assertEqual((result[0]['owner'], result[0]['filename']), (None, 'Recovery'))
+        self.assertNotIn('short_name', result[0])
+
+    def test_dir_short_name(self):
+        """
+        Test that `/X` leaves the column blank if there is no short name
+        """
+        data = (' Directory of C:\\\n\n'
+                '06-09-2026  12:41 AM            12,288 DUMPST~1.LOG DumpStack.log\n'
+                '01-04-2024  12:56 PM    <DIR>                       PerfLogs\n'
+                '29-12-2026  10:58 PM    <DIR>          PROGRA~1     Program Files\n')
+        result = jc.parsers.dir.parse(data, quiet=True)
+        self.assertEqual([r['short_name'] for r in result], ['DUMPST~1.LOG', None, 'PROGRA~1'])
+        self.assertEqual([r['filename'] for r in result], ['DumpStack.log', 'PerfLogs', 'Program Files'])
+        self.assertNotIn('owner', result[0])
+
+    def test_dir_no_owner_or_short_name(self):
+        """
+        Test that filenames that look like the `/Q` and `/X` columns are kept
+        """
+        for name in ('REPORT01.TXT copy.txt', '... and more.txt', 'PROGRA~1.TXT', ' lead.txt'):
+            data = ' Directory of C:\\demo\n\n03/24/2021  03:15 PM             1,088 ' + name + '\n'
+            result = jc.parsers.dir.parse(data, quiet=True)
+            self.assertEqual(result[0]['filename'], name)
+            self.assertFalse({'owner', 'short_name'} & set(result[0]))
+
+        data = ' Directory of C:\\demo\n\n03/24/2021  03:15 PM    <SYMLINKD>     a [\\\\srv\\share]\n'
+        result = jc.parsers.dir.parse(data, quiet=True)
+        self.assertEqual((result[0]['filename'], result[0]['link_to']), ('a', '\\\\srv\\share'))
+        self.assertNotIn('owner', result[0])
 
     def test_dir_not_english(self):
         """
