@@ -8,8 +8,7 @@ jc - JSON Convert `last` and `lastb` command output parser
 Supports `-w`, `-F`, and `-x` options, and `-y` and `-s` on macOS and
 FreeBSD.
 
-> Note: The `-a`, `--time-format=iso`, and `--time-format=notime` options are
-> not supported.
+> Note: The `-a` and `--time-format=iso` options are not supported.
 
 Calculated epoch time fields are naive (i.e. based on the local time of the
 system the parser is run on) since there is no timezone information in the
