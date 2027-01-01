@@ -66,7 +66,7 @@ from jc.parsers.csv import _sniff
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.7'
+    version = '1.8'
     description = 'CSV file streaming parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -209,7 +209,10 @@ def parse(
 
     # check for Python bug that does not split on `\r` newlines from sys.stdin correctly
     # https://bugs.python.org/issue45617
-    if len(temp_list) == 1 and temp_list[0].rstrip():
+    # A valid header-only CSV is also one line ("model,vram\n"), so only the
+    # unsplit CR-only case is rejected. _with_line_endings adds a trailing LF,
+    # which leaves the CR in the line.
+    if len(temp_list) == 1 and '\r' in temp_list[0].rstrip('\r\n'):
         raise ParseError('Unable to detect line endings. Please try the non-streaming CSV parser instead.')
 
     # remove BOM bytes from first row, if present
