@@ -1,0 +1,41 @@
+Battery Power:
+ lidwake              1
+ lowpowermode         0
+ standbydelayhigh     86400
+ standbydelaylow      10800
+ standby              1
+ proximitywake        0
+ ttyskeepawake        1
+ hibernatemode        3
+ powernap             0
+ hibernatefile        /var/vm/sleepimage
+ highstandbythreshold 50
+ displaysleep         2
+ womp                 0
+ networkoversleep     0
+ sleep                1
+ lessbright           1
+ tcpkeepalive         1
+ disksleep            10
+AC Power:
+ lidwake              1
+ lowpowermode         0
+ standbydelayhigh     86400
+ standbydelaylow      10800
+ standby              1
+ proximitywake        1
+ ttyskeepawake        1
+ hibernatemode        3
+ powernap             1
+ hibernatefile        /var/vm/sleepimage
+ highstandbythreshold 50
+ displaysleep         10
+ womp                 1
+ networkoversleep     0
+ sleep                1
+ tcpkeepalive         1
+ disksleep            10
+UPS Power:
+ sleep                5
+ displaysleep         5
+ disksleep            10

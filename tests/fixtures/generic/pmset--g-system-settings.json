@@ -1,0 +1,35 @@
+[
+  {
+    "section": "System-wide power settings",
+    "sleepdisabled": 0,
+    "destroyfvkeyonstandby": 0,
+    "vactdisabled": 0
+  },
+  {
+    "section": "Currently in use",
+    "standby": 1,
+    "sleep_on_power_button": 1,
+    "hibernatefile": "/var/vm/sleepimage",
+    "powernap": 1,
+    "networkoversleep": 0,
+    "disksleep": 10,
+    "sleep": 1,
+    "sleep_prevented_by": [
+      "Alma",
+      "coreaudiod",
+      "coreaudiod",
+      "caffeinate",
+      "caffeinate",
+      "caffeinate",
+      "caffeinate"
+    ],
+    "hibernatemode": 3,
+    "ttyskeepawake": 1,
+    "displaysleep": 2,
+    "displaysleep_prevented_by": [],
+    "displaysleep_graphics_dim_captured": false,
+    "tcpkeepalive": 1,
+    "lowpowermode": 0,
+    "womp": 0
+  }
+]
