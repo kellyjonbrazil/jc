@@ -68,6 +68,8 @@ jc changelog
   `finger <user>`), which previously gave meaningless records
 - Fix `getfacl` parser to report an error for `getfacl -t`, which previously gave
   an empty result
+- Enhance `git-diff` parser to support `git diff --name-status -z`, which gave an
+  error
 - Enhance `git-log` and `git-log-s` parsers to support `git log --name-status`,
   with new `status`, `similarity`, and `old_name` fields in `file_stats`
 - Fix `git-log` and `git-log-s` parsers to keep only the hash in `commit` when
