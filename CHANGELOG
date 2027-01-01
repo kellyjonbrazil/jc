@@ -181,6 +181,8 @@ jc changelog
 - Fix `proc-pagetypeinfo` parser for kernels without the `Isolate` type, which
   gave an error, and for kernels with the `CMA` type, where `isolate` had its
   value. There is a new `cma` field
+- Fix `proc-pagetypeinfo` parser for counts of 100000 and more, which Linux 5.5
+  and later print as `>100000`. This gave an error
 - Fix `ps` parser for AppArmor labels with a mode (e.g. `firefox (enforce)` with
   `ps -Z` on Ubuntu). The mode was read as the next column, which shifted the
   other values
