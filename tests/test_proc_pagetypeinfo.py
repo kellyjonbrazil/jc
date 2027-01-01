@@ -76,6 +76,18 @@ class MyTests(unittest.TestCase):
             }
         )
 
+    def test_proc_pagetypeinfo_more_than_100000(self):
+        """
+        Test '/proc/pagetypeinfo' with more free pages than the kernel counts
+        (written after pagetypeinfo_showfree_print() of Linux 5.5 and later)
+        """
+        data = (
+            'Free pages count per migrate type at order       0      1 \n'
+            'Node    0, zone   Normal, type      Movable >100000   2512 \n'
+        )
+        result = jc.parsers.proc_pagetypeinfo.parse(data, quiet=True)
+        self.assertEqual(result['free_pages'][0]['free'], [100000, 2512])
+
 
 if __name__ == '__main__':
     unittest.main()

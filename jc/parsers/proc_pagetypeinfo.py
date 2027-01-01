@@ -45,6 +45,7 @@ Schema:
           "movable":                  integer,
           "reclaimable":              integer,
           "high_atomic":              integer,
+          "reserve":                  integer,  # [1]
           "cma":                      integer,  # [1]
           "isolate":                  integer   # [1]
         }
@@ -52,8 +53,9 @@ Schema:
     }
 
     [0] array index correlates to the Order number.
-        E.g. free[0] is the value for Order 0
-    [1] only if the kernel was built with this type
+        E.g. free[0] is the value for Order 0. The kernel stops counting at
+        100000, so this value means 100000 or more
+    [1] only if the kernel has this type
 
 Examples:
 
@@ -207,7 +209,8 @@ def parse(
                     'node': int(split_line[1]),
                     'zone': split_line[3],
                     'type': split_line[5],
-                    'free': [int(x) for x in split_line[6:]]
+                    # `>100000` if there are more free pages than the kernel counts
+                    'free': [int(x.lstrip('>')) for x in split_line[6:]]
                 }
 
                 raw_output['free_pages'].append(output_line)
