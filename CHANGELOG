@@ -1,6 +1,7 @@
 jc changelog
 
 20261228 v1.27.2
+- Add `systemctl-lt` command parser for `systemctl list-timers`
 - Fix `apt-cache-show` and `pkg-index-deb` parsers to keep the long text of a
   `Description` field (e.g. `apt-cache show` before `apt-get update`). Note:
   `description` previously had only the first line, so it is now longer for
@@ -213,6 +214,8 @@ jc changelog
   any unit has a pending job. The description of the other units was read as the
   `job` value. Note: all records now have a `job` field, which is `null` for a
   unit without a pending job
+- Fix `systemctl` parser to report an error for the output of other commands (e.g.
+  `systemctl list-dependencies`) and for `--no-legend`, which gave wrong fields
 - Fix `systemctl` parser for a list with no units on older systemd versions,
   which print no header (e.g. `systemctl --failed` with systemd 237). The text
   below the list was read as a unit
