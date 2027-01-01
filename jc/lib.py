@@ -230,6 +230,7 @@ parsers: List[str] = [
     'systemctl',
     'systemctl-lj',
     'systemctl-ls',
+    'systemctl-lt',
     'systemctl-luf',
     'systemextensionsctl',
     'systeminfo',

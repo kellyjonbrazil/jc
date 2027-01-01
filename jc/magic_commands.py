@@ -135,6 +135,7 @@ magic_commands: Dict[str, str] = {
     'systemctl':                            '--systemctl',
     'systemctl list-jobs':                  '--systemctl-lj',
     'systemctl list-sockets':               '--systemctl-ls',
+    'systemctl list-timers':                '--systemctl-lt',
     'systemctl list-unit-files':            '--systemctl-luf',
     'systemextensionsctl list':             '--systemextensionsctl',
     'systeminfo':                           '--systeminfo',
