@@ -174,6 +174,103 @@ Foo: bar
         self.assertEqual(result[0]['summary'], 'A shell prompt theme\u2028---\u2028Name: cryptography\u2028Version: 42.0.8')
         self.assertEqual(result[0]['author'], 'Someone')
 
+    def test_pip_show_unindented_multiline_license(self):
+        """
+        Test 'pip show' (pip 25.2 / importlib.metadata) with an unindented
+        multiline License field containing colons and blank lines.
+        """
+        data = (
+            'Name: Automat\n'
+            'Version: 25.4.16\n'
+            'Summary: Self-service finite-state machines for the programmer on the go.\n'
+            'Home-page: \n'
+            'Author: \n'
+            'Author-email: Glyph <code@glyph.im>\n'
+            'License: Copyright (c) 2014\n'
+            'Rackspace\n'
+            '\n'
+            'Permission is hereby granted, free of charge, to any person obtaining\n'
+            'the following conditions:\n'
+            '\n'
+            'The above copyright notice shall be included.\n'
+            '\n'
+            'Location: C:\\Python314\\Lib\\site-packages\n'
+            'Requires: \n'
+            'Required-by: Twisted\n'
+        )
+        expected = [{
+            'name': 'Automat',
+            'version': '25.4.16',
+            'summary': 'Self-service finite-state machines for the programmer on the go.',
+            'home_page': None,
+            'author': None,
+            'author_email': 'Glyph <code@glyph.im>',
+            'license': (
+                'Copyright (c) 2014\n'
+                'Rackspace\n'
+                'Permission is hereby granted, free of charge, to any person obtaining\n'
+                'the following conditions:\n'
+                'The above copyright notice shall be included.'
+            ),
+            'location': 'C:\\Python314\\Lib\\site-packages',
+            'requires': None,
+            'required_by': 'Twisted',
+        }]
+        self.assertEqual(jc.parsers.pip_show.parse(data, quiet=True), expected)
+
+    def test_pip_show_unindented_multiline_license_with_dashes_and_multiple_packages(self):
+        """
+        Test 'pip show' when an unindented multiline License contains dashed
+        underlines ('----------'), a literal '---' line, URLs with colons,
+        and is followed by another package separated by '---'.
+        """
+        data = (
+            'Name: kiwisolver\n'
+            'Version: 1.5.0\n'
+            'Summary: A fast implementation of the Cassowary constraint solver\n'
+            'Home-page: https://github.com/nucleic/kiwi\n'
+            'Author: \n'
+            'Author-email: The Nucleic Development Team <sccolbert@gmail.com>\n'
+            'License: =========================\n'
+            ' The Kiwi licensing terms\n'
+            '=========================\n'
+            'New or Revised BSD), as follows:\n'
+            '\n'
+            'About Kiwi\n'
+            '----------\n'
+            '---\n'
+            'http://github.com/nucleic. The current team consists of:\n'
+            '\n'
+            'Location: C:\\Python314\\Lib\\site-packages\n'
+            'Requires: \n'
+            'Required-by: matplotlib\n'
+            '---\n'
+            'Name: six\n'
+            'Version: 1.17.0\n'
+            'License: MIT\n'
+            'Location: C:\\Python314\\Lib\\site-packages\n'
+            'Requires: \n'
+            'Required-by: \n'
+        )
+        result = jc.parsers.pip_show.parse(data, quiet=True)
+        self.assertEqual(len(result), 2)
+        self.assertEqual(result[0]['name'], 'kiwisolver')
+        self.assertEqual(
+            result[0]['license'],
+            '=========================\n'
+            'The Kiwi licensing terms\n'
+            '=========================\n'
+            'New or Revised BSD), as follows:\n'
+            'About Kiwi\n'
+            '----------\n'
+            '---\n'
+            'http://github.com/nucleic. The current team consists of:',
+        )
+        self.assertEqual(result[0]['location'], 'C:\\Python314\\Lib\\site-packages')
+        self.assertEqual(result[0]['required_by'], 'matplotlib')
+        self.assertEqual(result[1]['name'], 'six')
+        self.assertEqual(result[1]['license'], 'MIT')
+
 
 if __name__ == '__main__':
     unittest.main()
