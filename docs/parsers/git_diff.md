@@ -5,7 +5,8 @@
 
 jc - JSON Convert `git diff --name-status` command output parser
 
-Only the `--name-status` output format is currently supported.
+Only the `--name-status` output format is supported, with or without
+the `-z` option. With `-z`, paths are read literally from NUL-delimited fields.
 
 > Note: File names that git quotes (e.g. non-ASCII characters) are
 > decoded to the actual name.
@@ -109,4 +110,4 @@ Compatibility:  linux, darwin, cygwin, win32, aix, freebsd
 
 Source: [`jc/parsers/git_diff.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/git_diff.py)
 
-Version 1.2 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.3 by Kelly Brazil (kellyjonbrazil@gmail.com)
