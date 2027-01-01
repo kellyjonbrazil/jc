@@ -20,6 +20,9 @@ jc changelog
   Ubuntu), with new `virtual_host` and `port` fields
 - Fix `crontab` and `crontab-u` parsers for variables with a name that starts
   with a digit (e.g. `7ZIP_BIN=/opt/7zip`), which were read as a schedule entry
+- Fix `curl-head` and `http-headers` parsers for a date of 1 January 1970 (e.g.
+  `Expires: Thu, 01 Jan 1970 00:00:00 GMT`), which had no `_epoch_utc` field. It
+  is now `0`
 - Fix `df` parser for a filesystem name that contains a percent value followed
   by a path (e.g. `data 9000 100 8900 2% /mnt/b`). The values of the row were
   taken from the name since v1.27.1
