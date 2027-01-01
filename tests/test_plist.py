@@ -152,6 +152,62 @@ class MyTests(unittest.TestCase):
             with self.subTest(data):
                 self.assertEqual(jc.parsers.plist.parse(data, quiet=True), {'a': expected})
 
+    def test_plist_strings_file(self):
+        """
+        Test a strings file written by genstrings on macOS in UTF-16, little
+        and big endian. It is a dictionary without the braces
+        """
+        expected = {
+            'Café': 'Café',
+            'Cancel': 'Cancel',
+            'Delete %@?': 'Delete %@?'
+        }
+
+        for name in ('plist-genstrings-le.strings', 'plist-genstrings-be.strings'):
+            with self.subTest(name):
+                with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic', name), 'rb') as f:
+                    data = f.read()
+
+                self.assertEqual(jc.parsers.plist.parse(data, quiet=True), expected)
+
+    def test_plist_strings_file_forms(self):
+        """
+        Test strings files with other contents, and a PLIST file that is only
+        a string
+        """
+        cases = {
+            '"a" = "b";': {'a': 'b'},
+            'a = b; "c";': {'a': 'b', 'c': 'c'},
+            '"a" = "b"; // no newline at the end': {'a': 'b'},
+            '/* No Localized Strings */\n': {},
+            '// comment': {},
+            '"a"': 'a',
+            'a // comment': 'a'
+        }
+
+        for data, expected in cases.items():
+            with self.subTest(data):
+                self.assertEqual(jc.parsers.plist.parse(data, quiet=True), expected)
+
+    def test_plist_string_with_other_text(self):
+        """
+        Test that text that is not a strings file is an error instead of its
+        first word
+        """
+        with self.assertRaises(Exception):
+            jc.parsers.plist.parse('hello world', quiet=True)
+
+    def test_plist_nextstep_many_keys_speed(self):
+        """
+        Test that the time to load a file grows linearly with the keys
+        """
+        data = ''.join(f'"key {i}" = "value {i}";\n' for i in range(30000))
+        start = time.perf_counter()
+        result = jc.parsers.plist.parse(data, quiet=True)
+
+        self.assertEqual(len(result), 30000)
+        self.assertLess(time.perf_counter() - start, 10)
+
     @unittest.skipUnless(sys.version_info >= (3, 10), 'collections has MutableMapping before python 3.10')
     def test_plist_nextstep_collections_module(self):
         """

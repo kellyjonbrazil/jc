@@ -1,6 +1,7 @@
 r"""jc - JSON Convert PLIST file parser
 
-Converts binary, XML, and NeXTSTEP PLIST files.
+Converts binary, XML, and NeXTSTEP PLIST files, and strings files (e.g.
+`Localizable.strings`).
 
 Binary values are converted into an ASCII hex representation.
 
@@ -78,7 +79,7 @@ from jc.exceptions import ParseError
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.4'
+    version = '1.5'
     description = 'PLIST file parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
