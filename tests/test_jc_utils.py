@@ -26,6 +26,46 @@ class MyTests(unittest.TestCase):
         self.assertIsNone(result.utc)
         self.assertEqual(result.iso, local_epoch.isoformat())
 
+    def test_utils_timestamp_preserves_utc_and_iso_when_naive_timestamp_fails(self):
+        class NaiveTimestampOSErrorDatetime(datetime):
+            def timestamp(self):
+                if self.tzinfo is None:
+                    raise OSError(22, 'Invalid argument')
+                return super().timestamp()
+
+        jc.utils.timestamp._parse_dt.cache_clear()
+        try:
+            with mock.patch.object(jc.utils, 'datetime', NaiveTimestampOSErrorDatetime):
+                res_epoch = jc.utils.timestamp('Thu Jan  1 00:00:00 UTC 1970')
+                self.assertEqual(res_epoch.format, 7000)
+                self.assertIsNone(res_epoch.naive)
+                self.assertEqual(res_epoch.utc, 0)
+                self.assertEqual(res_epoch.iso, '1970-01-01T00:00:00+00:00')
+
+                res_pre_epoch = jc.utils.timestamp('1969-07-20T20:17:40Z')
+                self.assertEqual(res_pre_epoch.format, 1320)
+                self.assertIsNone(res_pre_epoch.naive)
+                self.assertEqual(res_pre_epoch.utc, -14182940)
+                self.assertEqual(res_pre_epoch.iso, '1969-07-20T20:17:40+00:00')
+
+                res_naive_only = jc.utils.timestamp('1969-07-20T20:17:40')
+                self.assertEqual(res_naive_only.format, 1330)
+                self.assertIsNone(res_naive_only.naive)
+                self.assertIsNone(res_naive_only.utc)
+                self.assertEqual(res_naive_only.iso, '1969-07-20T20:17:40')
+        finally:
+            jc.utils.timestamp._parse_dt.cache_clear()
+
+    def test_utils_timestamp_utc_epoch_zero(self):
+        jc.utils.timestamp._parse_dt.cache_clear()
+        try:
+            res = jc.utils.timestamp('Thu Jan  1 00:00:00 UTC 1970')
+            self.assertEqual(res.format, 7000)
+            self.assertEqual(res.utc, 0)
+            self.assertEqual(res.iso, '1970-01-01T00:00:00+00:00')
+        finally:
+            jc.utils.timestamp._parse_dt.cache_clear()
+
     def test_utils_timestamp(self):
         """
         Test timestamp conversion of known date formats

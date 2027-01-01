@@ -1630,26 +1630,33 @@ class timestamp:
         # (setlocale with None is a query and does not restore anything)
         original_lc_time = locale.setlocale(locale.LC_TIME)
 
+        matched_fmt_id: Optional[int] = None
         try:
             for fmt in optimized_formats:
                 try:
                     locale.setlocale(locale.LC_TIME, fmt['locale'])
                     dt = datetime.strptime(normalized_datetime, fmt['format'])
-                    timestamp_obj['format'] = fmt['id']
-                    timestamp_naive = int(dt.replace(tzinfo=None).timestamp())
-                    iso_string = dt.replace(tzinfo=None).isoformat()
+                    matched_fmt_id = fmt['id']
                     break
                 except Exception:
                     continue
         finally:
             locale.setlocale(locale.LC_TIME, original_lc_time)
 
-        if dt and utc_tz:
-            dt_utc = dt.replace(tzinfo=timezone.utc)
-            timestamp_utc = int(dt_utc.timestamp())
-            iso_string = dt_utc.isoformat()
+        if dt is not None:
+            timestamp_obj['format'] = matched_fmt_id
+            naive_dt = dt.replace(tzinfo=None)
+            iso_string = naive_dt.isoformat()
+            try:
+                timestamp_naive = int(naive_dt.timestamp())
+            except (OSError, OverflowError, ValueError):
+                timestamp_naive = None
 
-        if timestamp_naive is not None:
+            if utc_tz:
+                dt_utc = dt.replace(tzinfo=timezone.utc)
+                timestamp_utc = int(dt_utc.timestamp())
+                iso_string = dt_utc.isoformat()
+
             timestamp_obj['timestamp_naive'] = timestamp_naive
             timestamp_obj['timestamp_utc'] = timestamp_utc
             timestamp_obj['iso'] = iso_string
