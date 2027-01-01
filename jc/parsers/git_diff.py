@@ -1,6 +1,7 @@
 r"""jc - JSON Convert `git diff --name-status` command output parser
 
-Only the `--name-status` output format is currently supported.
+Only the `--name-status` output format is supported, with or without
+the `-z` option. With `-z`, paths are read literally from NUL-delimited fields.
 
 > Note: File names that git quotes (e.g. non-ASCII characters) are
 > decoded to the actual name.
@@ -86,7 +87,7 @@ from jc.exceptions import ParseError
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.2'
+    version = '1.3'
     description = '`git diff --name-status` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -137,6 +138,26 @@ def _process(proc_data):
     return proc_data
 
 
+def _name_status_records(data):
+    if '\0' not in data:
+        for line in jc.utils.splitlines(data):
+            if line.strip():
+                fields = line.split('\t')
+                yield fields[0], [jc.utils.unquote_git_path(path) for path in fields[1:]]
+        return
+
+    # With -z, Git terminates every field with NUL and never quotes paths.
+    if not data.endswith('\0'):
+        raise ParseError(_NOT_NAME_STATUS_MESSAGE)
+
+    fields = iter(data[:-1].split('\0'))
+    for status in fields:
+        paths = [next(fields, None)]
+        if _TWO_PATH_STATUS_RE.fullmatch(status):
+            paths.append(next(fields, None))
+        yield status, paths
+
+
 def parse(data, raw=False, quiet=False):
     """
     Main text parsing function
@@ -157,28 +178,21 @@ def parse(data, raw=False, quiet=False):
     raw_output = []
 
     if jc.utils.has_data(data):
-        for line in jc.utils.splitlines(data):
-            if not line.strip():
-                continue
-
-            fields = line.split('\t')
-            status = fields[0]
-            raw_paths = fields[1:]
-
+        for status, raw_paths in _name_status_records(data):
             # renamed (R###) and copied (C###) entries have an old and new path
             if _TWO_PATH_STATUS_RE.fullmatch(status) and len(raw_paths) == 2 and all(raw_paths):
                 entry = {
                     'status': status,
                     'similarity': status[1:],
-                    'old_path': jc.utils.unquote_git_path(raw_paths[0]),
-                    'path': jc.utils.unquote_git_path(raw_paths[1]),
+                    'old_path': raw_paths[0],
+                    'path': raw_paths[1],
                 }
             elif _SINGLE_PATH_STATUS_RE.fullmatch(status) and len(raw_paths) == 1 and raw_paths[0]:
                 entry = {
                     'status': status,
                     'similarity': None,
                     'old_path': None,
-                    'path': jc.utils.unquote_git_path(raw_paths[0]),
+                    'path': raw_paths[0],
                 }
             else:
                 raise ParseError(_NOT_NAME_STATUS_MESSAGE)
