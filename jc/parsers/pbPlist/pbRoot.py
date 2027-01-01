@@ -67,7 +67,9 @@ class pbRoot(collections.abc.MutableMapping):
         return self.store[key]
 
     def __setitem__(self, key, value):
-        if key not in self.key_storage:
+        # look the key up in the dict, since searching the list takes
+        # quadratic time for a file with many keys
+        if key not in self.store:
             self.key_storage.append(self.__internalKeyCheck(key))
         self.store[key] = value
 

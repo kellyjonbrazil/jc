@@ -696,13 +696,13 @@ corp-wifi    36    80      WPA2
             '1    2    3    4    5   6   7       9  10\n'
         )
         expected = [{
-            'ops': '1', 'ops_2': '2', 'a_b': '3', 'a_b_2': '4', '': '5', '_2': '6',
+            'ops': '1', 'ops_2': '2', 'a_b': '3', 'a_b_2': '4', 'percent': '5', 'number': '6',
             'x': '7', 'x_3': None, 'x_2': '9', 'x_4': '10'
         }]
         self.assertEqual(jc.parsers.asciitable.parse(input, quiet=True), expected)
 
         expected = [{
-            'Ops': '1', 'ops': '2', 'a_b': '3', 'a_b_2': '4', '': '5', '_2': '6',
+            'Ops': '1', 'ops': '2', 'a_b': '3', 'a_b_2': '4', 'percent': '5', 'number': '6',
             'x': '7', 'x_3': None, 'x_2': '9', 'x_4': '10'
         }]
         self.assertEqual(jc.parsers.asciitable.parse(input, raw=True, quiet=True), expected)

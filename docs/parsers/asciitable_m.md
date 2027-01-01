@@ -27,7 +27,9 @@ character ('\\n').
 
 Headers (keys) are converted to snake-case and newlines between multi-line
 headers are joined with an underscore. All values are returned as strings,
-except empty strings, which are converted to None/null.
+except empty strings, which are converted to None/null. A header that is
+only a symbol gets a name: `number` (#), `percent` (%), `dollar` ($), `euro`
+(€), or `pound` (£).
 
 > Note: To preserve the case of the keys use the `-r` cli option or
 > `raw=True` argument in `parse()`.
@@ -131,4 +133,4 @@ Compatibility:  linux, darwin, cygwin, win32, aix, freebsd
 
 Source: [`jc/parsers/asciitable_m.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/asciitable_m.py)
 
-Version 1.4 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.5 by Kelly Brazil (kellyjonbrazil@gmail.com)

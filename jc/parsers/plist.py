@@ -1,6 +1,7 @@
 r"""jc - JSON Convert PLIST file parser
 
-Converts binary, XML, and NeXTSTEP PLIST files.
+Converts binary, XML, and NeXTSTEP PLIST files, and strings files (e.g.
+`Localizable.strings`).
 
 Binary values are converted into an ASCII hex representation.
 

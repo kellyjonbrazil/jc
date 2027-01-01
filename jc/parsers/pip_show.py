@@ -71,7 +71,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.8'
+    version = '1.9'
     description = '`pip show` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -81,6 +81,20 @@ class info():
 
 
 __version__ = info.version
+
+# Field headers printed by `pip show` after `License:` (including `-v` and `-f`)
+_POST_LICENSE_HEADERS = (
+    'Location:',
+    'Editable project location:',
+    'Requires:',
+    'Required-by:',
+    'Metadata-Version:',
+    'Installer:',
+    'Classifiers:',
+    'Entry-points:',
+    'Project-URLs:',
+    'Files:',
+)
 
 
 def _process(proc_data: List[Dict]) -> List[Dict]:
@@ -146,8 +160,11 @@ def parse(
 
     if jc.utils.has_data(data):
 
-        for row in cleandata:
-            if row.startswith('---'):
+        for idx, row in enumerate(cleandata):
+            if row == '---' and (
+                last_key != 'license'
+                or (idx + 1 < len(cleandata) and cleandata[idx + 1].startswith('Name:'))
+            ):
                 flush_last_key_data()
 
                 raw_output.append(package)
@@ -159,6 +176,12 @@ def parse(
             # pip prints this unindented in place of the file list
             if last_key == 'files' and row.startswith('Cannot locate '):
                 package['files'] = None
+                continue
+
+            # modern pip prints multiline License values without indenting
+            # continuation lines, which can include colons or dashed rules
+            if last_key == 'license' and not row.startswith(_POST_LICENSE_HEADERS):
+                last_key_data.append(row.strip())
                 continue
 
             if not row.startswith(' '):
