@@ -160,6 +160,50 @@ class MyTests(unittest.TestCase):
         expected = [{'user': 'joeuser', 'time': 'Dec 28 16:24', 'epoch': None}]
         self.assertEqual(jc.parsers.who.parse(data, quiet=True), expected)
 
+    def test_who_osx_day_first(self):
+        """
+        Test 'who -a', 'who -uTH', 'who -u' and 'who am i' on macOS 27.3 with LANG=en_IN.UTF-8,
+        which prints the day before the month
+        """
+        data = (
+            '                 system boot   1 Jan 19:04 \n'
+            'joeuser          console       1 Jan 19:04 \n'
+            'joeuser          ttys000       1 Jan 19:13 \n'
+            '   .       run-level 3\n'
+        )
+        expected = [
+            {'event': 'reboot', 'time': '1 Jan 19:04', 'epoch': None},
+            {'user': 'joeuser', 'tty': 'console', 'time': '1 Jan 19:04', 'epoch': None},
+            {'user': 'joeuser', 'tty': 'ttys000', 'time': '1 Jan 19:13', 'epoch': None}
+        ]
+        self.assertEqual(jc.parsers.who.parse(data, quiet=True), expected)
+
+        data = (
+            'NAME             S LINE         TIME         IDLE  FROM            \n'
+            'joeuser          + console       1 Jan 19:04 00:17 \n'
+            'joeuser          + ttys000       1 Jan 19:13   .   \n'
+        )
+        expected = [
+            {'user': 'joeuser', 'writeable_tty': '+', 'tty': 'console', 'time': '1 Jan 19:04', 'idle': '00:17', 'epoch': None},
+            {'user': 'joeuser', 'writeable_tty': '+', 'tty': 'ttys000', 'time': '1 Jan 19:13', 'idle': '.', 'epoch': None}
+        ]
+        self.assertEqual(jc.parsers.who.parse(data, quiet=True), expected)
+
+        # the address in the last row is added
+        data = (
+            'joeuser          console       1 Jan 19:04 00:14      423 \n'
+            'joeuser          ttys000       1 Jan 19:13   .       1214 (192.168.1.5)\n'
+        )
+        expected = [
+            {'user': 'joeuser', 'tty': 'console', 'time': '1 Jan 19:04', 'idle': '00:14', 'pid': 423, 'epoch': None},
+            {'user': 'joeuser', 'tty': 'ttys000', 'time': '1 Jan 19:13', 'idle': '.', 'pid': 1214, 'from': '192.168.1.5', 'epoch': None}
+        ]
+        self.assertEqual(jc.parsers.who.parse(data, quiet=True), expected)
+
+        data = 'joeuser                        1 Jan 19:19 \n'
+        expected = [{'user': 'joeuser', 'time': '1 Jan 19:19', 'epoch': None}]
+        self.assertEqual(jc.parsers.who.parse(data, quiet=True), expected)
+
     def test_who_a_freebsd(self):
         """
         Test 'who -aH' on FreeBSD (from the EXAMPLES section of its man page)

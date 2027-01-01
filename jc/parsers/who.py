@@ -179,15 +179,32 @@ _MONTH_RE = re.compile(r'[JFMASOND][aepuco][nbrynlgptvc]')
 _RUN_LEVEL_RE = re.compile(r'[0-6Ss]')
 _IDLE_RE = re.compile(r'\.|\?|old|\d+:\d\d', re.ASCII)
 _PID_RE = re.compile(r'\?|\d+', re.ASCII)
+_DAY_RE = re.compile(r'\d{1,2}', re.ASCII)
+_HM_RE = re.compile(r'\d\d:\d\d', re.ASCII)
+
+
+def _has_month(linedata, start):
+    """
+    Returns True if the time starting at linedata[start] has a month name.
+    The month is first in the C/POSIX locale (Feb  7 23:31). Mac and BSD
+    print the day first in some locales, such as en_GB (7 Feb 23:31).
+    """
+    if len(linedata) > start and _MONTH_RE.match(linedata[start]):
+        return True
+
+    return len(linedata) > start + 2 \
+        and bool(_DAY_RE.fullmatch(linedata[start])) \
+        and bool(_MONTH_RE.fullmatch(linedata[start + 1])) \
+        and bool(_HM_RE.fullmatch(linedata[start + 2]))
 
 
 def _time_end(linedata, start):
     """
     Returns the index of the field that follows the time starting at
-    linedata[start]. The time is three fields in the C/POSIX locale
-    (Feb  7 23:31) and two fields in other locales (2020-02-29 12:13).
+    linedata[start]. The time is three fields if it has a month name
+    (Feb  7 23:31) and two fields if not (2020-02-29 12:13).
     """
-    if len(linedata) > start and _MONTH_RE.match(linedata[start]):
+    if _has_month(linedata, start):
         return start + 3
 
     return start + 2
@@ -286,7 +303,7 @@ def parse(data, raw=False, quiet=False):
 
             # lines with no user information: blank NAME column or pts lines
             if blank_name or linedata[0].startswith('pts/'):
-                if _MONTH_RE.match(linedata[0]) or re.match(r'\d{4}-\d\d-\d\d$', linedata[0]):
+                if _has_month(linedata, 0) or re.match(r'\d{4}-\d\d-\d\d$', linedata[0]):
                     # blank LINE column, too
                     tty_end = 0
                 else:
@@ -321,14 +338,14 @@ def parse(data, raw=False, quiet=False):
 
             # the LINE column of `who am i` is blank on mac and BSD if the
             # terminal has no login record
-            if not _MONTH_RE.match(linedata[0]):
+            if not _has_month(linedata, 0):
                 output_line['tty'] = linedata.pop(0)
 
             if user_process:
                 output_line['process'] = user_process
 
             # mac
-            if re.match(r'[JFMASOND][aepuco][nbrynlgptvc]', linedata[0]):
+            if _has_month(linedata, 0):
                 output_line['time'] = ' '.join([linedata.pop(0),
                                                 linedata.pop(0),
                                                 linedata.pop(0)])
