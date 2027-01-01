@@ -248,18 +248,18 @@ def _process(proc_data: List[JSONDictType]) -> List[JSONDictType]:
 
             if key in size_fields:
                 bts = jc.utils.convert_size_to_int(val)
-                if bts:
+                if bts is not None:
                     item[key + '_bytes'] = bts
 
             if key in date_fields:
                 # need to append '00' to date for conversion
                 ts = jc.utils.timestamp(val + '00', format_hint=(3100,))
-                if ts.naive:
+                if ts.naive is not None:
                     item[key + '_epoch'] = ts.naive
                 else:
                     # try taking off the text TZ identifier
                     ts = jc.utils.timestamp(val[:-4], format_hint=(3000,))
-                    if ts.naive:
+                    if ts.naive is not None:
                         item[key + '_epoch'] = ts.naive
 
     return proc_data
