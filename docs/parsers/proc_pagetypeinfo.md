@@ -50,13 +50,17 @@ Schema:
           "movable":                  integer,
           "reclaimable":              integer,
           "high_atomic":              integer,
-          "isolate":                  integer
+          "reserve":                  integer,  # [1]
+          "cma":                      integer,  # [1]
+          "isolate":                  integer   # [1]
         }
       ]
     }
 
     [0] array index correlates to the Order number.
-        E.g. free[0] is the value for Order 0
+        E.g. free[0] is the value for Order 0. The kernel stops counting at
+        100000, so this value means 100000 or more
+    [1] only if the kernel has this type
 
 Examples:
 
@@ -141,4 +145,4 @@ Compatibility:  linux
 
 Source: [`jc/parsers/proc_pagetypeinfo.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/proc_pagetypeinfo.py)
 
-Version 1.1 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.2 by Kelly Brazil (kellyjonbrazil@gmail.com)
