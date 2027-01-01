@@ -271,6 +271,10 @@ jc changelog
   locales (e.g. `en_GB`)
 - Fix `yaml` parser to not write a warning for a reused anchor name with
   `ruamel.yaml` versions older than 0.17.29
+- Fix `zipinfo` parser for zip files with other data before them (e.g.
+  self-extracting archives) or with missing data. The two lines of the warning
+  were previously read as files. Also fix the error for a pattern that matches
+  a directory (e.g. `zipinfo 'docs*'`)
 - Fix the minimum `ruamel.yaml` version in the package requirements. It is now
   0.15.60, the lowest version the `yaml` parser works with
 - Fix `jc.utils.timestamp` to keep the UTC timestamp and the ISO string of a date

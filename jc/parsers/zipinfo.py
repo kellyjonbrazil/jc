@@ -86,7 +86,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.5'
+    version = '1.6'
     description = '`zipinfo` command parser'
     author = 'Matt J'
     author_email = 'https://github.com/listuser'
@@ -116,8 +116,14 @@ _ENTRY_RE = re.compile(
 _FOOTER_RE = re.compile(
     r'\d+ (?:archive(?: was|s were) successfully processed'
     r'|archives? had (?:fatal errors|warnings but no fatal errors)'
-    r'|files? had no zipfile directory)\.$'
+    r'|files? had no zipfile directory'
+    r'|"zipfile" was a directory|"zipfiles" were directories)\.$'
 )
+
+# first line of the messages about a zip file with data before it (e.g. a
+# self-extracting archive) or with missing data. They are printed before the
+# file list, and the second line is '  (attempting to process anyway)'
+_MESSAGE_RE = re.compile(r'(?:warning|error) \[.*\]: ')
 
 
 def _process(proc_data):
@@ -214,6 +220,9 @@ def parse(data, raw=False, quiet=False):
             line = archive_item.pop(0)
             _, _, _, size, size_unit, *_, number_entries = line.split()
             size_unit = size_unit.rstrip(',')
+
+            while len(archive_item) > 1 and _MESSAGE_RE.match(archive_item[0]):
+                del archive_item[:2]
 
             # an archive without entries has this line instead of the file
             # list and the summary line
