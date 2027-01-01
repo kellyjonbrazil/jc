@@ -328,7 +328,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.3'
+    version = '1.4'
     description = 'HTTP headers parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -521,12 +521,12 @@ def _process(proc_data: List[JSONDictType]) -> List[JSONDictType]:
 
             if key in DT_HEADERS or key in DT_OR_STR_HEADERS:
                 timestamp = jc.utils.timestamp(item[key], format_hint=(3500,)).utc
-                if timestamp:
+                if timestamp is not None:
                     item[key + '_epoch_utc'] = timestamp
 
             if key in DT_OR_INT_HEADERS:
                 timestamp = jc.utils.timestamp(item[key], format_hint=(3500,)).utc
-                if timestamp:
+                if timestamp is not None:
                     item[key + '_epoch_utc'] = timestamp
                 # the header text stays a string. A number of seconds goes
                 # in its own field

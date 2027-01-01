@@ -10,6 +10,13 @@ jc changelog
   `expires_in`, `refs`, and `probes` fields
 - Fix `arp` parser for incomplete entries on FreeBSD and macOS. Note:
   `hwaddress` is now `null` for them, as on Linux, and no longer `(incomplete)`
+- Enhance `asciitable` and `asciitable-m` parsers to name headers that are only a
+  symbol (`#`, `%`, `$`, `€`, or `£`, e.g. `number` for `#`). Note: the key was
+  previously an empty string (`asciitable`) or an underscore (`asciitable-m`)
+- Fix `asciitable-m` parser to clean up the keys like the `asciitable` parser.
+  Repeated underscores are merged and trailing ones are removed. Note: keys of
+  headers with special characters change (e.g. `Price ($)` is now `price` and no
+  longer `price____`, also with `--raw`)
 - Fix `cksum` parser to report an error for the digests of `cksum -a` (e.g.
   `cksum -a sha256`), which previously gave wrong checksum values. The
   `hashsum` parser supports them
@@ -20,6 +27,9 @@ jc changelog
   Ubuntu), with new `virtual_host` and `port` fields
 - Fix `crontab` and `crontab-u` parsers for variables with a name that starts
   with a digit (e.g. `7ZIP_BIN=/opt/7zip`), which were read as a schedule entry
+- Fix `curl-head` and `http-headers` parsers for a date of 1 January 1970 (e.g.
+  `Expires: Thu, 01 Jan 1970 00:00:00 GMT`), which had no `_epoch_utc` field. It
+  is now `0`
 - Fix `df` parser for a filesystem name that contains a percent value followed
   by a path (e.g. `data 9000 100 8900 2% /mnt/b`). The values of the row were
   taken from the name since v1.27.1
@@ -161,6 +171,8 @@ jc changelog
 - Enhance `pidstat` and `pidstat-s` parsers to support `pidstat --human`. Sizes
   with a unit (e.g. `1.0M`) are converted to kB, with the bytes in new
   `<field>_bytes` fields. Previously `1.0M` gave a `vsz` of 1
+- Fix `pacman` parser to include `installed_size_bytes` and `download_size_bytes`
+  for a size of zero (e.g. the `base-devel` metapackage)
 - Fix `pidstat` and `pidstat-s` parsers to convert the `tgid`, `tid`, `iodelay`,
   `threads`, `fd_nr`, and `prio` fields to integers. Note: these fields were
   strings before, and a `-` in `tgid` or `tid` is now `null`
@@ -182,6 +194,8 @@ jc changelog
   old-style files in big-endian UTF-16, which both gave an error. A string that
   is followed by other text is now an error, and previously gave its first word.
   Old-style files with thousands of keys load much faster
+- Fix `pip-show` parser for `License` texts of several lines, which current `pip`
+  versions print without indentation (e.g. `kiwisolver`). This gave an error
 - Fix `proc-interrupts` parser for ARM systems with more than one CPU, which
   gave an error. Note: `type` is now `null` for the `ERR` and `MIS` rows. It had
   the value of the row before them
@@ -260,10 +274,19 @@ jc changelog
   which leave out the pid or the terminal in some rows. Note: `pid` was
   previously `0` for closed sessions, and the idle time of `who -Tu` was in
   `from`
+- Fix `who` parser for dates with the day first, which macOS prints in some
+  locales (e.g. `en_GB`)
 - Fix `yaml` parser to not write a warning for a reused anchor name with
   `ruamel.yaml` versions older than 0.17.29
+- Fix `zipinfo` parser for zip files with other data before them (e.g.
+  self-extracting archives) or with missing data. The two lines of the warning
+  were previously read as files. Also fix the error for a pattern that matches
+  a directory (e.g. `zipinfo 'docs*'`)
 - Fix the minimum `ruamel.yaml` version in the package requirements. It is now
   0.15.60, the lowest version the `yaml` parser works with
+- Fix `jc.utils.timestamp` to keep the UTC timestamp and the ISO string of a date
+  that has no local timestamp (e.g. 1 January 1970 on Windows in timezones east
+  of UTC)
 - Add `split_nul` option to `jc.utils.splitlines()` for commands with
   NUL-terminated output
 
