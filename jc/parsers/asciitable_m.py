@@ -107,12 +107,12 @@ from typing import Iterable, Tuple, List, Dict, Optional
 import jc.utils
 from jc.utils import char_width
 from jc.exceptions import ParseError
-from jc.parsers.asciitable import _replace_special, _unique_keys
+from jc.parsers.asciitable import _key_name, _replace_special, _unique_keys
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.4'
+    version = '1.5'
     description = 'multi-line ASCII and Unicode table parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -437,28 +437,17 @@ def _collapse_headers(table: List[List[str]]) -> List[str]:
     first = table[0]
     # parts for each column; the width follows the most recent header line
     parts: List[List[str]] = [[h] for h in first]
-    changed: List[bool] = [False] * len(first)
 
     for line in table[1:]:
         if len(line) > len(parts):
             raise IndexError('list index out of range')
 
         parts = parts[:len(line)]
-        changed = changed[:len(line)]
         for i, header in enumerate(line):
             if header:
                 parts[i].append(header)
-                changed[i] = True
 
-    result: List[str] = []
-    for i, col in enumerate(parts):
-        if changed[i]:
-            # remove consecutive underscores
-            result.append(re.sub(r'__+', '_', '_'.join(col)))
-        else:
-            result.append(col[0])
-
-    return result
+    return [_key_name('_'.join(col)) for col in parts]
 
 
 def _collapse_data(table: List[List[List[str]]], quiet=False) -> List[List[str]]:

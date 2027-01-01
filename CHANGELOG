@@ -10,6 +10,10 @@ jc changelog
   `expires_in`, `refs`, and `probes` fields
 - Fix `arp` parser for incomplete entries on FreeBSD and macOS. Note:
   `hwaddress` is now `null` for them, as on Linux, and no longer `(incomplete)`
+- Fix `asciitable-m` parser to clean up the keys like the `asciitable` parser.
+  Repeated underscores are merged and trailing ones are removed. Note: keys of
+  headers with special characters change (e.g. `Price ($)` is now `price` and no
+  longer `price____`, also with `--raw`)
 - Fix `cksum` parser to report an error for the digests of `cksum -a` (e.g.
   `cksum -a sha256`), which previously gave wrong checksum values. The
   `hashsum` parser supports them
