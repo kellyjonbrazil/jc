@@ -73,6 +73,27 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/http_headers--quoted-commas.json'), 'r', encoding='utf-8') as f:
         quoted_commas_json = json.loads(f.read())
 
+    def test_curl_head_epoch_zero(self):
+        data = (
+            'HTTP/1.0 200 OK\n'
+            'Expires: Thu, 01 Jan 1970 00:00:00 GMT\n'
+            'Last-Modified: Thu, 01 Jan 1970 00:00:00 GMT\n'
+        )
+        result = jc.parsers.curl_head.parse(data, quiet=True)[0]
+        self.assertEqual(result['expires_epoch_utc'], 0)
+        self.assertEqual(result['last-modified_epoch_utc'], 0)
+
+    def test_curl_head_invalid_date(self):
+        data = (
+            'HTTP/1.0 200 OK\n'
+            'Expires: 0\n'
+            'Last-Modified: not a date\n'
+        )
+        result = jc.parsers.curl_head.parse(data, quiet=True)[0]
+        self.assertEqual(result['expires'], '0')
+        self.assertNotIn('expires_epoch_utc', result)
+        self.assertNotIn('last-modified_epoch_utc', result)
+
     def test_curl_head_nodata(self):
         """
         Test 'curl_head' with no data
