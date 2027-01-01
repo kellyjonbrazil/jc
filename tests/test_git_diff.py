@@ -22,6 +22,31 @@ class MyTests(unittest.TestCase):
         """
         test_utils.run_all_fixtures(self, __file__)
 
+    def test_git_diff_nul_paths(self):
+        # git diff --cached --name-status -z
+        data = 'R100\0before.txt\0after\ttab.txt\0A\0two\nlines.txt\0'
+        self.assertEqual(git_diff.parse(data, quiet=True), [
+            {'status': 'R', 'status_description': 'Renamed', 'similarity': 100,
+             'old_path': 'before.txt', 'path': 'after\ttab.txt'},
+            {'status': 'A', 'status_description': 'Added', 'similarity': None,
+             'old_path': None, 'path': 'two\nlines.txt'},
+        ])
+
+    def test_git_diff_nul_raw_paths_are_literal(self):
+        data = 'C075\0"old"\0"new\\tname"\0M100\0 spaced \0'
+        self.assertEqual(git_diff.parse(data, raw=True, quiet=True), [
+            {'status': 'C075', 'similarity': '075',
+             'old_path': '"old"', 'path': '"new\\tname"'},
+            {'status': 'M100', 'similarity': None,
+             'old_path': None, 'path': ' spaced '},
+        ])
+
+    def test_git_diff_malformed_nul_records(self):
+        for data in ('M\0path', 'M\0\0', 'R100\0old\0', 'C050\0\0new\0',
+                     'Z\0path\0', 'A\0path\0M\0', 'M\tpath\0'):
+            with self.subTest(data=data), self.assertRaises(ParseError):
+                git_diff.parse(data, quiet=True)
+
     def test_git_diff_rewrite_score(self):
         """
         Test 'git diff -B --name-status' output with a rewrite score (M###)
