@@ -1,0 +1,16 @@
+Page block order: 9
+Pages per block:  512
+
+Free pages count per migrate type at order       0      1      2      3      4      5      6      7      8      9     10 
+Node    0, zone      DMA, type    Unmovable      0      0      0      0      0      0      0      0      0      0      0 
+Node    0, zone      DMA, type      Movable      0      0      0      0      1      0      1      0      1      1    503 
+Node    0, zone      DMA, type  Reclaimable      0      0      0      0      0      0      0      0      0      0      0 
+Node    0, zone      DMA, type   HighAtomic      0      0      0      0      0      0      0      0      0      0      0 
+Node    0, zone   Normal, type    Unmovable      1      0      1    781    888    428    138     24      3      1      0 
+Node    0, zone   Normal, type      Movable   1159    486    725    299    836    363      9    114    269    131    726 
+Node    0, zone   Normal, type  Reclaimable      0      0      0      0      1      0      1      1      1      0      0 
+Node    0, zone   Normal, type   HighAtomic      0      0      0      0      0      0      0      0      0      0      0 
+
+Number of blocks type     Unmovable      Movable  Reclaimable   HighAtomic 
+Node 0, zone      DMA            0         1024            0            0 
+Node 0, zone   Normal          256         2610          206            0 
