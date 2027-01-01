@@ -64,5 +64,20 @@ class MyTests(unittest.TestCase):
         self.assertEqual(jc.parsers.pacman.parse(data, quiet=True), expected)
 
 
+    def test_pacman_zero_size(self):
+        """
+        Test 'pacman' with a size of zero (e.g. the base-devel metapackage)
+        """
+        data = (
+            'Name            : base-devel\n'
+            'Version         : 1-2\n'
+            'Download Size   : 0.00 B\n'
+            'Installed Size  : 0.00 B\n'
+        )
+        result = jc.parsers.pacman.parse(data, quiet=True)
+        self.assertEqual(result[0]['download_size_bytes'], 0)
+        self.assertEqual(result[0]['installed_size_bytes'], 0)
+
+
 if __name__ == '__main__':
     unittest.main()
