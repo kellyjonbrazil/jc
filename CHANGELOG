@@ -189,6 +189,8 @@ jc changelog
   for `ping6 -H`, which left a comma at the end of `response_ip`
 - Fix `pip-list` parser to report an error for `pip list --format=freeze` and
   `--format=json`, which previously gave wrong records or an empty result
+- Fix `pip-show` parser for `License` texts of several lines, which current `pip`
+  versions print without indentation (e.g. `kiwisolver`). This gave an error
 - Fix `proc-interrupts` parser for ARM systems with more than one CPU, which
   gave an error. Note: `type` is now `null` for the `ERR` and `MIS` rows. It had
   the value of the row before them
