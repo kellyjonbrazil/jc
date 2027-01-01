@@ -58,7 +58,9 @@ or
 etc...
 
 Headers (keys) are converted to snake-case. All values are returned as
-strings, except empty strings, which are converted to None/null.
+strings, except empty strings, which are converted to None/null. A header
+that is only a symbol gets a name: `number` (#), `percent` (%), `dollar` ($),
+`euro` (€), or `pound` (£).
 
 > Note: To preserve the case of the keys use the `-r` cli option or
 > `raw=True` argument in `parse()`.
@@ -150,4 +152,4 @@ Compatibility:  linux, darwin, cygwin, win32, aix, freebsd
 
 Source: [`jc/parsers/asciitable.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/asciitable.py)
 
-Version 1.4 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.5 by Kelly Brazil (kellyjonbrazil@gmail.com)

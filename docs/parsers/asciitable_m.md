@@ -27,7 +27,9 @@ character ('\\n').
 
 Headers (keys) are converted to snake-case and newlines between multi-line
 headers are joined with an underscore. All values are returned as strings,
-except empty strings, which are converted to None/null.
+except empty strings, which are converted to None/null. A header that is
+only a symbol gets a name: `number` (#), `percent` (%), `dollar` ($), `euro`
+(€), or `pound` (£).
 
 > Note: To preserve the case of the keys use the `-r` cli option or
 > `raw=True` argument in `parse()`.
