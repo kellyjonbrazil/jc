@@ -13,6 +13,18 @@ class MyTests(unittest.TestCase):
     # input
     #
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/debian-12/netstat-rn-4-6.out'), 'r', encoding='utf-8') as f:
+        debian_12_netstat_rn_4_6 = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/debian-12/netstat-rn-4-6.json'), 'r', encoding='utf-8') as f:
+        debian_12_netstat_rn_4_6_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/debian-12/netstat-r6.out'), 'r', encoding='utf-8') as f:
+        debian_12_netstat_r6 = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/debian-12/netstat-r6.json'), 'r', encoding='utf-8') as f:
+        debian_12_netstat_r6_json = json.loads(f.read())
+
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/netstat-freebsd-protocol-names.out'), 'r', encoding='utf-8') as f:
         generic_netstat_freebsd_protocol_names = f.read()
 
@@ -984,6 +996,18 @@ class MyTests(unittest.TestCase):
         Test Linux 'netstat -r' with route rows for hosts named 'Proto.vpn.test' and 'Destination'
         """
         self.assertEqual(jc.parsers.netstat.parse(self.generic_netstat_linux_route_host_names, quiet=True), self.generic_netstat_linux_route_host_names_json)
+
+    def test_netstat_linux_route_ipv6(self):
+        """
+        Test Linux 'netstat -r6' (the IPv6 routing table)
+        """
+        self.assertEqual(jc.parsers.netstat.parse(self.debian_12_netstat_r6, quiet=True), self.debian_12_netstat_r6_json)
+
+    def test_netstat_linux_route_ipv4_and_ipv6(self):
+        """
+        Test Linux 'netstat -rn -4 -6' (both routing tables)
+        """
+        self.assertEqual(jc.parsers.netstat.parse(self.debian_12_netstat_rn_4_6, quiet=True), self.debian_12_netstat_rn_4_6_json)
 
     def test_netstat_linux_interface_met(self):
         """

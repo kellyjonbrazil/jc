@@ -163,6 +163,8 @@ jc changelog
   previously gave an empty result
 - Fix `netstat` parser to report an error for the memory statistics of
   `netstat -m`, which previously gave an empty result
+- Fix `netstat` parser for the IPv6 routing table on Linux. `netstat -r6` gave an
+  empty result, and `netstat -r -4 -6` wrong fields for the IPv6 routes
 - Fix `netstat` parser to add the `g` (`GLOBAL`) and `d` (`DONE`) route flags of
   macOS to `route_flags_pretty`
 - Fix `nftables` parser for the size of a set or map that `nft` 1.1.6 and later
