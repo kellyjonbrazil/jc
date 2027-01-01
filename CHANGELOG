@@ -10,6 +10,9 @@ jc changelog
   `expires_in`, `refs`, and `probes` fields
 - Fix `arp` parser for incomplete entries on FreeBSD and macOS. Note:
   `hwaddress` is now `null` for them, as on Linux, and no longer `(incomplete)`
+- Enhance `asciitable` and `asciitable-m` parsers to name headers that are only a
+  symbol (`#`, `%`, `$`, `€`, or `£`, e.g. `number` for `#`). Note: the key was
+  previously an empty string (`asciitable`) or an underscore (`asciitable-m`)
 - Fix `asciitable-m` parser to clean up the keys like the `asciitable` parser.
   Repeated underscores are merged and trailing ones are removed. Note: keys of
   headers with special characters change (e.g. `Price ($)` is now `price` and no

@@ -44,6 +44,37 @@ class MyTests(unittest.TestCase):
                 self.assertEqual(parser.parse(data, quiet=True), [expected])
                 self.assertEqual(parser.parse(data, raw=True, quiet=True), [expected_raw])
 
+    def test_asciitable_m_symbol_headers(self):
+        """
+        Test headers that are only a symbol, which get a name, and headers with a symbol in them,
+        which do not. Both parsers give the same keys
+        """
+        data = (
+            '+-----+-------+-----+-------+------+-----+-----+\n'
+            '| #   | Name  | %   | CPU % | (€)  | #   | *   |\n'
+            '+=====+=======+=====+=======+======+=====+=====+\n'
+            '| 1   | a     | 20  | 30    | 40   | 50  | 60  |\n'
+            '+-----+-------+-----+-------+------+-----+-----+\n'
+        )
+        expected = {'number': '1', 'name': 'a', 'percent': '20', 'cpu': '30', 'euro': '40', 'number_2': '50', '': '60'}
+        expected_raw = {'number': '1', 'Name': 'a', 'percent': '20', 'CPU': '30', 'euro': '40', 'number_2': '50', '': '60'}
+
+        for parser in (jc.parsers.asciitable, jc.parsers.asciitable_m):
+            with self.subTest(parser=parser.__name__):
+                self.assertEqual(parser.parse(data, quiet=True), [expected])
+                self.assertEqual(parser.parse(data, raw=True, quiet=True), [expected_raw])
+
+        # the second line of a header is only a part of it
+        data = (
+            '+-----+-----+\n'
+            '| CPU | #   |\n'
+            '| %   |     |\n'
+            '+=====+=====+\n'
+            '| 1   | 2   |\n'
+            '+-----+-----+\n'
+        )
+        self.assertEqual(jc.parsers.asciitable_m.parse(data, quiet=True), [{'cpu': '1', 'number': '2'}])
+
     def test_asciitable_m_clean_keys_of_multiline_header(self):
         data = (
             '+-------+-------+---------+---------+\n'

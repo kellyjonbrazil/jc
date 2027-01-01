@@ -22,7 +22,9 @@ character ('\\n').
 
 Headers (keys) are converted to snake-case and newlines between multi-line
 headers are joined with an underscore. All values are returned as strings,
-except empty strings, which are converted to None/null.
+except empty strings, which are converted to None/null. A header that is
+only a symbol gets a name: `number` (#), `percent` (%), `dollar` ($), `euro`
+(€), or `pound` (£).
 
 > Note: To preserve the case of the keys use the `-r` cli option or
 > `raw=True` argument in `parse()`.
@@ -107,7 +109,7 @@ from typing import Iterable, Tuple, List, Dict, Optional
 import jc.utils
 from jc.utils import char_width
 from jc.exceptions import ParseError
-from jc.parsers.asciitable import _key_name, _replace_special, _unique_keys
+from jc.parsers.asciitable import _SYMBOL_MARKS, _key_name, _replace_special, _unique_keys
 
 
 class info():
@@ -304,7 +306,7 @@ def _snake_case(line: str) -> str:
     kept.
     """
     # must include all column separator characters
-    line = _replace_special(line, lambda c: '_', ' |│┃┆┇┊┋╎╏║')
+    line = _replace_special(line, lambda c: _SYMBOL_MARKS.get(c, '_'), ' |│┃┆┇┊┋╎╏║')
     return re.sub(r'(?<=[^ |│┃┆┇┊┋╎╏║]) (?=[^ |│┃┆┇┊┋╎╏║])', '_', line)
 
 
