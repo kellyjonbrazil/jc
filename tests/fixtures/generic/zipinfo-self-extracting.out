@@ -1,0 +1,8 @@
+Archive:  docs-setup
+Zip file size: 417440 bytes, number of entries: 3
+warning [docs-setup]:  416944 extra bytes at beginning or within zipfile
+  (attempting to process anyway)
+drwxr-xr-x  3.0 unx        0 bx stor 27-Jan-02 00:56 docs/
+-rw-r--r--  3.0 unx        7 tx stor 27-Jan-02 00:56 docs/notes.txt
+-rw-r--r--  3.0 unx       15 tx stor 27-Jan-02 00:56 docs/readme.txt
+3 files, 22 bytes uncompressed, 22 bytes compressed:  0.0%

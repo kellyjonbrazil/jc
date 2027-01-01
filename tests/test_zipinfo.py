@@ -116,6 +116,36 @@ class MyTests(unittest.TestCase):
                 data = self.rhel_8_zipinfo + '\n' + footer
                 self.assertEqual(jc.parsers.zipinfo.parse(data, quiet=True), self.rhel_8_zipinfo_json)
 
+    def test_zipinfo_messages(self):
+        """
+        Test 'zipinfo' with a self-extracting archive, which adds a warning
+        before the file list, and with a pattern that matches a directory too
+        """
+        for name in ('zipinfo-self-extracting', 'zipinfo-multi-directory'):
+            with self.subTest(name):
+                fixture = os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic', name)
+                with open(fixture + '.out', 'r', encoding='utf-8') as f:
+                    data = f.read()
+                with open(fixture + '.json', 'r', encoding='utf-8') as f:
+                    expected = json.loads(f.read())
+
+                self.assertEqual(jc.parsers.zipinfo.parse(data, quiet=True), expected)
+
+    def test_zipinfo_missing_bytes(self):
+        """
+        Test 'zipinfo' with a zip file that lost its first bytes
+        """
+        data = (
+            'Archive:  cut.zip\n'
+            'Zip file size: 477 bytes, number of entries: 1\n'
+            'error [cut.zip]:  missing 19 bytes in zipfile\n'
+            '  (attempting to process anyway)\n'
+            '-rw-r--r--  3.0 unx        7 tx stor 27-Jan-02 00:56 docs/notes.txt\n'
+            '1 file, 7 bytes uncompressed, 7 bytes compressed:  0.0%\n'
+        )
+        result = jc.parsers.zipinfo.parse(data, quiet=True)
+        self.assertEqual([x['filename'] for x in result[0]['files']], ['docs/notes.txt'])
+
     def test_zipinfo_long_and_medium_formats(self):
         """
         Test 'zipinfo' with the additional column of -l and -m, and with -T
