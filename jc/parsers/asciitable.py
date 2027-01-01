@@ -53,7 +53,9 @@ or
 etc...
 
 Headers (keys) are converted to snake-case. All values are returned as
-strings, except empty strings, which are converted to None/null.
+strings, except empty strings, which are converted to None/null. A header
+that is only a symbol gets a name: `number` (#), `percent` (%), `dollar` ($),
+`euro` (€), or `pound` (£).
 
 > Note: To preserve the case of the keys use the `-r` cli option or
 > `raw=True` argument in `parse()`.
@@ -131,7 +133,7 @@ from jc.utils import char_width
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.4'
+    version = '1.5'
     description = 'ASCII and Unicode table parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -298,6 +300,15 @@ def _is_separator(line: str) -> bool:
     return False
 
 
+# names for the headers that are only a symbol
+_SYMBOL_NAMES = {'#': 'number', '%': 'percent', '$': 'dollar', '€': 'euro', '£': 'pound'}
+
+# private-use characters that stand for these symbols until the key is made.
+# They fill one terminal cell, like the symbols
+_SYMBOL_MARKS = {symbol: chr(0xE000 + i) for i, symbol in enumerate(_SYMBOL_NAMES)}
+_MARK_NAMES = {mark: _SYMBOL_NAMES[symbol] for symbol, mark in _SYMBOL_MARKS.items()}
+
+
 def _replace_special(text: str, replace: Callable[[str], str], keep: str) -> str:
     """
     Replace each special character with the result of replace(char).
@@ -335,7 +346,7 @@ def _snake_case(line: str) -> str:
     digits are kept as they are, so they keep their width.
     """
     # special characters
-    line = _replace_special(line, lambda c: '_' * char_width(c) or c, '� ')
+    line = _replace_special(line, lambda c: _SYMBOL_MARKS.get(c) or '_' * char_width(c) or c, '� ')
     # spaces between words. Only letters, digits, underscores and zero-width
     # special characters are left in the words.
     line = re.sub(r'(?<=[^� ]) (?=[^� ])', '_', line)
@@ -411,10 +422,15 @@ def _normalize_rows(table: str) -> List[str]:
 def _key_name(name: str) -> str:
     """
     return the key of a snake-cased column name: remove consecutive
-    underscores and any trailing underscores
+    underscores and any trailing underscores. A column name that is only a
+    symbol (e.g. `#`) gets the name of the symbol.
     """
     # remove replacement character
     name = name.replace('�', '')
+    # only symbols
+    symbols = name.replace('_', '')
+    if symbols and all(char in _MARK_NAMES for char in symbols):
+        return '_'.join(dict.fromkeys(_MARK_NAMES[char] for char in symbols))
     # replace zero-width special characters kept by _snake_case
     name = _replace_special(name, lambda c: '_', '_')
     # remove consecutive underscores
