@@ -37,7 +37,13 @@ class MyTests(unittest.TestCase):
                 'fixtures/generic/host-concatenated.json'),
             'txt_strings': (
                 'fixtures/generic/host-txt-strings.out',
-                'fixtures/generic/host-txt-strings.json')
+                'fixtures/generic/host-txt-strings.json'),
+            'ptr': (
+                'fixtures/generic/host-ptr.out',
+                'fixtures/generic/host-ptr.json'),
+            'ptr_ipv6': (
+                'fixtures/generic/host-ptr-ipv6.out',
+                'fixtures/generic/host-ptr-ipv6.json')
         }
 
         for file, filepaths in fixtures.items():
@@ -316,6 +322,67 @@ class MyTests(unittest.TestCase):
         self.assertEqual(
             parse(data, quiet=True)[0]['text'],
             ['v=spf1 +a" "ll', '" "v=spf1 -all', 'say \\"hi\\"']
+        )
+
+    def test_host_ptr(self):
+        """
+        Test the reverse lookup of 'host 8.8.8.8'
+        """
+        self.assertEqual(
+            parse(self.f_in['ptr'], quiet=True),
+            self.f_json['ptr']
+        )
+
+    def test_host_ptr_ipv6(self):
+        """
+        Test the reverse lookups of 'host 2606:4700:4700::1111' and 'host 2001:4860:4860::8888'
+        """
+        self.assertEqual(
+            parse(self.f_in['ptr_ipv6'], quiet=True),
+            self.f_json['ptr_ipv6']
+        )
+
+    def test_host_ptr_ipv6_several(self):
+        """
+        Test 'host' with an IPv6 address that has more than one name, and with the lookup of a name
+        in the same input
+        """
+        owner = '1.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.8.b.d.0.1.0.0.2.ip6.arpa'
+        data = (
+            'a.example.com has IPv6 address 2001:db8::1\n'
+            f'{owner} domain name pointer a.example.com.\n'
+            f'{owner} domain name pointer b.example.com.\n'
+        )
+        self.assertEqual(
+            parse(data, quiet=True),
+            [
+                {
+                    'hostname': 'a.example.com',
+                    'v6-address': ['2001:db8::1']
+                },
+                {
+                    'hostname': owner,
+                    'pointer': ['a.example.com.', 'b.example.com.']
+                }
+            ]
+        )
+
+    def test_host_ptr_several(self):
+        """
+        Test 'host' with an address that has more than one name
+        """
+        data = (
+            '1.0.0.10.in-addr.arpa domain name pointer a.example.com.\n'
+            '1.0.0.10.in-addr.arpa domain name pointer b.example.com.\n'
+        )
+        self.assertEqual(
+            parse(data, quiet=True),
+            [
+                {
+                    'hostname': '1.0.0.10.in-addr.arpa',
+                    'pointer': ['a.example.com.', 'b.example.com.']
+                }
+            ]
         )
 
     def test_host_unknown_format_quiet(self):
