@@ -152,6 +152,7 @@ Use a parser by piping text into it (`COMMAND | jc --FLAG`) or, for the commands
 - [--systemctl](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/systemctl.md): `systemctl` command parser (magic: `systemctl`; platforms: linux)
 - [--systemctl-lj](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/systemctl_lj.md): `systemctl list-jobs` command parser (magic: `systemctl list-jobs`; platforms: linux)
 - [--systemctl-ls](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/systemctl_ls.md): `systemctl list-sockets` command parser (magic: `systemctl list-sockets`; platforms: linux)
+- [--systemctl-lt](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/systemctl_lt.md): `systemctl list-timers` command parser (magic: `systemctl list-timers`; platforms: linux)
 - [--systemctl-luf](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/systemctl_luf.md): `systemctl list-unit-files` command parser (magic: `systemctl list-unit-files`; platforms: linux)
 - [--systemextensionsctl](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/systemextensionsctl.md): `systemextensionsctl list` command parser (magic: `systemextensionsctl list`; platforms: darwin)
 - [--systeminfo](https://raw.githubusercontent.com/kellyjonbrazil/jc/master/docs/parsers/systeminfo.md): `systeminfo` command parser (magic: `systeminfo`; platforms: win32)

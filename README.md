@@ -291,6 +291,7 @@ Output is compact JSON by default. Use `-p` to pretty-print it.
 |     `--systemctl` | `systemctl` command parser                              | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/systemctl)      |
 |  `--systemctl-lj` | `systemctl list-jobs` command parser                    | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/systemctl_lj)   |
 |  `--systemctl-ls` | `systemctl list-sockets` command parser                 | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/systemctl_ls)   |
+|  `--systemctl-lt` | `systemctl list-timers` command parser                  | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/systemctl_lt)   |
 | `--systemctl-luf` | `systemctl list-unit-files` command parser              | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/systemctl_luf)  |
 | `--systemextensionsctl` | `systemextensionsctl list` command parser               | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/systemextensionsctl) |
 |    `--systeminfo` | `systeminfo` command parser                             | [details](https://kellyjonbrazil.github.io/jc/docs/parsers/systeminfo)     |

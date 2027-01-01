@@ -365,6 +365,7 @@ jc_parsers = {
     '--systemctl': '`systemctl` command parser',
     '--systemctl-lj': '`systemctl list-jobs` command parser',
     '--systemctl-ls': '`systemctl list-sockets` command parser',
+    '--systemctl-lt': '`systemctl list-timers` command parser',
     '--systemctl-luf': '`systemctl list-unit-files` command parser',
     '--systemextensionsctl': '`systemextensionsctl list` command parser',
     '--systeminfo': '`systeminfo` command parser',
