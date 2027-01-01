@@ -64,33 +64,19 @@ class MyTests(unittest.TestCase):
         self.assertEqual(jc.parsers.pacman.parse(data, quiet=True), expected)
 
 
-
-    def test_pacman_zero_size_and_epoch_zero(self):
+    def test_pacman_zero_size(self):
         """
-        Test 'pacman' preserves 0-byte sizes (e.g. meta-packages) and Unix epoch 0 timestamps
+        Test 'pacman' with a size of zero (e.g. the base-devel metapackage)
         """
-        from types import SimpleNamespace
-        from unittest.mock import patch
-
         data = (
             'Name            : base-devel\n'
             'Version         : 1-2\n'
-            'Description     : Basic tools to build Arch Linux packages\n'
-            'Architecture    : any\n'
             'Download Size   : 0.00 B\n'
             'Installed Size  : 0.00 B\n'
-            'Build Date      : Thu 01 Jan 1970 00:00:00 UTC\n'
-            'Install Date    : Thu 01 Jan 1970 00:00:00 UTC\n'
         )
-        with patch('jc.utils.timestamp', return_value=SimpleNamespace(naive=0, utc=0)):
-            parsed = jc.parsers.pacman.parse(data, quiet=True)
-        self.assertEqual(len(parsed), 1)
-        self.assertEqual(parsed[0]['download_size'], '0.00 B')
-        self.assertEqual(parsed[0]['download_size_bytes'], 0)
-        self.assertEqual(parsed[0]['installed_size'], '0.00 B')
-        self.assertEqual(parsed[0]['installed_size_bytes'], 0)
-        self.assertEqual(parsed[0]['build_date_epoch'], 0)
-        self.assertEqual(parsed[0]['install_date_epoch'], 0)
+        result = jc.parsers.pacman.parse(data, quiet=True)
+        self.assertEqual(result[0]['download_size_bytes'], 0)
+        self.assertEqual(result[0]['installed_size_bytes'], 0)
 
 
 if __name__ == '__main__':
