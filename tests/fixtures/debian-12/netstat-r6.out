@@ -1,0 +1,12 @@
+Kernel IPv6 routing table
+Destination                    Next Hop                   Flag Met Ref  Use If
+2001:db8:1::/64                [::]                       U    256 3      0 eth1
+2001:db8:2:3:4:5:6:7/128       2001:db8:1::2              UG   1024 1      0 eth1
+2001:db8:aaaa:bbbb:cccc:dddd:eeee:f000/124 2001:db8:1:0:1234:5678:9abc:def0 UG   1024 1      0 eth1
+fe80::/64                      [::]                       U    256 1      0 eth1
+[::]/0                         2001:db8:1::1              UG   1024 1      0 eth1
+localhost/128                  [::]                       Un   0   3      0 lo
+2001:db8:1::10/128             [::]                       Un   0   2      0 eth1
+fe80::145e:7dff:fefd:7153/128  [::]                       Un   0   2      0 eth1
+ip6-mcastprefix/8              [::]                       U    256 2      0 eth1
+[::]/0                         [::]                       !n   -1  1      0 lo

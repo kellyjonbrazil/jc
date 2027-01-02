@@ -18,6 +18,12 @@ def normalize_headers(header):
 
 def normalize_route_headers(header):
     header = header.lower()
+    # the IPv6 routing table has other names for the same columns
+    if ' next hop ' in header:
+        header = header.replace(' next hop ', ' gateway ')
+        header = header.replace(' flag ', ' flags ')
+        header = header.replace(' met ', ' metric ')
+        header = re.sub(r' if\s*$', ' iface', header)
     header = header.replace('flags', 'route_flags')
     header = header.replace('ref', 'route_refs')
     header = header.replace('-', '_')
@@ -37,6 +43,7 @@ NETWORK_OPTIONAL = ['user', 'inode', 'program_name', 'timer']
 SOCKET_HEADERS = ['proto', 'refcnt', 'flags', 'type', 'state', 'inode']
 SOCKET_OPTIONAL = ['program_name']
 ROUTE_HEADERS = ['destination', 'gateway', 'genmask', 'route_flags']
+ROUTE_IPV6_HEADERS = ['destination', 'gateway', 'route_flags', 'metric', 'route_refs', 'use', 'iface']
 ROUTE_OPTIONAL = ['metric', 'route_refs', 'use', 'mss', 'window', 'irtt', 'iface']
 INTERFACE_HEADERS = ['iface', 'mtu', 'rx_ok', 'rx_err', 'rx_drp', 'rx_ovr', 'tx_ok', 'tx_err', 'tx_drp', 'tx_ovr']
 INTERFACE_OPTIONAL = ['flg']
@@ -69,7 +76,7 @@ def is_socket_header(headers):
 
 
 def is_route_header(headers):
-    return 'iface' in headers and is_header(headers, ROUTE_HEADERS, ROUTE_OPTIONAL)
+    return headers == ROUTE_IPV6_HEADERS or ('iface' in headers and is_header(headers, ROUTE_HEADERS, ROUTE_OPTIONAL))
 
 
 def is_interface_header(headers):
@@ -86,6 +93,7 @@ SECTION_TITLES = {
     'Active UNIX domain sockets (': 'Proto',
     'Active Bluetooth connections (': 'Proto',
     'Kernel IP routing table': 'Destination ',
+    'Kernel IPv6 routing table': 'Destination ',
     'Kernel Interface table': 'Iface '
 }
 
@@ -387,7 +395,8 @@ def parse(cleandata):
 
         # each section needs its own full header line
         if line.startswith(('Active Internet', 'Active UNIX', 'Active Bluetooth',
-                            'Kernel IP routing table', 'Kernel Interface table')):
+                            'Kernel IP routing table', 'Kernel IPv6 routing table',
+                            'Kernel Interface table')):
             # title text that is not a section title is skipped and the
             # section in use is kept
             next_line = cleandata[line_num + 1] if line_num + 1 < len(cleandata) else ''
@@ -420,7 +429,7 @@ def parse(cleandata):
             interface_table = False
             continue
 
-        if line.startswith('Kernel IP routing table'):
+        if line.startswith(('Kernel IP routing table', 'Kernel IPv6 routing table')):
             network = False
             socket = False
             bluetooth = False
