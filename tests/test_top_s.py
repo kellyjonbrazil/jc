@@ -69,6 +69,12 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/top-b-n1-procps4-d-sleep-streaming.json'), 'r', encoding='utf-8') as f:
         generic_top_b_n1_procps4_d_sleep_streaming_json = json.loads(f.read())
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/top-b-n1-procps4-memory-order.out'), 'r', encoding='utf-8') as f:
+        generic_top_b_n1_procps4_memory_order = f.read()
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/top-b-n1-procps4-memory-order-streaming.json'), 'r', encoding='utf-8') as f:
+        generic_top_b_n1_procps4_memory_order_streaming_json = json.loads(f.read())
+
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/top-b-n1-H-procps4-threads.out'), 'r', encoding='utf-8') as f:
         generic_top_b_n1_h_procps4_threads = f.read()
 
@@ -344,6 +350,12 @@ class MyTests(unittest.TestCase):
         Test 'top -b -n1' (procps-ng 4.0.6), which counts uninterruptible sleep on its own
         """
         self.assertEqual(list(jc.parsers.top_s.parse(self.generic_top_b_n1_procps4_d_sleep.splitlines(), quiet=True)), self.generic_top_b_n1_procps4_d_sleep_streaming_json)
+
+    def test_top_s_memory_order(self):
+        """
+        Test 'top -b -n 1' (procps-ng 4.0.8), which shows the memory values in another order
+        """
+        self.assertEqual(list(jc.parsers.top_s.parse(self.generic_top_b_n1_procps4_memory_order.splitlines(), quiet=True)), self.generic_top_b_n1_procps4_memory_order_streaming_json)
 
     def test_top_s_threads(self):
         """
