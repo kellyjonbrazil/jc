@@ -223,7 +223,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.1'
+    version = '1.2'
     description = '`/proc/cpuinfo` file parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -287,7 +287,8 @@ def _process(proc_data: List[Dict]) -> List[Dict]:
             entry['flags'] = entry['flags'].split()
 
         if 'bugs' in entry:
-            entry['bugs'] = entry['bugs'].split()
+            # the kernel prints an empty line for a CPU without known bugs
+            entry['bugs'] = entry['bugs'].split() if entry['bugs'] else []
 
     return proc_data
 
