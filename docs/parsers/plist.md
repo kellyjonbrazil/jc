@@ -5,7 +5,8 @@
 
 jc - JSON Convert PLIST file parser
 
-Converts binary, XML, and NeXTSTEP PLIST files.
+Converts binary, XML, and NeXTSTEP PLIST files, and strings files (e.g.
+`Localizable.strings`).
 
 Binary values are converted into an ASCII hex representation.
 
@@ -82,4 +83,4 @@ Compatibility:  linux, darwin, cygwin, win32, aix, freebsd
 
 Source: [`jc/parsers/plist.py`](https://github.com/kellyjonbrazil/jc/blob/master/jc/parsers/plist.py)
 
-Version 1.4 by Kelly Brazil (kellyjonbrazil@gmail.com)
+Version 1.5 by Kelly Brazil (kellyjonbrazil@gmail.com)
