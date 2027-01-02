@@ -1,0 +1,1 @@
+[{"hostname":"_imaps._tcp.gmail.com","srv":[{"priority":5,"weight":0,"port":993,"target":"imap.gmail.com."}]},{"hostname":"_xmpp-server._tcp.jabber.org","srv":[{"priority":30,"weight":30,"port":5269,"target":"scarlet.jabber.org."}]}]

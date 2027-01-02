@@ -1,7 +1,7 @@
 r"""jc - JSON Convert `host` command output parser
 
-Supports parsing of the most commonly used RR types (A, AAAA, MX, PTR,
-TXT)
+Supports parsing of the most commonly used RR types (A, AAAA, MX, NS, PTR,
+SRV, TXT)
 
 Usage (cli):
 
@@ -35,13 +35,24 @@ Schema:
         ],
         "pointer": [
                         string          # [2]
+        ],
+        "ns": [
+                        string          # [3]
+        ],
+        "srv": [
+          {
+            "priority":   integer,
+            "weight":     integer,
+            "port":       integer,
+            "target":     string
+          }
         ]
       }
     ]
 
     [
       {
-        "nameserver":   string,         # [3]
+        "nameserver":   string,         # [4]
         "zone":         string,
         "mname":        string,
         "rname":        string,
@@ -58,7 +69,8 @@ Schema:
     [1] a TXT record of several strings keeps the separators between
         them, e.g. `v=spf1 include:a.example" "-all`
     [2] the names of an address, e.g. for `host 8.8.8.8`
-    [3] with `host -C`, a nameserver that did not answer with an SOA
+    [3] the name servers of a domain, e.g. for `host -t ns example.com`
+    [4] with `host -C`, a nameserver that did not answer with an SOA
         record (e.g. `not found: 5(REFUSED)`) has only this field
 
 Examples:
@@ -129,11 +141,16 @@ def _process(proc_data):
     """
 
     int_list = {'serial', 'refresh', 'retry', 'expire', 'minimum'}
+    srv_int_list = {'priority', 'weight', 'port'}
 
     for entry in proc_data:
         for key in entry:
             if key in int_list:
                 entry[key] = jc.utils.convert_to_int(entry[key])
+
+        for srv in entry.get('srv', []):
+            for key in srv_int_list:
+                srv[key] = jc.utils.convert_to_int(srv[key])
 
     return proc_data
 
@@ -240,6 +257,37 @@ def parse(data: str, raw: bool = False, quiet: bool = False):
                 record = _owner_record(hosts, raw_output, hostname)
                 record.setdefault('hostname', hostname)
                 record.setdefault('pointer', []).append(pointer)
+                continue
+
+            if rrtype.startswith('name server '):
+                linedata = line.split(' ', maxsplit=3)
+                hostname = linedata[0]
+                record = _owner_record(hosts, raw_output, hostname)
+                record.setdefault('hostname', hostname)
+                record.setdefault('ns', []).append(linedata[3])
+                continue
+
+            if rrtype.startswith('has SRV record '):
+                linedata = line.split(' ', maxsplit=7)
+
+                try:
+                    srv = {
+                        'priority': linedata[4],
+                        'weight': linedata[5],
+                        'port': linedata[6],
+                        'target': linedata[7]
+                    }
+
+                except IndexError:
+                    if not quiet and not warned:
+                        jc.utils.warning_message(['Unknown format detected.'])
+                        warned = True
+                    continue
+
+                hostname = linedata[0]
+                record = _owner_record(hosts, raw_output, hostname)
+                record.setdefault('hostname', hostname)
+                record.setdefault('srv', []).append(srv)
                 continue
 
             # -C / SOA parsing
