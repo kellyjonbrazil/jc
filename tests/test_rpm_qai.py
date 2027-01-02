@@ -15,6 +15,9 @@ class MyTests(unittest.TestCase):
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/centos-7.7/rpm-qi-package.out'), 'r', encoding='utf-8') as f:
         centos_7_7_rpm_qi_package = f.read()
 
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/fedora45/rpm-qi.out'), 'r', encoding='utf-8') as f:
+        fedora45_rpm_qi = f.read()
+
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/rpm-qi-description-header-lines.out'), 'r', encoding='utf-8') as f:
         rpm_qi_description_header_lines = f.read()
 
@@ -24,6 +27,9 @@ class MyTests(unittest.TestCase):
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/centos-7.7/rpm-qi-package.json'), 'r', encoding='utf-8') as f:
         centos_7_7_rpm_qi_package_json = json.loads(f.read())
+
+    with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/fedora45/rpm-qi.json'), 'r', encoding='utf-8') as f:
+        fedora45_rpm_qi_json = json.loads(f.read())
 
     with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/rpm-qi-description-header-lines.json'), 'r', encoding='utf-8') as f:
         rpm_qi_description_header_lines_json = json.loads(f.read())
@@ -45,6 +51,12 @@ class MyTests(unittest.TestCase):
         Test 'rpm -qi make' on Centos 7.7
         """
         self.assertEqual(jc.parsers.rpm_qi.parse(self.centos_7_7_rpm_qi_package, quiet=True), self.centos_7_7_rpm_qi_package_json)
+
+    def test_rpm_qi_fedora45(self):
+        """
+        Test 'rpm -qi nettle findutils' on Fedora 45 (rpm 6.1)
+        """
+        self.assertEqual(jc.parsers.rpm_qi.parse(self.fedora45_rpm_qi, quiet=True), self.fedora45_rpm_qi_json)
 
     def test_rpm_qi_description_header_lines(self):
         """
