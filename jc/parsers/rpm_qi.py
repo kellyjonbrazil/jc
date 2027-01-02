@@ -286,9 +286,10 @@ def parse(data, raw=False, quiet=False):
             split_line = line.split(': ', maxsplit=1)
 
             # new entries start with the exact header line that rpm
-            # ('Name        : ') or deb control data ('Package: ') prints.
+            # ('Name        : ', or 'Name         : ' since rpm 6.1) or deb
+            # control data ('Package: ') prints.
             # Description text is never a header, except for the rpm one.
-            if (split_line[0] == 'Name        ' or
+            if (split_line[0] in ('Name        ', 'Name         ') or
                     (split_line[0] == 'Package' and not desc_entry)) and len(split_line) == 2:
                 if entry_obj:
                     if description:
@@ -303,7 +304,7 @@ def parse(data, raw=False, quiet=False):
                     desc_en_entry = False
                     desc_deb_entry = False
 
-            if not desc_entry and line.startswith('Description :'):
+            if not desc_entry and line.startswith(('Description :', 'Description  :')):
                 desc_entry = True
                 description = []
                 continue
