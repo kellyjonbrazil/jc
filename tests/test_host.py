@@ -43,7 +43,13 @@ class MyTests(unittest.TestCase):
                 'fixtures/generic/host-ptr.json'),
             'ptr_ipv6': (
                 'fixtures/generic/host-ptr-ipv6.out',
-                'fixtures/generic/host-ptr-ipv6.json')
+                'fixtures/generic/host-ptr-ipv6.json'),
+            'ns': (
+                'fixtures/generic/host-ns.out',
+                'fixtures/generic/host-ns.json'),
+            'srv': (
+                'fixtures/generic/host-srv.out',
+                'fixtures/generic/host-srv.json')
         }
 
         for file, filepaths in fixtures.items():
@@ -286,7 +292,8 @@ class MyTests(unittest.TestCase):
 
     def test_host_zone_list(self):
         """
-        Test 'host -l' (each host of the zone has its own addresses)
+        Test 'host -l' (the zone has its name servers, and each host has its
+        own addresses)
         """
         data = (
             'example.com name server ns1.example.com.\n'
@@ -295,6 +302,7 @@ class MyTests(unittest.TestCase):
             'b.example.com has IPv6 address 2001:db8::2\n'
         )
         expected = [
+            {'hostname': 'example.com', 'ns': ['ns1.example.com.']},
             {'hostname': 'a.example.com', 'address': ['192.0.2.1']},
             {'hostname': 'b.example.com', 'address': ['192.0.2.2'], 'v6-address': ['2001:db8::2']}
         ]
@@ -381,6 +389,56 @@ class MyTests(unittest.TestCase):
                 {
                     'hostname': '1.0.0.10.in-addr.arpa',
                     'pointer': ['a.example.com.', 'b.example.com.']
+                }
+            ]
+        )
+
+    def test_host_ns(self):
+        """
+        Test 'host -t ns example.com'
+        """
+        self.assertEqual(
+            parse(self.f_in['ns'], quiet=True),
+            self.f_json['ns']
+        )
+
+    def test_host_srv(self):
+        """
+        Test 'host -t srv' for two services
+        """
+        self.assertEqual(
+            parse(self.f_in['srv'], quiet=True),
+            self.f_json['srv']
+        )
+
+    def test_host_srv_raw(self):
+        """
+        Test 'host -t srv' with raw=True (the numbers stay strings)
+        """
+        self.assertEqual(
+            parse(self.f_in['srv'], raw=True, quiet=True)[0]['srv'],
+            [{'priority': '5', 'weight': '0', 'port': '993', 'target': 'imap.gmail.com.'}]
+        )
+
+    def test_host_srv_several(self):
+        """
+        Test 'host -t srv' with several servers for one service, and with a
+        line that was cut off
+        """
+        data = (
+            '_sip._tcp.example.com has SRV record 10 60 5060 a.example.com.\n'
+            '_sip._tcp.example.com has SRV record 20 0 5060 b.example.com.\n'
+            '_sip._tcp.example.com has SRV record 30 0\n'
+        )
+        self.assertEqual(
+            parse(data, quiet=True),
+            [
+                {
+                    'hostname': '_sip._tcp.example.com',
+                    'srv': [
+                        {'priority': 10, 'weight': 60, 'port': 5060, 'target': 'a.example.com.'},
+                        {'priority': 20, 'weight': 0, 'port': 5060, 'target': 'b.example.com.'}
+                    ]
                 }
             ]
         )
