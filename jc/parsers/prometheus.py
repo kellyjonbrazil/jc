@@ -141,7 +141,7 @@ import jc.utils
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.0'
+    version = '1.1'
     description = 'Prometheus and OpenMetrics text format parser'
     author = 'chensimian'
     author_email = 'chensimian@users.noreply.github.com'
@@ -204,7 +204,10 @@ def _parse_label_set(line: str, pos: int, allow_name: bool) -> Tuple[Optional[st
             pos += 1
 
         if pos < len(line) and line[pos] == '=':
-            value = _QUOTED.match(line, pos + 1)
+            pos += 1
+            while pos < len(line) and line[pos] in ' \t':
+                pos += 1
+            value = _QUOTED.match(line, pos)
             if not value:
                 raise ParseError('invalid label value')
             if key in labels:
@@ -238,8 +241,12 @@ def _parse_sample(line: str) -> Dict:
         name = bare.group(0)
         pos = bare.end()
 
-    if pos < len(line) and line[pos] == '{':
-        quoted_name, labels, pos = _parse_label_set(line, pos, allow_name=name is None)
+    label_pos = pos
+    while label_pos < len(line) and line[label_pos] in ' \t':
+        label_pos += 1
+
+    if label_pos < len(line) and line[label_pos] == '{':
+        quoted_name, labels, pos = _parse_label_set(line, label_pos, allow_name=name is None)
         name = name or quoted_name
 
     if not name or (pos < len(line) and line[pos] not in ' \t'):

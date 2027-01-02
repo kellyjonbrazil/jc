@@ -51,6 +51,32 @@ class MyTests(unittest.TestCase):
                 with self.assertRaises(ParseError):
                     jc.parsers.prometheus.parse(line, quiet=True)
 
+    def test_prometheus_whitespace_between_tokens(self):
+        """
+        Test 'prometheus' with spaces and tabs between the metric name,
+        label set braces, '=' operator, and label values (including exemplars)
+        """
+        data = (
+            'http_requests_total {method="post"} 1027\n'
+            'http_requests_total { method = "post" , code = "200" } 1027 1395066363000\n'
+            'http_requests_total\t{method =\t"get"} 5 # { trace_id = "abc123" } 0.5\n'
+        )
+        result = jc.parsers.prometheus.parse(data, quiet=True)
+        self.assertEqual(len(result), 3)
+        self.assertEqual(result[0]['name'], 'http_requests_total')
+        self.assertEqual(result[0]['labels'], {'method': 'post'})
+        self.assertEqual(result[0]['value_float'], 1027.0)
+        self.assertIsNone(result[0]['timestamp'])
+        self.assertEqual(result[1]['name'], 'http_requests_total')
+        self.assertEqual(result[1]['labels'], {'method': 'post', 'code': '200'})
+        self.assertEqual(result[1]['value'], '1027')
+        self.assertEqual(result[1]['value_float'], 1027.0)
+        self.assertEqual(result[1]['timestamp'], '1395066363000')
+        self.assertEqual(result[2]['labels'], {'method': 'get'})
+        self.assertEqual(result[2]['value'], '5')
+        self.assertEqual(result[2]['exemplar']['labels'], {'trace_id': 'abc123'})
+        self.assertEqual(result[2]['exemplar']['value_float'], 0.5)
+
 
 if __name__ == '__main__':
     unittest.main()
