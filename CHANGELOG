@@ -27,6 +27,8 @@ jc changelog
   Ubuntu), with new `virtual_host` and `port` fields
 - Fix `crontab` and `crontab-u` parsers for variables with a name that starts
   with a digit (e.g. `7ZIP_BIN=/opt/7zip`), which were read as a schedule entry
+- Fix `csv-s`, `csv-ih-s`, `tsv-s`, and `tsv-ih-s` parsers for files with only one
+  line (e.g. only a header line), which gave an error
 - Fix `curl-head` and `http-headers` parsers for a date of 1 January 1970 (e.g.
   `Expires: Thu, 01 Jan 1970 00:00:00 GMT`), which had no `_epoch_utc` field. It
   is now `0`
