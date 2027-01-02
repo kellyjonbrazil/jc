@@ -251,13 +251,15 @@ def UnQuotifyString(string_data, start_index, end_index): # pylint: disable=too-
                         hex_str = ConvertNEXTSTEPToUnicode(hex_str)
                     formatted_string += unichr(int('00'+hex_str, 16))
             else:
-                formatted_string += current_char
+                # the backslash of any other escape (e.g. \\ or \') is not
+                # part of the string, as in getSlashedChar()
                 index += 1
                 formatted_string += next_char
         else:
             formatted_string += current_char
         index += 1
-    return formatted_string
+    # a character above U+FFFF is written as two \U escapes (a surrogate pair)
+    return formatted_string.encode('utf-16', 'surrogatepass').decode('utf-16', 'surrogatepass')
 
 def LineNumberForIndex(string_data, current_index):
     line_number = 1

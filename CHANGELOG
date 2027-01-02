@@ -189,6 +189,10 @@ jc changelog
   for `ping6 -H`, which left a comma at the end of `response_ip`
 - Fix `pip-list` parser to report an error for `pip list --format=freeze` and
   `--format=json`, which previously gave wrong records or an empty result
+- Fix `plist` parser for escapes in old-style files and the output of `defaults
+  read` on macOS: `\\` gave two backslashes, `\'` kept the backslash, and an
+  emoji (e.g. `\Ud83d\Ude00`) gave two halves of a character. Keys with a quote,
+  tab, or newline are no longer escaped
 - Fix `plist` parser for strings files (e.g. `Localizable.strings`), which gave
   only the first key as a string, for strings files without any keys, and for
   old-style files in big-endian UTF-16, which both gave an error. A string that

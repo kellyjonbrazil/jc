@@ -174,7 +174,7 @@ class pbDictionary(pbItem):
         new_value = dict()
         for key in self.keys():
             value = self[key]
-            new_value[str(key)] = value.nativeType()
+            new_value[key.nativeType()] = value.nativeType()
         return new_value
     def writeString(self, indent_level=0, pretty=True):
         dictionary_string = ''

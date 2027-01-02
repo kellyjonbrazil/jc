@@ -152,6 +152,37 @@ class MyTests(unittest.TestCase):
             with self.subTest(data):
                 self.assertEqual(jc.parsers.plist.parse(data, quiet=True), {'a': expected})
 
+    def test_plist_defaults_read(self):
+        """
+        Test the output of `defaults read` on macOS, with escapes in a key
+        and in the values
+        """
+        with open(os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/plist-defaults-read.out'), 'r', encoding='utf-8') as f:
+            data = f.read()
+
+        expected = {'Say "hi"': 'Café 😀', 'folder': 'C:\\Users\\me'}
+        self.assertEqual(jc.parsers.plist.parse(data, quiet=True), expected)
+
+    def test_plist_nextstep_escapes(self):
+        """
+        Test that escapes give the same text in the keys and the values of
+        old-style files
+        """
+        cases = {
+            r'"\\"': '\\',
+            r'"it\'s"': "it's",
+            r'"\/"': '/',
+            r'"\\n"': r'\n',
+            r'"\"\n\t"': '"\n\t',
+            r'"\Ud83d\Ude00"': '😀',
+            r'"\Ud83d"': '\ud83d'
+        }
+
+        for data, expected in cases.items():
+            with self.subTest(data):
+                result = jc.parsers.plist.parse('{ ' + data + ' = ' + data + '; }', quiet=True)
+                self.assertEqual(result, {expected: expected})
+
     def test_plist_strings_file(self):
         """
         Test a strings file written by genstrings on macOS in UTF-16, little
