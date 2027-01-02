@@ -248,10 +248,6 @@ def _parse_sample(line: str) -> Dict:
     if label_pos < len(line) and line[label_pos] == '{':
         quoted_name, labels, pos = _parse_label_set(line, label_pos, allow_name=name is None)
         name = name or quoted_name
-        if '__name__' in labels:
-            if name is not None:
-                raise ParseError('duplicate metric name')
-            name = labels.pop('__name__') or None
 
     if not name or (pos < len(line) and line[pos] not in ' \t'):
         raise ParseError('invalid metric name')
