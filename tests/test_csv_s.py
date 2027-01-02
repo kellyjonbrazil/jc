@@ -155,12 +155,13 @@ class MyTests(unittest.TestCase):
 
     def test_csv_unparsable(self):
         """
-        Test CSV streaming parser with '\r' newlines. This will raise ParseError due to a Python bug
-        that does not correctly iterate on that line ending with sys.stdin. This is not a great test.
+        Test CSV streaming parser with '\\r' newlines. This will raise ParseError due to a Python bug
+        that does not correctly iterate on that line ending with sys.stdin.
         https://bugs.python.org/issue45617
         """
-        data = r'unparsable\rdata'    # raw mode simulates unrecognized line separator - not great
-        g = jc.parsers.csv_s.parse(data.splitlines(), quiet=True)
+        # one line that still contains a CR, as sys.stdin yields it
+        data = ['unparsable\rdata']
+        g = jc.parsers.csv_s.parse(data, quiet=True)
         with self.assertRaises(ParseError):
             list(g)
 
@@ -284,6 +285,16 @@ class MyTests(unittest.TestCase):
         Test csv_s with blank-only input
         """
         self.assertEqual(list(jc.parsers.csv_s.parse([''], quiet=True)), [])
+
+    def test_csv_s_header_only(self):
+        """
+        Test 'csv_s' with a header row and no records (gh-1210)
+
+        A header-only export is one line. It must not be rejected as the
+        unsplit CR-only input from https://bugs.python.org/issue45617.
+        """
+        self.assertEqual(list(jc.parsers.csv_s.parse('model,vram\n'.splitlines(), quiet=True)), [])
+        self.assertEqual(list(jc.parsers.csv_s.parse(['model,vram\n'], quiet=True)), [])
 
     def test_csv_ih_s_blank_only(self):
         """
