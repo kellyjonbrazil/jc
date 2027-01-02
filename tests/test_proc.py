@@ -52,6 +52,9 @@ class MyTests(unittest.TestCase):
             'proc_cpuinfo2': (
                 'fixtures/linux-proc/cpuinfo2',
                 'fixtures/linux-proc/cpuinfo2.json'),
+            'proc_cpuinfo_empty_bugs': (
+                'fixtures/linux-proc/cpuinfo_empty_bugs',
+                'fixtures/linux-proc/cpuinfo_empty_bugs.json'),
             'proc_crypto': (
                 'fixtures/linux-proc/crypto',
                 'fixtures/linux-proc/crypto.json'),

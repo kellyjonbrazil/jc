@@ -19,7 +19,10 @@ class MyTests(unittest.TestCase):
                 'fixtures/linux-proc/cpuinfo.json'),
             'proc_cpuinfo2': (
                 'fixtures/linux-proc/cpuinfo2',
-                'fixtures/linux-proc/cpuinfo2.json')
+                'fixtures/linux-proc/cpuinfo2.json'),
+            'proc_cpuinfo_empty_bugs': (
+                'fixtures/linux-proc/cpuinfo_empty_bugs',
+                'fixtures/linux-proc/cpuinfo_empty_bugs.json')
         }
 
         for file, filepaths in fixtures.items():
@@ -48,6 +51,13 @@ class MyTests(unittest.TestCase):
         """
         self.assertEqual(jc.parsers.proc_cpuinfo.parse(self.f_in['proc_cpuinfo2'], quiet=True),
                                                        self.f_json['proc_cpuinfo2'])
+
+    def test_proc_cpuinfo_empty_bugs(self):
+        """
+        Test '/proc/cpuinfo' with an empty bugs line
+        """
+        self.assertEqual(jc.parsers.proc_cpuinfo.parse(self.f_in['proc_cpuinfo_empty_bugs'], quiet=True),
+                                                       self.f_json['proc_cpuinfo_empty_bugs'])
 
     def test_proc_cpuinfo_non_finite_values(self):
         """
