@@ -47,14 +47,10 @@ def GetFileEncoding(path):
         file_descriptor.close()
 
         for case in Switch(first_two_bytes):
-            if case(codecs.BOM_UTF16):
+            if case(codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE):
+                # the utf-16 codec takes the byte order from the BOM and
+                # removes it. utf-16-le and utf-16-be keep it in the text
                 encoding = 'utf-16'
-                break
-            if case(codecs.BOM_UTF16_LE):
-                encoding = 'utf-16-le'
-                break
-            if case(codecs.BOM_UTF16_BE):
-                encoding = 'utf-16-be'
                 break
             if case():
                 break # pragma: no cover
@@ -114,6 +110,15 @@ class PBParser(object):
                         self.string_encoding = result.group(1)
                 #now return the parse
                 parsed_plist = self.__readTest(True)
+                more_data, _index, _annotation = StrParse.IndexOfNextNonSpace(self.data, self.index)
+                # A file with only comments and whitespace is an empty
+                # dictionary. A string with more data after it is the first
+                # key of a strings file, which is a dictionary without the
+                # braces. Same rules as in CFOldStylePList.c
+                if parsed_plist is None or (more_data and parsed_plist.type_name in ('string', 'qstring')):
+                    self.data = '{'+self.data+'\n}'
+                    self.index = 0
+                    parsed_plist = self.__readTest(True)
                 break
         return parsed_plist
 

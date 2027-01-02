@@ -189,6 +189,11 @@ jc changelog
   for `ping6 -H`, which left a comma at the end of `response_ip`
 - Fix `pip-list` parser to report an error for `pip list --format=freeze` and
   `--format=json`, which previously gave wrong records or an empty result
+- Fix `plist` parser for strings files (e.g. `Localizable.strings`), which gave
+  only the first key as a string, for strings files without any keys, and for
+  old-style files in big-endian UTF-16, which both gave an error. A string that
+  is followed by other text is now an error, and previously gave its first word.
+  Old-style files with thousands of keys load much faster
 - Fix `pip-show` parser for `License` texts of several lines, which current `pip`
   versions print without indentation (e.g. `kiwisolver`). This gave an error
 - Fix `proc-interrupts` parser for ARM systems with more than one CPU, which
