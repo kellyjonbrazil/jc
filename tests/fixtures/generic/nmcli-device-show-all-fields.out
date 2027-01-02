@@ -1,0 +1,131 @@
+GENERAL.DEVICE:                         dummy0
+GENERAL.TYPE:                           dummy
+GENERAL.NM-TYPE:                        NMDeviceDummy
+GENERAL.DBUS-PATH:                      /org/freedesktop/NetworkManager/Devices/3
+GENERAL.VENDOR:                         --
+GENERAL.PRODUCT:                        --
+GENERAL.DRIVER:                         dummy
+GENERAL.DRIVER-VERSION:                 7.3.11-2-omarchy
+GENERAL.FIRMWARE-VERSION:               --
+GENERAL.HWADDR:                         0E:4E:6B:D8:ED:00
+GENERAL.MTU:                            1500
+GENERAL.STATE:                          100 (connected)
+GENERAL.REASON:                         0 (No reason given)
+GENERAL.IP4-CONNECTIVITY:               3 (limited)
+GENERAL.IP6-CONNECTIVITY:               3 (limited)
+GENERAL.UDI:                            --
+GENERAL.PATH:                           --
+GENERAL.IP-IFACE:                       dummy0
+GENERAL.IS-SOFTWARE:                    yes
+GENERAL.NM-MANAGED:                     yes
+GENERAL.AUTOCONNECT:                    yes
+GENERAL.FIRMWARE-MISSING:               no
+GENERAL.NM-PLUGIN-MISSING:              no
+GENERAL.PHYS-PORT-ID:                   --
+GENERAL.CONNECTION:                     Office (guest)
+GENERAL.CON-UUID:                       70ce0c35-007f-4ffb-8b3e-d961f631ecd9
+GENERAL.CON-PATH:                       /org/freedesktop/NetworkManager/ActiveConnection/3
+GENERAL.METERED:                        no (guessed)
+CAPABILITIES.CARRIER-DETECT:            no
+CAPABILITIES.SPEED:                     unknown
+CAPABILITIES.IS-SOFTWARE:               yes
+CAPABILITIES.SRIOV:                     no
+INTERFACE-FLAGS.UP:                     yes
+INTERFACE-FLAGS.LOWER-UP:               yes
+INTERFACE-FLAGS.CARRIER:                yes
+INTERFACE-FLAGS.PROMISC:                no
+IP4.ADDRESS[1]:                         192.0.2.10/24
+IP4.GATEWAY:                            --
+IP4.ROUTE[1]:                           dst = 192.0.2.0/24, nh = 0.0.0.0, mt = 550
+IP6.GATEWAY:                            --
+CONNECTIONS.AVAILABLE-CONNECTION-PATHS: /org/freedesktop/NetworkManager/Settings/4
+CONNECTIONS.AVAILABLE-CONNECTIONS[1]:   70ce0c35-007f-4ffb-8b3e-d961f631ecd9 | Office (guest)
+
+GENERAL.DEVICE:                         lo
+GENERAL.TYPE:                           loopback
+GENERAL.NM-TYPE:                        NMDeviceLoopback
+GENERAL.DBUS-PATH:                      /org/freedesktop/NetworkManager/Devices/1
+GENERAL.VENDOR:                         --
+GENERAL.PRODUCT:                        --
+GENERAL.DRIVER:                         unknown
+GENERAL.DRIVER-VERSION:                 --
+GENERAL.FIRMWARE-VERSION:               --
+GENERAL.HWADDR:                         00:00:00:00:00:00
+GENERAL.MTU:                            65536
+GENERAL.STATE:                          100 (connected (externally))
+GENERAL.REASON:                         0 (No reason given)
+GENERAL.IP4-CONNECTIVITY:               0 (unknown)
+GENERAL.IP6-CONNECTIVITY:               0 (unknown)
+GENERAL.UDI:                            /virtual/device/placeholder/1
+GENERAL.PATH:                           --
+GENERAL.IP-IFACE:                       lo
+GENERAL.IS-SOFTWARE:                    yes
+GENERAL.NM-MANAGED:                     yes
+GENERAL.AUTOCONNECT:                    yes
+GENERAL.FIRMWARE-MISSING:               no
+GENERAL.NM-PLUGIN-MISSING:              no
+GENERAL.PHYS-PORT-ID:                   --
+GENERAL.CONNECTION:                     lo
+GENERAL.CON-UUID:                       ad648411-f266-4847-8090-2271862e6853
+GENERAL.CON-PATH:                       /org/freedesktop/NetworkManager/ActiveConnection/1
+GENERAL.METERED:                        no (guessed)
+CAPABILITIES.CARRIER-DETECT:            no
+CAPABILITIES.SPEED:                     unknown
+CAPABILITIES.IS-SOFTWARE:               yes
+CAPABILITIES.SRIOV:                     no
+INTERFACE-FLAGS.UP:                     yes
+INTERFACE-FLAGS.LOWER-UP:               yes
+INTERFACE-FLAGS.CARRIER:                yes
+INTERFACE-FLAGS.PROMISC:                no
+IP4.ADDRESS[1]:                         127.0.0.1/8
+IP4.GATEWAY:                            --
+IP6.ADDRESS[1]:                         ::1/128
+IP6.GATEWAY:                            --
+CONNECTIONS.AVAILABLE-CONNECTION-PATHS: /org/freedesktop/NetworkManager/Settings/1
+CONNECTIONS.AVAILABLE-CONNECTIONS[1]:   ad648411-f266-4847-8090-2271862e6853 | lo
+
+GENERAL.DEVICE:                         eth0
+GENERAL.TYPE:                           ethernet
+GENERAL.NM-TYPE:                        NMDeviceVeth
+GENERAL.DBUS-PATH:                      /org/freedesktop/NetworkManager/Devices/2
+GENERAL.VENDOR:                         --
+GENERAL.PRODUCT:                        --
+GENERAL.DRIVER:                         veth
+GENERAL.DRIVER-VERSION:                 1.0
+GENERAL.FIRMWARE-VERSION:               --
+GENERAL.HWADDR:                         96:1F:1D:A4:1A:E2
+GENERAL.MTU:                            1500
+GENERAL.STATE:                          100 (connected (externally))
+GENERAL.REASON:                         0 (No reason given)
+GENERAL.IP4-CONNECTIVITY:               3 (limited)
+GENERAL.IP6-CONNECTIVITY:               3 (limited)
+GENERAL.UDI:                            /virtual/device/placeholder/2
+GENERAL.PATH:                           --
+GENERAL.IP-IFACE:                       eth0
+GENERAL.IS-SOFTWARE:                    yes
+GENERAL.NM-MANAGED:                     yes
+GENERAL.AUTOCONNECT:                    yes
+GENERAL.FIRMWARE-MISSING:               no
+GENERAL.NM-PLUGIN-MISSING:              no
+GENERAL.PHYS-PORT-ID:                   --
+GENERAL.CONNECTION:                     eth0
+GENERAL.CON-UUID:                       341e6f5f-bf23-446e-90e9-0590151dbb8f
+GENERAL.CON-PATH:                       /org/freedesktop/NetworkManager/ActiveConnection/2
+GENERAL.METERED:                        no (guessed)
+CAPABILITIES.CARRIER-DETECT:            yes
+CAPABILITIES.SPEED:                     10000 Mb/s
+CAPABILITIES.IS-SOFTWARE:               yes
+CAPABILITIES.SRIOV:                     no
+INTERFACE-FLAGS.UP:                     yes
+INTERFACE-FLAGS.LOWER-UP:               yes
+INTERFACE-FLAGS.CARRIER:                yes
+INTERFACE-FLAGS.PROMISC:                no
+WIRED-PROPERTIES.CARRIER:               on
+IP4.ADDRESS[1]:                         172.17.0.2/16
+IP4.GATEWAY:                            172.17.0.1
+IP4.ROUTE[1]:                           dst = 172.17.0.0/16, nh = 0.0.0.0, mt = 0
+IP4.ROUTE[2]:                           dst = 0.0.0.0/0, nh = 172.17.0.1, mt = 0
+IP6.GATEWAY:                            --
+CONNECTIONS.AVAILABLE-CONNECTION-PATHS: /org/freedesktop/NetworkManager/Settings/2,/org/freedesktop/NetworkManager/Settings/3
+CONNECTIONS.AVAILABLE-CONNECTIONS[1]:   2be9f0dd-6edd-3fe0-a578-5112a496e56e | Wired connection 1
+CONNECTIONS.AVAILABLE-CONNECTIONS[2]:   341e6f5f-bf23-446e-90e9-0590151dbb8f | eth0

@@ -170,7 +170,7 @@ from jc.exceptions import ParseError
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.5'
+    version = '1.6'
     description = '`nmcli` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -270,17 +270,23 @@ def _normalize_header(keyname: str) -> str:
                   .lower()
 
 
+# A number or yes/no followed by a description, e.g. `100 (connected)`,
+# `100 (connected (externally))`, or `no (guessed)`. Any other value, such as a
+# connection name or an SSID, can end with parentheses that are part of it.
+_TEXT_SUMMARY_RE = re.compile(r'(-?\d+|0x[0-9a-fA-F]+|yes|no) +\((.+)\)', re.ASCII)
+
+
 def _add_text_kv(key: str, value: Optional[str]) -> Optional[Dict]:
     """
     Add keys with _text suffix if there is a text description inside
-    parenthesis at the end of a value. The value of the _text field will
+    parenthesis after a number or yes/no. The value of the _text field will
     only be the text inside the parenthesis. This allows cleanup of the
     original field (convert to int/float/etc) without losing information.
     """
-    if value and '(' in value and value.endswith(')'):
-        new_val = re.search(r'\((\w+)\)$', value)
-        if new_val:
-            return ({key + '_text': new_val.group(1)})
+    if value:
+        match = _TEXT_SUMMARY_RE.fullmatch(value)
+        if match:
+            return {key + '_text': match.group(2)}
 
     return None
 
@@ -291,8 +297,8 @@ def _remove_text_from_value(value: Optional[str]) -> Optional[str]:
     summary k/v pair are added.
     """
     if value:
-        # start only at the first blank of a run so a long run is scanned once
-        return re.sub(r"(?<!\s)\s+\((\w+)\)$", '', value)
+        match = _TEXT_SUMMARY_RE.fullmatch(value)
+        return match.group(1) if match else value
 
     return None
 

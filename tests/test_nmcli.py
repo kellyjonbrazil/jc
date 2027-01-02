@@ -311,10 +311,26 @@ class MyTests(unittest.TestCase):
         Test removing a trailing '(text)' summary from values with long runs of blanks
         """
         blanks = ' ' * 20000
-        self.assertEqual(jc.parsers.nmcli._remove_text_from_value('x' + blanks + 'y (b)'), 'x' + blanks + 'y')
+        self.assertEqual(jc.parsers.nmcli._remove_text_from_value('x' + blanks + 'y (b)'), 'x' + blanks + 'y (b)')
         self.assertEqual(jc.parsers.nmcli._remove_text_from_value('100' + blanks + '(connected)'), '100')
         self.assertEqual(jc.parsers.nmcli._remove_text_from_value('x' + blanks + 'y'), 'x' + blanks + 'y')
 
+    def test_nmcli_device_show_all_fields(self):
+        """
+        Test 'nmcli -f all device show' with text summaries of more than one word
+        and a connection name that ends with parentheses
+        """
+        fixture = os.path.join(THIS_DIR, os.pardir, 'tests/fixtures/generic/nmcli-device-show-all-fields')
+        with open(fixture + '.out', 'r', encoding='utf-8') as f:
+            data = f.read()
+        with open(fixture + '.json', 'r', encoding='utf-8') as f:
+            expected = json.loads(f.read())
+        result = jc.parsers.nmcli.parse(data, quiet=True)
+        self.assertEqual(result, expected)
+        self.assertEqual([(x['state'], x['state_text']) for x in result],
+                         [(100, 'connected'), (100, 'connected (externally)'), (100, 'connected (externally)')])
+        self.assertEqual(result[0]['connection'], 'Office (guest)')
+        self.assertNotIn('connection_text', result[0])
 
     def test_nmcli_quoted_values(self):
         """

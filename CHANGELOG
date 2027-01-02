@@ -172,6 +172,10 @@ jc changelog
 - Fix `nftables` parser for the size of a set or map that `nft` 1.1.6 and later
   print with the number of elements (`size 65535 # count 2`). Note: `size` was
   previously `655352`
+- Fix `nmcli` parser for descriptions with more than one word or with parentheses
+  (e.g. `100 (connected (externally))` for `lo`), which were left in the value.
+  Also fix connection names and other text that ends with parentheses (e.g.
+  `Office (guest)`), which were split into two fields
 - Enhance `pidstat` and `pidstat-s` parsers to support `pidstat --human`. Sizes
   with a unit (e.g. `1.0M`) are converted to kB, with the bytes in new
   `<field>_bytes` fields. Previously `1.0M` gave a `vsz` of 1
