@@ -187,13 +187,15 @@ from jc.streaming import (
     add_jc_meta, streaming_input_type_check, streaming_line_input_type_check, raise_or_yield
 )
 from jc.exceptions import ParseError
-from jc.parsers.top import _parse_tasks_line, _parse_uptime_line
+from jc.parsers.top import (
+    _parse_mem_line, _parse_swap_line, _parse_tasks_line, _parse_uptime_line
+)
 from jc.parsers.universal import sparse_table_parse as parse_table
 
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.7'
+    version = '1.8'
     description = '`top -b` command streaming parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -586,31 +588,11 @@ def parse(
                 continue
 
             if line[1:].startswith('iB Mem :'):
-                # KiB Mem :  3861332 total,  3446476 free,   216940 used,   197916 buff/cache
-                line_list = _split_summary(line)
-                output_line.update(
-                    {
-                        'mem_unit': line_list[0],
-                        'mem_total': line_list[3],
-                        'mem_free': line_list[5],
-                        'mem_used': line_list[7],
-                        'mem_buff_cache': line_list[9]
-                    }
-                )
+                output_line.update(_parse_mem_line(line))
                 continue
 
             if line[1:].startswith('iB Swap:'):
-                # KiB Swap:  2097148 total,  2097148 free,        0 used.  3419356 avail Mem
-                line_list = _split_summary(line)
-                output_line.update(
-                    {
-                        'swap_unit': line_list[0],
-                        'swap_total': line_list[2],
-                        'swap_free': line_list[4],
-                        'swap_used': line_list[6],
-                        'mem_available': line_list[8]
-                    }
-                )
+                output_line.update(_parse_swap_line(line))
                 continue
 
             if not process_table and line.rstrip() == '':

@@ -353,7 +353,7 @@ from jc.parsers.universal import sparse_table_parse as parse_table
 
 class info():
     """Provides parser metadata (version, author, etc.)"""
-    version = '1.7'
+    version = '1.8'
     description = '`top -b` command parser'
     author = 'Kelly Brazil'
     author_email = 'kellyjonbrazil@gmail.com'
@@ -430,6 +430,62 @@ def _parse_tasks_line(line: str) -> Dict:
     tasks['tasks_stopped'] = fields[7]
     tasks['tasks_zombie'] = fields[9]
     return tasks
+
+
+def _parse_mem_line(line: str) -> Dict:
+    """
+    Parse the summary line with the memory values. Newer versions show the
+    available memory here and the free memory on the swap line:
+
+        KiB Mem :  3861332 total,  3446476 free,   216940 used,   197916 buff/cache
+        MiB Mem :  23500.3 total,   1796.4 used,  21703.9 avail,  19354.3 buff/cache
+    """
+    fields = _split_summary(line)
+
+    if fields[8] == 'avail,':
+        return {
+            'mem_unit': fields[0],
+            'mem_total': fields[3],
+            'mem_used': fields[5],
+            'mem_available': fields[7],
+            'mem_buff_cache': fields[9]
+        }
+
+    return {
+        'mem_unit': fields[0],
+        'mem_total': fields[3],
+        'mem_free': fields[5],
+        'mem_used': fields[7],
+        'mem_buff_cache': fields[9]
+    }
+
+
+def _parse_swap_line(line: str) -> Dict:
+    """
+    Parse the summary line with the swap values. Newer versions show the
+    used swap first and the free memory at the end:
+
+        KiB Swap:  2097148 total,  2097148 free,        0 used.  3419356 avail Mem
+        MiB Swap:   1024.0 total,      0.0 used,   1024.0 free.    2792.6 free Mem
+    """
+    fields = _split_summary(line)
+
+    if len(fields) > 9 and fields[9] == 'free':
+        return {
+            'swap_unit': fields[0],
+            'swap_total': fields[2],
+            'swap_free': fields[6],
+            'swap_used': fields[4],
+            'mem_free': fields[8]
+        }
+
+    return {
+        'swap_unit': fields[0],
+        'swap_total': fields[2],
+        'swap_free': fields[4],
+        'swap_used': fields[6],
+        'mem_available': fields[8]
+    }
 
 
 # top scales a number that does not fit its column and adds a suffix:
@@ -783,31 +839,11 @@ def parse(
                 continue
 
             if line[1:].startswith('iB Mem :'):
-                # KiB Mem :  3861332 total,  3446476 free,   216940 used,   197916 buff/cache
-                line_list = _split_summary(line)
-                item_obj.update(
-                    {
-                        'mem_unit': line_list[0],
-                        'mem_total': line_list[3],
-                        'mem_free': line_list[5],
-                        'mem_used': line_list[7],
-                        'mem_buff_cache': line_list[9]
-                    }
-                )
+                item_obj.update(_parse_mem_line(line))
                 continue
 
             if line[1:].startswith('iB Swap:'):
-                # KiB Swap:  2097148 total,  2097148 free,        0 used.  3419356 avail Mem
-                line_list = _split_summary(line)
-                item_obj.update(
-                    {
-                        'swap_unit': line_list[0],
-                        'swap_total': line_list[2],
-                        'swap_free': line_list[4],
-                        'swap_used': line_list[6],
-                        'mem_available': line_list[8]
-                    }
-                )
+                item_obj.update(_parse_swap_line(line))
                 continue
 
             if not process_table and line == '':
